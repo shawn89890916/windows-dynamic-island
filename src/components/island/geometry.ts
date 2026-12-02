@@ -240,7 +240,7 @@ export function sideIslandLayout<T>({
 	const size = fitTaskBubbleSize(widthPercent, heightPercent);
 	const shape = notch ? "notch" : labeled ? "pill" : "circle";
 	// Side islands share the fitted main island's vertical bounds. Using a
-// width/height average here can extend them beyond the main island and clip icons.
+	// width/height average here can extend them beyond the main island and clip icons.
 	const height = main.height;
 	const iconWidth = notch ? size.notchWidth : height;
 	const ear = notch ? Math.min(main.ear, iconWidth / 4) : 0;
