@@ -94,7 +94,11 @@ describe("shared side-island layout", () => {
 
 	it("aligns icon-only side-island height with the fitted main island at non-uniform sizes", () => {
 		const base = { width: 265, height: 38, radius: 19, ear: 0 };
-		for (const [widthPercent, heightPercent] of [[150, 75], [75, 150], [125, 125]] as const) {
+		for (const [widthPercent, heightPercent] of [
+			[150, 75],
+			[75, 150],
+			[125, 125],
+		] as const) {
 			const fittedMain = fitGeometry(base, {
 				widthPercent,
 				heightPercent,
