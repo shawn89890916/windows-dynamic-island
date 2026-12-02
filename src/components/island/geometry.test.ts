@@ -1,8 +1,8 @@
 import { describe, expect, it } from "bun:test";
 import {
+	fitGeometry,
 	fitSeparatedCapsuleSize,
 	fitSeparatedCapsules,
-	fitGeometry,
 	fitSideIslandIcon,
 	SEPARATED_NOTCH_WIDTH,
 	SEPARATED_OVERFLOW_WIDTH,
