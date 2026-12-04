@@ -16,7 +16,7 @@ localStorage.setItem("island_memo_items", JSON.stringify([
 await startSettings();
 const memo = params.get("widget") !== "countdown";
 createRoot(document.getElementById("preview")!).render(
-	<section className="panel" data-widget={memo ? "memo" : "countdown"}>
+	<section className="panel" data-widget={memo ? "memo" : "countdown"} data-candidate={params.get("candidate")}>
 		{memo ? <QuickMemoWidget settings={{}} /> : <WorkCountdownWidget settings={{}} />}
 	</section>,
 );

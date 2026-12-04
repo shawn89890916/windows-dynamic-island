@@ -16,7 +16,7 @@ try {
 	];
 	for (const row of rows) {
 		const name = `widget=${row.widget}&lang=${row.lang}`;
-		const height = row.widget === "memo" ? 222 : 173;
+		const height = row.widget === "memo" ? 222 : 202;
 		await page.clock.setFixedTime(new Date("2026-12-03T06:37:24Z"));
 		await page.setViewportSize({ width: row.width * 2 + 42, height: height + 105 });
 		await page.setContent(`<!doctype html><html lang="zh"><meta charset="utf-8">
@@ -27,7 +27,7 @@ h2{margin:0 0 2px;padding-left:8px;font-size:12px;font-weight:550;color:#b7b9bd}
 iframe{display:block;border:0}
 </style><h1>${row.title}</h1><main>
 <section><h2>当前版本</h2><iframe title="before" width="${row.width}" height="${height}" src="http://localhost:1421/plugin-preview-local/fixture.html?${name}"></iframe></section>
-<section><h2>候选版本</h2><iframe title="after" width="${row.width}" height="${height}" src="http://localhost:1420/plugin-preview-local/fixture.html?${name}"></iframe></section>
+<section><h2>候选版本</h2><iframe title="after" width="${row.width}" height="${height}" src="http://localhost:1420/plugin-preview-local/fixture.html?${name}&candidate=true"></iframe></section>
 </main></html>`);
 		for (const side of ["before", "after"]) {
 			const frame = page.frameLocator(`iframe[title="${side}"]`);
