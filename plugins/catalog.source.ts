@@ -426,7 +426,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 				default: true,
 			},
 		],
-		expandedSize: { width: 580, height: 192 },
+		expandedSize: { width: 580, height: 160 },
 	},
 	{
 		id: "com.island.quick-memo",

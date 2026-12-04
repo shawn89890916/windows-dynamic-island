@@ -16,7 +16,7 @@ try {
 	];
 	for (const row of rows) {
 		const name = `widget=${row.widget}&lang=${row.lang}`;
-		const height = row.widget === "memo" ? 222 : 211;
+		const height = row.widget === "memo" ? 222 : 178;
 		await page.clock.setFixedTime(new Date("2026-12-03T06:37:24Z"));
 		await page.setViewportSize({ width: row.width * 2 + 42, height: height + 105 });
 		await page.setContent(`<!doctype html><html lang="zh"><meta charset="utf-8">
@@ -43,10 +43,13 @@ iframe{display:block;border:0}
 				const geometry = await panel.locator(":scope > section").evaluate((el) => ({
 					height: el.clientHeight,
 					scrollHeight: el.scrollHeight,
+					lastBottom: el.lastElementChild?.getBoundingClientRect().bottom,
+					panelBottom: el.getBoundingClientRect().bottom,
 					children: [...el.children].map((child) => [child.tagName, child.getBoundingClientRect().height]),
 				}));
 				console.log(row.lang, geometry);
 				checks.push(geometry.scrollHeight <= geometry.height + 1);
+				if (row.width === 438) assert.ok(geometry.panelBottom - geometry.lastBottom <= 52, "Too much bottom gap");
 			}
 		}
 		await page.screenshot({path:`plugin-ui-previews/${row.file}`, animations: "disabled"});
@@ -75,6 +78,29 @@ iframe{display:block;border:0}
 		assert.ok(await page.locator(".panel").evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
 	}
 	console.log("Starter loaded through the real browser SDK; Chinese and English keyboard interactions verified.");
+	await page.setViewportSize({ width: 860, height: 760 });
+	await page.route("https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/main/plugins/catalog.json",
+		(route) => route.fulfill({ json: { formatVersion: 1, plugins: [] } }));
+	await page.goto("http://localhost:1420/plugin-preview-local/fixture.html?widget=work-settings&lang=zh");
+	await page.getByPlaceholder("09:00", { exact: true }).fill("10:00");
+	await page.getByPlaceholder("18:00", { exact: true }).fill("19:30");
+	await page.locator(".panel").getByText("10:00–19:30", { exact: true }).waitFor();
+	await page.locator(".panel").getByText("04:52:36", { exact: true }).waitFor();
+	await page.reload();
+	await page.locator(".panel").getByText("10:00–19:30", { exact: true }).waitFor();
+	await page.goto("http://localhost:1420/plugin-preview-local/fixture.html?widget=hydration-settings&lang=zh");
+	const start = page.getByLabel("开始提醒时间");
+	const end = page.getByLabel("结束提醒时间");
+	await start.fill("15:00");
+	await end.fill("15:05");
+	await page.getByTestId("scheduled-hydration").getByText("2026-12-04T07:00:00.000Z").waitFor();
+	await start.fill("16:00");
+	await end.fill("17:00");
+	await page.getByTestId("scheduled-hydration").getByText("2026-12-03T08:00:00.000Z").waitFor();
+	await page.reload();
+	assert.equal(await start.inputValue(), "16:00");
+	assert.equal(await end.inputValue(), "17:00");
+	console.log("Working-hour edits update the live countdown; hydration boundaries persist and reschedule the pending reminder.");
 } finally {
 	await browser.close();
 }

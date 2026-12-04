@@ -90,7 +90,7 @@ export function WorkCountdownWidget({ settings }: { settings: Record<string, unk
 			</header>
 
 			<div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1.5">
-				<div className="min-w-0">
+				<div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
 					<p className="text-[30px]/none font-bold tracking-tight text-text tabular-nums">
 						{isOffWork ? (
 							<span className="text-[20px] text-amber-300">
@@ -100,6 +100,16 @@ export function WorkCountdownWidget({ settings }: { settings: Record<string, unk
 							[remHours, remMinutes, remSecs].map((part) => String(part).padStart(2, "0")).join(":")
 						)}
 					</p>
+					{shift && (
+						<p className="text-[11px]/tight text-text-dim">
+							<span className="sr-only">
+								{t("marketplace.widgets.workCountdown.target", { start: startTimeStr, end: offTimeStr })}
+							</span>
+							<span aria-hidden="true">
+								{startTimeStr}–{offTimeStr}
+							</span>
+						</p>
+					)}
 				</div>
 				<dl className="flex min-w-0 gap-2">
 					{metrics.map(([label, value]) => (
@@ -110,16 +120,6 @@ export function WorkCountdownWidget({ settings }: { settings: Record<string, unk
 					))}
 				</dl>
 			</div>
-			{shift && (
-				<p className="text-[11px]/tight text-text-dim">
-					<span className="sr-only">
-						{t("marketplace.widgets.workCountdown.target", { start: startTimeStr, end: offTimeStr })}
-					</span>
-					<span aria-hidden="true">
-						{startTimeStr}–{offTimeStr}
-					</span>
-				</p>
-			)}
 		</section>
 	);
 }
