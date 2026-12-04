@@ -1,0 +1,100 @@
+name: Publish reviewed countdown and memo
+on:
+  push:
+    branches: [publish/island-countdown-memo-1.0.2-1.0.7]
+    paths: [.github/workflows/publish-reviewed-plugins.yml]
+concurrency:
+  group: community-plugin-catalog
+  cancel-in-progress: false
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'shawn89890916/windows-dynamic-island'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Require successful checks on the reviewed source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          checked=0f178e01c9411b6434392ea817f8c4710100ad6f
+          test "$(git rev-parse HEAD^)" = "$checked"
+          git diff --exit-code HEAD^ HEAD -- src scripts plugins package.json bun.lock
+          for run in 47326296440 47326296596; do
+            for attempt in {1..35}; do
+              result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run")
+              jq -e --arg sha "$checked" '.head_sha == $sha' <<< "$result" >/dev/null
+              status=$(jq -r .status <<< "$result")
+              if test "$status" = completed; then
+                jq -e '.conclusion == "success"' <<< "$result" >/dev/null
+                break
+              fi
+              test "$attempt" -lt 35
+              sleep 10
+            done
+          done
+      - name: Publish only the reviewed immutable plugin packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir=.github/reviewed-plugin-packages
+          work=com.island.work-countdown-1.0.2.island-plugin.json
+          memo=com.island.quick-memo-1.0.7.island-plugin.json
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/plugins"
+          temp=$(mktemp -d)
+          cd "$dir"
+          echo '3062c4f135a124b00be07cee16fa852301f64646abb872e7690b4a3dbbf6df09  com.island.work-countdown-1.0.2.island-plugin.json' | sha256sum -c
+          echo '5fb607523db736449872852c00fd123fc8f18f253e200ef6fc94e035c7526e99  com.island.quick-memo-1.0.7.island-plugin.json' | sha256sum -c
+          gh release download plugins --repo "$GITHUB_REPOSITORY" --pattern catalog.json --dir "$temp"
+          cp "$temp/catalog.json" "$temp/rollback.json"
+          jq -e --arg base "$base" --slurpfile work "$work" --slurpfile memo "$memo" '
+            def reviewed($id; $old; $version; $bundle; $digest):
+              if .id != $id then .
+              elif .version == $version and .sha256 == $digest and .packageUrl == ($base + "/" + $id + "-" + $version + ".island-plugin.json") then .
+              elif .version == $old and $bundle.formatVersion == 1 and $bundle.manifest.id == $id and $bundle.manifest.version == $version and $bundle.manifest.sdkVersion == 1
+              then $bundle.manifest + {sha256:$digest,packageUrl:($base + "/" + $id + "-" + $version + ".island-plugin.json")}
+              else error("unexpected published version or candidate for " + $id) end;
+            if .formatVersion != 1
+              or ([.plugins[] | select(.id == "com.island.work-countdown")] | length) != 1
+              or ([.plugins[] | select(.id == "com.island.quick-memo")] | length) != 1
+            then error("unexpected catalog format or IDs")
+            else .plugins |= map(
+              reviewed("com.island.work-countdown"; "1.0.1"; "1.0.2"; $work[0]; "3062c4f135a124b00be07cee16fa852301f64646abb872e7690b4a3dbbf6df09") |
+              reviewed("com.island.quick-memo"; "1.0.6"; "1.0.7"; $memo[0]; "5fb607523db736449872852c00fd123fc8f18f253e200ef6fc94e035c7526e99")
+            ) end
+          ' "$temp/rollback.json" > "$temp/next.json"
+          for package in "$work" "$memo"; do
+            if ! gh release view plugins --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fx "$package"; then
+              gh release upload plugins "$package" --repo "$GITHUB_REPOSITORY"
+            fi
+            for attempt in {1..10}; do
+              if curl -fsSL --max-time 20 "$base/$package?verify=$GITHUB_RUN_ID-$attempt" -o "$temp/asset" && cmp -s "$package" "$temp/asset"; then break; fi
+              test "$attempt" -lt 10
+              sleep 4
+            done
+          done
+          mkdir "$temp/live"
+          gh release download plugins --repo "$GITHUB_REPOSITORY" --pattern catalog.json --dir "$temp/live"
+          cmp "$temp/rollback.json" "$temp/live/catalog.json"
+          jq -S . "$temp/rollback.json" > "$temp/prior.sorted"
+          jq -S . "$temp/next.json" > "$temp/next.sorted"
+          if ! cmp -s "$temp/prior.sorted" "$temp/next.sorted"; then
+            mv "$temp/next.json" "$temp/catalog.json"
+            gh release upload plugins "$temp/catalog.json" --repo "$GITHUB_REPOSITORY" --clobber
+          fi
+          for attempt in {1..10}; do
+            if curl -fsSL --max-time 20 "$base/catalog.json?verify=$GITHUB_RUN_ID-$attempt" -o "$temp/public.json" && jq -S . "$temp/public.json" > "$temp/public.sorted" && cmp -s "$temp/next.sorted" "$temp/public.sorted"; then
+              echo 'Verified live market catalog and byte-identical downloads for both reviewed plugins.'
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
