@@ -1,6 +1,17 @@
-import { PauseIcon, PlayIcon, RotateCcwIcon, SkipForwardIcon } from "lucide-react";
-import { useEffect } from "react";
+import {
+	ChevronDownIcon,
+	EllipsisIcon,
+	PauseIcon,
+	PlayIcon,
+	RotateCcwIcon,
+	Settings2Icon,
+	SkipForwardIcon,
+	TimerIcon,
+} from "lucide-react";
+import { useEffect, useId, useRef, useState } from "react";
+import { command } from "../../../core/bridge";
 import { useT } from "../../../core/i18n";
+import { useIsland } from "../../../core/island";
 import { usePomodoroLive } from "../pluginActivityStore";
 
 const cycles = [
@@ -45,111 +56,188 @@ export function PomodoroWidget({ settings }: { settings: Record<string, unknown>
 				? "hydration.resume"
 				: "marketplace.widgets.timer.start",
 	);
+	const { keepOpen } = useIsland();
+	const [showOptions, setShowOptions] = useState(false);
+	const optionsId = useId();
+	const options = useRef<HTMLFieldSetElement>(null);
+	const optionsTrigger = useRef<HTMLButtonElement>(null);
 	const minute = t("marketplace.widgets.timer.minutes");
+	const advanced = t("marketplace.ui.parameters");
+	const settingsLabel = t("scheduleAssistant.openSettings");
 	const isWork = mode === "work";
-	const accent = isWork ? "#fda28c" : "#75dfbc";
+	const accent = isWork ? "#ff6b64" : "#75dfbc";
 	const progress = Math.max(0, Math.min(100, progressPercent));
-	const quiet =
-		"grid h-7 min-w-7 shrink-0 place-items-center rounded-full px-1.5 text-[11px] font-medium text-text-dim hover:bg-white/8 hover:text-text disabled:opacity-25 focus-visible:outline focus-visible:outline-2";
+	const phase = "flex h-7 max-w-full min-w-0 items-center rounded-full px-2.5 text-[11px] font-semibold";
+	const menuItem =
+		"flex h-6 w-full items-center gap-1.5 rounded px-2 text-left text-[11px] text-text hover:bg-white/8 focus-visible:outline focus-visible:outline-2";
+	const menuMinute =
+		"flex h-6 flex-1 items-center justify-center rounded text-[11px] tabular-nums text-text hover:bg-white/8 focus-visible:outline focus-visible:outline-2 disabled:opacity-30";
+
+	useEffect(() => {
+		if (!showOptions) return;
+		keepOpen(true, "pomodoro-options");
+		options.current?.querySelector<HTMLButtonElement>("button:not(:disabled)")?.focus();
+		const onPointer = (event: PointerEvent) => {
+			if (!(event.target instanceof Node)) return;
+			if (!options.current?.contains(event.target) && !optionsTrigger.current?.contains(event.target)) {
+				setShowOptions(false);
+			}
+		};
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				event.stopPropagation();
+				event.preventDefault();
+				setShowOptions(false);
+				optionsTrigger.current?.focus();
+			}
+		};
+		document.addEventListener("pointerdown", onPointer, true);
+		document.addEventListener("keydown", onKey, true);
+		return () => {
+			keepOpen(false, "pomodoro-options");
+			document.removeEventListener("pointerdown", onPointer, true);
+			document.removeEventListener("keydown", onKey, true);
+		};
+	}, [showOptions, keepOpen]);
+	useEffect(() => () => keepOpen(false, "pomodoro-cycle"), [keepOpen]);
+
+	const finishOption = (action: () => void) => {
+		action();
+		setShowOptions(false);
+		optionsTrigger.current?.focus();
+	};
+	const openSettings = () => {
+		localStorage.setItem("settings_navigate", "/plugins/com.island.pomodoro");
+		void command("open_settings");
+	};
+
 	return (
 		<div
-			className="relative mx-auto flex h-full w-full max-w-[344px] min-w-0 flex-col items-center justify-center gap-1.5 px-2 pb-1 select-none"
+			className="@container relative mx-auto grid h-full min-w-0 w-full max-w-[500px] grid-rows-[auto_1fr] select-none"
 			data-no-drag
 			data-pomodoro-panel
 		>
-			{hasStarted ? (
-				<div className="flex h-6 items-center gap-1.5 text-[11px] font-medium text-text-dim">
-					<span aria-hidden="true" className="size-1.5 rounded-full" style={{ background: accent }} />
-					{label}
-				</div>
-			) : (
-				<div className="flex min-h-6 flex-wrap items-center justify-center gap-1.5">
-					{cycles.map(([stage, key]) => (
-						<button
-							key={stage}
-							type="button"
-							aria-pressed={mode === stage}
-							onClick={() => {
-								if (mode !== stage) switchMode(stage);
-							}}
-							className="rounded-full px-2.5 py-0.5 text-[11px] font-medium whitespace-nowrap text-text-dim hover:text-text focus-visible:outline focus-visible:outline-2"
-							style={mode === stage ? { color: accent, backgroundColor: "rgb(255 255 255 / 0.07)" } : undefined}
-						>
-							{t(key)}
-						</button>
-					))}
-				</div>
-			)}
-			<div className="grid w-full grid-cols-[1fr_auto_1fr] items-center" data-pomodoro-dial>
+			<header className="flex min-h-6 items-center justify-between text-[11px] font-medium text-text-dim">
+				<span className="flex min-w-0 items-center gap-1.5">
+					<TimerIcon size={13} aria-hidden="true" style={{ color: accent }} />
+					<span className="truncate">{t("marketplace.plugins.pomodoro.name")}</span>
+				</span>
 				<button
+					ref={optionsTrigger}
 					type="button"
-					onClick={() => adjustTime(-60)}
-					disabled={timeLeft <= 60}
-					className={`${quiet} mr-3 justify-self-end tabular-nums`}
-					aria-label={`−1 ${minute}`}
-					title={`−1 ${minute}`}
+					className="grid size-6 place-items-center rounded-full hover:bg-white/8 focus-visible:outline focus-visible:outline-2"
+					aria-label={advanced}
+					aria-expanded={showOptions}
+					aria-controls={showOptions ? optionsId : undefined}
+					title={advanced}
+					onClick={() => setShowOptions((open) => !open)}
 				>
-					−1
+					<EllipsisIcon size={16} aria-hidden="true" />
 				</button>
+			</header>
+			<div
+				className="relative grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] grid-rows-[auto_auto] items-center content-center gap-x-2 gap-y-3 pb-2"
+				data-pomodoro-dial
+			>
+				{hasStarted ? (
+					<span
+						className={`${phase} justify-self-start`}
+						style={{ color: accent, backgroundColor: isWork ? "rgb(255 107 100 / 0.14)" : "rgb(117 223 188 / 0.14)" }}
+						title={label}
+					>
+						<span className="truncate">{label}</span>
+					</span>
+				) : (
+					<div
+						className={`relative ${phase} w-fit max-w-full justify-self-start pr-6`}
+						style={{ color: accent, backgroundColor: isWork ? "rgb(255 107 100 / 0.14)" : "rgb(117 223 188 / 0.14)" }}
+					>
+						<select
+							value={mode}
+							aria-label={t("marketplace.widgets.pomodoro.rounds")}
+							onFocus={() => keepOpen(true, "pomodoro-cycle")}
+							onBlur={() => keepOpen(false, "pomodoro-cycle")}
+							onChange={(event) => {
+								const stage = cycles.find(([value]) => value === event.target.value)?.[0];
+								if (stage && stage !== mode) switchMode(stage);
+							}}
+							className="absolute inset-0 w-full appearance-none text-ellipsis rounded-full bg-transparent py-1 pl-2.5 pr-6 text-[11px] font-semibold outline-offset-2 focus-visible:outline focus-visible:outline-2"
+						>
+							{cycles.map(([stage, key]) => (
+								<option key={stage} value={stage} className="bg-[#212124] text-[#f5f5f7]">
+									{t(key)}
+								</option>
+							))}
+						</select>
+						<span aria-hidden="true" className="invisible truncate">
+							{label}
+						</span>
+						<ChevronDownIcon size={11} aria-hidden="true" className="pointer-events-none absolute right-2" />
+					</div>
+				)}
 				<span
-					className={`font-semibold leading-none tracking-[-0.07em] tabular-nums text-text ${formattedTime.length > 5 ? "text-[46px]" : "text-[62px]"}`}
+					className={`text-center leading-none font-semibold tracking-[-0.065em] tabular-nums text-text ${formattedTime.length > 5 ? "text-[clamp(30px,12cqw,52px)]" : "text-[clamp(30px,16cqw,64px)]"}`}
+					data-pomodoro-clock
 				>
 					{formattedTime}
 				</span>
 				<button
 					type="button"
-					onClick={() => adjustTime(60)}
-					disabled={timeLeft >= 180 * 60}
-					className={`${quiet} ml-3 justify-self-start tabular-nums`}
-					aria-label={`+1 ${minute}`}
-					title={`+1 ${minute}`}
-				>
-					+1
-				</button>
-			</div>
-			<div aria-hidden="true" className="h-0.5 w-28 overflow-hidden rounded-full bg-white/10">
-				<div
-					className="h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none"
-					style={{ width: `${progress}%`, background: accent }}
-				/>
-			</div>
-			<div className="grid w-full grid-cols-[1fr_auto_1fr] items-center pt-1">
-				<div className="justify-self-end pr-2">
-					{hasStarted && (
-						<button
-							type="button"
-							onClick={reset}
-							className={quiet}
-							aria-label={t("marketplace.widgets.pomodoro.reset")}
-							title={t("marketplace.widgets.pomodoro.reset")}
-						>
-							<RotateCcwIcon size={13} aria-hidden="true" />
-						</button>
-					)}
-				</div>
-				<button
-					type="button"
 					data-pomodoro-start
 					onClick={isRunning ? pause : start}
-					className={`flex h-8 min-w-[108px] items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold whitespace-nowrap focus-visible:outline focus-visible:outline-2 ${isRunning ? "bg-white/12 text-text hover:bg-white/18" : isWork ? "bg-[#fda28c] text-[#291411] hover:bg-[#ffb7a5]" : "bg-[#75dfbc] text-[#10281f] hover:bg-[#92eacb]"}`}
+					className={`flex h-9 w-21 max-w-full min-w-0 items-center justify-center gap-1.5 rounded-full px-3 text-[11px] font-semibold focus-visible:outline focus-visible:outline-2 justify-self-end ${isRunning ? "bg-white/12 text-text hover:bg-white/18" : isWork ? "bg-[#ff6b64] text-[#1d0b0a] hover:bg-[#ff827a]" : "bg-[#75dfbc] text-[#10281f] hover:bg-[#92eacb]"}`}
+					title={primary}
 				>
-					{isRunning ? <PauseIcon size={13} aria-hidden="true" /> : <PlayIcon size={13} aria-hidden="true" />}
-					{primary}
-				</button>
-				<div className="justify-self-start pl-2">
-					{hasStarted && (
-						<button
-							type="button"
-							onClick={skip}
-							className={quiet}
-							aria-label={t("marketplace.widgets.pomodoro.skip")}
-							title={t("marketplace.widgets.pomodoro.skip")}
-						>
-							<SkipForwardIcon size={13} aria-hidden="true" />
-						</button>
+					{isRunning ? (
+						<PauseIcon size={13} aria-hidden="true" className="shrink-0" />
+					) : (
+						<PlayIcon size={13} aria-hidden="true" className="shrink-0" />
 					)}
+					<span className="truncate">{primary}</span>
+				</button>
+				<div
+					aria-hidden="true"
+					className="col-start-2 h-0.75 w-full max-w-44 justify-self-center overflow-hidden rounded-full bg-white/12"
+				>
+					<div
+						className="h-full rounded-full transition-[width] duration-500 motion-reduce:transition-none"
+						style={{ width: `${progress}%`, background: accent }}
+					/>
 				</div>
 			</div>
+			{showOptions && (
+				<fieldset
+					id={optionsId}
+					ref={options}
+					aria-label={advanced}
+					className="absolute top-6 right-0 z-20 w-36 max-h-[calc(100%_-_24px)] overflow-y-auto rounded-xl bg-[#1e1e22] p-1 text-text ring-1 ring-white/10"
+				>
+					<div className="flex items-center gap-0.5">
+						<button type="button" onClick={() => adjustTime(-60)} disabled={timeLeft <= 60} className={menuMinute}>
+							−1 {minute}
+						</button>
+						<button type="button" onClick={() => adjustTime(60)} disabled={timeLeft >= 180 * 60} className={menuMinute}>
+							+1 {minute}
+						</button>
+					</div>
+					{hasStarted && (
+						<>
+							<button type="button" onClick={() => finishOption(reset)} className={menuItem}>
+								<RotateCcwIcon size={12} aria-hidden="true" />
+								{t("marketplace.widgets.pomodoro.reset")}
+							</button>
+							<button type="button" onClick={() => finishOption(skip)} className={menuItem}>
+								<SkipForwardIcon size={12} aria-hidden="true" />
+								{t("marketplace.widgets.pomodoro.skip")}
+							</button>
+						</>
+					)}
+					<button type="button" onClick={() => finishOption(openSettings)} className={menuItem}>
+						<Settings2Icon size={12} aria-hidden="true" />
+						{settingsLabel}
+					</button>
+				</fieldset>
+			)}
 		</div>
 	);
 }

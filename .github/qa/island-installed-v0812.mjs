@@ -366,7 +366,7 @@ try {
 		return { searchableLists: true, placements: 3, mixedOrder: true, restrictedStartup: true, pluginsResumed: true };
 	}, island);
 
-	await check("xia94-installed-pomodoro-dial", async () => {
+	await check("xia94-installed-pomodoro-layout-a", async () => {
 		const current = await byLabel("island");
 		const id = "com.island.pomodoro";
 		const content = await readFile(`plugins/dist/${id}.island-plugin.json`, "utf8");
@@ -387,18 +387,39 @@ try {
 		await settingsValue(settings, "island.pinnedAlways", [...new Set([...pinned, id])]);
 		await caption(settings, "Close").click();
 		await openPinnedTab(current, "Pomodoro");
-		const dial = current.locator("[data-pomodoro-dial]");
-		await dial.getByText("25:00", { exact: true }).waitFor({ state: "visible", timeout: 7000 });
-		assert.equal(await dial.getByText("25:00", { exact: true }).evaluate((el) => getComputedStyle(el).fontSize), "62px");
-		await screenshot(current, "xia94-pomodoro-dial");
-		const start = current.locator("[data-pomodoro-start]");
+		const panel = current.locator("[data-pomodoro-panel]");
+		const clock = panel.locator("[data-pomodoro-clock]");
+		const start = panel.locator("[data-pomodoro-start]");
+		const picker = panel.getByRole("combobox");
+		const options = panel.locator("header button");
+		await panel.getByText("25:00", { exact: true }).waitFor({ state: "visible", timeout: 7000 });
+		const fontSize = await clock.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
+		assert.ok(fontSize >= 62 && fontSize <= 66, `Expected 62–66px clock, got ${fontSize}px`);
+		assert.equal(await start.evaluate((el) => getComputedStyle(el).backgroundColor), "rgb(255, 107, 100)");
+		const centered = async () => {
+			const p = await panel.boundingBox(), c = await clock.boundingBox();
+			return p && c && Math.abs((p.x + p.width / 2) - (c.x + c.width / 2)) <= 2;
+		};
+		assert.ok(await centered(), "Idle clock must stay geometrically centered");
+		await screenshot(current, "xia94-pomodoro-layout-a");
+		await picker.selectOption("break");
+		await panel.getByText("05:00", { exact: true }).waitFor({ state: "visible", timeout: 7000 });
+		await options.click();
+		await panel.getByRole("button", { name: /^\+1 / }).click();
+		await panel.getByText("06:00", { exact: true }).waitFor({ state: "visible", timeout: 7000 });
+		await current.keyboard.press("Escape");
+		assert.equal(await options.getAttribute("aria-expanded"), "false");
+		await picker.selectOption("work");
 		await start.click();
-		await dial.getByText(/^24:/).waitFor({ state: "visible", timeout: 7000 });
+		await panel.getByText(/^24:/).waitFor({ state: "visible", timeout: 7000 });
+		assert.ok(await centered(), "Running clock must stay geometrically centered");
+		assert.equal(await picker.count(), 0);
 		await start.click();
-		await current.getByRole("button", { name: "Resume", exact: true }).waitFor({ state: "visible", timeout: 7000 });
-		await current.getByRole("button", { name: "Reset", exact: true }).click();
-		await dial.getByText("25:00", { exact: true }).waitFor({ state: "visible", timeout: 7000 });
-		return { pluginVersion: loaded.manifest.version, idle: "25:00", fontSize: "62px", countsDown: true, pauseAndReset: true };
+		await panel.getByRole("button", { name: "Resume", exact: true }).waitFor({ state: "visible", timeout: 7000 });
+		await options.click();
+		await panel.getByRole("button", { name: "Reset", exact: true }).click();
+		await panel.getByText("25:00", { exact: true }).waitFor({ state: "visible", timeout: 7000 });
+		return { pluginVersion: loaded.manifest.version, idle: "25:00", fontSize, centered: true, focusAccent: "#ff6b64", cycle: true, countsDown: true, pauseAndReset: true, overflowQuickAdjust: true };
 	});
 
 	await check("xia95-installed-app-icon", async () => {

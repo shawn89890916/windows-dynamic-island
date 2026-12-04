@@ -1,7 +1,7 @@
 name: Island v0.8.12 installed acceptance
 on:
   push:
-    branches: ['release/island-0.8.12', 'release/island-0.8.13', 'release/island-0.8.14', 'qa/pomodoro-focus-layout']
+    branches: ['release/island-0.8.12', 'release/island-0.8.13', 'release/island-0.8.14', 'qa/pomodoro-focus-layout', 'qa/pomodoro-layout-a-20261204']
   workflow_dispatch:
 permissions:
   contents: read
