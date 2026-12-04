@@ -289,7 +289,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "番茄钟",
 		titleKey: "marketplace.plugins.pomodoro.name",
 		descKey: "marketplace.plugins.pomodoro.desc",
-		version: "1.1.4",
+		version: "1.1.5",
 		description: "科学高效的番茄工作法计时器，胶囊栏常驻倒计时进度，并在休息时智能提醒。",
 		author: {
 			name: "Island Team",
@@ -338,7 +338,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 			{ key: "volume", label: "提示音音量（0–100）", labelKey: "pluginQuality.copy.alertVolume0100", type: "number", default: 65 },
 			{ key: "soundTone", label: "提示音样式", labelKey: "pluginQuality.copy.alertTone", type: "select", default: "classic", options: [{ label: "经典", labelKey: "pluginQuality.copy.classic", value: "classic" }, { label: "柔和", labelKey: "pluginQuality.copy.soft", value: "soft" }, { label: "清脆", labelKey: "pluginQuality.copy.bright", value: "bright" }] },
 		],
-		expandedSize: { width: 580, height: 160 },
+		expandedSize: { width: 580, height: 204 },
 	},
 	{
 		id: "com.island.weather",
