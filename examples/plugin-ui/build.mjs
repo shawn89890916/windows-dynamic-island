@@ -27,7 +27,7 @@ function register(id, version) {
 		return h(
 			"section",
 			{ className: "example-island-counter", "data-no-drag": true, "aria-label": zh ? "计数器" : "Counter" },
-			h("span", { className: "example-island-counter-label" }, zh ? "本次计数" : "Session count"),
+			h("span", { className: "example-island-counter-label" }, zh ? "次数" : "Count"),
 			h("output", null, count),
 			h(sdk.UI.Buttons.Button, { onClick: () => setCount((value) => value + 1) }, zh ? "加一" : "Add one"),
 		);

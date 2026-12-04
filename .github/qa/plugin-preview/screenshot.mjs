@@ -36,7 +36,11 @@ iframe{display:block;border:0}
 			await (row.widget === "memo" ? panel.getByRole("textbox") : panel.getByText("03:22:36")).waitFor();
 			assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `${side} horizontal overflow`);
 			if (side === "after" && row.widget === "countdown") {
-				const geometry = await panel.locator(":scope > div").evaluate((el) => ({
+				const primary = row.lang === "zh" ? "距离下班还有" : "Time until clock out";
+				assert.equal(await panel.getByText(primary, { exact: true }).count(), 1);
+				assert.equal(await panel.locator("dt").count(), 3);
+				assert.ok(await panel.getByText("09:00–18:00", { exact: true }).isVisible());
+				const geometry = await panel.locator(":scope > section").evaluate((el) => ({
 					height: el.clientHeight,
 					scrollHeight: el.scrollHeight,
 					children: [...el.children].map((child) => [child.tagName, child.getBoundingClientRect().height]),
