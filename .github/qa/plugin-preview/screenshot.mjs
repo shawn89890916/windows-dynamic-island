@@ -16,7 +16,7 @@ try {
 	];
 	for (const row of rows) {
 		const name = `widget=${row.widget}&lang=${row.lang}`;
-		const height = row.widget === "memo" ? 222 : 202;
+		const height = row.widget === "memo" ? 222 : 211;
 		await page.clock.setFixedTime(new Date("2026-12-03T06:37:24Z"));
 		await page.setViewportSize({ width: row.width * 2 + 42, height: height + 105 });
 		await page.setContent(`<!doctype html><html lang="zh"><meta charset="utf-8">
@@ -29,19 +29,24 @@ iframe{display:block;border:0}
 <section><h2>当前版本</h2><iframe title="before" width="${row.width}" height="${height}" src="http://localhost:1421/plugin-preview-local/fixture.html?${name}"></iframe></section>
 <section><h2>候选版本</h2><iframe title="after" width="${row.width}" height="${height}" src="http://localhost:1420/plugin-preview-local/fixture.html?${name}&candidate=true"></iframe></section>
 </main></html>`);
+		const checks = [];
 		for (const side of ["before", "after"]) {
 			const frame = page.frameLocator(`iframe[title="${side}"]`);
 			const panel = frame.locator(".panel");
 			await (row.widget === "memo" ? panel.getByRole("textbox") : panel.getByText("03:22:36")).waitFor();
 			assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `${side} horizontal overflow`);
 			if (side === "after" && row.widget === "countdown") {
-				assert.ok(
-					await panel.locator(":scope > div").evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
-					`${row.lang} candidate clips countdown or metrics vertically`,
-				);
+				const geometry = await panel.locator(":scope > div").evaluate((el) => ({
+					height: el.clientHeight,
+					scrollHeight: el.scrollHeight,
+					children: [...el.children].map((child) => [child.tagName, child.getBoundingClientRect().height]),
+				}));
+				console.log(row.lang, geometry);
+				checks.push(geometry.scrollHeight <= geometry.height + 1);
 			}
 		}
 		await page.screenshot({path:`plugin-ui-previews/${row.file}`, animations: "disabled"});
+		assert.ok(checks.every(Boolean), `${row.lang} candidate clips countdown or metrics vertically`);
 	}
 	// Smoke-test the actual candidate controls at narrow width, separately from images.
 	await page.setViewportSize({ width: 320, height: 280 });
