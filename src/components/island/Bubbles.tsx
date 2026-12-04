@@ -5,7 +5,7 @@ import { useT } from "../../core/i18n";
 import type { ModuleEntry } from "../../core/types";
 import { Marquee } from "../Marquee";
 
-import { cornerRadius, fitSideIslandIcon, SIDE_ICON_BASE_SIZE, type sideIslandLayout } from "./geometry";
+import { cornerRadius, fitSideIslandTaskIcon, type sideIslandLayout } from "./geometry";
 import { NotchEars } from "./NotchEars";
 import { AttachedNotchRim, Rim } from "./Rim";
 
@@ -112,16 +112,13 @@ export function SideBubbles({
 					const secondaryContent = role === "task" ? item?.view.compact?.secondary : undefined;
 					const notch = shape === "notch";
 					const scale = Math.min(row.size.scale, height / 38);
-					// Fit against the final capsule bounds on both axes, with an inner
-					// safety inset. A percentage-derived icon size could still meet the
-					// clip edge after the rendered capsule height was constrained.
-					const iconWidth = Math.min(width * 0.52, 20 * row.size.scale);
-					const iconHeight = height * 0.58;
-					const iconFit = fitSideIslandIcon(
-						iconWidth,
-						iconHeight,
-						SIDE_ICON_BASE_SIZE,
-						Math.min(0.6, Math.min(iconWidth, iconHeight) * 0.035),
+					const artworkFill = item?.view.compact?.secondaryIconFill;
+					const artworkWidth = hasLabel ? width - 20 * row.size.widthScale : width;
+					const iconFit = fitSideIslandTaskIcon(
+						artworkFill === undefined ? width : artworkWidth,
+						height,
+						row.size.scale,
+						artworkFill,
 					);
 					const secondaryScale = Math.min(1, width / 84, height / 38);
 					return (
@@ -214,8 +211,8 @@ export function SideBubbles({
 											<span
 												className="pointer-events-none absolute top-1/2 left-1/2 grid place-items-center [&_img]:size-full [&_svg]:size-full"
 												style={{
-													width: SIDE_ICON_BASE_SIZE,
-													height: SIDE_ICON_BASE_SIZE,
+													width: iconFit.baseSize,
+													height: iconFit.baseSize,
 													transform: `translate(-50%, -50%) scale(${iconFit.scale})`,
 													transformOrigin: "center",
 												}}

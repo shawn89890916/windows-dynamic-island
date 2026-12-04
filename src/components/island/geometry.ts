@@ -201,6 +201,22 @@ export function fitSideIslandIcon(
 	return { viewportSize: size, baseSize, scale: size / baseSize };
 }
 
+/** Fit a task glyph, or let opted-in album artwork occupy more of the same side island. */
+export function fitSideIslandTaskIcon(width: number, height: number, scale: number, artworkFill?: number) {
+	if (artworkFill !== undefined) {
+		const fill = Math.max(0, Math.min(0.9, artworkFill));
+		return fitSideIslandIcon(width * fill, height * fill);
+	}
+	const iconWidth = Math.min(width * 0.52, 20 * scale);
+	const iconHeight = height * 0.58;
+	return fitSideIslandIcon(
+		iconWidth,
+		iconHeight,
+		SIDE_ICON_BASE_SIZE,
+		Math.min(0.6, Math.min(iconWidth, iconHeight) * 0.035),
+	);
+}
+
 export function splitIslandTasks<T>(
 	tasks: T[],
 	arrangement: number,

@@ -244,7 +244,9 @@ try {
 			update("music", {
 				available: true, playing: true, title: "QA fixture", artist: "Test",
 				album: "", appId: "fixture", appName: "Fixture", positionMs: 0, positionAt: Date.now(),
-				durationMs: 120000, thumbnail: null, canNext: false, canPrevious: false, youtubeId: null,
+				durationMs: 120000,
+				thumbnail: "data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%27%20viewBox%3D%270%200%2032%2032%27%3E%3Crect%20width%3D%2732%27%20height%3D%2732%27%20fill%3D%27%232070af%27%2F%3E%3Ccircle%20cx%3D%2716%27%20cy%3D%2716%27%20r%3D%2711%27%20fill%3D%27%23ecc84e%27%2F%3E%3C%2Fsvg%3E",
+				canNext: false, canPrevious: false, youtubeId: null,
 				volume: null, appVolume: null, appIcon: null, appDevice: null,
 			}),
 		]);
@@ -264,16 +266,23 @@ try {
 					const s = button?.getBoundingClientRect();
 					const clip = button?.querySelector("[data-side-island-icon-viewport]")?.getBoundingClientRect();
 					const icon = button?.querySelector("[data-side-island-icon-viewport] > span")?.getBoundingClientRect();
-					if (!m || !s || !clip || !icon) return null;
+					const image = button?.querySelector("[data-side-island-icon-viewport] img");
+					const art = image?.getBoundingClientRect();
+					if (!m || !s || !clip || !icon || !art) return null;
 					return {
 						topDelta: Math.abs(m.top - s.top),
 						heightDelta: Math.abs(m.height - s.height),
 						iconFits: icon.width > 0 && icon.height > 0 && icon.left >= clip.left - 1 && icon.right <= clip.right + 1 &&
 							icon.top >= clip.top - 1 && icon.bottom <= clip.bottom + 1,
+						coverLoaded: image.complete && image.naturalWidth > 0,
+						coverRatio: art.width / Math.min(s.width, s.height),
+						coverInset: Math.min(art.left - s.left, art.top - s.top, s.right - art.right, s.bottom - art.bottom),
 						hit: document.elementFromPoint(s.x + s.width / 2, s.y + s.height / 2)?.closest(selector) === button,
 					};
 				}, side);
 				assert.ok(got && got.topDelta <= 1.5 && got.heightDelta <= 1.5 && got.iconFits && got.hit, JSON.stringify({ style, width, height, ...got }));
+				assert.ok(got.coverLoaded && Math.abs(got.coverRatio - 0.78) < 0.025 && got.coverInset >= 1,
+					"Album cover must fill the side island with a safety inset: " + JSON.stringify({ style, width, height, ...got }));
 				await screenshot(island, `xia32-${style}-${width}x${height}`);
 				summary.push({ style, width, height, ...got });
 			}

@@ -4,6 +4,7 @@ import {
 	fitSeparatedCapsuleSize,
 	fitSeparatedCapsules,
 	fitSideIslandIcon,
+	fitSideIslandTaskIcon,
 	SEPARATED_NOTCH_WIDTH,
 	SEPARATED_OVERFLOW_WIDTH,
 	sideIslandLayout,
@@ -165,5 +166,25 @@ describe("scaled side-island icon fitting", () => {
 		const fitted = fitSideIslandIcon(18, 12, 22, 0.5);
 		expect(fitted.viewportSize).toBe(11);
 		expect(fitted.baseSize * fitted.scale).toBeCloseTo(11);
+	});
+});
+
+describe("side-island artwork display", () => {
+	it("fills 78% of the shorter axis without changing the bubble", () => {
+		for (const [width, height] of [
+			[38, 38],
+			[28, 51],
+			[67, 30],
+		] as const) {
+			const fitted = fitSideIslandTaskIcon(width, height, 1, 0.78);
+			const shorter = Math.min(width, height);
+			expect(fitted.viewportSize).toBeCloseTo(shorter * 0.78);
+			expect(fitted.baseSize * fitted.scale).toBeCloseTo(fitted.viewportSize);
+			expect((shorter - fitted.viewportSize) / 2).toBeCloseTo(shorter * 0.11);
+		}
+	});
+
+	it("retains the original glyph sizing when the task has no artwork override", () => {
+		expect(fitSideIslandTaskIcon(38, 38, 1)).toEqual(fitSideIslandIcon(19.76, 22.04, 22, 0.6));
 	});
 });

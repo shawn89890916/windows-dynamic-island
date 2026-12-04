@@ -23,6 +23,8 @@ export interface ModuleView {
 		right: ReactNode;
 		/** Optional icon when the activity is shown without its compact text. */
 		icon?: ReactNode;
+		/** Optional artwork fraction of the secondary side island's shorter axis. */
+		secondaryIconFill?: number;
 		/** Optional compact scoreboard/content when this module is a secondary task. */
 		secondary?: ReactNode;
 		/** Width of the custom secondary content before global scaling. */
