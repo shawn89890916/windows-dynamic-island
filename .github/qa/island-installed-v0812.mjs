@@ -258,12 +258,13 @@ try {
 				author: { name: "QA" },
 			},
 			code: [
-				'const sdk = window.__ISLAND_PLUGIN_SDK__;',
+				// Match the production package format so the fixture can load twice in one WebView.
+				'(() => { const sdk = window.__ISLAND_PLUGIN_SDK__;',
 				'sdk.registerPlugin("com.qa.plugin-settings", "1.0.0", {',
 				'Panel: () => sdk.React.createElement("p", null, "Community fixture panel"),',
 				'Background: () => { sdk.React.useEffect(() => { document.documentElement.dataset.qaPluginRunning = "yes";',
 				'return () => { delete document.documentElement.dataset.qaPluginRunning; }; }, []); return null; },',
-				'});',
+				'}); })();',
 			].join(" "),
 			css: "html { --plugin-qa-css: yes; }",
 		};
@@ -299,8 +300,11 @@ try {
 					(settings["island.pinned"] ?? []).includes(id) === (option === "bar");
 			}, "Placement choice was not stored");
 		}
+		const backgroundRunning = () => island.evaluate(() => document.documentElement.dataset.qaPluginRunning === "yes");
+		await until(backgroundRunning, "Plugin background did not start on install");
 		await row.getByRole("switch").click();
 		await until(() => placement.isDisabled(), "A disabled community plugin still allowed moving its tab");
+		await until(async () => !(await backgroundRunning()), "Plugin background did not stop when disabled");
 		await row.getByRole("switch").click();
 		await until(() => placement.isEnabled(), "Re-enabled community plugin did not restore its placement");
 		assert.equal(await placement.inputValue(), "always");
@@ -310,7 +314,7 @@ try {
 		await page.getByRole("button", { name: "Move Plugin settings fixture up" }).click();
 		await until(async () => (await invoke(page, "get_settings", {}))["island.order"]?.includes(id), "Mixed order was not stored");
 		await page.getByRole("link", { name: "Community plugins" }).last().click();
-		await until(() => island.evaluate(() => document.documentElement.dataset.qaPluginRunning === "yes"), "Plugin background never ran");
+		await until(backgroundRunning, "Plugin background did not restart after re-enabling");
 		await emit(island, "island://toggle-module", id);
 		await island.getByText(marker, { exact: true }).waitFor({ state: "visible" });
 
