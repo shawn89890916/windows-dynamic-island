@@ -6,7 +6,6 @@ import {
 	FolderArchiveIcon,
 	PackageIcon,
 	RefreshCwIcon,
-	SearchIcon,
 	SlidersIcon,
 	SparklesIcon,
 	Trash2Icon,
@@ -357,16 +356,7 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 				<div className="flex flex-col gap-4">
 					{/* Search & Categories */}
 					<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-						<div className="relative flex-1">
-							<SearchIcon size={14} className="absolute top-1/2 left-3 -translate-y-1/2 text-text-faint" />
-							<input
-								type="text"
-								value={search}
-								onChange={(e) => setSearch(e.target.value)}
-								placeholder={t("marketplace.ui.search")}
-								className="h-9 w-full rounded-lg border border-white/8 bg-white/4 pr-3 pl-8 text-xs text-text placeholder:text-text-faint focus:border-white/20 focus:outline-none"
-							/>
-						</div>
+						<PluginSearch label={t("marketplace.ui.search")} value={search} onChange={setSearch} />
 						<div className="flex flex-wrap items-center gap-1.5">
 							{CATEGORIES.map((cat) => (
 								<button

@@ -94,20 +94,21 @@ export function ShortcutRow({
 			desc={taken ? t("shortcuts.taken", { keys: showKeys(taken) }) : undefined}
 			descTone={taken ? "error" : undefined}
 		>
-			<div className="flex flex-none items-center gap-2">
-				{chosen !== null && (
-					<button
-						type="button"
-						className="text-[12px] font-semibold text-text-faint hover:text-text"
-						onClick={() => setSetting(def, null)}
-					>
-						{t("shortcuts.reset")}
-					</button>
-				)}
+			<div className="grid w-60 max-w-[68%] shrink-0 grid-cols-[auto_minmax(0,1fr)_1.75rem] items-center gap-2">
 				<button
 					type="button"
+					disabled={chosen === null}
+					className={cn("text-[12px] font-semibold text-text-faint hover:text-text", chosen === null && "invisible")}
+					onClick={() => setSetting(def, null)}
+				>
+					{t("shortcuts.reset")}
+				</button>
+				<button
+					type="button"
+					data-shortcut-recorder
+					title={label}
 					className={cn(
-						"h-8 min-w-30 rounded-[10px] bg-white/8 px-3 font-[Cascadia_Code,Consolas,monospace] text-[12px] text-text shadow-[inset_0_0_0_1px_var(--hairline)]",
+						"h-8 w-full min-w-0 truncate rounded-[10px] bg-white/8 px-2 font-[Cascadia_Code,Consolas,monospace] text-[12px] text-text shadow-[inset_0_0_0_1px_var(--hairline)]",
 						!keys && "text-text-faint",
 						recording && "text-[#d97757] shadow-[inset_0_0_0_1.5px_#d97757]",
 					)}
@@ -117,11 +118,13 @@ export function ShortcutRow({
 				>
 					{label}
 				</button>
-				{keys && !recording && (
-					<IconButton size="sm" tone="danger" title={t("shortcuts.disable")} onClick={() => setSetting(def, "")}>
-						<XIcon size={10} />
-					</IconButton>
-				)}
+				<span className="grid size-7 place-items-center">
+					{keys && !recording && (
+						<IconButton size="sm" tone="danger" title={t("shortcuts.disable")} onClick={() => setSetting(def, "")}>
+							<XIcon size={10} />
+						</IconButton>
+					)}
+				</span>
 			</div>
 		</Row>
 	);

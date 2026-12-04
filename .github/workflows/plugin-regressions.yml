@@ -1,0 +1,43 @@
+name: Plugin UI regression
+on:
+  push:
+    branches: [fix/island-plugin-regressions-20261204]
+    paths:
+      - '.github/workflows/plugin-regressions.yml'
+      - '.github/qa/plugin-regressions/**'
+      - 'src/**'
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          bun install --frozen-lockfile
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.58.2 --no-audit --no-fund
+          mv "$RUNNER_TEMP/pw/node_modules/playwright" "$RUNNER_TEMP/pw/node_modules/playwright-core" node_modules/
+          node node_modules/playwright/cli.js install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Import Pomodoro and check all settings and timer layouts
+        run: |
+          bun run plugins:build --only=com.island.pomodoro
+          mkdir -p review5
+          cp .github/qa/plugin-regressions/{fixture.tsx,index.html} review5/
+          cp plugins/dist/com.island.pomodoro.island-plugin.json review5/pomodoro.json
+          bun run dev --port 1455 > "$RUNNER_TEMP/island-vite.log" 2>&1 &
+          for try in {1..30}; do
+            if curl -fsS http://localhost:1455/review5/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node .github/qa/plugin-regressions/test.mjs || { cat "$RUNNER_TEMP/island-vite.log"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-regression-previews
+          path: plugin-regression-previews/
+          if-no-files-found: error

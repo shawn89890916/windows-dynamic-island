@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 
 const INK_STYLE = "700 70px";
+const INK_FAMILY = '"Cascadia Mono", Consolas, ui-monospace, monospace';
 const HINT_STYLE = "550 12px";
 const INK_TRACKING = "-1.4px";
 const BASELINE = 71;
@@ -9,6 +10,8 @@ const HINT_BASELINE = 70;
 /** Cut the lower-right ink out of the countdown, keeping the hint inside its original right edge. */
 export function HydrationReadout({ value, hint }: { value: string; hint: string }) {
 	const id = useId();
+	// Same-shaped times must not change the SVG, cutout or hint position.
+	const template = value.replace(/\d/g, "8");
 	const svg = useRef<SVGSVGElement>(null);
 	const [shape, setShape] = useState<{ width: number; right: number; left: number; top: number } | null>(null);
 	useLayoutEffect(() => {
@@ -20,10 +23,10 @@ export function HydrationReadout({ value, hint }: { value: string; hint: string 
 		const measure = () => {
 			if (!active) return;
 			const family = getComputedStyle(el).fontFamily;
-			canvas.font = `${INK_STYLE} ${family}`;
+			canvas.font = `${INK_STYLE} ${INK_FAMILY}`;
 			canvas.letterSpacing = INK_TRACKING;
 			canvas.textAlign = "left";
-			const digits = canvas.measureText(value);
+			const digits = canvas.measureText(template);
 			canvas.font = `${HINT_STYLE} ${family}`;
 			canvas.letterSpacing = "0px";
 			canvas.textAlign = "right";
@@ -39,7 +42,7 @@ export function HydrationReadout({ value, hint }: { value: string; hint: string 
 		return () => {
 			active = false;
 		};
-	}, [value, hint]);
+	}, [template, hint]);
 
 	const width = shape?.width ?? value.length * 39;
 	return (
@@ -63,7 +66,13 @@ export function HydrationReadout({ value, hint }: { value: string; hint: string 
 				x="0"
 				y={BASELINE}
 				clipPath={shape ? `url(#${id})` : undefined}
-				style={{ fontSize: 70, fontWeight: 700, letterSpacing: INK_TRACKING, fontVariantNumeric: "tabular-nums" }}
+				style={{
+					fontFamily: INK_FAMILY,
+					fontSize: 70,
+					fontWeight: 700,
+					letterSpacing: INK_TRACKING,
+					fontVariantNumeric: "tabular-nums",
+				}}
 			>
 				{value}
 			</text>

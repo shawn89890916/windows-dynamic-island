@@ -95,12 +95,18 @@ fn validate(package: &Package) -> Result<&str, String> {
     Ok(id)
 }
 
-fn download(url: &str) -> Result<String, String> {
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(30)))
+fn plugin_http_agent(timeout: Duration) -> ureq::Agent {
+    use ureq::tls::{RootCerts, TlsConfig};
+
+    ureq::Agent::config_builder()
+        .timeout_global(Some(timeout))
+        .tls_config(TlsConfig::builder().root_certs(RootCerts::PlatformVerifier).build())
         .build()
-        .into();
-    download_with(&agent, url)
+        .into()
+}
+
+fn download(url: &str) -> Result<String, String> {
+    download_with(&plugin_http_agent(Duration::from_secs(30)), url)
 }
 
 fn download_with(agent: &ureq::Agent, url: &str) -> Result<String, String> {
@@ -270,28 +276,21 @@ fn parse_catalog(text: &str) -> Result<Value, String> {
 }
 
 fn fetch_catalog() -> Result<Value, String> {
-    use ureq::tls::{RootCerts, TlsConfig};
-
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(8)))
-        .tls_config(TlsConfig::builder().root_certs(RootCerts::PlatformVerifier).build())
-        .build()
-        .into();
+    let agent = plugin_http_agent(Duration::from_secs(8));
     read_catalog(|url| download_with(&agent, url).and_then(|text| parse_catalog(&text)))
 }
 
 fn read_catalog(mut read: impl FnMut(&str) -> Result<Value, String>) -> Result<Value, String> {
-    if let Ok(index) = read(CATALOG) {
-        return Ok(index);
-    }
-
-    // Uploading the release asset replaces it in place. Retry through a distinct
-    // CDN cache key before falling back to the repository's catalog snapshot.
+    // A cached copy can be valid JSON and still point at superseded packages.
+    // Query a fresh key first and keep canonical and mirror routes as fallbacks.
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default()
         .as_secs();
     if let Ok(index) = read(&format!("{CATALOG}?refresh={now}")) {
+        return Ok(index);
+    }
+    if let Ok(index) = read(CATALOG) {
         return Ok(index);
     }
     let mut mirror = read(CATALOG_MIRROR)?;
@@ -606,9 +605,19 @@ mod tests {
             }
         }).unwrap();
         assert_eq!(index["fallback"], true);
-        assert_eq!(requests[0], CATALOG);
-        assert!(requests[1].starts_with(&format!("{CATALOG}?refresh=")));
+        assert!(requests[0].starts_with(&format!("{CATALOG}?refresh=")));
+        assert_eq!(requests[1], CATALOG);
         assert_eq!(requests[2], CATALOG_MIRROR);
+    }
+
+    #[test]
+    fn fresh_catalog_is_preferred_over_a_parseable_stale_response() {
+        let index = read_catalog(|url| {
+            let version = if url.starts_with(&format!("{CATALOG}?refresh=")) { "new" } else { "old" };
+            Ok(serde_json::json!({"formatVersion": 1, "plugins": [], "fixture": version}))
+        })
+        .unwrap();
+        assert_eq!(index["fixture"], "new");
     }
 
     use serde_json::json;
