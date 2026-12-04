@@ -32,7 +32,7 @@ import { command, isTauri } from "../bridge";
 import { languageSetting, type MessageKey, resolveLocale, type Translate, translator, useT } from "../i18n";
 import { communityPluginsCanRun, getSetting, useCommunityPluginsCanRun } from "../settings";
 import type { IslandModule, ModuleEntry } from "../types";
-import { pluginActivities } from "./activity";
+import { pluginActivities, pluginAttentionKey } from "./activity";
 import { isModulePlugin } from "./appearancePlugin";
 import { ExternalPluginPanel, loadPlugin, unloadPlugin } from "./runtime";
 import type { InstalledPlugin, LoadedPluginPackage, PluginManifest, PluginPackage } from "./types";
@@ -483,7 +483,7 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 		active: Boolean(plugin.packageSha256 && activity?.active),
 		defaultTab: manifest.id !== "com.island.pomodoro",
 		priority: Math.max(0, Math.min(100, activity?.priority ?? 10)),
-		activityKey: activity?.activityKey,
+		activityKey: pluginAttentionKey(manifest.id, activity),
 		peekDuration: activity?.peekDuration,
 		swipeActivityKey: activity?.swipeActivityKey,
 		icon: dynamicScheduleIcon ?? staticIcon,

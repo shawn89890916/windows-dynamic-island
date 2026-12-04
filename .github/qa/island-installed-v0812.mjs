@@ -509,6 +509,10 @@ try {
 		await current.getByRole("button", { name: "Resume", exact: true }).waitFor({ state: "visible", timeout: 7000 });
 		await current.getByRole("button", { name: "Reset", exact: true }).click();
 		await dial.getByText("25:00", { exact: true }).waitFor({ state: "visible", timeout: 7000 });
+		await until(async () => {
+			const saved = (await invoke(current, "get_settings", {}))["pomodoro.state"];
+			return saved?.hasStarted === false && saved?.isRunning === false;
+		}, "Idle Pomodoro reset did not persist");
 		return { pluginVersion: loaded.manifest.version, idle: "25:00", fontSize: "44px", countsDown: true, pauseAndReset: true };
 	});
 
@@ -578,7 +582,24 @@ try {
 		assert.equal(await fresh.evaluate(() => localStorage.getItem("qa_cold_start_profile")), "retained", "Reopened app must use the same persisted WebView profile");
 		await fresh.evaluate(() => localStorage.removeItem("qa_cold_start_profile"));
 		assert.equal(await fresh.evaluate(() => localStorage.getItem("settings_navigate")), null);
-		assert.equal(await fresh.locator("[data-pomodoro-panel]").count(), 0);
+		const peeked = await fresh.evaluate(() => new Promise((resolve) => {
+			const seen = () => !!document.querySelector("[data-pomodoro-panel]");
+			if (seen()) return resolve(true);
+			const timer = setTimeout(() => {
+				observer.disconnect();
+				resolve(seen());
+			}, 4200);
+			const observer = new MutationObserver((records) => {
+				if (!seen() && !records.some((record) => Array.from(record.addedNodes).some((node) =>
+					node instanceof Element && (node.matches("[data-pomodoro-panel]") || !!node.querySelector("[data-pomodoro-panel]"))
+				))) return;
+				clearTimeout(timer);
+				observer.disconnect();
+				resolve(true);
+			});
+			observer.observe(document.documentElement, { childList: true, subtree: true });
+		}));
+		assert.equal(peeked, false, "A restored idle Pomodoro must never open the panel on cold start");
 		for (const context of browser.contexts()) {
 			for (const page of context.pages()) {
 				const label = await page.evaluate(() => window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label).catch(() => null);

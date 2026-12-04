@@ -27,6 +27,12 @@ export interface PluginActivity {
 		awayBadge: string;
 	};
 }
+/** A reset/idle Pomodoro can change its persisted stage key during startup without starting a session. */
+export function pluginAttentionKey(id: string, activity?: PluginActivity): string | undefined {
+	if (id === "com.island.pomodoro" && !activity?.active) return undefined;
+	return activity?.activityKey;
+}
+
 export const pluginActivities = createStore<Record<string, PluginActivity>>({});
 export function setPluginActivity(id: string, value: PluginActivity | null) {
 	const previous = pluginActivities.get()[id];
