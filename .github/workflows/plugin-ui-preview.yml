@@ -26,7 +26,7 @@ jobs:
       - name: Render the released and candidate components
         run: |
           git worktree add --detach "$RUNNER_TEMP/before" 0298f6990ed2c53129f000d8159578d0340def87
-          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/before/node_modules"
+          (cd "$RUNNER_TEMP/before" && bun install --frozen-lockfile)
           mkdir -p plugin-preview-local "$RUNNER_TEMP/before/plugin-preview-local"
           for path in .github/qa/plugin-preview/fixture.*; do
             cp "$path" plugin-preview-local/
@@ -44,7 +44,7 @@ jobs:
               exit 1
             }
           done
-          node .github/qa/plugin-preview/screenshot.mjs
+          node .github/qa/plugin-preview/screenshot.mjs || { cat "$RUNNER_TEMP/before.log" "$RUNNER_TEMP/after.log"; exit 1; }
       - uses: actions/upload-artifact@v4
         with:
           name: plugin-ui-previews

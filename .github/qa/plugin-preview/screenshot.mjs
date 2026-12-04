@@ -7,6 +7,8 @@ const browser = await chromium.launch();
 try {
 	const context = await browser.newContext({ viewport: { width: 960, height: 310 }, timezoneId: "Asia/Shanghai" });
 	const page = await context.newPage();
+	page.on("pageerror", (error) => console.error("render error", error));
+	page.on("response", (response) => { if (response.status() >= 400) console.error(response.status(), response.url()); });
 	const rows = [
 		{ width: 438, lang: "zh", widget: "memo", title: "灵动速记｜列表和操作", file: "01-灵动速记-前后对照.png" },
 		{ width: 438, lang: "zh", widget: "countdown", title: "下班倒计时｜读数和指标", file: "02-下班倒计时-前后对照.png" },
