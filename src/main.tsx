@@ -6,10 +6,19 @@ import { StatusRingTaskbar } from "./components/island/StatusRingTaskbar";
 import { isTauri, startBridge } from "./core/bridge";
 import { startSettings } from "./core/settings";
 import { PipApp } from "./pip/PipApp";
+import { discardSettingsNavigation } from "./settings/navigation";
 import { SettingsApp } from "./settings/SettingsApp";
 import "./styles.css";
 
 const initialLabel = isTauri ? getCurrentWindow().label : location.hash.slice(1) || "island";
+// Do not restore a pending settings route from a previous native process.
+if (isTauri && initialLabel === "island") {
+	try {
+		discardSettingsNavigation();
+	} catch {
+		// Settings remains usable if WebView storage is unavailable.
+	}
+}
 const IntelligenceOverlay = lazy(() =>
 	import("./modules/island-intelligence/IslandIntelligenceOverlay").then((module) => ({
 		default: module.IslandIntelligenceOverlay,

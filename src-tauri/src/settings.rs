@@ -263,7 +263,7 @@ fn open_with_home(app: &AppHandle, reset_to_home: bool) -> tauri::Result<()> {
     // event loop). Build from another thread instead.
     let app = app.clone();
     std::thread::spawn(move || {
-        if let Err(e) = create(&app) {
+        if let Err(e) = create(&app, reset_to_home) {
             eprintln!("settings window: {e}");
             restore_island(&app);
         }
@@ -271,17 +271,26 @@ fn open_with_home(app: &AppHandle, reset_to_home: bool) -> tauri::Result<()> {
     Ok(())
 }
 
-fn create(app: &AppHandle) -> tauri::Result<()> {
+fn create(app: &AppHandle, reset_to_home: bool) -> tauri::Result<()> {
     let handle = app.clone();
-    let win = WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App("index.html".into()))
+    let builder = WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App("index.html".into()))
         .title(crate::i18n::t(app, "window.settings"))
         .inner_size(SIZE.0, SIZE.1)
         .resizable(false)
         .center()
         // Custom titlebar lives in the webview (see `SettingsApp.tsx`).
         .decorations(false)
-        .background_color(tauri::webview::Color(12, 12, 16, 255))
-        .build()?;
+        .background_color(tauri::webview::Color(12, 12, 16, 255));
+    // A newly created webview can miss the relaunch event. Clear an old route
+    // before its React app starts, but preserve intentional plugin navigation.
+    let builder = if reset_to_home {
+        builder.initialization_script(
+            "try { localStorage.removeItem('settings_navigate'); } catch (_) {}",
+        )
+    } else {
+        builder
+    };
+    let win = builder.build()?;
     crate::diagnostics::record(app, "info", "window", "Settings window created.");
     win.on_window_event(move |event| {
         if matches!(event, WindowEvent::Destroyed) {

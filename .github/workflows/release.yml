@@ -85,7 +85,12 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          tag="v$(jq -r .version package.json)"
+          version="$(jq -er .version package.json)"
+          tag="v$version"
+          case "${version%%+*}" in
+            *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;;
+            *)   echo "prerelease=false" >> "$GITHUB_OUTPUT" ;;
+          esac
           if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
             prev=$(git describe --tags --abbrev=0 "$tag^" 2>/dev/null || true)
           else
@@ -145,7 +150,7 @@ jobs:
           uploadUpdaterJson: true
           updaterJsonPreferNsis: true
           releaseDraft: false
-          prerelease: ${{ contains(github.ref_name, '-') }}
+          prerelease: ${{ steps.notes.outputs.prerelease == 'true' }}
 
       # Rewrite Tauri's API asset URLs to direct release links. This lets
       # existing installations update without depending on GitHub's REST API
@@ -174,6 +179,31 @@ jobs:
 
           $manifest | ConvertTo-Json -Depth 20 | Set-Content -Path $manifestPath -Encoding utf8
           gh release upload $tag $manifestPath --clobber
+
+      - name: Verify the stable update channel serves this release
+        if: steps.notes.outputs.prerelease != 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(jq -er .version package.json)"
+          endpoint="$(jq -er '.plugins.updater.endpoints[0]' src-tauri/tauri.conf.json)"
+          manifest="$(mktemp)"
+          for attempt in {1..8}; do
+            if curl --fail --silent --show-error --location --max-time 20 --header 'Cache-Control: no-cache' "$endpoint" --output "$manifest" &&
+               jq -e --arg v "$version" '
+                 .version == $v
+                 and (.platforms["windows-x86_64"].signature | type == "string" and length > 0)
+                 and (.platforms["windows-x86_64"].url | contains("/releases/download/v" + $v + "/") and endswith(".exe"))
+               ' "$manifest" >/dev/null; then
+              url="$(jq -er '.platforms["windows-x86_64"].url' "$manifest")"
+              curl --fail --silent --show-error --location --max-time 30 --range 0-1 "$url" --output /dev/null
+              echo "Stable Windows updater is serving $version."
+              exit 0
+            fi
+            if [ "$attempt" -lt 8 ]; then sleep 10; fi
+          done
+          echo "::error::Stable updater does not serve a signed Windows installer for $version."
+          exit 1
 
       # Portable build: the same exe plus an empty `.portable` marker, which
       # turns off self-update and autostart-on-first-run (src/portable.rs).

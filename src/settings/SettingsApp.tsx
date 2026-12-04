@@ -16,7 +16,13 @@ import { useSyncLocale, useT } from "../core/i18n";
 import { appearanceSettings, readSetting, useSettings } from "../core/settings";
 import { NavItem, NavSection } from "./components/NavItem";
 import { TitleBar } from "./components/TitleBar";
-import { resolveSettingsRoute, SETTINGS_HOME_EVENT } from "./navigation";
+import {
+	consumeSettingsNavigation,
+	discardSettingsNavigation,
+	resolveSettingsRoute,
+	SETTINGS_HOME_EVENT,
+	SETTINGS_NAVIGATION_KEY,
+} from "./navigation";
 import { AboutPage } from "./pages/AboutPage";
 import { AppearancePage } from "./pages/AppearancePage";
 import { DiagnosticsPage } from "./pages/DiagnosticsPage";
@@ -59,18 +65,21 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 
 	// A second launch should reopen Settings at its home page, not a stale plugin route.
 	useTauriEvent(SETTINGS_HOME_EVENT, () => {
+		try {
+			discardSettingsNavigation();
+		} catch {
+			// Still reset the active page if storage is unavailable.
+		}
 		navigate(resolveSettingsRoute(pathname, null, true));
 	});
 
 	// Listen for remote navigate events (e.g. from island widget clicking "配置")
 	useEffect(() => {
-		const checkNavigate = () => {
+		const checkNavigate = (event?: StorageEvent) => {
+			if (event && event.key !== SETTINGS_NAVIGATION_KEY) return;
 			try {
-				const target = localStorage.getItem("settings_navigate");
-				if (target) {
-					localStorage.removeItem("settings_navigate");
-					navigate(resolveSettingsRoute(pathname, target));
-				}
+				const target = consumeSettingsNavigation();
+				if (target) navigate(resolveSettingsRoute(pathname, target));
 			} catch {}
 		};
 		checkNavigate();

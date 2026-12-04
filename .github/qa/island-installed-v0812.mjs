@@ -150,7 +150,7 @@ try {
 		const openPomodoro = () =>
 			page.evaluate(() => {
 				localStorage.setItem("settings_navigate", "/plugins/com.island.pomodoro");
-				window.dispatchEvent(new Event("storage"));
+				window.dispatchEvent(new StorageEvent("storage", { key: "settings_navigate" }));
 			});
 		await page.getByRole("heading", { name: "General", exact: true }).first().waitFor({ state: "visible" });
 		await openPomodoro();
@@ -430,6 +430,47 @@ try {
 		await screenshot(page, "xia95-settings-icon");
 		await caption(page, "Close").click();
 		return { settingsAssetMatches: true, exeIconExtracted: true };
+	});
+
+	await check("xia34-cold-start-with-legacy-pending-route", async () => {
+		const current = await byLabel("island");
+		const pending = () => localStorage.setItem("settings_navigate", "/plugins/com.island.pomodoro");
+		await current.evaluate(pending);
+		assert.equal(await current.evaluate(() => localStorage.getItem("settings_navigate")), "/plugins/com.island.pomodoro");
+		// Fully terminate the installed executable, retaining the WebView2 profile.
+		const existingBrowser = browser;
+		const stop = spawnSync("pwsh", ["-NoProfile", "-NonInteractive", "-Command",
+			'$ErrorActionPreference = "Stop"; $copies = @(Get-Process | Where-Object { $_.Path -eq $env:ISLAND_QA_EXE }); foreach ($copy in $copies) { Stop-Process -InputObject $copy -Force; if (!$copy.WaitForExit(5000)) { throw "Installed process did not exit" } }'
+		], { encoding: "utf8", timeout: 12000 });
+		assert.equal(stop.status, 0, stop.error?.message || stop.stderr);
+		await until(() => !existingBrowser.isConnected(), "Prior WebView2 connection did not close", 15000);
+		app = spawn(exe, [], { env, cwd: path.dirname(exe), stdio: ["ignore", "pipe", "pipe"] });
+		app.on("error", (err) => failures.push(String(err)));
+		browser = await until(
+			() => chromium.connectOverCDP("http://127.0.0.1:" + port, { timeout: 2000 }).catch(() => null),
+			"Could not connect after cold start", 60000,
+		);
+		const fresh = await byLabel("island");
+		await fresh.locator("[data-island-surface]").waitFor({ state: "visible", timeout: 7000 });
+		assert.equal(await fresh.evaluate(() => localStorage.getItem("settings_navigate")), null);
+		assert.equal(await fresh.locator("[data-pomodoro-panel]").count(), 0);
+		for (const context of browser.contexts()) {
+			for (const page of context.pages()) {
+				const label = await page.evaluate(() => window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label).catch(() => null);
+				assert.notEqual(label, "settings", "A cold start must not show Settings on its own");
+			}
+		}
+
+		// Starting the already-running app with no Settings window creates a
+		// new one; that webview must ignore even a pending route in this session.
+		await fresh.evaluate(pending);
+		const second = spawn(exe, [], { env, stdio: "ignore" });
+		await until(() => second.exitCode !== null, "Second process did not exit as a single instance");
+		const home = await byLabel("settings");
+		await home.getByRole("heading", { name: "General", exact: true }).first().waitFor({ state: "visible", timeout: 7000 });
+		assert.equal(await home.evaluate(() => localStorage.getItem("settings_navigate")), null);
+		await screenshot(home, "xia34-cold-start-general");
+		return { coldStartupNoSettings: true, noPomodoroPanel: true, newSettingsWindowOpensGeneral: true };
 	});
 
 } catch (error) {
