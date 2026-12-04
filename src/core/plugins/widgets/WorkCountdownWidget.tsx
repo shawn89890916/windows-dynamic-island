@@ -115,7 +115,9 @@ export function WorkCountdownWidget({ settings }: { settings: Record<string, unk
 					<span className="sr-only">
 						{t("marketplace.widgets.workCountdown.target", { start: startTimeStr, end: offTimeStr })}
 					</span>
-					<span aria-hidden="true">{startTimeStr}–{offTimeStr}</span>
+					<span aria-hidden="true">
+						{startTimeStr}–{offTimeStr}
+					</span>
 				</p>
 			)}
 		</section>
