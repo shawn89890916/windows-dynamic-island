@@ -1,225 +1,111 @@
-import { CoffeeIcon, PauseIcon, PlayIcon, RotateCcwIcon, SkipForwardIcon, TimerIcon } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useState } from "react";
-import { useLocale, useT } from "../../../core/i18n";
-import { type PomodoroMode, usePomodoroLive } from "../pluginActivityStore";
+import { PauseIcon, PlayIcon, RotateCcwIcon, SkipForwardIcon } from "lucide-react";
+import { useEffect } from "react";
+import { useT } from "../../../core/i18n";
+import { usePomodoroLive } from "../pluginActivityStore";
 
-function fromRound(completed: number, total: number, mode: PomodoroMode) {
-	const cycle = Math.max(1, Math.min(12, total || 4));
-	return mode === "longBreak" ? cycle : completed % cycle;
-}
+const cycles = [
+	["work", "marketplace.widgets.pomodoro.focus"],
+	["break", "marketplace.widgets.pomodoro.shortBreak"],
+	["longBreak", "marketplace.widgets.pomodoro.longBreak"],
+] as const;
+const action =
+	"grid size-8 shrink-0 place-items-center rounded-full bg-white/8 hover:bg-white/14 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2";
 
 export function PomodoroWidget({ settings }: { settings: Record<string, unknown> }) {
-	const t = useT(),
-		pomodoro = usePomodoroLive();
-	const locale = useLocale();
-	const formatHours = (seconds: number) =>
-		t("pluginQuality.workedTime", { h: Math.floor(seconds / 3600), m: Math.floor((seconds % 3600) / 60) });
-	const workMinutes = Number(settings.workDuration ?? 25),
-		breakMinutes = Number(settings.breakDuration ?? 5);
-	const longBreakMinutes = Number(settings.longBreakDuration ?? 15),
-		roundTarget = Number(settings.longBreakEvery ?? 4);
-	const autoStart = Boolean(settings.autoStartBreak ?? true);
-	const [taskInput, setTaskInput] = useState(pomodoro.task);
+	const t = useT();
+	const {
+		mode,
+		hasStarted,
+		isRunning,
+		formattedTime,
+		progressPercent,
+		start,
+		pause,
+		reset,
+		switchMode,
+		skip,
+		setDurations,
+	} = usePomodoroLive();
+	const work = Number(settings.workDuration ?? 25);
+	const short = Number(settings.breakDuration ?? 5);
+	const long = Number(settings.longBreakDuration ?? 15);
+	const rounds = Number(settings.longBreakEvery ?? 4);
+	const autoNext = settings.autoStartBreak !== false;
+	const sound = settings.soundEnabled !== false;
+	const notifications = settings.notificationEnabled !== false;
+	const volume = Number(settings.volume ?? 65);
+	const tone = String(settings.soundTone ?? "classic");
 	useEffect(() => {
-		pomodoro.setDurations(
-			workMinutes,
-			breakMinutes,
-			longBreakMinutes,
-			roundTarget,
-			autoStart,
-			settings.soundEnabled !== false,
-			settings.notificationEnabled !== false,
-			Number(settings.volume ?? 65),
-			String(settings.soundTone ?? "classic"),
-		);
-	}, [
-		workMinutes,
-		breakMinutes,
-		longBreakMinutes,
-		roundTarget,
-		autoStart,
-		settings.soundEnabled,
-		settings.notificationEnabled,
-		settings.volume,
-		settings.soundTone,
-		pomodoro.setDurations,
-	]);
-	useEffect(() => setTaskInput(pomodoro.task), [pomodoro.task]);
-	const isWork = pomodoro.mode === "work",
-		color = isWork ? "#f87171" : "#34d399";
-	const modes: PomodoroMode[] = ["work", "break", "longBreak"];
-	const updateTask = () => pomodoro.setTask(taskInput);
+		setDurations(work, short, long, rounds, autoNext, sound, notifications, volume, tone);
+	}, [setDurations, work, short, long, rounds, autoNext, sound, notifications, volume, tone]);
+	const label = t(mode === "work" ? cycles[0][1] : mode === "break" ? cycles[1][1] : cycles[2][1]);
+	const primary = t(isRunning ? "marketplace.widgets.pomodoro.pause" : "marketplace.widgets.timer.start");
+
 	return (
-		<div className="flex h-full min-h-0 flex-col justify-between gap-2 px-4 py-3 text-text select-none">
-			<div className="flex min-w-0 items-center justify-between gap-3">
-				<div className="flex min-w-0 items-center gap-2">
-					<motion.div
-						key={pomodoro.mode}
-						initial={{ scale: 0.85, rotate: -12, opacity: 0 }}
-						animate={{ scale: 1, rotate: 0, opacity: 1 }}
-						transition={{ type: "spring", stiffness: 450, damping: 25 }}
-						className={`flex size-9 shrink-0 items-center justify-center rounded-xl ${isWork ? "bg-red-500/18 text-red-400" : "bg-emerald-500/18 text-emerald-400"}`}
-					>
-						{isWork ? <TimerIcon size={19} /> : <CoffeeIcon size={19} />}
-					</motion.div>
-					<div className="flex min-w-0 flex-col gap-1">
-						<div className="flex items-center gap-2">
-							<span className="text-xs font-semibold">
-								{t(`marketplace.widgets.pomodoro.${pomodoro.mode === "work" ? "focus" : "break"}`)}
-								{pomodoro.mode === "longBreak" ? ` · ${t("marketplace.widgets.pomodoro.longBreak")}` : ""}
-							</span>
-							{pomodoro.isRunning && (
-								<span className="size-1.5 rounded-full animate-pulse" style={{ backgroundColor: color }} />
-							)}
-						</div>
-						<input
-							aria-label={t("marketplace.widgets.pomodoro.task")}
-							value={taskInput}
-							maxLength={100}
-							onBlur={updateTask}
-							onChange={(event) => setTaskInput(event.target.value)}
-							onKeyDown={(event) => {
-								if (event.key === "Enter" && !event.nativeEvent.isComposing) {
-									updateTask();
-									(event.currentTarget as HTMLInputElement).blur();
-								}
-							}}
-							placeholder={t("marketplace.widgets.pomodoro.taskPlaceholder")}
-							className="w-44 max-w-full rounded-md border border-white/8 bg-white/5 px-2 py-1 text-[11px] text-text placeholder:text-text-faint"
-						/>
-					</div>
-				</div>
-				<div className="flex shrink-0 items-center gap-1">
-					{modes.map((mode) => (
+		<div
+			className="flex h-full min-w-0 flex-col items-center justify-center gap-2.5 px-3 py-2 select-none"
+			data-no-drag
+		>
+			{hasStarted ? (
+				<span className="text-[11px] font-medium text-text-dim">{label}</span>
+			) : (
+				<div className="flex flex-wrap items-center justify-center gap-1 rounded-full bg-white/5 p-0.5">
+					{cycles.map(([stage, key]) => (
 						<button
-							key={mode}
 							type="button"
-							onClick={() => pomodoro.switchMode(mode)}
-							className={`rounded-full px-2 py-1 text-[10px] ${pomodoro.mode === mode ? "bg-white/14 font-semibold text-text" : "text-text-faint hover:bg-white/8 hover:text-text"}`}
+							key={stage}
+							aria-pressed={mode === stage}
+							onClick={() => {
+								if (mode !== stage) switchMode(stage);
+							}}
+							className={`rounded-full px-2.5 py-1 text-[11px] focus-visible:outline focus-visible:outline-2 ${mode === stage ? "bg-white/15 font-semibold text-text" : "text-text-dim hover:text-text"}`}
 						>
-							{t(
-								`marketplace.widgets.pomodoro.${mode === "work" ? "focus" : mode === "longBreak" ? "longBreak" : "shortBreak"}`,
-							)}
+							{t(key)}
 						</button>
 					))}
 				</div>
-			</div>
-			<div className="flex min-h-0 items-center justify-between gap-3">
-				<div className="flex min-w-0 flex-col gap-1.5">
-					<div className="flex items-center gap-2 text-[10px] text-text-dim">
-						<span>
-							{t("marketplace.widgets.pomodoro.rounds")}:{" "}
-							{fromRound(pomodoro.completedRounds, roundTarget, pomodoro.mode)} / {roundTarget}
-						</span>
-						<span>·</span>
-						<span>
-							{autoStart ? t("marketplace.widgets.pomodoro.autoNext") : t("marketplace.widgets.pomodoro.manualNext")}
-						</span>
-					</div>
-					<div className="flex items-center gap-3 text-[10px] text-text-faint">
-						<span>
-							{t("marketplace.widgets.pomodoro.today")}: {formatHours(pomodoro.totals.day)}
-						</span>
-						<span>
-							{t("marketplace.widgets.pomodoro.week")}: {formatHours(pomodoro.totals.week)}
-						</span>
-						<span>
-							{t("marketplace.widgets.pomodoro.month")}: {formatHours(pomodoro.totals.month)}
-						</span>
-					</div>
-					<div className="h-1.5 w-48 max-w-full overflow-hidden rounded-full bg-white/10">
-						<motion.div
-							className="h-full origin-left rounded-full"
-							style={{ backgroundColor: color }}
-							animate={{ scaleX: Math.max(0.01, pomodoro.progressPercent / 100) }}
-							transition={{ type: "spring", stiffness: 140, damping: 22 }}
+			)}
+			<div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+				<div className="grid min-w-23 justify-items-center gap-1.5">
+					<span className="font-mono text-[30px]/none font-semibold tabular-nums text-text">{formattedTime}</span>
+					<div aria-hidden="true" className="h-0.75 w-20 overflow-hidden rounded-full bg-white/10">
+						<div
+							className={`h-full origin-left rounded-full ${mode === "work" ? "bg-red-400" : "bg-emerald-400"}`}
+							style={{ transform: `scaleX(${Math.max(0, Math.min(1, progressPercent / 100))})` }}
 						/>
 					</div>
-					{pomodoro.history.length > 0 && (
-						<details className="max-w-64 text-[10px] text-text-faint">
-							<summary className="cursor-pointer">
-								{t("marketplace.widgets.pomodoro.history")} · {pomodoro.history.length}
-							</summary>
-							<div className="mt-1 max-h-16 overflow-auto">
-								{pomodoro.history
-									.slice(-5)
-									.reverse()
-									.map((entry) => (
-										<div key={`${entry.startedAt}-${entry.rounds}`} className="truncate">
-											{new Date(entry.startedAt).toLocaleString(locale)} ·{" "}
-											{entry.task || t("marketplace.widgets.pomodoro.focus")} · {formatHours(entry.durationSeconds)}
-										</div>
-									))}
-							</div>
-						</details>
-					)}
 				</div>
-				<div className="flex shrink-0 items-center gap-2">
-					<div className="flex flex-col items-end gap-1">
-						<div className="font-mono text-[30px]/[1] font-bold tracking-tight tabular-nums">
-							{pomodoro.formattedTime}
-						</div>
-						<div className="flex items-center gap-1">
+				<div className="flex items-center gap-1.5">
+					<button
+						type="button"
+						onClick={isRunning ? pause : start}
+						className={`flex h-8 min-w-18 items-center justify-center gap-1.5 rounded-full px-3 text-[11px] font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 ${isRunning ? "bg-white/12 text-text hover:bg-white/18" : mode === "work" ? "bg-red-400/20 text-red-200 hover:bg-red-400/30" : "bg-emerald-400/20 text-emerald-100 hover:bg-emerald-400/30"}`}
+					>
+						{isRunning ? <PauseIcon size={13} aria-hidden="true" /> : <PlayIcon size={13} aria-hidden="true" />}
+						{primary}
+					</button>
+					{hasStarted && (
+						<>
 							<button
 								type="button"
-								onClick={() => pomodoro.adjustTime(-60)}
-								className="rounded bg-white/8 px-1.5 py-0.5 text-[10px] text-text-dim"
+								onClick={skip}
+								className={action}
+								aria-label={t("marketplace.widgets.pomodoro.skip")}
+								title={t("marketplace.widgets.pomodoro.skip")}
 							>
-								−1m
+								<SkipForwardIcon size={14} />
 							</button>
 							<button
 								type="button"
-								onClick={() => pomodoro.adjustTime(60)}
-								className="rounded bg-white/8 px-1.5 py-0.5 text-[10px] text-text-dim"
+								onClick={reset}
+								className={action}
+								aria-label={t("marketplace.widgets.pomodoro.reset")}
+								title={t("marketplace.widgets.pomodoro.reset")}
 							>
-								+1m
+								<RotateCcwIcon size={14} />
 							</button>
-							<span className="text-[10px] text-text-faint">{t("marketplace.widgets.pomodoro.remaining")}</span>
-						</div>
-					</div>
-					<motion.button
-						type="button"
-						whileHover={{ scale: 1.04 }}
-						whileTap={{ scale: 0.92 }}
-						onClick={() => (pomodoro.isRunning ? pomodoro.pause() : pomodoro.start())}
-						className={`flex h-9 w-24 items-center justify-center gap-1.5 rounded-full text-[11px] font-semibold text-white ${pomodoro.isRunning ? "bg-white/15" : isWork ? "bg-red-500" : "bg-emerald-500"}`}
-					>
-						<AnimatePresence mode="popLayout" initial={false}>
-							<motion.span
-								key={pomodoro.isRunning ? "pause" : "play"}
-								initial={{ scale: 0.5, opacity: 0 }}
-								animate={{ scale: 1, opacity: 1 }}
-								exit={{ scale: 0.5, opacity: 0 }}
-								className="grid"
-							>
-								{pomodoro.isRunning ? (
-									<PauseIcon size={13} className="fill-white" />
-								) : (
-									<PlayIcon size={13} className="fill-white" />
-								)}
-							</motion.span>
-						</AnimatePresence>
-						<span>
-							{pomodoro.isRunning ? t("marketplace.widgets.pomodoro.pause") : t("marketplace.widgets.pomodoro.start")}
-						</span>
-					</motion.button>
-					<button
-						type="button"
-						onClick={pomodoro.skip}
-						title={t("marketplace.widgets.pomodoro.skip")}
-						className="flex size-8 items-center justify-center rounded-full bg-white/8 text-text-dim hover:bg-white/16"
-					>
-						<SkipForwardIcon size={14} />
-					</button>
-					<button
-						type="button"
-						onClick={pomodoro.reset}
-						title={t("marketplace.widgets.pomodoro.reset")}
-						className="flex size-8 items-center justify-center rounded-full bg-white/8 text-text-dim hover:bg-white/16"
-					>
-						<RotateCcwIcon size={14} />
-					</button>
+						</>
+					)}
 				</div>
 			</div>
 		</div>

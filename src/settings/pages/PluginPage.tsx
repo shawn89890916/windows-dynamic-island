@@ -39,6 +39,7 @@ import { pluginSettings, useSetting } from "../../core/settings";
 import { ParentalControls } from "../../modules/games/ParentalControls";
 import { BackLink } from "../components/Heading";
 import { PlacementSelect } from "../components/PlacementSelect";
+import { PomodoroStatistics } from "../components/PomodoroStatistics";
 import { Toggle } from "../components/Toggle";
 
 export function PluginPage({
@@ -383,6 +384,7 @@ export function PluginPage({
 							</div>
 						)}
 
+					{targetId === "com.island.pomodoro" && <PomodoroStatistics snapshot={values["pomodoro.state"]} />}
 					{/* Card 3: Dedicated Tutorial & Setup Guide */}
 					{guide && (
 						<div className="flex flex-col gap-1.5">
