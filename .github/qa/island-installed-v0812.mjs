@@ -277,11 +277,12 @@ try {
 						coverLoaded: image.complete && image.naturalWidth > 0,
 						coverRatio: art.width / Math.min(s.width, s.height),
 						coverInset: Math.min(art.left - s.left, art.top - s.top, s.right - art.right, s.bottom - art.bottom),
+						coverShortSide: Math.min(s.width, s.height),
 						hit: document.elementFromPoint(s.x + s.width / 2, s.y + s.height / 2)?.closest(selector) === button,
 					};
 				}, side);
 				assert.ok(got && got.topDelta <= 1.5 && got.heightDelta <= 1.5 && got.iconFits && got.hit, JSON.stringify({ style, width, height, ...got }));
-				assert.ok(got.coverLoaded && Math.abs(got.coverRatio - 0.78) < 0.025 && got.coverInset >= 1,
+				assert.ok(got.coverLoaded && Math.abs(got.coverRatio - 0.64) < 0.025 && got.coverInset / got.coverShortSide >= 0.165,
 					"Album cover must fill the side island with a safety inset: " + JSON.stringify({ style, width, height, ...got }));
 				await screenshot(island, `xia32-${style}-${width}x${height}`);
 				summary.push({ style, width, height, ...got });

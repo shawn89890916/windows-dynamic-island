@@ -170,17 +170,17 @@ describe("scaled side-island icon fitting", () => {
 });
 
 describe("side-island artwork display", () => {
-	it("fills 78% of the shorter axis without changing the bubble", () => {
+	it("fills 64% of the shorter axis without changing the bubble", () => {
 		for (const [width, height] of [
 			[38, 38],
 			[28, 51],
 			[67, 30],
 		] as const) {
-			const fitted = fitSideIslandTaskIcon(width, height, 1, 0.78);
+			const fitted = fitSideIslandTaskIcon(width, height, 1, 0.64);
 			const shorter = Math.min(width, height);
-			expect(fitted.viewportSize).toBeCloseTo(shorter * 0.78);
+			expect(fitted.viewportSize).toBeCloseTo(shorter * 0.64);
 			expect(fitted.baseSize * fitted.scale).toBeCloseTo(fitted.viewportSize);
-			expect((shorter - fitted.viewportSize) / 2).toBeCloseTo(shorter * 0.11);
+			expect((shorter - fitted.viewportSize) / 2).toBeCloseTo(shorter * 0.18);
 		}
 	});
 
