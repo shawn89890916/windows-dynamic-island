@@ -52,7 +52,7 @@ export function ModulesPage({ values }: { values: Values }) {
 			) : (
 				<Card>
 					<ul className="divide-y divide-hairline">
-						{modules.map(({ module, title, description }) => {
+						{modules.map(({ module, title }) => {
 							const definition = moduleEnabled(module);
 							const enabled = readSetting(values, definition);
 							const settingsLabel = t("pluginSettings.configure", { name: title });
@@ -61,7 +61,6 @@ export function ModulesPage({ values }: { values: Values }) {
 								<PluginListRow
 									key={module.id}
 									icon={module.settingsIcon}
-									desc={description}
 									label={
 										<button type="button" className="text-left hover:underline" onClick={open}>
 											{title}

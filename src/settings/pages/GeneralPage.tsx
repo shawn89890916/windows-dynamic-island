@@ -36,6 +36,7 @@ import {
 import type { ModuleEntry } from "../../core/types";
 import { Title } from "../components/Heading";
 import { IslandSizeEditor } from "../components/IslandSizeEditor";
+import { useSettingsToast } from "../components/SettingsToast";
 import { Toggle, ToggleRow } from "../components/Toggle";
 
 export function GeneralPage({ values }: { values: Record<string, unknown> }) {
@@ -50,7 +51,7 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 			<Card heading={t("settings.general")} collapsible defaultOpen>
 				<LanguageRow value={readSetting(values, languageSetting)} />
 				<AutostartRow />
-				<Row as="label" label={t(taskCountSetting.label)} desc={t(taskCountSetting.description)}>
+				<Row as="label" label={t(taskCountSetting.label)}>
 					<Select
 						value={readNumberSetting(values, taskCountSetting)}
 						onChange={(event) => setSetting(taskCountSetting, Number(event.target.value))}
@@ -186,7 +187,7 @@ function TaskArrangementSetting({ value, style }: { value: number; style: "windo
 	});
 	return (
 		<>
-			<Row label={t(mainTaskCountSetting.label)} desc={t(mainTaskCountSetting.description)}>
+			<Row label={t(mainTaskCountSetting.label)}>
 				<Select value={value} onChange={(event) => change(Number(event.target.value))}>
 					<option value={1}>{t("settings.mainTaskCount.optionSingle")}</option>
 					<option value={2}>{t("settings.mainTaskCount.optionPair")}</option>
@@ -243,7 +244,7 @@ function LanguageRow({ value }: { value: LanguagePref }) {
 	const t = useT();
 	const system = locales[systemLocale()].name;
 	return (
-		<Row as="label" label={t("settings.language.label")} desc={t("settings.language.desc")}>
+		<Row as="label" label={t("settings.language.label")}>
 			<Select value={value} onChange={(e) => setSetting(languageSetting, e.target.value as LanguagePref)}>
 				<option value="auto">{t("settings.language.auto", { language: system })}</option>
 				{Object.entries(locales).map(([code, { name }]) => (
@@ -285,7 +286,7 @@ function MonitorRow({ value }: { value: string }) {
 	const missing = value !== "primary" && monitors.length > 0 && !monitors.some((m) => m.id === value);
 
 	return (
-		<Row as="label" label={t(def.label)} desc={def.description && t(def.description)}>
+		<Row as="label" label={t(def.label)}>
 			<Select value={value} onChange={(e) => setSetting(def, e.target.value)}>
 				<option value="primary">
 					{primary ? t("settings.monitor.auto", { name: nameOf(primary) }) : t("settings.monitor.auto", { name: "—" })}
@@ -304,27 +305,24 @@ function MonitorRow({ value }: { value: string }) {
 function AutostartRow() {
 	const t = useT();
 	const [on, setOn] = useState<boolean | null>(null);
-	// Store edition: turned off in Task Manager, which only lets it back on there.
-	const [blocked, setBlocked] = useState(false);
+	const notify = useSettingsToast();
 	useEffect(() => {
 		command<boolean>("get_autostart").then((v) => setOn(!!v));
 	}, []);
 
-	const desc = !isTauri ? t("settings.autostart.appOnly") : blocked && t("settings.autostart.disabledByUser");
 	return (
-		<Row as="label" label={t("settings.autostart.label")} desc={desc}>
+		<Row as="label" label={t("settings.autostart.label")}>
 			<Toggle
 				checked={!!on}
-				disabled={on === null}
+				disabled={!isTauri || on === null}
 				onChange={async (v) => {
 					setOn(v);
 					try {
 						const result = await command<boolean>("set_autostart", { enabled: v });
 						if (typeof result === "boolean") setOn(result);
-						setBlocked(false);
 					} catch (e) {
 						setOn(false);
-						setBlocked(e === "disabledByUser");
+						if (e === "disabledByUser") notify({ message: t("settings.autostart.disabledByUser"), error: true });
 					}
 				}}
 			/>
@@ -359,7 +357,7 @@ function NumberSettingRow({
 	};
 
 	return (
-		<Row as="label" label={t(def.label)} desc={def.description && t(def.description)} disabled={disabled}>
+		<Row as="label" label={t(def.label)} disabled={disabled}>
 			<NumberField
 				unit={unit}
 				min={def.min}
@@ -390,7 +388,7 @@ function TopMarginRow({ def, value }: { def: ReturnType<typeof topMarginSetting>
 	};
 
 	return (
-		<Row as="label" label={t(def.label)} desc={t(def.description)}>
+		<Row as="label" label={t(def.label)}>
 			<div className="flex items-center gap-2">
 				<div className="flex items-center gap-1">
 					<button

@@ -30,7 +30,7 @@ function ThresholdRow({ def }: { def: SettingDef<number> }) {
 	};
 
 	return (
-		<Row label={t(def.label)} desc={def.description ? t(def.description) : undefined}>
+		<Row label={t(def.label)}>
 			<label className="flex h-9 w-20 items-center gap-1.5 rounded-lg bg-white/6 px-2.5 shadow-[inset_0_0_0_1px_var(--hairline)] focus-within:shadow-[inset_0_0_0_1px_var(--text-faint)]">
 				<input
 					aria-label={t(def.label)}

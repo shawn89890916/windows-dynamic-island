@@ -50,7 +50,7 @@ export function Toggle({
 export function ToggleRow({ def, value }: { def: SettingDef; value: boolean }) {
 	const t = useT();
 	return (
-		<Row as="label" label={t(def.label)} desc={def.description && t(def.description)}>
+		<Row as="label" label={t(def.label)}>
 			<Toggle checked={value} onChange={(v) => setSetting(def, v)} />
 		</Row>
 	);

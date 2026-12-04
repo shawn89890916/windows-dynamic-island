@@ -42,7 +42,7 @@ function Repos() {
 
 	return (
 		<Block>
-			<Row label={t("github.repos.title")} desc={t("github.repos.desc")} />
+			<Row label={t("github.repos.title")} />
 			<form className="flex gap-2" onSubmit={add}>
 				<Input
 					className="flex-1"

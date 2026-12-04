@@ -5,40 +5,39 @@ import { Card, Row } from "../../components/ui/card";
 import { command, isTauri } from "../../core/bridge";
 import { useT } from "../../core/i18n";
 import { readSetting, updateSettings, type Values } from "../../core/settings";
+import { useSettingsToast } from "../components/SettingsToast";
 import { ToggleRow } from "../components/Toggle";
 
 const REPO_URL = "https://github.com/shawn89890916/windows-dynamic-island";
 
-type UpdateStatus =
-	| { state: "idle" | "checking" | "latest" | "dev" | "portable" | "store" | "error" }
-	| { state: "ready"; version: string };
+type UpdateStatus = { state: "idle" | "checking" } | { state: "ready"; version: string };
 
 /** Manual update check; a found update is downloaded and installed on demand. */
 function UpdateRow() {
 	const t = useT();
 	const [status, setStatus] = useState<UpdateStatus>({ state: "idle" });
+	const notify = useSettingsToast();
 
 	const check = async () => {
 		setStatus({ state: "checking" });
 		try {
 			const version = await command<string | null>("check_update");
-			setStatus(version ? { state: "ready", version } : { state: "latest" });
+			setStatus(version ? { state: "ready", version } : { state: "idle" });
+			notify({
+				message: version ? t("settings.about.updates.ready", { version }) : t("settings.about.updates.latest"),
+			});
 		} catch (e) {
-			const known = e === "dev" || e === "portable" || e === "store";
-			setStatus({ state: known ? (e as "dev" | "portable" | "store") : "error" });
+			const reason = e === "dev" || e === "portable" || e === "store" ? e : "error";
+			setStatus({ state: "idle" });
+			notify({ message: t(`settings.about.updates.${reason}`), error: reason === "error" });
 		}
 	};
 
-	const desc =
-		status.state === "ready"
-			? t("settings.about.updates.ready", { version: status.version })
-			: t(`settings.about.updates.${status.state}`);
-
 	return (
-		<Row label={t("settings.about.updates.label")} desc={desc}>
+		<Row label={t("settings.about.updates.label")}>
 			{status.state === "ready" ? (
 				<Button variant="primary" onClick={() => command("install_update")}>
-					{t("settings.about.updates.install")}
+					{t("settings.about.updates.install")} · v{status.version}
 				</Button>
 			) : (
 				<Button onClick={check} disabled={status.state === "checking"}>
@@ -63,7 +62,7 @@ export function AboutPage({ values }: { values: Values }) {
 				</span>
 			</div>
 			<Card collapsible={false}>
-				<Row label={t("settings.about.source")} desc={REPO_URL.replace("https://", "")}>
+				<Row label={t("settings.about.source")}>
 					<Button onClick={openRepo}>
 						<GitHubIcon size={14} />
 						GitHub
@@ -71,7 +70,7 @@ export function AboutPage({ values }: { values: Values }) {
 				</Row>
 				<UpdateRow />
 				<ToggleRow def={updateSettings.automatic} value={readSetting(values, updateSettings.automatic)} />
-				<Row label={t("settings.about.license")} desc="GNU GPL v3.0"></Row>
+				<Row label={t("settings.about.license")}>GNU GPL v3.0</Row>
 			</Card>
 		</>
 	);

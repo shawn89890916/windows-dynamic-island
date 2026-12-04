@@ -16,6 +16,7 @@ import {
 	shortcutStateIds,
 	showKeys,
 } from "../../core/shortcuts";
+import { useSettingsToast } from "./SettingsToast";
 
 /** A global shortcut: click, then press the new combination (Esc cancels). */
 export function ShortcutRow({
@@ -30,12 +31,12 @@ export function ShortcutRow({
 	actionNames?: Record<string, string>;
 }) {
 	const t = useT();
+	const notify = useSettingsToast();
 	const def = shortcutSetting(id);
 	const status = useProvider<ShortcutsState>(SHORTCUTS_PROVIDER)?.[id];
 	const chosen = readSetting(values, def);
 	const [recording, setRecording] = useState(false);
 	const [held, setHeld] = useState<string[]>([]);
-	const [error, setError] = useState<string | null>(null);
 
 	useEffect(() => {
 		if (!recording) return;
@@ -52,15 +53,15 @@ export function ShortcutRow({
 			const other = shortcutStateIds(values).find(
 				(o) => o !== id && (readSetting(values, shortcutSetting(o)) ?? shortcutSetting(o).fallback) === combo,
 			);
-			if (other)
-				setError(
-					t("shortcuts.duplicate", {
+			if (other) {
+				notify({
+					message: t("shortcuts.duplicate", {
 						keys: showKeys(combo),
 						action: actionNames?.[other] ?? t(shortcutSetting(other).label),
 					}),
-				);
-			else {
-				setError(null);
+					error: true,
+				});
+			} else {
 				setSetting(def, combo);
 			}
 			stop();
@@ -75,7 +76,7 @@ export function ShortcutRow({
 			setHeld([]);
 			providerAction(SHORTCUTS_PROVIDER, "resume");
 		};
-	}, [recording, id, def, values, t, actionNames]);
+	}, [recording, id, def, values, t, actionNames, notify]);
 
 	const keys = chosen ?? (def.fallback || null);
 	const label = recording
@@ -90,8 +91,8 @@ export function ShortcutRow({
 	return (
 		<Row
 			label={actionLabel ?? t("shortcuts.label")}
-			desc={error ?? (taken ? t("shortcuts.taken", { keys: showKeys(taken) }) : t("shortcuts.desc"))}
-			descTone={error || taken ? "error" : undefined}
+			desc={taken ? t("shortcuts.taken", { keys: showKeys(taken) }) : undefined}
+			descTone={taken ? "error" : undefined}
 		>
 			<div className="flex flex-none items-center gap-2">
 				{chosen !== null && (
@@ -111,7 +112,6 @@ export function ShortcutRow({
 						recording && "text-[#d97757] shadow-[inset_0_0_0_1.5px_#d97757]",
 					)}
 					onClick={() => {
-						setError(null);
 						setRecording((r) => !r);
 					}}
 				>

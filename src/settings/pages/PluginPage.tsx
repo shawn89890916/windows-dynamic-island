@@ -1,7 +1,5 @@
 import {
 	BookOpenIcon,
-	CheckCircle2Icon,
-	CheckIcon,
 	ExternalLinkIcon,
 	EyeIcon,
 	EyeOffIcon,
@@ -12,9 +10,7 @@ import {
 	SlidersIcon,
 	SparklesIcon,
 	Trash2Icon,
-	XCircleIcon,
 } from "lucide-react";
-import { motion } from "motion/react";
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { Card, Row } from "../../components/ui/card";
@@ -40,6 +36,7 @@ import { ParentalControls } from "../../modules/games/ParentalControls";
 import { BackLink } from "../components/Heading";
 import { PlacementSelect } from "../components/PlacementSelect";
 import { PomodoroStatistics } from "../components/PomodoroStatistics";
+import { useSettingsToast } from "../components/SettingsToast";
 import { Toggle } from "../components/Toggle";
 
 export function PluginPage({
@@ -51,6 +48,7 @@ export function PluginPage({
 }) {
 	const t = useT();
 	const navigate = useNavigate();
+	const notify = useSettingsToast();
 	const restricted = useSetting(pluginSettings.restricted);
 	const params = useParams<{ id: string }>();
 	const targetId = propPluginId || params.id;
@@ -71,21 +69,12 @@ export function PluginPage({
 		...(plugin?.customSettings ?? {}),
 	}));
 	const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
-	const [saveError, setSaveError] = useState(false);
-	const [saveNotification, setSaveNotification] = useState(false);
 	const [confirmUninstall, setConfirmUninstall] = useState(false);
 	const [installing, setInstalling] = useState(false);
-	const [installError, setInstallError] = useState<string | null>(null);
 	const [updating, setUpdating] = useState(false);
-	const [updateError, setUpdateError] = useState<string | null>(null);
 
 	// Diagnostic testing states
 	const [diagLoading, setDiagLoading] = useState(false);
-	const [diagResult, setDiagResult] = useState<{
-		status: "success" | "error" | "info";
-		message: string;
-		details?: string;
-	} | null>(null);
 
 	// Synchronize when plugin changes
 	useEffect(() => {
@@ -111,13 +100,11 @@ export function PluginPage({
 		if (plugin) {
 			try {
 				await updatePluginSettings(plugin.manifest.id, { [key]: value });
-				setSaveError(false);
 			} catch {
-				setSaveError(true);
+				notify({ message: t("pluginQuality.settingsFailed"), error: true });
 				return;
 			}
-			setSaveNotification(true);
-			setTimeout(() => setSaveNotification(false), 2000);
+			notify({ message: t("marketplace.ui.autoSaved") });
 		}
 	};
 
@@ -131,24 +118,22 @@ export function PluginPage({
 		if (plugin) {
 			try {
 				await updatePluginSettings(plugin.manifest.id, defaults);
-				setSaveError(false);
 			} catch {
-				setSaveError(true);
+				notify({ message: t("pluginQuality.settingsFailed"), error: true });
 				return;
 			}
-			setSaveNotification(true);
-			setTimeout(() => setSaveNotification(false), 2000);
+			notify({ message: t("marketplace.ui.autoSaved") });
 		}
 	};
 
 	const updateCurrentPlugin = async () => {
 		if (!catalogItem) return;
 		setUpdating(true);
-		setUpdateError(null);
 		try {
 			await updatePlugin(catalogItem);
+			notify({ message: t("marketplace.ui.pluginUpdated", { name: title }) });
 		} catch {
-			setUpdateError(t("pluginQuality.updateFailed"));
+			notify({ message: t("pluginQuality.updateFailed"), error: true });
 		} finally {
 			setUpdating(false);
 		}
@@ -156,16 +141,16 @@ export function PluginPage({
 
 	const runDiagnosticTest = async () => {
 		setDiagLoading(true);
-		setDiagResult(null);
 
 		try {
 			if (!plugin?.packageSha256) throw Error(t("marketplace.ui.notInstalledTitle"));
-			setDiagResult(await diagnosePlugin(plugin, formValues));
-		} catch {
-			setDiagResult({
-				status: "error",
-				message: t("pluginQuality.diagnosticsFailed"),
+			const result = await diagnosePlugin(plugin, formValues);
+			notify({
+				message: "details" in result && result.details ? `${result.message} ${result.details}` : result.message,
+				error: result.status === "error",
 			});
+		} catch {
+			notify({ message: t("pluginQuality.diagnosticsFailed"), error: true });
 		} finally {
 			setDiagLoading(false);
 		}
@@ -176,27 +161,7 @@ export function PluginPage({
 
 	return (
 		<div className="flex flex-col gap-4 select-text">
-			{/* Top Navigation Back link */}
-			<div className="flex items-center justify-between">
-				<BackLink to={backTo}>{backLabel}</BackLink>
-				{saveNotification && (
-					<motion.span
-						initial={{ opacity: 0, x: 10 }}
-						animate={{ opacity: 1, x: 0 }}
-						exit={{ opacity: 0 }}
-						className="flex items-center gap-1.5 text-xs font-medium text-emerald-400"
-					>
-						<CheckIcon size={13} />
-						<span>{t("marketplace.ui.autoSaved")}</span>
-					</motion.span>
-				)}
-			</div>
-
-			{saveError && (
-				<p role="alert" className="text-rose-300">
-					{t("pluginQuality.settingsFailed")}
-				</p>
-			)}
+			<BackLink to={backTo}>{backLabel}</BackLink>
 			<div className="flex items-start gap-4">
 				<div
 					className="flex size-14 shrink-0 items-center justify-center rounded-2xl shadow-lg ring-1 ring-white/10"
@@ -260,7 +225,6 @@ export function PluginPage({
 						)}
 					</div>
 				</div>
-				{updateError && <p className="mt-2 text-xs text-red-300">{updateError}</p>}
 			</div>
 
 			{restricted && (
@@ -276,18 +240,17 @@ export function PluginPage({
 							<BookOpenIcon size={28} />
 						</div>
 						<h3 className="text-sm font-semibold text-text">{t("marketplace.ui.notInstalledTitle")}</h3>
-						<p className="max-w-md text-xs text-text-dim">{t("marketplace.ui.notInstalledDesc")}</p>
 						<button
 							type="button"
 							disabled={restricted || installing}
 							onClick={async () => {
 								setInstalling(true);
-								setInstallError(null);
 								try {
 									await installPlugin(manifest);
+									notify({ message: t("marketplace.ui.successInstalled", { name: title }) });
 								} catch (error) {
 									if (!(error instanceof Error) || error.message !== "pluginInstallCancelled")
-										setInstallError(t("pluginQuality.installFailed"));
+										notify({ message: t("pluginQuality.installFailed"), error: true });
 								} finally {
 									setInstalling(false);
 								}
@@ -298,32 +261,13 @@ export function PluginPage({
 							<span>{t(installing ? "marketplace.ui.installingPlugin" : "marketplace.ui.installNow")}</span>
 						</button>
 						<p className="max-w-lg text-[11px] leading-relaxed text-text-faint">{t("marketplace.ui.pluginTrust")}</p>
-						{installError && <p className="text-xs text-red-300">{installError}</p>}
 					</div>
 				</Card>
 			) : (
 				<>
 					{/* Card 1: Core Switch & Placement Controls */}
 					<Card>
-						<Row
-							as="label"
-							label={t("marketplace.ui.enablePlugin")}
-							desc={
-								<span className="flex items-center gap-1.5">
-									{plugin.enabled ? (
-										<>
-											<span className="size-2 rounded-full bg-emerald-400 animate-pulse" />
-											<span className="text-emerald-400 font-medium">{t("marketplace.ui.activePlugin")}</span>
-										</>
-									) : (
-										<>
-											<span className="size-2 rounded-full bg-white/20" />
-											<span>{t("marketplace.ui.inactivePlugin")}</span>
-										</>
-									)}
-								</span>
-							}
-						>
+						<Row as="label" label={t("marketplace.ui.enablePlugin")}>
 							<Toggle
 								checked={plugin.enabled}
 								disabled={restricted}
@@ -332,7 +276,7 @@ export function PluginPage({
 						</Row>
 
 						{hasPluginPlacement(manifest) && (
-							<Row label={t("layout.place")} desc={t("layout.placeDesc")} disabled={restricted || !plugin.enabled}>
+							<Row label={t("layout.place")} disabled={restricted || !plugin.enabled}>
 								<PlacementSelect moduleId={manifest.id} disabled={restricted || !plugin.enabled} />
 							</Row>
 						)}
@@ -486,34 +430,6 @@ export function PluginPage({
 											</span>
 										</button>
 									</div>
-
-									{diagResult && (
-										<motion.div
-											initial={{ opacity: 0, y: 4 }}
-											animate={{ opacity: 1, y: 0 }}
-											className={`mt-3 rounded-lg p-2.5 text-xs leading-relaxed flex items-start gap-2 ${
-												diagResult.status === "success"
-													? "bg-emerald-500/10 border border-emerald-500/20 text-emerald-300"
-													: diagResult.status === "error"
-														? "bg-rose-500/10 border border-rose-500/20 text-rose-300"
-														: "bg-sky-500/10 border border-sky-500/20 text-sky-300"
-											}`}
-										>
-											{diagResult.status === "success" ? (
-												<CheckCircle2Icon size={15} className="shrink-0 text-emerald-400 mt-0.5" />
-											) : diagResult.status === "error" ? (
-												<XCircleIcon size={15} className="shrink-0 text-rose-400 mt-0.5" />
-											) : (
-												<InfoIcon size={15} className="shrink-0 text-sky-400 mt-0.5" />
-											)}
-											<div className="min-w-0 flex-1">
-												<p className="font-medium">{diagResult.message}</p>
-												{diagResult.details && (
-													<p className="mt-1 font-mono text-[10.5px] opacity-75">{diagResult.details}</p>
-												)}
-											</div>
-										</motion.div>
-									)}
 								</div>
 
 								{/* FAQ if present */}
@@ -543,13 +459,13 @@ export function PluginPage({
 							{t("marketplace.ui.management")}
 						</h2>
 						<Card>
-							<Row label={t("marketplace.ui.packageId")} desc={t("marketplace.ui.packageIdDesc")}>
+							<Row label={t("marketplace.ui.packageId")}>
 								<span className="font-mono text-xs text-text-dim select-all bg-white/4 px-2 py-1 rounded">
 									{manifest.id}
 								</span>
 							</Row>
 
-							<Row label={t("marketplace.ui.uninstallTitle")} desc={t("marketplace.ui.uninstallDesc")}>
+							<Row label={t("marketplace.ui.uninstallTitle")}>
 								{confirmUninstall ? (
 									<div className="flex items-center gap-2">
 										<button
@@ -564,7 +480,7 @@ export function PluginPage({
 											onClick={() => {
 												void uninstallPlugin(manifest.id)
 													.then(() => navigate("/community-plugins"))
-													.catch((error) => setInstallError(String(error)));
+													.catch(() => notify({ message: t("pluginQuality.settingsFailed"), error: true }));
 											}}
 											className="flex h-8 items-center gap-1.5 rounded-lg bg-red-500/20 px-3 text-xs font-semibold text-red-400 hover:bg-red-500/30 transition-colors"
 										>
@@ -607,10 +523,7 @@ function SettingRow({
 	const t = useT();
 	const [secretDraft, setSecretDraft] = useState<string | null>(null);
 	return (
-		<Row
-			label={field.labelKey ? t(field.labelKey) : field.label}
-			desc={field.descriptionKey ? t(field.descriptionKey) : field.description}
-		>
+		<Row label={field.labelKey ? t(field.labelKey) : field.label}>
 			{field.type === "text" && (
 				<Input
 					value={String(value ?? "")}

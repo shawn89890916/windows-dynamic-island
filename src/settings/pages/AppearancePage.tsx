@@ -28,10 +28,9 @@ import { Toggle, ToggleRow } from "../components/Toggle";
 const STYLES: {
 	id: IslandStyle;
 	name: "appearance.style.dynamic" | "appearance.style.windows";
-	desc: "appearance.style.dynamicDesc" | "appearance.style.windowsDesc";
 }[] = [
-	{ id: "dynamic", name: "appearance.style.dynamic", desc: "appearance.style.dynamicDesc" },
-	{ id: "windows", name: "appearance.style.windows", desc: "appearance.style.windowsDesc" },
+	{ id: "dynamic", name: "appearance.style.dynamic" },
+	{ id: "windows", name: "appearance.style.windows" },
 ];
 
 /** Look of the island: the visual style and, for Windows Island, its rim. */
@@ -53,7 +52,7 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 			<Title>{t("appearance.title")}</Title>
 			<Card collapsible={false}>
 				<Block>
-					<Row label={t("appearance.settingsInterface.label")} desc={t("appearance.settingsInterface.desc")} />
+					<Row label={t("appearance.settingsInterface.label")} />
 					{interfaceStyle === "modern" ? (
 						<div className="grid grid-cols-2 gap-2.5">
 							<SettingsStyleChoice
@@ -80,7 +79,7 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 						/>
 					)}
 				</Block>
-				<Row label={t("appearance.settingsTheme.label")} desc={t("appearance.settingsTheme.desc")}>
+				<Row label={t("appearance.settingsTheme.label")}>
 					{interfaceStyle === "modern" ? (
 						<div className="grid grid-cols-2 gap-2.5">
 							<ThemeChoice
@@ -111,7 +110,7 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 
 			<Card heading={t("appearance.style.label")} collapsible>
 				<Block>
-					<Row label={t("appearance.style.label")} desc={t("appearance.style.desc")} />
+					<Row label={t("appearance.style.label")} />
 					<div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
 						{STYLES.map((s) => (
 							<button
@@ -125,7 +124,6 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 							>
 								<StylePreview style={s.id} rim={rim} />
 								<span className="mt-1.5 w-full min-w-0 text-[13.5px] font-[650]">{t(s.name)}</span>
-								<Desc className="block w-full min-w-0 whitespace-normal break-words">{t(s.desc)}</Desc>
 							</button>
 						))}
 					</div>
@@ -134,7 +132,7 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 
 			<Card heading={t("appearance.border.label")} collapsible>
 				<Block>
-					<Row label={t("appearance.border.label")} desc={t("appearance.border.desc")}>
+					<Row label={t("appearance.border.label")}>
 						<span className="text-[13px] text-text-dim">
 							{border === "custom"
 								? t("appearance.preset.custom")
@@ -214,7 +212,6 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 				<ToggleRow def={appearanceSettings.idleClock} value={readSetting(values, appearanceSettings.idleClock)} />
 				<Row
 					label={t("appearance.tabsPosition.label")}
-					desc={windows || macCompact ? t("appearance.tabsPosition.desc") : t("appearance.windowsOnly")}
 					className="flex-wrap gap-x-4 gap-y-2 [&>span:first-child]:flex-[1_1_16rem]"
 				>
 					<Segmented
@@ -231,7 +228,7 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 			</Card>
 
 			<Card heading={t("appearance.hide.label")} collapsible>
-				<Row as="label" label={t("appearance.hide.label")} desc={t("appearance.hide.desc")}>
+				<Row as="label" label={t("appearance.hide.label")}>
 					<Toggle checked={hidden} onChange={(v) => setSetting(ISLAND_HIDDEN_KEY, v)} />
 				</Row>
 			</Card>

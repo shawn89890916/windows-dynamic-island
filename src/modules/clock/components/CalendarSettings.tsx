@@ -75,7 +75,7 @@ function Reminder() {
 
 	return (
 		<Block className={cn(!remind && "*:opacity-45")}>
-			<Row label={t("calendar.remindMinutes.label")} desc={t("calendar.remindMinutes.desc")}>
+			<Row label={t("calendar.remindMinutes.label")}>
 				<Select
 					value=""
 					disabled={!remind || !free.length}
@@ -125,7 +125,7 @@ function Reminder() {
 				{ def: eventReminders, value: own },
 				{ def: remindSound, value: sound },
 			].map(({ def, value }) => (
-				<Row as="label" label={t(def.label)} desc={def.description && t(def.description)} key={def.key}>
+				<Row as="label" label={t(def.label)} key={def.key}>
 					<Toggle checked={value} disabled={!remind} onChange={(v) => setSetting(def, v)} />
 				</Row>
 			))}
@@ -263,7 +263,7 @@ function IcalLinks() {
 	const feeds = state?.feeds ?? [];
 	return (
 		<Block>
-			<RowText label={t("calendar.ics.title")} desc={t("calendar.ics.desc")} />
+			<RowText label={t("calendar.ics.title")} />
 			<form className="flex gap-2" onSubmit={add}>
 				<Input
 					className="flex-1"
@@ -315,7 +315,7 @@ function Calendars() {
 		<>
 			<Divider className="mb-1" />
 			<Block>
-				<RowText label={t("calendar.calendars.title")} desc={t("calendar.calendars.desc")} />
+				<RowText label={t("calendar.calendars.title")} />
 				<List>
 					{calendars.map((c) => {
 						// From the setting, not `c.visible`: that one only catches up after
@@ -367,7 +367,7 @@ function NavoPathSection() {
 	};
 	return (
 		<Block>
-			<Row as="label" label={t("calendar.navopath.label")} desc={t("calendar.navopath.desc")}>
+			<Row as="label" label={t("calendar.navopath.label")}>
 				<Toggle checked={enabled} onChange={(value) => setSetting(navopathSettings.enabled, value)} />
 			</Row>
 			{enabled && (

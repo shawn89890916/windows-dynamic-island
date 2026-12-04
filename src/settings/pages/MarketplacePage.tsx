@@ -11,14 +11,14 @@ import {
 	SparklesIcon,
 	Trash2Icon,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { Button, IconButton } from "../../components/ui/button";
 import { Card, Row } from "../../components/ui/card";
 import { command, isTauri, openExternal } from "../../core/bridge";
-import { useT } from "../../core/i18n";
+import { translator, useLocale, useT } from "../../core/i18n";
 import { hasPluginPlacement } from "../../core/plugins/appearancePlugin";
-import { useCatalog } from "../../core/plugins/catalog";
+import { MARKETPLACE_CATALOG, useCatalog } from "../../core/plugins/catalog";
 import {
 	getInstalledPlugins,
 	getPluginUpdates,
@@ -41,9 +41,10 @@ import {
 	useSetting,
 	useSettings,
 } from "../../core/settings";
-import { BackLink, Lead, Title } from "../components/Heading";
+import { BackLink, Title } from "../components/Heading";
 import { PlacementSelect } from "../components/PlacementSelect";
 import { PluginListRow, PluginOrderLink, PluginSearch } from "../components/PluginList";
+import { useSettingsToast } from "../components/SettingsToast";
 import { Toggle } from "../components/Toggle";
 
 const CATEGORIES: {
@@ -61,48 +62,55 @@ const CATEGORIES: {
 ];
 
 export function MarketplacePage({ manage = false }: { manage?: boolean }) {
-	const t = useT();
+	const locale = useLocale();
+	const t = useMemo(() => translator(locale), [locale]);
 	const navigate = useNavigate();
+	const notify = useSettingsToast();
 	const [browseTab, setBrowseTab] = useState<"explore" | "sideload">("explore");
 	const tab = manage ? "installed" : browseTab;
 	const restricted = useSetting(pluginSettings.restricted);
 	const values = useSettings();
 	const [checking, setChecking] = useState(false);
-	const [lastCheck, setLastCheck] = useState<"success" | "error">();
 	const [restarting, setRestarting] = useState(false);
-	const [restartError, setRestartError] = useState(false);
 	const [search, setSearch] = useState("");
 	const [activeCategory, setActiveCategory] = useState<PluginCategory | "all">("all");
 
 	// Direct sideload & install state
 	const [importLoading, setImportLoading] = useState(false);
-	const [importError, setImportError] = useState<string | null>(null);
-	const [importSuccess, setImportSuccess] = useState<string | null>(null);
 	const [updatingAll, setUpdatingAll] = useState(false);
-	const [updateSummary, setUpdateSummary] = useState<{
-		updated: number;
-		failed: PluginManifest[];
-		total: number;
-		current?: string;
-	} | null>(null);
 
 	const installed = useInstalledPlugins();
-	const { catalog, error: catalogError, loading: catalogLoading, refresh } = useCatalog();
+	const { catalog, loading: catalogLoading, refresh } = useCatalog();
 	const updatesAvailable = getPluginUpdates(installed, catalog);
 	useEffect(() => {
-		if (!manage) void refresh();
-	}, [manage, refresh]);
+		if (manage) return;
+		let active = true;
+		void refresh().then((result) => {
+			if (active && result === "error") notify({ message: t("pluginQuality.catalogFailed"), error: true });
+		});
+		return () => {
+			active = false;
+		};
+	}, [manage, notify, refresh, t]);
 
 	async function checkUpdates() {
 		setChecking(true);
-		setLastCheck(undefined);
-		setLastCheck((await refresh()) ? "success" : "error");
+		const result = await refresh();
+		const count = getPluginUpdates(getInstalledPlugins(), MARKETPLACE_CATALOG).length;
+		const message =
+			result === "error"
+				? t("pluginQuality.catalogFailed")
+				: result === "fallback"
+					? t("pluginSettings.fallbackChecked")
+					: count > 0
+						? t("pluginSettings.updateCount", { count })
+						: t("pluginSettings.checked");
+		notify({ message, error: result === "error" });
 		setChecking(false);
 	}
 
 	async function restartWithMode() {
 		setRestarting(true);
-		setRestartError(false);
 		try {
 			if (isTauri) {
 				await command("restart_with_plugin_mode", { restricted: !restricted });
@@ -112,7 +120,7 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 			}
 		} catch {
 			setRestarting(false);
-			setRestartError(true);
+			notify({ message: t("pluginSettings.restartFailed"), error: true });
 		}
 	}
 
@@ -130,27 +138,27 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 	);
 
 	const installFromCatalog = async (manifest: PluginManifest) => {
-		setImportError(null);
 		setImportLoading(true);
 		try {
 			await installPlugin(manifest);
-			setImportSuccess(t("marketplace.ui.successInstalled", { name: pluginText(t, manifest.titleKey, manifest.name) }));
+			notify({
+				message: t("marketplace.ui.successInstalled", { name: pluginText(t, manifest.titleKey, manifest.name) }),
+			});
 		} catch (err) {
 			if (!(err instanceof Error) || err.message !== "pluginInstallCancelled")
-				setImportError(t("pluginQuality.installFailed"));
+				notify({ message: t("pluginQuality.installFailed"), error: true });
 		} finally {
 			setImportLoading(false);
 		}
 	};
 
 	const updateFromCatalog = async (manifest: PluginManifest) => {
-		setImportError(null);
 		setImportLoading(true);
 		try {
 			await updatePlugin(manifest);
-			setImportSuccess(t("marketplace.ui.pluginUpdated", { name: pluginText(t, manifest.titleKey, manifest.name) }));
+			notify({ message: t("marketplace.ui.pluginUpdated", { name: pluginText(t, manifest.titleKey, manifest.name) }) });
 		} catch {
-			setImportError(t("pluginQuality.updateFailed"));
+			notify({ message: t("pluginQuality.updateFailed"), error: true });
 		} finally {
 			setImportLoading(false);
 		}
@@ -163,17 +171,10 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 			.filter((manifest) => !retry || retry.some((item) => item.id === manifest.id));
 		if (!pending.length) return;
 		setUpdatingAll(true);
-		setImportError(null);
 		let updated = 0;
 		const failed: PluginManifest[] = [];
 		try {
 			for (const manifest of pending) {
-				setUpdateSummary({
-					updated,
-					failed: [...failed],
-					total: pending.length,
-					current: pluginText(t, manifest.titleKey, manifest.name),
-				});
 				try {
 					await updatePlugin(manifest);
 					updated++;
@@ -182,7 +183,15 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 				}
 			}
 		} finally {
-			setUpdateSummary({ updated, failed, total: pending.length });
+			notify({
+				message: failed.length
+					? t("marketplace.ui.updatesComplete", { updated, failed: failed.length })
+					: t("pluginSettings.updatedCount", { count: updated }),
+				error: failed.length > 0,
+				action: failed.length
+					? { label: t("pluginQuality.retryFailed"), run: () => void updateAll(failed) }
+					: undefined,
+			});
 			setUpdatingAll(false);
 		}
 	};
@@ -190,8 +199,6 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 	const handleFileImport = (e: React.ChangeEvent<HTMLInputElement>) => {
 		const file = e.target.files?.[0];
 		if (!file) return;
-		setImportError(null);
-		setImportSuccess(null);
 		const reader = new FileReader();
 		reader.onload = (event) => {
 			try {
@@ -199,15 +206,18 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 				setImportLoading(true);
 				void installLocalPlugin(content)
 					.then((plugin) => {
-						setImportSuccess(t("marketplace.ui.successImported", { name: plugin.manifest.name }));
+						notify({ message: t("marketplace.ui.successImported", { name: plugin.manifest.name }) });
 					})
 					.catch((err: unknown) => {
 						if (err instanceof Error && err.message !== "pluginInstallCancelled")
-							setImportError(t("marketplace.ui.importFailed", { error: err.message }));
+							notify({ message: t("marketplace.ui.importFailed", { error: err.message }), error: true });
 					})
 					.finally(() => setImportLoading(false));
 			} catch (err) {
-				setImportError(t("marketplace.ui.parseFailed", { error: err instanceof Error ? err.message : String(err) }));
+				notify({
+					message: t("marketplace.ui.parseFailed", { error: err instanceof Error ? err.message : String(err) }),
+					error: true,
+				});
 			}
 		};
 		reader.readAsText(file);
@@ -234,8 +244,7 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 					<Card>
 						<Row
 							className="flex-wrap gap-x-3 gap-y-2"
-							label={t("pluginSettings.restricted")}
-							desc={t(restricted ? "pluginSettings.restrictedActive" : "pluginSettings.restrictedDesc")}
+							label={restricted ? t("pluginSettings.restrictedActive") : t("pluginSettings.restricted")}
 						>
 							<Button
 								className="ml-auto"
@@ -251,26 +260,31 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 								)}
 							</Button>
 						</Row>
-						<Row
-							className="flex-wrap gap-x-3 gap-y-2"
-							label={t("marketplace.title")}
-							desc={t("pluginSettings.browseDesc")}
-						>
+						<Row className="flex-wrap gap-x-3 gap-y-2" label={t("marketplace.title")}>
 							<Button className="ml-auto" onClick={() => navigate("/marketplace")}>
 								{t("pluginSettings.browse")}
 							</Button>
 						</Row>
-						<Row
-							className="flex-wrap gap-x-3 gap-y-2"
-							label={t("pluginSettings.updates")}
-							desc={catalog.length ? t("pluginSettings.updateCount", { count: updatesAvailable.length }) : undefined}
-						>
-							<Button className="ml-auto" disabled={checking} onClick={() => void checkUpdates()}>
-								<RefreshCwIcon size={13} className={checking ? "animate-spin" : undefined} />
-								{t(checking ? "pluginSettings.checking" : "pluginSettings.checkUpdates")}
-							</Button>
+						<Row className="flex-wrap gap-x-3 gap-y-2" label={t("pluginSettings.updates")}>
+							<div className="ml-auto flex flex-wrap justify-end gap-2">
+								{installed.some((plugin) => plugin.source === "marketplace") && !restricted && (
+									<Button
+										className="min-w-36 justify-center"
+										disabled={updatingAll || importLoading || updatesAvailable.length === 0}
+										onClick={() => void updateAll()}
+									>
+										{t(updatingAll ? "marketplace.ui.updatingAll" : "marketplace.ui.updateAll", {
+											count: updatesAvailable.length,
+										})}
+									</Button>
+								)}
+								<Button className="min-w-40 justify-center" disabled={checking} onClick={() => void checkUpdates()}>
+									<RefreshCwIcon size={13} className={checking ? "animate-spin" : undefined} />
+									{t(checking ? "pluginSettings.checking" : "pluginSettings.checkUpdates")}
+								</Button>
+							</div>
 						</Row>
-						<Row as="label" label={t("pluginSettings.automaticChecks")} desc={t("pluginSettings.automaticDesc")}>
+						<Row as="label" label={t("pluginSettings.automaticChecks")}>
 							<Toggle
 								label={t("pluginSettings.automaticChecks")}
 								checked={readSetting(values, pluginSettings.automaticChecks)}
@@ -278,28 +292,10 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 							/>
 						</Row>
 					</Card>
-					{restartError && (
-						<p role="alert" className="text-sm text-danger">
-							{t("pluginSettings.restartFailed")}
-						</p>
-					)}
-					{lastCheck && (
-						<p role="status" className="text-xs text-text-dim">
-							{t(lastCheck === "success" ? "pluginSettings.checked" : "pluginQuality.catalogFailed")}
-						</p>
-					)}
 					<div className="flex flex-wrap items-center justify-between gap-2">
 						<h2 className="text-lg font-semibold">{t("pluginSettings.installed", { count: installed.length })}</h2>
 						<div className="ml-auto flex flex-wrap gap-2">
 							<PluginOrderLink community />
-							{updatesAvailable.length > 0 && !restricted && (
-								<Button disabled={updatingAll || importLoading} onClick={() => void updateAll()}>
-									<RefreshCwIcon size={13} className={updatingAll ? "animate-spin" : undefined} />
-									{t(updatingAll ? "marketplace.ui.updatingAll" : "marketplace.ui.updateAll", {
-										count: updatingAll ? (updateSummary?.total ?? updatesAvailable.length) : updatesAvailable.length,
-									})}
-								</Button>
-							)}
 						</div>
 					</div>
 					<PluginSearch label={t("pluginSettings.searchInstalled")} value={search} onChange={setSearch} />
@@ -309,7 +305,6 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 					<BackLink to="/community-plugins">{t("pluginSettings.community")}</BackLink>
 					<div>
 						<Title>{t("marketplace.title")}</Title>
-						<Lead>{t("marketplace.desc")}</Lead>
 						<div className="mt-2 flex items-start justify-between gap-3 rounded-lg border border-amber-400/15 bg-amber-400/5 px-3 py-2 text-[11px] leading-relaxed text-text-faint">
 							<p>{t("marketplace.ui.safety")}</p>
 							<div className="flex shrink-0 items-center gap-3">
@@ -327,7 +322,7 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 								</button>
 								<button
 									type="button"
-									onClick={() => void refresh()}
+									onClick={() => void checkUpdates()}
 									disabled={catalogLoading}
 									className="flex items-center gap-1 text-accent disabled:opacity-50"
 								>
@@ -336,11 +331,6 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 								</button>
 							</div>
 						</div>
-						{catalogError && (
-							<p className="mt-2 text-xs text-amber-200">
-								{t("marketplace.ui.catalogError", { error: t("pluginQuality.catalogFailed") })}
-							</p>
-						)}
 					</div>
 
 					{/* Sub Tabs */}
@@ -365,16 +355,6 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 			{/* Tab 1: Explore */}
 			{tab === "explore" && (
 				<div className="flex flex-col gap-4">
-					{importError && (
-						<p role="alert" className="text-xs text-danger">
-							{importError}
-						</p>
-					)}
-					{importSuccess && (
-						<p role="status" className="text-xs text-ok">
-							{importSuccess}
-						</p>
-					)}
 					{/* Search & Categories */}
 					<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 						<div className="relative flex-1">
@@ -426,7 +406,6 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 						<div className="flex flex-col items-center justify-center py-12 text-center text-text-faint">
 							<PackageIcon size={32} className="mb-2 opacity-30" />
 							<p className="text-sm">{t("marketplace.ui.noResults")}</p>
-							<p className="text-xs opacity-60">{t("marketplace.ui.searchHint")}</p>
 						</div>
 					)}
 				</div>
@@ -435,49 +414,6 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 			{/* Tab 2: Installed */}
 			{tab === "installed" && (
 				<div className="flex flex-col gap-3">
-					{updateSummary && (
-						<div role="status" className="space-y-2 text-xs">
-							{updateSummary.current ? (
-								<>
-									<p className="wrap-anywhere">
-										{t("pluginQuality.updateProgress", {
-											done: updateSummary.updated + updateSummary.failed.length,
-											total: updateSummary.total,
-											name: updateSummary.current,
-										})}
-									</p>
-									<progress
-										className="w-full"
-										max={updateSummary.total}
-										value={updateSummary.updated + updateSummary.failed.length}
-									/>
-								</>
-							) : (
-								<p>
-									{t("marketplace.ui.updatesComplete", {
-										updated: updateSummary.updated,
-										failed: updateSummary.failed.length,
-									})}
-								</p>
-							)}
-							{updateSummary.failed.length > 0 && (
-								<p className="wrap-anywhere text-amber-200">
-									{updateSummary.failed.map((item) => pluginText(t, item.titleKey, item.name)).join(" \u00B7 ")}
-								</p>
-							)}
-							{!restricted && !updatingAll && updateSummary.failed.length > 0 && (
-								<button
-									type="button"
-									className="rounded-lg bg-white/8 px-3 py-1.5"
-									onClick={() => void updateAll(updateSummary.failed)}
-								>
-									{t("pluginQuality.retryFailed")}
-								</button>
-							)}
-						</div>
-					)}
-
-					{importError && <p className="text-xs text-red-300">{importError}</p>}
 					{filteredInstalled.length > 0 ? (
 						<Card>
 							<ul className="divide-y divide-hairline">
@@ -493,7 +429,6 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 										<PluginListRow
 											key={manifest.id}
 											icon={renderPluginIcon(manifest.icon, 18, manifest.accentColor)}
-											desc={pluginText(t, manifest.descKey, manifest.description)}
 											label={
 												<span className="flex flex-wrap items-baseline gap-x-2">
 													<button type="button" className="text-left hover:underline" onClick={open}>
@@ -505,17 +440,17 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 												</span>
 											}
 										>
-											{(download || update) && (
-												<Button
-													className="h-7 px-2.5 text-xs"
-													disabled={restricted || updatingAll || importLoading}
-													onClick={() =>
-														void (download ? installFromCatalog(download) : update && updateFromCatalog(update))
-													}
-												>
-													{t(download ? "marketplace.ui.downloadInstalled" : "marketplace.ui.update")}
-												</Button>
-											)}
+											<IconButton
+												className={download || update ? "text-accent" : "invisible"}
+												disabled={restricted || updatingAll || importLoading || !(download || update)}
+												title={t(download ? "marketplace.ui.downloadInstalled" : "marketplace.ui.update")}
+												aria-label={t(download ? "marketplace.ui.downloadInstalled" : "marketplace.ui.update")}
+												onClick={() =>
+													void (download ? installFromCatalog(download) : update && updateFromCatalog(update))
+												}
+											>
+												<DownloadIcon size={14} />
+											</IconButton>
 											<IconButton onClick={open} aria-label={settingsLabel} title={settingsLabel}>
 												<SlidersIcon size={14} />
 											</IconButton>
@@ -536,7 +471,7 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 												onClick={() => {
 													if (!window.confirm(t("pluginSettings.confirmRemove", { name: title }))) return;
 													void uninstallPlugin(manifest.id).catch(() =>
-														setImportError(t("pluginQuality.settingsFailed")),
+														notify({ message: t("pluginQuality.settingsFailed"), error: true }),
 													);
 												}}
 											>
@@ -558,19 +493,6 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 			{/* Tab 3: Sideload & Dev */}
 			{tab === "sideload" && (
 				<div className="flex flex-col gap-4">
-					{/* Status feedback */}
-					{importSuccess && (
-						<div className="rounded-lg bg-emerald-500/10 border border-emerald-500/20 px-3.5 py-2.5 text-xs text-emerald-400 flex items-center gap-2">
-							<CheckIcon size={14} />
-							<span>{importSuccess}</span>
-						</div>
-					)}
-					{importError && (
-						<div className="rounded-lg bg-rose-500/10 border border-rose-500/20 px-3.5 py-2.5 text-xs text-rose-400">
-							{importError}
-						</div>
-					)}
-
 					{/* Import an actual executable package, not a metadata manifest. */}
 					<Card className="p-4">
 						<div className="flex items-start gap-3">
@@ -579,7 +501,7 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 							</div>
 							<div className="flex-1">
 								<h4 className="text-sm font-semibold text-text">{t("marketplace.ui.importTitle")}</h4>
-								<p className="mt-1 text-xs text-text-faint">{t("marketplace.ui.importDesc")}</p>
+
 								<div className="mt-3 flex items-center gap-2">
 									<label
 										className={`flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-text hover:bg-white/15 ${importLoading ? "pointer-events-none opacity-50" : ""}`}

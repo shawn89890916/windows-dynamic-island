@@ -9,6 +9,7 @@ use tauri::Manager;
 
 const LIMIT: u64 = 8 * 1024 * 1024;
 const CATALOG: &str = "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/catalog.json";
+const CATALOG_MIRROR: &str = "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/main/plugins/catalog.json";
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -95,6 +96,14 @@ fn validate(package: &Package) -> Result<&str, String> {
 }
 
 fn download(url: &str) -> Result<String, String> {
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(30)))
+        .build()
+        .into();
+    download_with(&agent, url)
+}
+
+fn download_with(agent: &ureq::Agent, url: &str) -> Result<String, String> {
     let parsed = url::Url::parse(url).map_err(|_| "下载地址无效")?;
     if parsed.scheme() != "https"
         || !parsed.username().is_empty()
@@ -103,14 +112,20 @@ fn download(url: &str) -> Result<String, String> {
     {
         return Err("插件下载需要不含凭据的 HTTPS 地址".into());
     }
-    let agent: ureq::Agent = ureq::Agent::config_builder()
-        .timeout_global(Some(Duration::from_secs(30)))
-        .build()
-        .into();
     agent
         .get(url)
         .call()
-        .map_err(|_| "无法下载插件，请检查网络后重试")?
+        .map_err(|error| {
+            // Retain the transport reason for diagnosis. Do not log URLs with signed query strings.
+            match error {
+                ureq::Error::StatusCode(status) => log::warn!("Plugin download returned HTTP {status}"),
+                ureq::Error::Timeout(_) => log::warn!("Plugin download timed out"),
+                ureq::Error::Tls(_) | ureq::Error::Rustls(_) => log::warn!("Plugin download failed TLS verification"),
+                ureq::Error::HostNotFound => log::warn!("Plugin download failed DNS resolution"),
+                _ => log::warn!("Plugin download failed"),
+            }
+            "无法下载插件，请检查网络后重试"
+        })?
         .body_mut()
         .with_config()
         .limit(LIMIT)
@@ -246,19 +261,50 @@ fn require_community_plugins(window: &tauri::WebviewWindow) -> Result<(), String
     Ok(())
 }
 
+fn parse_catalog(text: &str) -> Result<Value, String> {
+    let index: Value = serde_json::from_str(text).map_err(|_| "插件目录响应无效")?;
+    if index["formatVersion"] != 1 || !index["plugins"].is_array() {
+        return Err("插件目录格式不受支持".into());
+    }
+    Ok(index)
+}
+
+fn fetch_catalog() -> Result<Value, String> {
+    use ureq::tls::{RootCerts, TlsConfig};
+
+    let agent: ureq::Agent = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(8)))
+        .tls_config(TlsConfig::builder().root_certs(RootCerts::PlatformVerifier).build())
+        .build()
+        .into();
+    read_catalog(|url| download_with(&agent, url).and_then(|text| parse_catalog(&text)))
+}
+
+fn read_catalog(mut read: impl FnMut(&str) -> Result<Value, String>) -> Result<Value, String> {
+    if let Ok(index) = read(CATALOG) {
+        return Ok(index);
+    }
+
+    // Uploading the release asset replaces it in place. Retry through a distinct
+    // CDN cache key before falling back to the repository's catalog snapshot.
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_secs();
+    if let Ok(index) = read(&format!("{CATALOG}?refresh={now}")) {
+        return Ok(index);
+    }
+    let mut mirror = read(CATALOG_MIRROR)?;
+    mirror["fallback"] = true.into();
+    Ok(mirror)
+}
+
 #[tauri::command]
 pub async fn plugin_catalog(window: tauri::WebviewWindow) -> Result<Value, String> {
     allow_window(&window, false)?;
-    tauri::async_runtime::spawn_blocking(|| {
-        let text = download(CATALOG)?;
-        let index: Value = serde_json::from_str(&text).map_err(|_| "插件目录响应无效")?;
-        if index["formatVersion"] != 1 || !index["plugins"].is_array() {
-            return Err("插件目录格式不受支持".into());
-        }
-        Ok(index)
-    })
-    .await
-    .map_err(|_| "插件目录读取已停止")?
+    tauri::async_runtime::spawn_blocking(fetch_catalog)
+        .await
+        .map_err(|_| "插件目录读取已停止")?
 }
 
 #[tauri::command]
@@ -544,6 +590,27 @@ pub fn plugin_remove(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retries_plugin_catalog_then_uses_the_backup() {
+        let valid = r#"{"formatVersion":1,"plugins":[]}"#;
+        assert!(parse_catalog("unavailable").is_err());
+        assert!(parse_catalog(r#"{"formatVersion":1,"plugins":null}"#).is_err());
+        let mut requests = Vec::new();
+        let index = read_catalog(|url| {
+            requests.push(url.to_owned());
+            if url == CATALOG_MIRROR {
+                parse_catalog(valid)
+            } else {
+                Err("temporary error".into())
+            }
+        }).unwrap();
+        assert_eq!(index["fallback"], true);
+        assert_eq!(requests[0], CATALOG);
+        assert!(requests[1].starts_with(&format!("{CATALOG}?refresh=")));
+        assert_eq!(requests[2], CATALOG_MIRROR);
+    }
+
     use serde_json::json;
 
     fn fixture(version: &str) -> String {

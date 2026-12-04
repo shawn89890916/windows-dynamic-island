@@ -7,15 +7,16 @@ const CACHE = "island_plugin_catalog_v1";
 const CATALOG_URL = "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/main/plugins/catalog.json";
 function cached(): PluginManifest[] {
 	try {
-		return JSON.parse(localStorage.getItem(CACHE) || "[]");
+		const value = JSON.parse(localStorage.getItem(CACHE) || "[]");
+		return Array.isArray(value) ? value : [];
 	} catch {
 		return [];
 	}
 }
 // Metadata only. Executable plugin code is fetched separately on installation.
 export let MARKETPLACE_CATALOG: PluginManifest[] = cached();
-let error: string | null = null;
-let pending: Promise<boolean> | null = null;
+type CatalogResult = "success" | "fallback" | "error";
+let pending: Promise<CatalogResult> | null = null;
 const listeners = new Set<() => void>();
 let revision = 0;
 const notify = () => {
@@ -30,27 +31,32 @@ if (typeof window !== "undefined") {
 	});
 }
 
-export function refreshCatalog(): Promise<boolean> {
+export function refreshCatalog(): Promise<CatalogResult> {
 	if (pending) return pending;
-	error = null;
 	pending = (async () => {
 		const index = isTauri
-			? await command<{ formatVersion: number; plugins: PluginManifest[] }>("plugin_catalog")
+			? await command<{ formatVersion: number; plugins: PluginManifest[]; fallback?: boolean }>("plugin_catalog")
 			: await fetch(CATALOG_URL, { signal: AbortSignal.timeout(30000) }).then((r) => {
 					if (!r.ok) throw Error(`插件目录 HTTP ${r.status}`);
 					return r.json();
 				});
 		if (index.formatVersion !== 1 || !Array.isArray(index.plugins)) throw Error("插件目录格式无效");
-		MARKETPLACE_CATALOG = index.plugins.filter(
+		const catalog = index.plugins.filter(
 			(p: PluginManifest) => p.id && (p.sdkVersion === 1 || p.sdkVersion === 2) && p.packageUrl && p.sha256,
 		);
-		localStorage.setItem(CACHE, JSON.stringify(MARKETPLACE_CATALOG));
-		return true;
+		if (index.fallback) {
+			if (MARKETPLACE_CATALOG.length === 0) MARKETPLACE_CATALOG = catalog;
+			return "fallback" as const;
+		}
+		MARKETPLACE_CATALOG = catalog;
+		try {
+			localStorage.setItem(CACHE, JSON.stringify(catalog));
+		} catch {
+			// A full or disabled cache should not turn a successful request into an error.
+		}
+		return "success" as const;
 	})()
-		.catch((err: unknown) => {
-			error = err instanceof Error ? err.message : String(err);
-			return false;
-		})
+		.catch(() => "error" as const)
 		.finally(() => {
 			pending = null;
 			notify();
@@ -66,7 +72,7 @@ export function useCatalog() {
 		},
 		() => revision,
 	);
-	return { catalog: MARKETPLACE_CATALOG, error, loading: pending !== null, refresh: refreshCatalog };
+	return { catalog: MARKETPLACE_CATALOG, loading: pending !== null, refresh: refreshCatalog };
 }
 
 const CHECK_INTERVAL = 6 * 60 * 60 * 1000;

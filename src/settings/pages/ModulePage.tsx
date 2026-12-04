@@ -39,10 +39,10 @@ function ModuleSettings({ module, values }: { module: IslandModule; values: Reco
 			<BackLink to="/modules">{t("pluginSettings.core")}</BackLink>
 			<Title icon={module.settingsIcon}>{t(module.title)}</Title>
 			<Card>
-				<Row as="label" label={t("settings.module.label")} desc={t("settings.module.desc")}>
+				<Row as="label" label={t("settings.module.label")}>
 					<Toggle checked={enabled} onChange={(v) => setSetting(enabledDef, v)} />
 				</Row>
-				<Row label={t("layout.place")} desc={t("layout.placeDesc")} disabled={!enabled}>
+				<Row label={t("layout.place")} disabled={!enabled}>
 					<PlacementSelect moduleId={module.id} disabled={!enabled} />
 				</Row>
 			</Card>

@@ -73,7 +73,6 @@ export function IslandSizeEditor({ values }: { values: Record<string, unknown> }
 			<div className="mb-3 flex flex-wrap items-start justify-between gap-3">
 				<div className="min-w-0">
 					<h2 className="text-[14px] font-semibold text-text">{t("settings.sizeEditor.title")}</h2>
-					<p className="mt-1 text-[12px] text-text-dim">{t("settings.sizeEditor.description")}</p>
 				</div>
 				<button
 					type="button"

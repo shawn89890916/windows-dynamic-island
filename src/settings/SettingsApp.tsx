@@ -15,6 +15,7 @@ import { useTauriEvent } from "../core/bridge";
 import { useSyncLocale, useT } from "../core/i18n";
 import { appearanceSettings, readSetting, useSettings } from "../core/settings";
 import { NavItem, NavSection } from "./components/NavItem";
+import { SettingsToastProvider } from "./components/SettingsToast";
 import { TitleBar } from "./components/TitleBar";
 import {
 	consumeSettingsNavigation,
@@ -97,7 +98,7 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 	const theme = readSetting(values, appearanceSettings.settingsTheme);
 
 	return (
-		<div
+		<SettingsToastProvider
 			className="settings-shell flex h-full min-h-0 min-w-0 flex-col"
 			data-settings
 			data-settings-interface={interfaceStyle}
@@ -152,7 +153,7 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 					</main>
 				</SettingsInterfaceContext.Provider>
 			</div>
-		</div>
+		</SettingsToastProvider>
 	);
 }
 

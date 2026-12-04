@@ -302,6 +302,16 @@ try {
 		await page.getByRole("searchbox").fill("offline fixture");
 		const row = page.getByRole("listitem").filter({ hasText: "Plugin settings fixture" });
 		const placement = row.getByRole("combobox");
+		const installedHeading = page.getByRole("heading", { name: /^Installed plugins/ });
+		assert.equal(await row.getByText("Offline fixture used to test plugin management").count(), 0);
+		await until(() => installedHeading.evaluate((el) => getComputedStyle(el.closest("main > div")).opacity === "1"), "Settings transition did not settle");
+		const beforeCheck = await installedHeading.boundingBox();
+		await page.getByRole("button", { name: "Check for updates", exact: true }).click();
+		const feedback = page.getByRole("status").filter({ hasText: /Update check complete|Checked the backup catalog|Updates available/ });
+		await feedback.waitFor({ state: "visible", timeout: 28000 });
+		assert.equal(await feedback.evaluate((el) => getComputedStyle(el.parentElement).position), "fixed");
+		assert.equal((await installedHeading.boundingBox()).y, beforeCheck.y);
+		await page.getByRole("button", { name: "Dismiss", exact: true }).click();
 		for (const option of ["always", "bar", "launcher", "always"]) {
 			await placement.selectOption(option);
 			await until(async () => {

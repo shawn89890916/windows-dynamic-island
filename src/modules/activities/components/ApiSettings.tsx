@@ -12,7 +12,7 @@ export function ApiSettings() {
 	const example = `curl -X POST http://127.0.0.1:${port ?? 5199}/notify -H "Content-Type: application/json" -d "{\\"title\\":\\"Deploy done\\",\\"icon\\":\\"check\\",\\"color\\":\\"#30D158\\"}"`;
 	return (
 		<Block>
-			<Row label={t("activities.server.title")} desc={t("activities.server.desc")}>
+			<Row label={t("activities.server.title")}>
 				<Chips>
 					<Chip ok={!!port}>{port ? `127.0.0.1:${port}` : t("activities.server.down")}</Chip>
 				</Chips>
