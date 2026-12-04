@@ -142,7 +142,6 @@ export function islandContent(
 					if (!fromHover) ctl.expand(id);
 				}}
 				onReorder={ctl.reorderTabs}
-				onCollapse={ctl.collapse}
 				iconsOnly={windows}
 				bottom={v.tabsAtBottom}
 				transition={v.shellSpring}

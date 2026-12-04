@@ -13,8 +13,7 @@ const exe = process.env.ISLAND_QA_EXE;
 const port = 9229;
 assert.ok(exe);
 await mkdir(evidence, { recursive: true });
-const catalog = JSON.parse(await readFile("plugins/catalog.json", "utf8"));
-const manifest = catalog.plugins.find((plugin) => plugin.id === "com.island.pomodoro");
+const { manifest } = JSON.parse(await readFile("plugins/dist/com.island.pomodoro.island-plugin.json", "utf8"));
 assert.ok(manifest);
 const config = path.join(process.env.APPDATA, "com.heyyczer.dynamicisland");
 await mkdir(config, { recursive: true });
@@ -322,7 +321,7 @@ try {
 			const ink = getComputedStyle(digits), tag = getComputedStyle(hint);
 			canvas.font = `${ink.fontWeight} ${ink.fontSize} ${ink.fontFamily}`;
 			canvas.letterSpacing = ink.letterSpacing;
-			const digitsRight = canvas.measureText(digits.textContent).actualBoundingBoxRight;
+			const digitsRight = canvas.measureText(digits.textContent.replace(/\d/g, "8")).actualBoundingBoxRight;
 			canvas.font = `${tag.fontWeight} ${tag.fontSize} ${tag.fontFamily}`;
 			canvas.letterSpacing = "0px";
 			canvas.textAlign = "right";
@@ -483,7 +482,7 @@ try {
 		return { searchableLists: true, placements: 3, mixedOrder: true, restrictedStartup: true, pluginsResumed: true };
 	}, island);
 
-	await check("xia94-installed-pomodoro-dial", async () => {
+	await check("xia94-installed-pomodoro-layout-a", async () => {
 		const current = await byLabel("island");
 		const id = "com.island.pomodoro";
 		const content = await readFile(`plugins/dist/${id}.island-plugin.json`, "utf8");
@@ -504,22 +503,63 @@ try {
 		await settingsValue(settings, "island.pinnedAlways", [...new Set([...pinned, id])]);
 		await caption(settings, "Close").click();
 		await openPinnedTab(current, "Pomodoro");
-		const dial = current.locator("[data-pomodoro-dial]");
-		await dial.getByText("25:00", { exact: true }).waitFor({ state: "visible", timeout: 7000 });
-		assert.equal(await dial.getByText("25:00", { exact: true }).evaluate((el) => getComputedStyle(el).fontSize), "44px");
-		await screenshot(current, "xia94-pomodoro-dial");
-		const start = current.locator("[data-pomodoro-start]");
+		const panel = current.locator("[data-pomodoro-panel]");
+		const clock = panel.locator("[data-pomodoro-clock]");
+		const start = panel.locator("[data-pomodoro-start]");
+		const picker = panel.getByRole("combobox");
+		const phaseCaption = panel.locator("div:has(> select) > span[aria-hidden=true]");
+		const options = panel.locator("header button");
+		await panel.getByText("25:00", { exact: true }).waitFor({ state: "visible", timeout: 7000 });
+		const fontSize = await clock.evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize));
+		assert.ok(fontSize >= 30 && fontSize <= 64, `Expected responsive clock, got ${fontSize}px`);
+		assert.equal(await start.evaluate((el) => getComputedStyle(el).backgroundColor), "rgb(255, 107, 100)");
+		const centered = async () => {
+			const p = await panel.boundingBox(), c = await clock.boundingBox();
+			return p && c && Math.abs((p.x + p.width / 2) - (c.x + c.width / 2)) <= 2;
+		};
+		assert.ok(await centered(), "Idle clock must stay geometrically centered");
+		await screenshot(current, "xia94-pomodoro-layout-a");
+		const toolbar = current.locator("[data-island-toolbar]");
+		const groups = await toolbar.evaluate((el) => {
+			const tools = el.querySelector("[data-island-toolbar-tools]");
+			const actions = el.querySelector("[data-island-toolbar-actions]");
+			const right = (node) => node.getBoundingClientRect().right;
+			return {
+				anchors: actions.childElementCount === 2 && Math.abs(right(el) - right(actions)) < 1 &&
+					tools.getBoundingClientRect().left === el.getBoundingClientRect().left && right(tools) <= actions.getBoundingClientRect().left,
+				toolCount: tools.querySelectorAll("button").length,
+			};
+		});
+		assert.ok(groups.anchors && groups.toolCount, JSON.stringify(groups));
+		assert.equal(await toolbar.getByRole("button", { name: /collapse/i }).count(), 0);
+		await screenshot(current, "toolbar-left-tools-right-actions");
+		await picker.selectOption("longBreak");
+		assert.ok(await phaseCaption.evaluate((el) => {
+			const icon = el.parentElement.querySelector("svg");
+			return icon && el.getBoundingClientRect().right <= icon.getBoundingClientRect().left + 1;
+		}), "Full phase text overlaps the dropdown chevron");
+		await picker.selectOption("break");
+		await panel.getByText("05:00", { exact: true }).waitFor({ state: "visible", timeout: 7000 });
+		await options.click();
+		await panel.getByRole("button", { name: /^\+1 / }).click();
+		await panel.getByText("06:00", { exact: true }).waitFor({ state: "visible", timeout: 7000 });
+		await current.keyboard.press("Escape");
+		assert.equal(await options.getAttribute("aria-expanded"), "false");
+		await picker.selectOption("work");
 		await start.click();
-		await dial.getByText(/^24:/).waitFor({ state: "visible", timeout: 7000 });
+		await panel.getByText(/^24:/).waitFor({ state: "visible", timeout: 7000 });
+		assert.ok(await centered(), "Running clock must stay geometrically centered");
+		assert.equal(await picker.count(), 0);
 		await start.click();
-		await current.getByRole("button", { name: "Resume", exact: true }).waitFor({ state: "visible", timeout: 7000 });
-		await current.getByRole("button", { name: "Reset", exact: true }).click();
-		await dial.getByText("25:00", { exact: true }).waitFor({ state: "visible", timeout: 7000 });
+		await panel.getByRole("button", { name: "Resume", exact: true }).waitFor({ state: "visible", timeout: 7000 });
+		await options.click();
+		await panel.getByRole("button", { name: "Reset", exact: true }).click();
+		await panel.getByText("25:00", { exact: true }).waitFor({ state: "visible", timeout: 7000 });
 		await until(async () => {
-			const saved = (await invoke(current, "get_settings", {}))["pomodoro.state"];
-			return saved?.hasStarted === false && saved?.isRunning === false;
-		}, "Idle Pomodoro reset did not persist");
-		return { pluginVersion: loaded.manifest.version, idle: "25:00", fontSize: "44px", countsDown: true, pauseAndReset: true };
+			const timer = (await invoke(current, "get_settings", {}))["pomodoro.state"];
+			return timer?.mode === "work" && timer?.hasStarted === false && timer?.isRunning === false && timer?.timeLeft === 1500;
+		}, "Reset timer did not persist before the cold-start test");
+		return { pluginVersion: loaded.manifest.version, idle: "25:00", fontSize, centered: true, focusAccent: "#ff6b64", cycle: true, countsDown: true, pauseAndReset: true, overflowQuickAdjust: true };
 	});
 
 	await check("xia95-installed-app-icon", async () => {

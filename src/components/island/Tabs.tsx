@@ -1,4 +1,4 @@
-import { ChevronUpIcon, EyeIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
+import { EyeIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
 import { LayoutGroup, motion, Reorder, type Transition, useReducedMotion } from "motion/react";
 import { type CSSProperties, type PointerEvent, type ReactNode, useCallback, useEffect, useId, useRef } from "react";
 import { tv } from "tailwind-variants";
@@ -17,13 +17,14 @@ const tabs = tv({
 		pill: "absolute inset-0 rounded-[inherit] bg-white/10",
 		part: "relative flex shrink-0 items-center justify-center whitespace-nowrap",
 		dot: "absolute top-0.75 right-0.75 size-1.25 rounded-full bg-ok",
-		extra: "ml-auto flex shrink-0 items-center gap-1.5",
+		extra: "flex shrink-0 items-center gap-1.5",
+		actions: "flex shrink-0 items-center gap-1",
 		gear: "grid size-7.5 shrink-0 place-items-center rounded-full text-text-faint transition-colors duration-200 hover:bg-white/8 hover:text-text",
 	},
 	variants: {
 		active: { true: { tab: "text-text" } },
 		/** The launcher's grid button, pushed right with the gear. */
-		launcher: { true: { tab: "ml-auto w-7.5 shrink-0 justify-center p-0" } },
+		launcher: { true: { tab: "w-7.5 shrink-0 justify-center p-0" } },
 		/** Windows Island: round icon tabs, ringed in the module's color. */
 		iconsOnly: {
 			true: {
@@ -33,7 +34,7 @@ const tabs = tv({
 			},
 		},
 		bottom: {
-			true: { base: "m-0 mt-2", scroll: "justify-center-safe", extra: "ml-1.5", gear: "ml-1.5" },
+			true: { base: "m-0 mt-2", extra: "ml-1.5" },
 		},
 		glass: {
 			true: { tab: "bg-black/55 opacity-80 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)] hover:opacity-100" },
@@ -42,7 +43,7 @@ const tabs = tv({
 	compoundVariants: [
 		{ iconsOnly: true, active: true, class: { tab: "opacity-100" } },
 		{ iconsOnly: true, glass: true, active: true, class: { tab: "opacity-100" } },
-		{ iconsOnly: true, launcher: true, class: { tab: "ml-1.5 w-8 [--tab-accent:#fff]" } },
+		{ iconsOnly: true, launcher: true, class: { tab: "w-8 [--tab-accent:#fff]" } },
 	],
 });
 
@@ -50,7 +51,6 @@ export function Tabs({
 	entries,
 	current,
 	onSelect,
-	onCollapse,
 	onReorder,
 	iconsOnly,
 	bottom,
@@ -64,10 +64,9 @@ export function Tabs({
 	entries: ModuleEntry[];
 	current: string | null;
 	onSelect: (id: string, fromHover?: boolean) => void;
-	onCollapse: () => void;
 	onReorder?: (ids: string[]) => void;
 	iconsOnly: boolean;
-	/** Below the content (Windows Island): centered. */
+	/** Below the content (Windows Island). */
 	bottom: boolean;
 	transition: Transition;
 	navigation: TabNavigationOptions | null;
@@ -166,6 +165,7 @@ export function Tabs({
 		<LayoutGroup id={groupId}>
 			<div
 				className={s.base()}
+				data-island-toolbar
 				data-no-drag
 				data-hit
 				onPointerLeave={cancelHover}
@@ -180,7 +180,7 @@ export function Tabs({
 					suppressClick.current = false;
 				}}
 			>
-				<div className={s.scroll()}>
+				<div className={s.scroll()} data-island-toolbar-tools>
 					{iconsOnly ? (
 						<Reorder.Group
 							as="div"
@@ -226,22 +226,6 @@ export function Tabs({
 					) : (
 						entries.map((entry) => renderTab(entry))
 					)}
-					<button
-						type="button"
-						className={s.tab({ active: current === LAUNCHER, launcher: true, glass: backdropBlurred && iconsOnly })}
-						title={t("layout.launcher")}
-						onPointerMove={(event) => hover(LAUNCHER, event)}
-						onPointerLeave={cancelHover}
-						onClick={(e) => {
-							e.stopPropagation();
-							select(LAUNCHER);
-						}}
-					>
-						{current === LAUNCHER && pill}
-						<span className={s.part()}>
-							<LayoutGridIcon size={14} />
-						</span>
-					</button>
 					{/* Sliders inside: pressing them must not drag the island. */}
 					{extra && (
 						<div className={s.extra()} data-no-drag>
@@ -259,7 +243,27 @@ export function Tabs({
 							<EyeIcon size={15} />
 						</button>
 					)}
+				</div>
+				{status && <div className="grid size-7.5 shrink-0 place-items-center">{status}</div>}
+				<div className={s.actions()} data-island-toolbar-actions>
+					<button
+						type="button"
+						className={s.tab({ active: current === LAUNCHER, launcher: true, glass: backdropBlurred && iconsOnly })}
+						title={t("layout.launcher")}
+						onPointerMove={(event) => hover(LAUNCHER, event)}
+						onPointerLeave={cancelHover}
+						onClick={(e) => {
+							e.stopPropagation();
+							select(LAUNCHER);
+						}}
+					>
+						{current === LAUNCHER && pill}
+						<span className={s.part()}>
+							<LayoutGridIcon size={14} />
+						</span>
+					</button>
 					<motion.button
+						type="button"
 						className={s.gear()}
 						title={t("island.settings")}
 						whileHover={{ rotate: 45 }}
@@ -272,17 +276,7 @@ export function Tabs({
 					>
 						<SettingsIcon size={16} />
 					</motion.button>
-					<button
-						type="button"
-						className={s.gear()}
-						title={t("settings.collapseIsland")}
-						aria-label={t("settings.collapseIsland")}
-						onClick={onCollapse}
-					>
-						<ChevronUpIcon size={16} />
-					</button>
 				</div>
-				{status && <div className="grid size-7.5 shrink-0 place-items-center">{status}</div>}
 			</div>
 		</LayoutGroup>
 	);

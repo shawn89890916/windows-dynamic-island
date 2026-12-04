@@ -8,7 +8,7 @@ try {
    const page=await browser.newPage({viewport:{width,height:620}});
    page.on("dialog",d=>d.accept());
    page.on("pageerror",e=>console.error(e));
-   await page.goto(`http://localhost:1455/review5/?lang=${lang}`);
+   await page.goto(`http://localhost:1455/review5/?lang=${lang}&style=${width===320?"windows":"notch"}`);
    const panel=page.locator("[data-pomodoro-panel]"), combo=panel.getByRole("combobox");
    await combo.waitFor();
    for(const stage of ["work","break","longBreak"]){
@@ -36,6 +36,19 @@ try {
    const boxes=()=>keys.evaluateAll(els=>els.map(el=>{const r=el.getBoundingClientRect();return [r.left,r.right]}));
    const original=await boxes();assert.equal(new Set(original.map(x=>JSON.stringify(x))).size,1);
    await keys.nth(1).click();assert.deepEqual(await boxes(),original);await page.keyboard.press("Escape");
+   const toolbar=page.locator("[data-island-toolbar]");
+   const tools=toolbar.locator("[data-island-toolbar-tools]");
+   const actions=toolbar.locator("[data-island-toolbar-actions]");
+   assert.equal(await toolbar.getByRole("button").count(),12);
+   assert.deepEqual((await tools.getByRole("button").allTextContents()).slice(0,9),["1","2","3","4","5","6","7","8","Volume"]);
+   assert.equal(await actions.getByRole("button").count(),2);
+   const beforeToolbar=await toolbar.boundingBox(), beforeTools=await tools.boundingBox(), right=await actions.boundingBox();
+   assert.ok(beforeToolbar&&beforeTools&&right);
+   assert.ok(Math.abs(beforeToolbar.x-beforeTools.x)<1 && Math.abs(beforeToolbar.x+beforeToolbar.width-right.x-right.width)<1);
+   assert.ok(beforeTools.x+beforeTools.width<=right.x);
+   await tools.evaluate(el=>{el.scrollLeft=el.scrollWidth});
+   assert.deepEqual(await actions.boundingBox(),right);
+   await tools.evaluate(el=>{el.scrollLeft=0});
    await page.screenshot({path:`plugin-regression-previews/${lang}-${width}.png`});
    console.log(`${lang} ${width}: full phase labels; center unchanged; digits, cutout and hint stable; separate search icon; shortcut slots align`);
    await page.close();
