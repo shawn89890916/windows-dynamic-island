@@ -1,5 +1,6 @@
 import { CheckIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { IconButton, TextButton } from "../../../components/ui/button";
 import { command } from "../../bridge";
 import { useT } from "../../i18n";
 import { useIsland } from "../../island";
@@ -76,10 +77,10 @@ export function QuickMemoWidget({ settings }: { settings: Record<string, unknown
 	return (
 		<section className="flex h-full min-h-0 flex-col gap-2 text-xs" data-no-drag>
 			<header className="flex flex-wrap items-center justify-between gap-2">
-				<strong>{t("marketplace.widgets.memo.title")}</strong>
-				<button type="button" className="rounded-lg bg-white/8 px-2 py-1" onClick={() => setAll(!all)}>
+				<strong className="text-[14px] font-semibold">{t("marketplace.widgets.memo.title")}</strong>
+				<TextButton aria-expanded={all} onClick={() => setAll(!all)}>
 					{t(all ? "pluginQuality.memoRecent" : "pluginQuality.memoAll", { n: memos.length })}
-				</button>
+				</TextButton>
 			</header>
 			<form
 				className="flex gap-2"
@@ -97,14 +98,14 @@ export function QuickMemoWidget({ settings }: { settings: Record<string, unknown
 					aria-label={t("marketplace.widgets.memo.placeholder")}
 					placeholder={t("marketplace.widgets.memo.placeholder")}
 				/>
-				<button
+				<IconButton
 					type="submit"
 					aria-label={t("pluginQuality.add")}
 					disabled={!draft.trim()}
-					className="rounded-lg bg-amber-400 px-2 text-black disabled:opacity-40"
+					className="bg-white/10 text-text focus-visible:outline-2 focus-visible:outline-white"
 				>
-					<PlusIcon size={14} />
-				</button>
+					<PlusIcon size={15} />
+				</IconButton>
 			</form>
 			{all && (
 				<input
@@ -129,7 +130,7 @@ export function QuickMemoWidget({ settings }: { settings: Record<string, unknown
 					</p>
 				)}
 				{visible.map((item) => (
-					<div key={item.id} className="flex items-center gap-2 rounded-lg bg-white/5 px-2 py-1.5">
+					<div key={item.id} className="flex items-center gap-2 border-b border-white/8 px-2 py-1.5 last:border-b-0">
 						<input
 							type="checkbox"
 							checked={item.done}
@@ -161,12 +162,12 @@ export function QuickMemoWidget({ settings }: { settings: Record<string, unknown
 									value={editText}
 									onChange={(event) => setEditText(event.target.value)}
 								/>
-								<button type="submit" aria-label={t("pluginQuality.save")}>
+								<IconButton type="submit" size="sm" aria-label={t("pluginQuality.save")}>
 									<CheckIcon size={14} />
-								</button>
-								<button type="button" onClick={() => setEditing(null)}>
+								</IconButton>
+								<TextButton onClick={() => setEditing(null)}>
 									{t("pluginQuality.cancel")}
-								</button>
+								</TextButton>
 							</form>
 						) : (
 							<>
@@ -176,8 +177,8 @@ export function QuickMemoWidget({ settings }: { settings: Record<string, unknown
 								>
 									{item.text}
 								</span>
-								<button
-									type="button"
+								<IconButton
+									size="sm"
 									aria-label={t("pluginQuality.edit")}
 									onClick={() => {
 										setEditing(item.id);
@@ -185,16 +186,17 @@ export function QuickMemoWidget({ settings }: { settings: Record<string, unknown
 									}}
 								>
 									<PencilIcon size={13} />
-								</button>
+								</IconButton>
 							</>
 						)}
-						<button
-							type="button"
+						<IconButton
+							size="sm"
+							tone="danger"
 							aria-label={t("pluginQuality.delete")}
 							onClick={() => save((items) => items.filter((entry) => entry.id !== item.id))}
 						>
 							<Trash2Icon size={13} />
-						</button>
+						</IconButton>
 					</div>
 				))}
 			</div>

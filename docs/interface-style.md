@@ -1,4 +1,5 @@
 # Existing interface style
+For expanded and compact plugin surfaces, also follow the [plugin design baseline](../plugins/DESIGN.md) for information hierarchy, interaction, and the SDK starter.
 
 The host application's owning style surfaces are `src/styles.css` and
 `src/components/ui/`. Module work must reuse those primitives and tokens.

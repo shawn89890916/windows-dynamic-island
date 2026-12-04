@@ -389,7 +389,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "下班倒计时",
 		titleKey: "marketplace.plugins.workCountdown.name",
 		descKey: "marketplace.plugins.workCountdown.desc",
-		version: "1.0.1",
+		version: "1.0.2",
 		description: "打工人专属摸鱼神器：直观显示距离今日下班与周末的倒计时刻，自动计算今日进度百分比。",
 		author: {
 			name: "FishMaster",
@@ -433,7 +433,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "灵动速记",
 		titleKey: "marketplace.plugins.memo.name",
 		descKey: "marketplace.plugins.memo.desc",
-		version: "1.0.6",
+		version: "1.0.7",
 		description: "快速收集剪藏与灵感便签，随时随地展开记录，支持 Markdown 语法高亮与一键导出。",
 		author: {
 			name: "NoteStudio",

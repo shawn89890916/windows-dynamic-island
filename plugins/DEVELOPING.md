@@ -1,4 +1,5 @@
 # Independent plugin packages
+Start with the [plugin design baseline](DESIGN.md) and the [standalone SDK v1 starter](../examples/plugin-ui/build.mjs). The design checks complement, but do not replace, the technical submission checks below.
 
 Plugins are distributed as separate `.island-plugin.json` files. The desktop app downloads plugin code only after the user chooses to install it, shows a trust confirmation, and verifies the package SHA-256. Plugins run in the Dynamic Island WebView and can call host APIs; the hash detects download changes and does not sandbox code.
 
