@@ -1,0 +1,67 @@
+name: Repair checked marketplace package references
+on:
+  push:
+    branches: [repair/island-marketplace-catalog-20261204]
+    paths: [.github/workflows/repair-reviewed-catalog.yml]
+concurrency:
+  group: community-plugin-catalog
+  cancel-in-progress: false
+permissions:
+  contents: write
+jobs:
+  repair:
+    if: github.repository == 'shawn89890916/windows-dynamic-island'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - name: Compare the six known mismatches with existing official package bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERIFIED: '{"com.island.ai-hub":["a5e6545b9b4630df78e9e6c4b71583b985523bbdabc87acc3d7990a0f2339244","a02c8c37e0af2caecf84cec3c14d641512a912c8bae290e539a8762a1be99f23"],"com.island.crypto-ticker":["903d49bd011425eb4660a76090630c1d36ba47bd5277759a1c5603e1c9c9f933","0464b33e23ce8e6af210ded0eaf5dc568e551a2caa1eca8806990afb208fe4d2"],"com.island.desktop-glass":["a05959f987829c233326d54bc580c6446bbfc620c54206eabef49688ab3257de","0ac7a898b0d6e3675f4eb4f45b48b2d32c5dcc39a56a2845c329f877883e8aef"],"com.island.im-notifications":["7a1348e7a313ad7fef3be4ddde6aa39ac7f82003509cec72a072c03c2519a441","20f57d29d824fb36b0b11f41ab49f407535044364b2b62850d0f63219e43ecea"],"com.island.mac-compact":["98aaf10e7f095525a7b3d2d71cef4952f69418f88c2edb3ffbd1556fdba97a03","68890ab4031c8e461b0c4627d6fe1e4c41efda68611cdf4df5101bfb9b31be28"],"com.island.music-story":["743dcd49f87467c2aca50dc2841e62a18afc23c3e0dc2d05af93f4d3e41db918","3faf339dcebe6183fa0a1c076ec84e28e64ee724e03415df1edccaf4bcd5e61a"]}'
+        run: |
+          set -euo pipefail
+          temp=$(mktemp -d)
+          cd "$temp"
+          gh release download plugins --repo "$GITHUB_REPOSITORY" --pattern catalog.json
+          cp catalog.json before.json
+          python - <<'PY'
+          import json, os, hashlib, subprocess, concurrent.futures
+          from pathlib import Path
+          data=json.loads(Path("before.json").read_bytes())
+          approved=json.loads(os.environ["VERIFIED"])
+          assert data["formatVersion"]==1
+          base="https://github.com/"+os.environ["GITHUB_REPOSITORY"]+"/releases/download/plugins/"
+          def checked(item):
+              p=dict(item)
+              if p["id"] not in approved:
+                  return p
+              prior, expected=approved[p["id"]]
+              assert p["sha256"] in (prior,expected), "concurrent catalog change"
+              assert p["packageUrl"]==base+p["id"]+".island-plugin.json"
+              dest=Path(p["id"]+".json")
+              subprocess.run(["curl","-fsSL","--retry","1","--max-time","25",p["packageUrl"],"-o",str(dest)],check=True)
+              content=dest.read_bytes()
+              assert hashlib.sha256(content).hexdigest()==expected
+              pkg=json.loads(content)
+              assert pkg["formatVersion"]==1 and pkg["manifest"]["id"]==p["id"] and pkg["manifest"]["version"]==p["version"]
+              p.update(sha256=expected,packageSize=len(content))
+              return p
+          assert set(approved)=={p["id"] for p in data["plugins"] if p["id"] in approved}
+          with concurrent.futures.ThreadPoolExecutor(max_workers=6) as pool:
+              result=list(pool.map(checked,data["plugins"]))
+          output={**data,"plugins":result}
+          Path("catalog.json").write_text(json.dumps(output,ensure_ascii=False,indent=2)+"\n")
+          PY
+          mkdir current
+          gh release download plugins --repo "$GITHUB_REPOSITORY" --pattern catalog.json --dir current
+          cmp before.json current/catalog.json
+          gh release upload plugins catalog.json --repo "$GITHUB_REPOSITORY" --clobber
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/plugins/catalog.json"
+          for attempt in {1..10}; do
+            if curl -fsSL --max-time 20 "$url?verify=$GITHUB_RUN_ID-$attempt" -o public.json && cmp -s catalog.json public.json; then
+              echo "Public index matches the six already-published packages; no plugin package was replaced."
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
