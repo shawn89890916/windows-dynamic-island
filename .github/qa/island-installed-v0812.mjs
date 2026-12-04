@@ -86,6 +86,12 @@ const invoke = (page, cmd, payload) =>
 const settingsValue = (page, key, value) => invoke(page, "set_setting", { key, value });
 const emit = (page, event, payload) => invoke(page, "plugin:event|emit", { event, payload });
 const caption = (page, name) => page.getByRole("button", { name, exact: true });
+async function openPinnedTab(page, title) {
+	const tab = page.locator(`[data-island-surface] button[title^="${title}"]`);
+	if (!(await tab.isVisible())) await page.locator("[data-island-surface]").click();
+	await tab.waitFor({ state: "visible", timeout: 7000 });
+	await tab.click({ timeout: 7000 });
+}
 async function screenshot(page, name) {
 	try {
 		if (page) await page.screenshot({ path: path.join(evidence, `${name}.png`), timeout: 5000 });
@@ -315,8 +321,8 @@ try {
 		await until(async () => (await invoke(page, "get_settings", {}))["island.order"]?.includes(id), "Mixed order was not stored");
 		await page.getByRole("link", { name: "Community plugins" }).last().click();
 		await until(backgroundRunning, "Plugin background did not restart after re-enabling");
-		await emit(island, "island://toggle-module", id);
-		await island.getByText(marker, { exact: true }).waitFor({ state: "visible" });
+		await openPinnedTab(island, "Plugin settings fixture");
+		await island.getByText(marker, { exact: true }).waitFor({ state: "visible", timeout: 7000 });
 
 		async function restart(text, restricted) {
 			const previousBrowser = browser;
@@ -355,6 +361,45 @@ try {
 		assert.ok(settings["island.order"].includes(id));
 		return { searchableLists: true, placements: 3, mixedOrder: true, restrictedStartup: true, pluginsResumed: true };
 	}, island);
+
+	await check("xia94-installed-pomodoro-dial", async () => {
+		const current = await byLabel("island");
+		const build = spawnSync("bun", ["run", "plugins:build", "--only=com.island.pomodoro"], {
+			encoding: "utf8",
+		});
+		assert.equal(build.status, 0, build.error?.message || build.stderr);
+		const id = "com.island.pomodoro";
+		const content = await readFile(`plugins/dist/${id}.island-plugin.json`, "utf8");
+		await invoke(current, "open_settings", {});
+		const settings = await byLabel("settings");
+		const previous = (await invoke(settings, "get_settings", {}))["plugins.installed"];
+		const loaded = await invoke(settings, "plugin_import", { content });
+		assert.equal(loaded.manifest.version, manifest.version);
+		await invoke(settings, "plugin_save_settings", {
+			expected: previous,
+			plugins: [
+				...previous.filter((plugin) => plugin.manifest.id !== id),
+				{ manifest: loaded.manifest, packageSha256: loaded.sha256, source: "local", installedAt: Date.now(),
+					enabled: true, customSettings: { soundEnabled: false, notificationEnabled: false } },
+			],
+		});
+		const pinned = (await invoke(settings, "get_settings", {}))["island.pinnedAlways"] ?? [];
+		await settingsValue(settings, "island.pinnedAlways", [...new Set([...pinned, id])]);
+		await caption(settings, "Close").click();
+		await openPinnedTab(current, "Pomodoro");
+		const dial = current.locator("[data-pomodoro-dial]");
+		await dial.getByText("25:00", { exact: true }).waitFor({ state: "visible", timeout: 7000 });
+		assert.equal(await dial.getByText("25:00", { exact: true }).evaluate((el) => getComputedStyle(el).fontSize), "44px");
+		await screenshot(current, "xia94-pomodoro-dial");
+		const start = current.locator("[data-pomodoro-start]");
+		await start.click();
+		await dial.getByText(/^24:/).waitFor({ state: "visible", timeout: 7000 });
+		await start.click();
+		await current.getByRole("button", { name: "Resume", exact: true }).waitFor({ state: "visible", timeout: 7000 });
+		await current.getByRole("button", { name: "Reset", exact: true }).click();
+		await dial.getByText("25:00", { exact: true }).waitFor({ state: "visible", timeout: 7000 });
+		return { pluginVersion: loaded.manifest.version, idle: "25:00", fontSize: "44px", countsDown: true, pauseAndReset: true };
+	});
 
 } catch (error) {
 	failures.push(String(error));
