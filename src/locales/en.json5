@@ -997,7 +997,7 @@
         chilling: "Chilling",
         offWork: "Off Work",
         target: "Plan: {start} ~ {end}",
-        remainingTitle: "Time until clock out",
+        remainingTitle: "Clock-out in",
         achieved: "Workday Goal Achieved!",
         progress: "Progress",
         worked: "Worked",

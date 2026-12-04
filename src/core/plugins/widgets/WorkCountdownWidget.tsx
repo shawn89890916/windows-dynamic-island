@@ -1,4 +1,4 @@
-import { CoffeeIcon, PartyPopperIcon, SparklesIcon } from "lucide-react";
+import { SparklesIcon } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { CalendarState } from "../../../modules/clock/types";
 import { useProvider } from "../../bridge";
@@ -69,16 +69,11 @@ export function WorkCountdownWidget({ settings }: { settings: Record<string, unk
 
 	return (
 		<section
-			className="flex h-full min-h-0 flex-col gap-1.5 overflow-y-auto px-1 select-none"
+			className="flex h-full min-h-0 flex-col gap-1 overflow-y-auto px-1 select-none"
 			aria-label={t("marketplace.widgets.workCountdown.title")}
 		>
-			<header className="flex items-center justify-between gap-2 border-b border-white/8 pb-1.5">
-				<div className="flex min-w-0 items-center gap-2">
-					<div className="shrink-0 text-text-dim" aria-hidden="true">
-						{isOffWork ? <PartyPopperIcon size={16} /> : <CoffeeIcon size={16} />}
-					</div>
-					<strong className="text-[13px]/tight font-semibold text-text">{t(heading)}</strong>
-				</div>
+			<header className="flex items-center justify-between gap-2 border-b border-white/8 pb-1">
+				<strong className="min-w-0 text-[13px]/tight font-semibold text-text">{t(heading)}</strong>
 				{settings.weekendCountdown !== false && (
 					<span className="flex max-w-[38%] shrink-0 items-center gap-1 text-[11px]/tight text-text-dim">
 						<SparklesIcon size={12} className="shrink-0" aria-hidden="true" />
@@ -89,7 +84,7 @@ export function WorkCountdownWidget({ settings }: { settings: Record<string, unk
 				)}
 			</header>
 
-			<div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1.5">
+			<div className="flex flex-col gap-1">
 				<div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
 					<p className="text-[30px]/none font-bold tracking-tight text-text tabular-nums">
 						{isOffWork ? (
@@ -111,9 +106,9 @@ export function WorkCountdownWidget({ settings }: { settings: Record<string, unk
 						</p>
 					)}
 				</div>
-				<dl className="flex min-w-0 gap-2">
+				<dl className="grid w-full max-w-[360px] grid-cols-[fit-content(30%)_fit-content(36%)_minmax(0,1fr)] gap-x-3">
 					{metrics.map(([label, value]) => (
-						<div key={label} className="min-w-0 border-s border-white/10 ps-2">
+						<div key={label} className="min-w-0 border-s border-white/10 ps-2 first:border-0 first:ps-0">
 							<dt className="text-[11px]/tight text-text-dim">{label}</dt>
 							<dd className="text-xs/tight font-semibold text-text tabular-nums">{value}</dd>
 						</div>

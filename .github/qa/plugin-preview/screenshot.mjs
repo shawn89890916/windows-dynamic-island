@@ -3,7 +3,9 @@ import { mkdir } from "node:fs/promises";
 import { chromium } from "playwright";
 
 await mkdir("plugin-ui-previews", { recursive: true });
-const browser = await chromium.launch();
+const browser = await chromium.launch(
+	process.env.PREVIEW_CHROMIUM_PATH ? { executablePath: process.env.PREVIEW_CHROMIUM_PATH } : {},
+);
 try {
 	const context = await browser.newContext({ viewport: { width: 960, height: 310 }, timezoneId: "Asia/Shanghai" });
 	const page = await context.newPage();
@@ -36,7 +38,7 @@ iframe{display:block;border:0}
 			await (row.widget === "memo" ? panel.getByRole("textbox") : panel.getByText("03:22:36")).waitFor();
 			assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `${side} horizontal overflow`);
 			if (side === "after" && row.widget === "countdown") {
-				const primary = row.lang === "zh" ? "距离下班还有" : "Time until clock out";
+				const primary = row.lang === "zh" ? "距离下班还有" : "Clock-out in";
 				assert.equal(await panel.getByText(primary, { exact: true }).count(), 1);
 				assert.equal(await panel.locator("dt").count(), 3);
 				assert.ok(await panel.getByText("09:00–18:00", { exact: true }).isVisible());
@@ -47,13 +49,38 @@ iframe{display:block;border:0}
 					panelBottom: el.getBoundingClientRect().bottom,
 					children: [...el.children].map((child) => [child.tagName, child.getBoundingClientRect().height]),
 				}));
-				console.log(row.lang, geometry);
+				const alignment = await panel.evaluate((el) => {
+					const box = (selector) => el.querySelector(selector).getBoundingClientRect();
+					const labels = [...el.querySelectorAll("dt")].map((node) => node.getBoundingClientRect().top);
+					const values = [...el.querySelectorAll("dd")].map((node) => node.getBoundingClientRect().top);
+					return { heading: box("header strong").left, headingHeight: box("header strong").height, timer: box("header + div p").left, firstMetric: box("dt").left, labels, values };
+				});
+				assert.ok(Math.abs(alignment.heading - alignment.timer) <= 1 && Math.abs(alignment.timer - alignment.firstMetric) <= 1, "Title, timer and first metric do not share a left edge");
+				assert.ok(Math.max(...alignment.labels) - Math.min(...alignment.labels) <= 1);
+				assert.ok(Math.max(...alignment.values) - Math.min(...alignment.values) <= 1);
+				assert.ok(alignment.headingHeight < 20, "Countdown title wraps at the tested width");
+				console.log(row.lang, geometry, alignment);
 				checks.push(geometry.scrollHeight <= geometry.height + 1);
-				if (row.width === 438) assert.ok(geometry.panelBottom - geometry.lastBottom <= 52, "Too much bottom gap");
+				assert.ok(geometry.panelBottom - geometry.lastBottom <= 12, "Too much bottom gap");
 			}
 		}
 		await page.screenshot({path:`plugin-ui-previews/${row.file}`, animations: "disabled"});
 		assert.ok(checks.every(Boolean), `${row.lang} candidate clips countdown or metrics vertically`);
+	}
+	// Windows' top-tab shell leaves 88 px for content in the 160 px panel at default scale.
+	for (const lang of ["zh", "en"]) {
+		for (const width of [320, 580]) {
+			await page.setViewportSize({ width, height: 180 });
+			await page.goto(`http://localhost:1420/plugin-preview-local/fixture.html?widget=countdown&lang=${lang}&candidate=true`);
+			const panel = page.locator(".panel");
+			await panel.getByText("03:22:36").waitFor();
+			const fits = await panel.evaluate((el) => {
+				el.style.height = "120px";
+				const body = el.firstElementChild;
+				return [body.scrollHeight, body.clientHeight, body.scrollWidth, body.clientWidth];
+			});
+			assert.ok(fits[0] <= fits[1] + 1 && fits[2] <= fits[3] + 1, `${lang} countdown overflows the content area at ${width}px: ${fits.join(", ")}`);
+		}
 	}
 	// Smoke-test the actual candidate controls at narrow width, separately from images.
 	await page.setViewportSize({ width: 320, height: 280 });
