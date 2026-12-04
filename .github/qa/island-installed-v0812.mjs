@@ -373,8 +373,9 @@ try {
 		const placement = row.getByRole("combobox");
 		const installedHeading = page.getByRole("heading", { name: /^Installed plugins/ });
 		assert.equal(await row.getByText("Offline fixture used to test plugin management").count(), 0);
-		await until(() => installedHeading.evaluate((el) => getComputedStyle(el.closest("main > div")).opacity === "1"), "Settings transition did not settle");
-		const beforeCheck = await installedHeading.boundingBox();
+		await installedHeading.waitFor({ state: "visible" });
+		// Measure document layout independently of page transitions and the test clock.
+		const beforeCheck = await installedHeading.evaluate((el) => el.offsetTop);
 		await page.getByRole("button", { name: "Check for updates", exact: true }).click();
 		const feedback = page.getByRole("status").filter({ hasText: /Update check complete|Checked the backup catalog|Updates available/ });
 		await feedback.waitFor({ state: "visible", timeout: 28000 });
