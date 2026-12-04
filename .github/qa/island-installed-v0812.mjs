@@ -329,10 +329,12 @@ try {
 			return { gap: Math.abs(labelRight - digitsRight), cut: !!digits.getAttribute("clip-path") };
 		});
 		assert.ok(design?.cut && design.gap <= 1, JSON.stringify(design));
-		assert.match(text ?? "", /^(10:0[01]|9:5[5-9])$/, "Paused duration must retain the wait to the window");
+		// The UI uses two-digit minute fields, including 09:59.
+		assert.match(text ?? "", /^(10:0[01]|09:5[5-9])$/, `Paused duration must retain the wait to the window; got ${text}`);
 		await screenshot(island, "xia33-paused-countdown");
 		await island.clock.fastForward(5 * 60000);
 		await paused.click();
+		await pause.waitFor({ state: "visible" });
 		await island.clock.fastForward(5 * 60000);
 		assert.equal(await island.getByText("Have some water", { exact: true }).isVisible(), false, "Reminder fired at 07:30 too early");
 		await island.clock.fastForward(6 * 60000);
