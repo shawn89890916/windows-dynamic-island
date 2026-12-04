@@ -68,3 +68,5 @@ jobs:
           name: installed-v0818-update-ui
           path: island-update-proof/
           retention-days: 5
+
+# Isolated check only; never publishes artifacts to releases.
