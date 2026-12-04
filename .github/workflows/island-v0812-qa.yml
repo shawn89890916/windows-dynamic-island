@@ -55,6 +55,8 @@ jobs:
         run: ./scripts/prepare-nsis.ps1
       - name: Build unsigned NSIS package without publishing
         run: bun run app:build:local --bundles nsis
+      - name: Build the Pomodoro test package before switching to a standard user
+        run: bun run plugins:build --only=com.island.pomodoro
       - name: Install and run isolated Windows interaction acceptance
         shell: pwsh
         run: |

@@ -253,6 +253,9 @@ try {
 		await screenshot(island, "xia33-reminder-after-resume");
 		return { pausedCountdown: text, respectsOpeningAndResumedDeadline: true };
 	}, island);
+	// The hydration case ends with an active forced panel. Clear it before tab navigation.
+	await settingsValue(island, "module.hydration.enabled", false);
+	await island.getByText("Have some water", { exact: true }).first().waitFor({ state: "hidden", timeout: 7000 });
 	await check("plugin-management-and-restricted-restart", async () => {
 		const id = "com.qa.plugin-settings";
 		const marker = "Community fixture panel";
@@ -364,10 +367,6 @@ try {
 
 	await check("xia94-installed-pomodoro-dial", async () => {
 		const current = await byLabel("island");
-		const build = spawnSync("bun", ["run", "plugins:build", "--only=com.island.pomodoro"], {
-			encoding: "utf8",
-		});
-		assert.equal(build.status, 0, build.error?.message || build.stderr);
 		const id = "com.island.pomodoro";
 		const content = await readFile(`plugins/dist/${id}.island-plugin.json`, "utf8");
 		await invoke(current, "open_settings", {});
