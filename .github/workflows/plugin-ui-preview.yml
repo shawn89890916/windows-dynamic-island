@@ -2,7 +2,7 @@ name: Plugin UI preview
 on:
   push:
     branches: ["docs/island-plugin-ui-baseline"]
-    paths: [".github/qa/plugin-preview/**", ".github/workflows/plugin-ui-preview.yml", "src/core/plugins/widgets/**"]
+    paths: [".github/qa/plugin-preview/**", ".github/workflows/plugin-ui-preview.yml", "src/core/plugins/widgets/**", "examples/plugin-ui/**"]
 permissions:
   contents: read
 jobs:
@@ -32,6 +32,8 @@ jobs:
             cp "$path" plugin-preview-local/
             cp "$path" "$RUNNER_TEMP/before/plugin-preview-local/"
           done
+          node examples/plugin-ui/build.mjs
+          cp plugins/dist/com.example.island-counter.island-plugin.json plugin-preview-local/
           bun run dev --port 1420 > "$RUNNER_TEMP/after.log" 2>&1 &
           (cd "$RUNNER_TEMP/before" && bun run dev --port 1421) > "$RUNNER_TEMP/before.log" 2>&1 &
           for port in 1420 1421; do

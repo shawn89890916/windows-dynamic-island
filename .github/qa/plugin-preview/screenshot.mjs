@@ -58,6 +58,19 @@ iframe{display:block;border:0}
 	await panel.getByText("Keyboard interaction verified").waitFor();
 	assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
 	console.log("Preview screenshots saved; countdown and memo form verified.");
+	for (const lang of ["zh", "en"]) {
+		await page.goto(`http://localhost:1420/plugin-preview-local/fixture.html?widget=starter&lang=${lang}`);
+		const add = page.getByRole("button", { name: lang === "zh" ? "加一" : "Add one", exact: true });
+		const output = page.locator(".example-island-counter output");
+		await add.waitFor();
+		assert.equal(await output.innerText(), "0");
+		await page.keyboard.press("Tab");
+		await page.keyboard.press("Enter");
+		await page.keyboard.press("Space");
+		assert.equal(await output.innerText(), "2");
+		assert.ok(await page.locator(".panel").evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+	}
+	console.log("Starter loaded through the real browser SDK; Chinese and English keyboard interactions verified.");
 } finally {
 	await browser.close();
 }

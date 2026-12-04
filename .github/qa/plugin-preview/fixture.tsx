@@ -14,9 +14,33 @@ localStorage.setItem("island_memo_items", JSON.stringify([
 	{ id: "three", text: lang === "zh-CN" ? "导出设计稿" : "Export the design draft", done: true },
 ]));
 await startSettings();
-const memo = params.get("widget") !== "countdown";
-createRoot(document.getElementById("preview")!).render(
-	<section className="panel" data-widget={memo ? "memo" : "countdown"} data-candidate={params.get("candidate")}>
-		{memo ? <QuickMemoWidget settings={{}} /> : <WorkCountdownWidget settings={{}} />}
-	</section>,
-);
+const widget = params.get("widget") ?? "memo";
+const root = createRoot(document.getElementById("preview")!);
+if (widget === "starter") {
+	const { loadPlugin, unloadPlugin } = await import("../src/core/plugins/runtime");
+	const response = await fetch("./com.example.island-counter.island-plugin.json");
+	if (!response.ok) throw Error("Could not load the generated starter package");
+	const bytes = await response.arrayBuffer();
+	const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
+		(byte) => byte.toString(16).padStart(2, "0")).join("");
+	const pkg = JSON.parse(new TextDecoder().decode(bytes));
+	localStorage.setItem(`island_plugin_package_${pkg.manifest.id}`, JSON.stringify({ ...pkg, sha256 }));
+	const { Panel, Background } = await loadPlugin({
+		manifest: pkg.manifest,
+		packageSha256: sha256,
+		installedAt: Date.now(),
+		enabled: true,
+		customSettings: {},
+		source: "local",
+	});
+	if (Background) throw Error("The starter must not add a background surface");
+	root.render(<section className="panel" style={{ height: 128 }}><Panel settings={{}} /></section>);
+	window.addEventListener("pagehide", () => unloadPlugin(pkg.manifest.id), { once: true });
+} else {
+	const memo = widget !== "countdown";
+	root.render(
+		<section className="panel" data-widget={memo ? "memo" : "countdown"} data-candidate={params.get("candidate")}>
+			{memo ? <QuickMemoWidget settings={{}} /> : <WorkCountdownWidget settings={{}} />}
+		</section>,
+	);
+}
