@@ -38,6 +38,7 @@ impl Settings {
             .and_then(|t| serde_json::from_str::<Map<String, Value>>(&t).ok())
             .unwrap_or_default();
         let original = data.clone();
+        migrate_notch_margin(&mut data);
         if let Some(plugins) = data.get_mut("plugins.installed") {
             let _ = crate::providers::credentials::store_plugin_settings(plugins);
         }
@@ -97,6 +98,20 @@ impl Settings {
             let _ = std::fs::write(&self.path, text);
         }
     }
+}
+
+/// Keep an existing notch position when upgrading from the shared offset.
+fn migrate_notch_margin(data: &mut Map<String, Value>) {
+    const NOTCH_MARGIN: &str = "island.notchTopMargin";
+    if data.contains_key(NOTCH_MARGIN) {
+        return;
+    }
+    let using_windows = data.get("appearance.style").and_then(Value::as_str) == Some("windows");
+    let legacy_notch_margin = data.get("island.topMargin").filter(|value| {
+        !using_windows && value.as_f64().is_some_and(|offset| offset > 0.0)
+    });
+    let notch_margin = legacy_notch_margin.cloned().unwrap_or_else(|| 0.into());
+    data.insert(NOTCH_MARGIN.into(), notch_margin);
 }
 
 fn public_settings(mut snapshot: Map<String, Value>) -> Map<String, Value> {
@@ -433,3 +448,30 @@ pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<bool, String> {
     crate::autostart::set(&app, enabled)
 }
 
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn notch_offset_migrates_once_without_reusing_the_windows_offset() {
+        let mut windows = serde_json::json!({"appearance.style": "windows", "island.topMargin": 48})
+            .as_object()
+            .unwrap()
+            .clone();
+        migrate_notch_margin(&mut windows);
+        assert_eq!(windows["island.notchTopMargin"], 0);
+        assert_eq!(windows["island.topMargin"], 48);
+
+        windows.insert("appearance.style".into(), "dynamic".into());
+        migrate_notch_margin(&mut windows);
+        assert_eq!(windows["island.notchTopMargin"], 0);
+
+        let mut notch = Map::from_iter([("island.topMargin".into(), 20.into())]);
+        migrate_notch_margin(&mut notch);
+        assert_eq!(notch["island.notchTopMargin"], 20);
+        notch.insert("island.notchTopMargin".into(), 0.into());
+        migrate_notch_margin(&mut notch);
+        assert_eq!(notch["island.notchTopMargin"], 0);
+    }
+}

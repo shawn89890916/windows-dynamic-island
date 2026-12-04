@@ -1,20 +1,9 @@
 import { ChevronDownIcon, Settings2Icon } from "lucide-react";
 import { motion } from "motion/react";
-import {
-	Children,
-	type ComponentProps,
-	createContext,
-	isValidElement,
-	type ReactNode,
-	useContext,
-	useState,
-} from "react";
+import { Children, type ComponentProps, isValidElement, type ReactNode, useState } from "react";
 import { tv, type VariantProps } from "tailwind-variants";
 import { cn } from "../../core/cn";
 import { useT } from "../../core/i18n";
-
-export type SettingsInterfaceStyle = "classic" | "modern";
-export const SettingsInterfaceContext = createContext<SettingsInterfaceStyle>("classic");
 
 /**
  * A settings card: rows and blocks stacked, a hairline above a row that
@@ -24,13 +13,11 @@ export const card = tv({
 	base: "rounded-xl bg-white/3.5 px-4.5 py-1 shadow-[inset_0_0_0_1px_var(--hairline)] [&>[data-block]:first-child]:pt-3.5 [&>[data-block]+[data-row]]:border-t [&>[data-block]+[data-row]]:border-hairline [&>[data-row]+[data-row]]:border-t [&>[data-row]+[data-row]]:border-hairline",
 });
 
-export function Card({ className, heading, collapsible = false, defaultOpen = false, ...rest }: CardProps) {
-	const style = useContext(SettingsInterfaceContext);
+export function Card({ className, heading, collapsible = false, defaultOpen = true, ...rest }: CardProps) {
 	const t = useT();
 	const [open, setOpen] = useState(defaultOpen);
-	if (style !== "modern") return <section className={card({ class: className })} {...rest} />;
 	if (!collapsible)
-		return <section className={card({ class: cn("rounded-2xl bg-[var(--settings-surface)]", className) })} {...rest} />;
+		return <section className={card({ class: cn("in-[.settings-shell]:rounded-2xl", className) })} {...rest} />;
 	const title = heading ?? firstSettingLabel(rest.children) ?? t("settings.group");
 	return (
 		<section

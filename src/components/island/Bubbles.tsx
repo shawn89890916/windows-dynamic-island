@@ -84,7 +84,6 @@ export function SideBubbles({
 	hoverEnabled = true,
 	transition,
 	onOpen,
-	preview = false,
 }: Omit<BubbleProps, "rim"> & {
 	row: ReturnType<typeof sideIslandLayout<ModuleEntry>>;
 	labeled: boolean;
@@ -95,7 +94,6 @@ export function SideBubbles({
 	statusLabel?: string;
 	swipeEnabled?: boolean;
 	hoverEnabled?: boolean;
-	preview?: boolean;
 }) {
 	const t = useT();
 	return (
@@ -132,13 +130,11 @@ export function SideBubbles({
 							type="button"
 							aria-label={label}
 							title={label}
-							disabled={preview}
-							tabIndex={preview ? -1 : undefined}
 							data-no-drag
-							data-hit={!preview || undefined}
-							data-hit-module={preview ? undefined : id}
-							data-hit-tight={!preview || undefined}
-							data-island-secondary-bubble={!preview || undefined}
+							data-hit
+							data-hit-module={id}
+							data-hit-tight
+							data-island-secondary-bubble
 							data-swipe-task={swipeEnabled && role === "task" ? id : undefined}
 							className="pointer-events-auto absolute isolate grid origin-top cursor-pointer select-none place-items-center"
 							style={cornerRadius(
@@ -150,7 +146,7 @@ export function SideBubbles({
 							exit={{ opacity: 0, scale: 0.35, x: -20 }}
 							transition={transition}
 							whileTap={notch ? undefined : { scale: 0.94 }}
-							onPointerEnter={!swipeEnabled && hoverEnabled && !preview && id ? () => onOpen(id) : undefined}
+							onPointerEnter={!swipeEnabled && hoverEnabled && id ? () => onOpen(id) : undefined}
 							onClick={(event) => {
 								event.stopPropagation();
 								if (id) onOpen(id);

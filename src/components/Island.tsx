@@ -131,7 +131,8 @@ export function Island() {
 		};
 	}, []);
 	const taskBubbleSize = fitTaskBubbleSize(size.width, size.height);
-	const taskbarAligned = taskbarCenter !== null;
+	// Notch mode attaches to the display edge even when a taskbar occupies it.
+	const taskbarAligned = windows && taskbarCenter !== null;
 	const attachedNotch = !taskbarAligned && !windows && effectiveTop <= 0;
 	useSyncLocale();
 	useIslandFileDrop(ctl);

@@ -564,7 +564,7 @@
     },
     mainTaskCount: {
       label: "Tasks inside the main island",
-      desc: "Choose a traditional combined layout or separate task capsules. Changing this briefly previews the layout.",
+      desc: "Choose how many activities share the main island before side islands are used.",
       optionSingle: "One together, then side islands",
       optionPair: "Two together, then side islands",
       optionSeparated: "Separate capsules",
@@ -611,27 +611,8 @@
     idleHeight: "Idle height",
     expandedWidth: "Expanded width",
     expandedHeight: "Expanded height",
-    sizeEditor: {
-      title: "Island size",
-      description: "Preview the real island proportions and adjust each state.",
-      appearance: "Island appearance",
-      previewState: "Preview state",
-      dynamicIsland: "Dynamic Island",
-      notch: "Notch",
-      width: "Width",
-      height: "Height",
-      restoreOne: "Restore this state",
-      restoreAll: "Restore all defaults",
-      previewAlt: "{state} island preview, {width} by {height} pixels",
-      state: {
-        idle: "Idle",
-        idleDesc: "No background activity",
-        compact: "Compact",
-        compactDesc: "Background activity",
-        expanded: "Expanded",
-        expandedDesc: "Open panel",
-      },
-    },
+    advanced: "Advanced settings",
+    restoreIslandSizes: "Restore default island sizes",
     islandWidth: {
       label: "Active width when collapsed",
       desc: "Width of the collapsed island or notch as a percentage of its default.",
@@ -646,7 +627,9 @@
     },
     topMargin: {
       label: "Top vertical offset",
-      desc: "Adjusts the island’s distance from the top of the screen. In Windows Island mode, negative values move it up.",
+      desc: "Moves the island relative to its default position at the top of the screen. In Windows Island mode, negative values move it up.",
+      defaultPosition: "Default position",
+      avoidTaskbar: "Avoid the top taskbar",
     },
     about: {
       title: "About",
@@ -1533,18 +1516,6 @@
   },
   // Appearance page (settings): island style and rim
   appearance: {
-    settingsInterface: {
-      label: "Settings interface style",
-      desc: "Choose the classic layout or the grouped modern layout.",
-      classic: "Classic",
-      modern: "Modern",
-    },
-    settingsTheme: {
-      label: "Settings theme",
-      desc: "Change the Settings window theme independently of the island.",
-      dark: "Dark",
-      light: "Light",
-    },
     title: "Appearance",
     style: {
       label: "Style",

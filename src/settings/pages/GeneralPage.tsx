@@ -1,24 +1,13 @@
-import { Activity, CalendarDays, Music2 } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { useContext, useEffect, useRef, useState } from "react";
-import { SideBubbles } from "../../components/island/Bubbles";
-import {
-	cornerRadius,
-	fitGeometry,
-	sideIslandLayout,
-	splitIslandTasks,
-	variantOf,
-} from "../../components/island/geometry";
-import { NotchEars } from "../../components/island/NotchEars";
-import { Card, Row, SettingsInterfaceContext } from "../../components/ui/card";
+import { useEffect, useState } from "react";
+import { Card, Row } from "../../components/ui/card";
 import { NumberField, Select } from "../../components/ui/form";
-import { useAppearance } from "../../core/appearance";
 import { command, isTauri } from "../../core/bridge";
 import { type LanguagePref, languageSetting, locales, systemLocale, useT } from "../../core/i18n";
 import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
 import { useAvailableCommunityPlugins } from "../../core/plugins/registry";
 import {
 	appearanceSettings,
+	displayIslandSizePercent,
 	generalSettings,
 	islandSizeSettings,
 	mainTaskCountSetting,
@@ -29,25 +18,27 @@ import {
 	readIslandSize,
 	readNumberSetting,
 	readSetting,
+	saveSetting,
 	setSetting,
+	storeIslandSizePercent,
 	taskCountSetting,
 	topMarginSetting,
 } from "../../core/settings";
-import type { ModuleEntry } from "../../core/types";
 import { Title } from "../components/Heading";
-import { IslandSizeEditor } from "../components/IslandSizeEditor";
 import { Toggle, ToggleRow } from "../components/Toggle";
+
+const sizeStyles = ["windows", "dynamic"] as const;
+const sizeModes = ["idle", "collapsed", "expanded"] as const;
 
 export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 	const t = useT();
-	const interfaceStyle = useContext(SettingsInterfaceContext);
 	const plugins = useAvailableCommunityPlugins();
 	const style = macAppearanceEnabled(plugins) ? "windows" : readSetting(values, appearanceSettings.style);
 	const topMargin = topMarginSetting(style);
 	return (
 		<>
 			<Title>{t("settings.general")}</Title>
-			<Card heading={t("settings.general")} collapsible defaultOpen>
+			<Card heading={t("settings.general")} collapsible>
 				<LanguageRow value={readSetting(values, languageSetting)} />
 				<AutostartRow />
 				<Row as="label" label={t(taskCountSetting.label)} desc={t(taskCountSetting.description)}>
@@ -65,14 +56,13 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 						})}
 					</Select>
 				</Row>
-				<TaskArrangementSetting value={readNumberSetting(values, mainTaskCountSetting)} style={style} />
+				<TaskArrangementSetting value={readNumberSetting(values, mainTaskCountSetting)} />
 				<ToggleRow
 					def={generalSettings.hideInFullscreen}
 					value={readSetting(values, generalSettings.hideInFullscreen)}
 				/>
 			</Card>
 			<Card heading={t("settings.swipeToHide.interaction")} collapsible>
-				<Row label={t("settings.swipeToHide.interaction")} />
 				{[generalSettings.expandOnHover, generalSettings.switchPanelsOnHover, generalSettings.swipeToHide].map(
 					(def) => (
 						<ToggleRow key={def.key} def={def} value={readSetting(values, def)} />
@@ -83,26 +73,8 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 				<MonitorRow value={readSetting(values, monitorSettings.monitor)} />
 				<ToggleRow def={monitorSettings.avoidMaximized} value={readSetting(values, monitorSettings.avoidMaximized)} />
 			</Card>
-			{interfaceStyle === "modern" ? (
-				<IslandSizeEditor values={values} />
-			) : (
-				(["windows", "dynamic"] as const).map((mode) => (
-					<Card
-						key={mode}
-						heading={t(mode === "windows" ? "appearance.style.windows" : "appearance.style.dynamic")}
-						collapsible
-					>
-						{(["idle", "collapsed", "expanded"] as const).map((state) => {
-							const defs = islandSizeSettings(mode, state);
-							const size = readIslandSize(values, mode, state);
-							return <SizeRows key={defs.width.key} defs={defs} size={size} />;
-						})}
-					</Card>
-				))
-			)}
 			<Card heading={t(positionSettings.horizontalOffset.label)} collapsible>
 				<NumberSettingRow def={positionSettings.horizontalOffset} value={readHorizontalOffset(values)} unit="px" />
-				<TopMarginRow def={topMargin} value={readNumberSetting(values, topMargin)} />
 				<ToggleRow def={positionSettings.returnToCenter} value={readSetting(values, positionSettings.returnToCenter)} />
 				<NumberSettingRow
 					def={positionSettings.returnDelay}
@@ -111,131 +83,73 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 					disabled={!readSetting(values, positionSettings.returnToCenter)}
 				/>
 			</Card>
-		</>
-	);
-}
-
-function SizeRows({
-	defs,
-	size,
-}: {
-	defs: ReturnType<typeof islandSizeSettings>;
-	size: ReturnType<typeof readIslandSize>;
-}) {
-	return (
-		<>
-			<NumberSettingRow def={defs.width} value={size.width} unit="%" />
-			<NumberSettingRow def={defs.height} value={size.height} unit="%" />
-		</>
-	);
-}
-
-function TaskArrangementSetting({ value, style }: { value: number; style: "windows" | "dynamic" }) {
-	const t = useT();
-	const look = { ...useAppearance(), style };
-	const [preview, setPreview] = useState<{ revision: number; mode: number } | null>(null);
-	const revision = useRef(0);
-	const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-	useEffect(
-		() => () => {
-			if (timer.current) clearTimeout(timer.current);
-		},
-		[],
-	);
-
-	const change = (next: number) => {
-		if (next === value) return;
-		setSetting(mainTaskCountSetting, next);
-		revision.current += 1;
-		setPreview({ revision: revision.current, mode: next });
-		if (timer.current) clearTimeout(timer.current);
-		timer.current = setTimeout(() => setPreview(null), 1600);
-	};
-
-	const demos = [
-		{ id: "activity", title: "activities.title", Icon: Activity },
-		{ id: "music", title: "music.title", Icon: Music2 },
-		{ id: "clock", title: "clock.title", Icon: CalendarDays },
-	] as const;
-	const entries: ModuleEntry[] = demos.map(({ id, title, Icon }) => {
-		const view = { active: true, priority: 1, icon: <Icon size={15} />, expanded: null };
-		return { module: { id, title, useView: () => view }, view };
-	});
-	const layout = splitIslandTasks(entries, preview?.mode ?? value, 3, () => true);
-	const variant = variantOf(look);
-	const notch = style === "dynamic";
-	const main = fitGeometry(
-		{ ...variant.compact, width: layout.main.length > 1 ? 75 : 52 },
-		{
-			widthPercent: 85,
-			heightPercent: 85,
-			maxWidth: Infinity,
-			maxHeight: Infinity,
-			attachedNotch: notch,
-		},
-	);
-	const side = sideIslandLayout({
-		tasks: layout.side.map((item) => ({ item, label: t(item.module.title) })),
-		labeled: layout.labeled,
-		notch,
-		main,
-		widthPercent: 85,
-		heightPercent: 85,
-		space: 250,
-		status: false,
-	});
-	return (
-		<>
-			<Row label={t(mainTaskCountSetting.label)} desc={t(mainTaskCountSetting.description)}>
-				<Select value={value} onChange={(event) => change(Number(event.target.value))}>
-					<option value={1}>{t("settings.mainTaskCount.optionSingle")}</option>
-					<option value={2}>{t("settings.mainTaskCount.optionPair")}</option>
-					<option value={3}>{t("settings.mainTaskCount.optionSeparated")}</option>
-				</Select>
-			</Row>
-			<AnimatePresence mode="wait">
-				{preview && (
-					<motion.div
-						key={preview.revision}
-						aria-hidden="true"
-						className="overflow-hidden"
-						initial={{ opacity: 0, height: 0, y: -4 }}
-						animate={{ opacity: 1, height: 48, y: 0 }}
-						exit={{ opacity: 0, height: 0, y: -4 }}
-						transition={{ duration: 0.2 }}
-					>
-						<div className="flex h-12 justify-center" style={{ paddingTop: notch ? 0 : 5 }}>
-							<div className="relative" style={{ width: main.width + side.rightExtra }}>
+			<Card heading={t("settings.advanced")} collapsible defaultOpen={false}>
+				<TopMarginRow def={topMargin} value={readNumberSetting(values, topMargin)} />
+				{sizeStyles.map((sizeStyle) => (
+					<section key={sizeStyle} aria-labelledby={`island-size-${sizeStyle}`} className="border-t border-hairline">
+						<h2 id={`island-size-${sizeStyle}`} className="pt-4 text-sm font-semibold">
+							{t(sizeStyle === "windows" ? "appearance.style.windows" : "appearance.style.dynamic")}
+						</h2>
+						{sizeModes.map((mode) => {
+							const defs = islandSizeSettings(sizeStyle, mode);
+							const size = readIslandSize(values, sizeStyle, mode);
+							return (
 								<div
-									className="absolute top-0 grid place-items-center bg-black"
-									style={{
-										...cornerRadius(main, !notch),
-										width: main.width,
-										height: main.height,
-									}}
+									key={mode}
+									className="border-b border-hairline last:border-b-0 [&>[data-row]+[data-row]]:border-t [&>[data-row]+[data-row]]:border-hairline"
 								>
-									{notch && <NotchEars {...main} tint="#000" transition={variant.shellSpring} />}
-									<div className="flex items-center gap-2">
-										{layout.main.map(({ module, view }) => (
-											<span key={module.id}>{view.icon}</span>
-										))}
-									</div>
-									<SideBubbles
-										row={side}
-										look={look}
-										tint="#000"
-										labeled={layout.labeled}
-										transition={variant.shellSpring}
-										onOpen={() => {}}
-										preview
-									/>
+									<SizeRow def={defs.width} stored={size.width} />
+									<SizeRow def={defs.height} stored={size.height} />
 								</div>
-							</div>
-						</div>
-					</motion.div>
-				)}
-			</AnimatePresence>
+							);
+						})}
+					</section>
+				))}
+				<div className="flex justify-end border-t border-hairline py-3">
+					<button
+						type="button"
+						className="rounded-lg bg-[var(--settings-control)] px-3 py-2 text-sm text-text-dim hover:text-text"
+						onClick={resetIslandSizes}
+					>
+						{t("settings.restoreIslandSizes")}
+					</button>
+				</div>
+			</Card>
 		</>
+	);
+}
+
+async function resetIslandSizes() {
+	for (const style of sizeStyles) {
+		for (const mode of sizeModes) {
+			const { width, height } = islandSizeSettings(style, mode);
+			await saveSetting(width, width.default);
+			await saveSetting(height, height.default);
+		}
+	}
+}
+
+function SizeRow({ def, stored }: { def: NumberSettingDef; stored: number }) {
+	return (
+		<NumberSettingRow
+			def={{ ...def, min: displayIslandSizePercent(def, def.min), step: 0.01 }}
+			value={displayIslandSizePercent(def, stored)}
+			unit="%"
+			onCommit={(percent) => setSetting(def, storeIslandSizePercent(def, percent))}
+		/>
+	);
+}
+
+function TaskArrangementSetting({ value }: { value: number }) {
+	const t = useT();
+	return (
+		<Row as="label" label={t(mainTaskCountSetting.label)} desc={t(mainTaskCountSetting.description)}>
+			<Select value={value} onChange={(event) => setSetting(mainTaskCountSetting, Number(event.target.value))}>
+				<option value={1}>{t("settings.mainTaskCount.optionSingle")}</option>
+				<option value={2}>{t("settings.mainTaskCount.optionPair")}</option>
+				<option value={3}>{t("settings.mainTaskCount.optionSeparated")}</option>
+			</Select>
+		</Row>
 	);
 }
 
@@ -337,11 +251,13 @@ function NumberSettingRow({
 	value,
 	unit,
 	disabled,
+	onCommit = (value) => setSetting(def, value),
 }: {
 	def: NumberSettingDef;
 	value: number;
 	unit: string;
 	disabled?: boolean;
+	onCommit?: (value: number) => void;
 }) {
 	const t = useT();
 	const [draft, setDraft] = useState(String(value));
@@ -355,7 +271,7 @@ function NumberSettingRow({
 		const step = def.step ?? 1;
 		const next = Number((Math.round(n / step) * step).toFixed(2));
 		setDraft(String(next));
-		if (next !== value) setSetting(def, next);
+		if (next !== value) onCommit(next);
 	};
 
 	return (
@@ -375,14 +291,17 @@ function NumberSettingRow({
 	);
 }
 
-function TopMarginRow({ def, value }: { def: ReturnType<typeof topMarginSetting>; value: number }) {
+function TopMarginRow({ def, value: stored }: { def: ReturnType<typeof topMarginSetting>; value: number }) {
 	const t = useT();
+	const value = stored - def.default;
+	const min = def.min - def.default;
+	const max = def.max - def.default;
 	const [draft, setDraft] = useState(String(value));
 	useEffect(() => setDraft(String(value)), [value]);
 	const commit = (num?: number) => {
 		const n = num ?? Math.round(Number.parseFloat(draft));
-		if (Number.isFinite(n) && n >= def.min && (def.max === undefined || n <= def.max)) {
-			setSetting(def, n);
+		if (Number.isFinite(n) && n >= min && n <= max) {
+			if (n !== value) setSetting(def, n + def.default);
 			setDraft(String(n));
 		} else {
 			setDraft(String(value));
@@ -390,8 +309,8 @@ function TopMarginRow({ def, value }: { def: ReturnType<typeof topMarginSetting>
 	};
 
 	return (
-		<Row as="label" label={t(def.label)} desc={t(def.description)}>
-			<div className="flex items-center gap-2">
+		<Row label={t(def.label)} desc={t(def.description)} className="flex-wrap gap-y-2">
+			<div className="ml-auto flex flex-wrap items-center justify-end gap-2">
 				<div className="flex items-center gap-1">
 					<button
 						type="button"
@@ -402,7 +321,7 @@ function TopMarginRow({ def, value }: { def: ReturnType<typeof topMarginSetting>
 								: "bg-white/6 text-text-faint hover:bg-white/10 hover:text-text"
 						}`}
 					>
-						0px 贴顶
+						{t("settings.topMargin.defaultPosition")}
 					</button>
 					<button
 						type="button"
@@ -412,15 +331,15 @@ function TopMarginRow({ def, value }: { def: ReturnType<typeof topMarginSetting>
 								? "bg-accent text-white font-semibold shadow-xs"
 								: "bg-white/6 text-text-faint hover:bg-white/10 hover:text-text"
 						}`}
-						title="适合 Windows 顶部任务栏"
 					>
-						48px 避让任务栏
+						{t("settings.topMargin.avoidTaskbar")}
 					</button>
 				</div>
 				<NumberField
 					unit="px"
-					min={def.min}
-					max={def.max}
+					aria-label={t(def.label)}
+					min={min}
+					max={max}
 					step={def.step}
 					value={draft}
 					onChange={(e) => setDraft(e.target.value)}

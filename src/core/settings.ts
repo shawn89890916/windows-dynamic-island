@@ -49,7 +49,13 @@ export async function startSettings() {
 	started = true;
 	if (!isTauri) {
 		try {
-			values = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "{}");
+			values = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "{}") ?? {};
+			// Match the native migration when opening an older browser fixture.
+			if (!(notchTopMarginKey in values)) {
+				const offset = values[positionSettings.topMargin.key];
+				values[notchTopMarginKey] =
+					values[appearanceSettings.style.key] !== "windows" && typeof offset === "number" ? Math.max(0, offset) : 0;
+			}
 		} catch {
 			values = {};
 		}
@@ -91,11 +97,15 @@ export function useSetting<T>(def: SettingDef<T>): T {
 }
 
 export function setSetting<T>(def: SettingDef<T> | string, value: T) {
+	void saveSetting(def, value);
+}
+
+export function saveSetting<T>(def: SettingDef<T> | string, value: T) {
 	const key = typeof def === "string" ? def : def.key;
 	values = { ...values, [key]: value }; // optimistic
 	notify();
 	if (isTauri) {
-		command("set_setting", { key, value });
+		return command("set_setting", { key, value });
 	} else {
 		try {
 			localStorage.setItem(LOCAL_KEY, JSON.stringify(values));
@@ -272,9 +282,13 @@ export const positionSettings = {
 	} satisfies NumberSettingDef,
 };
 
+const notchTopMarginKey = "island.notchTopMargin";
+
 /** Leave the floating island reachable even at the smallest supported size. */
 export function topMarginSetting(style: IslandStyle): typeof positionSettings.topMargin {
-	return style === "windows" ? { ...positionSettings.topMargin, min: -16 } : positionSettings.topMargin;
+	return style === "windows"
+		? { ...positionSettings.topMargin, default: -4, min: -16 }
+		: { ...positionSettings.topMargin, key: notchTopMarginKey };
 }
 
 /** Width and height of the island while it is collapsed. */
@@ -297,17 +311,25 @@ const legacyCollapsedSize = {
 
 export type IslandSizeMode = "idle" | "collapsed" | "expanded";
 
+const windowsSizeBaseline = {
+	idle: { width: 40, height: 90 },
+	collapsed: { width: 60, height: 90 },
+	expanded: { width: 80, height: 100 },
+};
+
 export function islandSizeSettings(style: IslandStyle, mode: IslandSizeMode) {
 	const prefix = `island.size.${style}.${mode}`;
 	return {
 		width: {
 			...legacyCollapsedSize.width,
+			default: style === "windows" ? windowsSizeBaseline[mode].width : 100,
 			key: `${prefix}.widthPercent`,
 			...(mode === "expanded" ? ({ label: "settings.expandedWidth", description: undefined } as const) : {}),
 			...(mode === "idle" ? ({ label: "settings.idleWidth", description: undefined } as const) : {}),
 		},
 		height: {
 			...legacyCollapsedSize.height,
+			default: style === "windows" ? windowsSizeBaseline[mode].height : 100,
 			key: `${prefix}.heightPercent`,
 			...(mode === "expanded" ? ({ label: "settings.expandedHeight", description: undefined } as const) : {}),
 			...(mode === "idle" ? ({ label: "settings.idleHeight", description: undefined } as const) : {}),
@@ -315,15 +337,26 @@ export function islandSizeSettings(style: IslandStyle, mode: IslandSizeMode) {
 	};
 }
 
-/** Keep legacy percentages for the active capsule and give the idle capsule its own defaults. */
+/** Read the stored scale used by the renderer, including old shared collapsed settings. */
 export function readIslandSize(values: Values, style: IslandStyle, mode: IslandSizeMode) {
 	const defs = islandSizeSettings(style, mode);
 	const read = (axis: keyof typeof defs) =>
 		readNumberSetting(
 			values,
-			mode === "collapsed" && !(defs[axis].key in values) ? legacyCollapsedSize[axis] : defs[axis],
+			mode === "collapsed" && !(defs[axis].key in values)
+				? { ...defs[axis], key: legacyCollapsedSize[axis].key }
+				: defs[axis],
 		);
 	return { width: read("width"), height: read("height") };
+}
+
+/** Present the baseline as 100% while keeping saved values in renderer units. */
+export function displayIslandSizePercent(def: NumberSettingDef, stored: number) {
+	return Number(((stored * 100) / def.default).toFixed(2));
+}
+
+export function storeIslandSizePercent(def: NumberSettingDef, percent: number) {
+	return Math.max(def.min, (percent * def.default) / 100);
 }
 
 /**
@@ -365,22 +398,8 @@ export const ISLAND_HIDDEN_KEY = "island.hidden";
  *   a clock at rest and an optional gradient rim (Windows Island's look).
  */
 export type IslandStyle = "dynamic" | "windows";
-export type SettingsInterfaceStyle = "classic" | "modern";
-export type SettingsTheme = "dark" | "light";
 
 export const appearanceSettings = {
-	settingsInterface: {
-		key: "appearance.settingsInterface",
-		label: "appearance.settingsInterface.label",
-		description: "appearance.settingsInterface.desc",
-		default: "classic",
-	} as SettingDef<SettingsInterfaceStyle>,
-	settingsTheme: {
-		key: "appearance.settingsTheme",
-		label: "appearance.settingsTheme.label",
-		description: "appearance.settingsTheme.desc",
-		default: "dark",
-	} as SettingDef<SettingsTheme>,
 	style: {
 		key: "appearance.style",
 		label: "appearance.style.label",
