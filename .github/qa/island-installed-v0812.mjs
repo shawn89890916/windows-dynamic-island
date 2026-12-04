@@ -423,7 +423,7 @@ try {
 			'$corner = $bmp.GetPixel(2, 2); ' +
 			'$bmp.Save((Join-Path (Resolve-Path island-qa-evidence) "xia95-exe-icon.png"), [System.Drawing.Imaging.ImageFormat]::Png); ' +
 			'if ($middle.R -gt 65 -or $middle.G -gt 65 -or $middle.B -gt 65 -or ' +
-			'$corner.R -lt 185 -or $corner.G -lt 185 -or $corner.B -lt 185) { throw "Unexpected installed executable icon tones" }; ' +
+			'$corner.A -gt 32) { throw "Installed executable icon must have a black pill on a transparent canvas" }; ' +
 			'$bmp.Dispose(); $icon.Dispose();'
 		], { encoding: "utf8", timeout: 10000 });
 		assert.equal(native.status, 0, native.error?.message || native.stderr);
