@@ -1,0 +1,52 @@
+name: Plugin UI preview
+on:
+  push:
+    branches: ["docs/island-plugin-ui-baseline"]
+    paths: [".github/qa/plugin-preview/**", ".github/workflows/plugin-ui-preview.yml", "src/core/plugins/widgets/**"]
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: bun install --frozen-lockfile
+      - run: |
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.58.2 --no-audit --no-fund
+          mv "$RUNNER_TEMP/pw/node_modules/playwright" "$RUNNER_TEMP/pw/node_modules/playwright-core" node_modules/
+          node node_modules/playwright/cli.js install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Render the released and candidate components
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/before" 0298f6990ed2c53129f000d8159578d0340def87
+          ln -s "$GITHUB_WORKSPACE/node_modules" "$RUNNER_TEMP/before/node_modules"
+          mkdir -p plugin-preview-local "$RUNNER_TEMP/before/plugin-preview-local"
+          for path in .github/qa/plugin-preview/fixture.*; do
+            cp "$path" plugin-preview-local/
+            cp "$path" "$RUNNER_TEMP/before/plugin-preview-local/"
+          done
+          bun run dev --port 1420 > "$RUNNER_TEMP/after.log" 2>&1 &
+          (cd "$RUNNER_TEMP/before" && bun run dev --port 1421) > "$RUNNER_TEMP/before.log" 2>&1 &
+          for port in 1420 1421; do
+            for try in {1..35}; do
+              if curl -fsS "http://localhost:$port/plugin-preview-local/fixture.html" >/dev/null; then break; fi
+              sleep 1
+            done
+            curl -fsS "http://localhost:$port/plugin-preview-local/fixture.html" >/dev/null || {
+              cat "$RUNNER_TEMP/before.log" "$RUNNER_TEMP/after.log"
+              exit 1
+            }
+          done
+          node .github/qa/plugin-preview/screenshot.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: plugin-ui-previews
+          path: plugin-ui-previews/*.png
+          if-no-files-found: error

@@ -165,9 +165,7 @@ export function QuickMemoWidget({ settings }: { settings: Record<string, unknown
 								<IconButton type="submit" size="sm" aria-label={t("pluginQuality.save")}>
 									<CheckIcon size={14} />
 								</IconButton>
-								<TextButton onClick={() => setEditing(null)}>
-									{t("pluginQuality.cancel")}
-								</TextButton>
+								<TextButton onClick={() => setEditing(null)}>{t("pluginQuality.cancel")}</TextButton>
 							</form>
 						) : (
 							<>

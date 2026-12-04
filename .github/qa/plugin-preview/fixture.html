@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<div id="preview"></div>
+<script type="module" src="/plugin-preview-local/fixture.tsx"></script>
+<style>
+html, body, #preview { margin: 0; min-height: 100%; }
+body { background: #16181b; }
+.panel {
+ margin: 8px; border-radius: 24px; padding: 16px 18px;
+ background: var(--island); box-sizing: border-box;
+}
+.panel[data-widget="memo"] { height: 205px; }
+.panel[data-widget="countdown"] { height: 156px; }
+</style>

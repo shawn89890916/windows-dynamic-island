@@ -1,0 +1,50 @@
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { chromium } from "playwright";
+
+await mkdir("plugin-ui-previews", { recursive: true });
+const browser = await chromium.launch();
+try {
+	const context = await browser.newContext({ viewport: { width: 960, height: 310 }, timezoneId: "Asia/Shanghai" });
+	const page = await context.newPage();
+	const rows = [
+		{ width: 438, lang: "zh", widget: "memo", title: "灵动速记｜列表和操作", file: "01-灵动速记-前后对照.png" },
+		{ width: 438, lang: "zh", widget: "countdown", title: "下班倒计时｜读数和指标", file: "02-下班倒计时-前后对照.png" },
+		{ width: 320, lang: "en", widget: "countdown", title: "下班倒计时｜320 px 英文窄窗", file: "03-下班倒计时-英文窄窗.png" },
+	];
+	for (const row of rows) {
+		const name = `widget=${row.widget}&lang=${row.lang}`;
+		const height = row.widget === "memo" ? 222 : 173;
+		await page.clock.setFixedTime(new Date("2026-12-03T06:37:24Z"));
+		await page.setViewportSize({ width: row.width * 2 + 42, height: height + 105 });
+		await page.setContent(`<!doctype html><html lang="zh"><meta charset="utf-8">
+<style>
+*{box-sizing:border-box}body{margin:0;padding:18px;background:#16181b;color:#f4f5f7;font:14px/1.4 system-ui,sans-serif}
+h1{margin:0 0 12px;font-size:19px;font-weight:650}main{display:flex;gap:6px}
+h2{margin:0 0 2px;padding-left:8px;font-size:12px;font-weight:550;color:#b7b9bd}
+iframe{display:block;border:0}
+</style><h1>${row.title}</h1><main>
+<section><h2>当前版本</h2><iframe title="before" width="${row.width}" height="${height}" src="http://localhost:1421/plugin-preview-local/fixture.html?${name}"></iframe></section>
+<section><h2>候选版本</h2><iframe title="after" width="${row.width}" height="${height}" src="http://localhost:1420/plugin-preview-local/fixture.html?${name}"></iframe></section>
+</main></html>`);
+		for (const side of ["before", "after"]) {
+			const frame = page.frameLocator(`iframe[title="${side}"]`);
+			const panel = frame.locator(".panel");
+			await (row.widget === "memo" ? panel.getByRole("textbox") : panel.getByText("03:22:36")).waitFor();
+			assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `${side} horizontal overflow`);
+		}
+		await page.screenshot({path:`plugin-ui-previews/${row.file}`, animations: "disabled"});
+	}
+	// Smoke-test the actual candidate controls at narrow width, separately from images.
+	await page.setViewportSize({ width: 320, height: 280 });
+	await page.goto("http://localhost:1420/plugin-preview-local/fixture.html?widget=memo&lang=en");
+	const panel = page.locator(".panel");
+	const draft = panel.getByRole("textbox");
+	await draft.fill("Keyboard interaction verified");
+	await draft.press("Enter");
+	await panel.getByText("Keyboard interaction verified").waitFor();
+	assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+	console.log("Preview screenshots saved; countdown and memo form verified.");
+} finally {
+	await browser.close();
+}
