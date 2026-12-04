@@ -291,18 +291,24 @@ try {
 		return { geometry: summary, nativeClick: { x, y } };
 	}, island);
 	await check("xia33-reminder-pause", async () => {
-		// Reload the installed renderer to discard the synthetic media and clock
-		// provider values, and exercise hydration from a fresh collapsed island.
-		await island.reload({ waitUntil: "domcontentloaded" });
-		await island.locator("[data-island-surface]").waitFor({ state: "visible" });
-		await island.clock.install({ time: new Date(2026, 11, 3, 7, 19, 59) });
+		// Persist the next scenario before reload, instead of racing settings
+		// hydration and the shortcut listener. Keep the old showBubble setting.
+		await settingsValue(island, "appearance.style", "dynamic");
 		await settingsValue(island, "module.hydration.enabled", true);
-		await sleep(600);
+		await settingsValue(island, "island.pinnedAlways", ["hydration"]);
+		await island.clock.install({ time: new Date(2026, 11, 3, 7, 19, 59) });
+		await island.reload({ waitUntil: "domcontentloaded" });
+		const surface = island.locator("[data-island-surface]");
+		await surface.waitFor({ state: "visible" });
 		const bubble = island.locator("[data-island-ambient-bubbles]").getByRole("button", { name: "Hydration reminder", exact: true });
-		assert.equal(await bubble.count(), 0, "Legacy background bubble setting must not display");
-		await emit(island, "island://toggle-module", "hydration");
+		const quietUntil = Date.now() + 1000;
+		do {
+			assert.equal(await bubble.count(), 0, "Legacy background bubble setting must not display");
+			await sleep(100);
+		} while (Date.now() < quietUntil);
+		await openPinnedTab(island, "Hydration reminder");
 		const pause = caption(island, "Pause");
-		await pause.waitFor({ state: "visible" });
+		await pause.waitFor({ state: "visible", timeout: 7000 });
 		await pause.click();
 		await island.locator(".hydration-hint").filter({ hasText: /^Paused$/ }).waitFor({ state: "visible" });
 		const paused = island.getByRole("button", { name: "Resume", exact: true });
