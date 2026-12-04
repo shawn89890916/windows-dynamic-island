@@ -563,7 +563,7 @@
     },
     mainTaskCount: {
       label: "主岛内并排的任务数",
-      desc: "选择传统合并布局或分离式任务胶囊；每次调整都会短暂演示布局。",
+      desc: "选择主岛内并排显示的任务数，其余任务可在分岛显示。",
       optionSingle: "1 个在主岛，其余分岛",
       optionPair: "2 个在主岛，第三个起分岛",
       optionSeparated: "任务分离显示",
@@ -610,27 +610,8 @@
     idleHeight: "待机高度",
     expandedWidth: "展开宽度",
     expandedHeight: "展开高度",
-    sizeEditor: {
-      title: "灵动岛尺寸",
-      description: "预览实际尺寸比例，并分别调整不同状态。",
-      appearance: "灵动岛外观",
-      previewState: "预览状态",
-      dynamicIsland: "灵动岛",
-      notch: "刘海屏",
-      width: "宽度",
-      height: "高度",
-      restoreOne: "恢复此状态的默认值",
-      restoreAll: "全部恢复默认",
-      previewAlt: "{state}预览，{width} × {height} 像素",
-      state: {
-        idle: "待机",
-        idleDesc: "无后台活动",
-        compact: "收起",
-        compactDesc: "有后台活动",
-        expanded: "展开",
-        expandedDesc: "面板打开",
-      },
-    },
+    advanced: "进阶设置",
+    restoreIslandSizes: "恢复默认尺寸",
     islandWidth: {
       label: "有后台活动时的收起宽度",
       desc: "按默认宽度的百分比调整灵动岛或刘海收起时的宽度。",
@@ -645,7 +626,9 @@
     },
     topMargin: {
       label: "顶部垂直偏移",
-      desc: "调整灵动岛与屏幕顶边的距离。在 Windows 灵动岛模式下，可以输入负数向上移动。",
+      desc: "相对屏幕顶部的默认位置进行调整。Windows 灵动岛模式支持负数，可向上移动。",
+      defaultPosition: "默认位置",
+      avoidTaskbar: "避让顶部任务栏",
     },
     about: {
       title: "关于",
@@ -1533,18 +1516,6 @@
 
   // 外观页面（设置）：灵动岛样式与边框
   appearance: {
-    settingsInterface: {
-      label: "设置界面风格",
-      desc: "选择经典平铺布局或分组折叠式现代布局。",
-      classic: "经典",
-      modern: "现代",
-    },
-    settingsTheme: {
-      label: "设置界面主题",
-      desc: "单独调整设置窗口的明暗主题，不影响灵动岛。",
-      dark: "深色",
-      light: "浅色",
-    },
     title: "外观",
     style: {
       label: "样式",

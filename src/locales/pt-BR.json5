@@ -105,7 +105,7 @@
     },
     mainTaskCount: {
       label: "Atividades na ilha principal",
-      desc: "Escolha o layout tradicional combinado ou cápsulas separadas. Cada ajuste mostra uma prévia breve.",
+      desc: "Escolha quantas atividades dividem a ilha principal antes de usar ilhas laterais.",
       optionSingle: "Uma junta; depois, ilhas laterais",
       optionPair: "Duas juntas; depois, ilhas laterais",
       optionSeparated: "Cápsulas separadas",
@@ -142,27 +142,8 @@
     },
     expandedWidth: "Largura expandida",
     expandedHeight: "Altura expandida",
-    sizeEditor: {
-      title: "Tamanho da ilha",
-      description: "Visualize as proporções reais e ajuste cada estado.",
-      appearance: "Aparência da ilha",
-      previewState: "Estado da prévia",
-      dynamicIsland: "Dynamic Island",
-      notch: "Entalhe",
-      width: "Largura",
-      height: "Altura",
-      restoreOne: "Restaurar este estado",
-      restoreAll: "Restaurar todos os padrões",
-      previewAlt: "Prévia de {state}, {width} por {height} pixels",
-      state: {
-        idle: "Ociosa",
-        idleDesc: "Sem atividade em segundo plano",
-        compact: "Recolhida",
-        compactDesc: "Com atividade em segundo plano",
-        expanded: "Expandida",
-        expandedDesc: "Painel aberto",
-      },
-    },
+    advanced: "Configurações avançadas",
+    restoreIslandSizes: "Restaurar tamanhos padrão",
     islandWidth: {
       label: "Largura quando recolhida",
       desc: "Largura da ilha ou do recorte recolhido como porcentagem do padrão.",
@@ -174,6 +155,12 @@
     horizontalOffset: {
       label: "Posição horizontal",
       desc: "Deslocamento em relação ao centro da tela. Use um valor negativo para a esquerda ou positivo para a direita.",
+    },
+    topMargin: {
+      label: "Deslocamento vertical superior",
+      desc: "Desloca a ilha em relação à posição padrão no topo da tela. No modo Windows Island, valores negativos movem a ilha para cima.",
+      defaultPosition: "Posição padrão",
+      avoidTaskbar: "Evitar a barra de tarefas superior",
     },
     about: {
       title: "Sobre",

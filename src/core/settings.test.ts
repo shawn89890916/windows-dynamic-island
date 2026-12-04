@@ -1,5 +1,12 @@
 import { expect, test } from "bun:test";
-import { appearanceSettings, readIslandSize, readNumberSetting, readSetting } from "./settings";
+import {
+	displayIslandSizePercent,
+	islandSizeSettings,
+	readIslandSize,
+	readNumberSetting,
+	storeIslandSizePercent,
+	topMarginSetting,
+} from "./settings";
 
 test("island scale settings accept values above the old percentage cap", () => {
 	expect(
@@ -25,24 +32,48 @@ test("idle, active and expanded sizes are independent for both island styles", (
 	};
 	expect(readIslandSize(values, "dynamic", "idle")).toEqual({ width: 100, height: 75 });
 	expect(readIslandSize(values, "dynamic", "collapsed")).toEqual({ width: 120, height: 95 });
-	expect(readIslandSize(values, "windows", "idle")).toEqual({ width: 100, height: 100 });
+	expect(readIslandSize(values, "windows", "idle")).toEqual({ width: 40, height: 90 });
 	expect(readIslandSize(values, "windows", "collapsed")).toEqual({ width: 160, height: 95 });
 	expect(readIslandSize(values, "windows", "expanded")).toEqual({ width: 180, height: 100 });
 });
 
-test("settings interface style defaults to Classic and persists Modern", () => {
-	expect(readSetting({}, appearanceSettings.settingsInterface)).toBe("classic");
-	expect(
-		readSetting({ [appearanceSettings.settingsInterface.key]: "modern" }, appearanceSettings.settingsInterface),
-	).toBe("modern");
+test("the screenshot profile and fresh Windows settings show 100% at the same rendered size", () => {
+	const profile = {
+		"island.size.windows.idle.widthPercent": 40,
+		"island.size.windows.idle.heightPercent": 90,
+		"island.size.windows.collapsed.widthPercent": 60,
+		"island.size.windows.collapsed.heightPercent": 90,
+		"island.size.windows.expanded.widthPercent": 80,
+		"island.size.windows.expanded.heightPercent": 100,
+		"island.widthPercent": 100,
+		"island.topMargin": -4,
+	};
+	for (const [mode, expectedScale] of [
+		["idle", { width: 40, height: 90 }],
+		["collapsed", { width: 60, height: 90 }],
+		["expanded", { width: 80, height: 100 }],
+	] as const) {
+		const defs = islandSizeSettings("windows", mode);
+		for (const values of [profile, {}]) {
+			const scale = readIslandSize(values, "windows", mode);
+			expect(scale).toEqual(expectedScale);
+			expect(displayIslandSizePercent(defs.width, scale.width)).toBe(100);
+			expect(displayIslandSizePercent(defs.height, scale.height)).toBe(100);
+		}
+	}
+	const top = topMarginSetting("windows");
+	expect(readNumberSetting(profile, top)).toBe(-4);
+	expect(readNumberSetting({}, top) - top.default).toBe(0);
+	const notch = topMarginSetting("dynamic");
+	expect(readNumberSetting({ ...profile, "island.topMargin": 48 }, notch)).toBe(0);
+	expect(readNumberSetting({ "island.notchTopMargin": 18 }, notch)).toBe(18);
 });
 
-test("settings theme defaults to Dark and stores Light independently of interface style", () => {
-	const values = {
-		[appearanceSettings.settingsInterface.key]: "classic",
-		[appearanceSettings.settingsTheme.key]: "light",
-	};
-	expect(readSetting({}, appearanceSettings.settingsTheme)).toBe("dark");
-	expect(readSetting(values, appearanceSettings.settingsTheme)).toBe("light");
-	expect(readSetting(values, appearanceSettings.settingsInterface)).toBe("classic");
+test("editing and resetting normalized sizes still uses the same storage units", () => {
+	const { width } = islandSizeSettings("windows", "idle");
+	expect(displayIslandSizePercent(width, 52)).toBe(130);
+	expect(storeIslandSizePercent(width, 125)).toBe(50);
+	expect(storeIslandSizePercent(width, 100)).toBe(40);
+	expect(storeIslandSizePercent(islandSizeSettings("windows", "collapsed").height, 1.11)).toBe(1);
+	expect(readIslandSize({}, "dynamic", "idle")).toEqual({ width: 100, height: 100 });
 });
