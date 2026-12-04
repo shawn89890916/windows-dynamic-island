@@ -239,6 +239,13 @@ fn allow_window(window: &tauri::WebviewWindow, mutation: bool) -> Result<(), Str
     }
 }
 
+fn require_community_plugins(window: &tauri::WebviewWindow) -> Result<(), String> {
+    if window.state::<crate::settings::Settings>().community_plugins_restricted() {
+        return Err("communityPluginsRestricted".into());
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn plugin_catalog(window: tauri::WebviewWindow) -> Result<Value, String> {
     allow_window(&window, false)?;
@@ -261,6 +268,7 @@ pub async fn plugin_download(
     descriptor: Value,
 ) -> Result<Loaded, String> {
     allow_window(&window, true)?;
+    require_community_plugins(&window)?;
     let root = cache_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let id = descriptor["id"].as_str().ok_or("缺少插件 id")?;
@@ -283,6 +291,7 @@ pub async fn plugin_import(
     content: String,
 ) -> Result<Loaded, String> {
     allow_window(&window, true)?;
+    require_community_plugins(&window)?;
     let root = cache_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || install(&root, &content, None))
         .await
@@ -297,6 +306,7 @@ pub async fn plugin_load(
     sha256: Option<String>,
 ) -> Result<Loaded, String> {
     allow_window(&window, false)?;
+    require_community_plugins(&window)?;
     let root = cache_dir(&app)?;
     tauri::async_runtime::spawn_blocking(move || {
         let current = load(&root, &id);
@@ -359,6 +369,7 @@ pub fn plugin_resolve_settings(
     id: String,
 ) -> Result<Value, String> {
     allow_window(&window, false)?;
+    require_community_plugins(&window)?;
     if !valid_id(&id) {
         return Err("Invalid plugin identity".into());
     }
@@ -391,6 +402,7 @@ pub async fn plugin_steam_friends(
     steam_id: String,
 ) -> Result<Value, String> {
     allow_window(&window, false)?;
+    require_community_plugins(&window)?;
     if steam_id.len() != 17 || !steam_id.bytes().all(|byte| byte.is_ascii_digit()) {
         return Err("steamError".into());
     }

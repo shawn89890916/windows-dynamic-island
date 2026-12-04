@@ -5,7 +5,7 @@ import { MusicIcon } from "lucide-react";
  * in this folder; its backend counterpart is `src-tauri/src/providers/music/`.
  */
 import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
-import { useInstalledPlugins } from "../../core/plugins/registry";
+import { useAvailableCommunityPlugins } from "../../core/plugins/registry";
 import { useSetting } from "../../core/settings";
 import type { IslandModule, ModuleView } from "../../core/types";
 import { Artwork } from "./components/Artwork";
@@ -30,7 +30,7 @@ export const musicModule: IslandModule = {
 	SettingsSection: SpotifySettings,
 	useView(): ModuleView {
 		const { music, active } = useMusic();
-		const macCompact = macAppearanceEnabled(useInstalledPlugins());
+		const macCompact = macAppearanceEnabled(useAvailableCommunityPlugins());
 		const accent = useAccentColor(music?.thumbnail);
 		const autoExpand = useSetting(musicSettings.autoExpand);
 		const showVisualizer = useSetting(musicSettings.visualizer);

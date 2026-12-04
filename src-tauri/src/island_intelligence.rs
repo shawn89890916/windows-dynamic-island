@@ -60,6 +60,9 @@ fn authorized(window: &WebviewWindow, settings: &crate::settings::Settings) -> R
     if !matches!(window.label(), "island" | "settings") {
         return Err("AI requests are not allowed from this window".into());
     }
+    if settings.community_plugins_restricted() {
+        return Err("communityPluginsRestricted".into());
+    }
     let installed = settings.get("plugins.installed").unwrap_or_default();
     let plugin = installed
         .as_array()
@@ -485,7 +488,8 @@ pub fn diagnostic_status(
 ) -> Value {
     let installed = settings.get("plugins.installed").unwrap_or_default();
     let plugin = installed.as_array().and_then(|rows| rows.iter().find(|row| row["manifest"]["id"] == PLUGIN_ID));
-    let enabled = plugin.is_some_and(|row| row["enabled"] == true && row["customSettings"]["enabled"] != false);
+    let enabled = !settings.community_plugins_restricted()
+        && plugin.is_some_and(|row| row["enabled"] == true && row["customSettings"]["enabled"] != false);
     let custom = plugin.map(|row| &row["customSettings"]);
     let provider = custom.and_then(|value| value["provider"].as_str()).unwrap_or("—");
     let key = match provider {

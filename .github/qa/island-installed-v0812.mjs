@@ -246,6 +246,111 @@ try {
 		await screenshot(island, "xia33-reminder-after-resume");
 		return { pausedCountdown: text, respectsOpeningAndResumedDeadline: true };
 	}, island);
+	await check("plugin-management-and-restricted-restart", async () => {
+		const id = "com.qa.plugin-settings";
+		const marker = "Community fixture panel";
+		const pkg = {
+			formatVersion: 1,
+			manifest: {
+				id, name: "Plugin settings fixture", version: "1.0.0", sdkVersion: 2,
+				category: "tools", icon: "Sparkles", description: "Offline fixture used to test plugin management",
+				author: { name: "QA" },
+			},
+			code: [
+				'const sdk = window.__ISLAND_PLUGIN_SDK__;',
+				'sdk.registerPlugin("com.qa.plugin-settings", "1.0.0", {',
+				'Panel: () => sdk.React.createElement("p", null, "Community fixture panel"),',
+				'Background: () => { sdk.React.useEffect(() => { document.documentElement.dataset.qaPluginRunning = "yes";',
+				'return () => { delete document.documentElement.dataset.qaPluginRunning; }; }, []); return null; },',
+				'});',
+			].join(" "),
+			css: "html { --plugin-qa-css: yes; }",
+		};
+		await invoke(island, "open_settings", {});
+		let page = await byLabel("settings");
+		const previous = (await invoke(page, "get_settings", {}))["plugins.installed"];
+		const loaded = await invoke(page, "plugin_import", { content: JSON.stringify(pkg) });
+		await invoke(page, "plugin_save_settings", {
+			expected: previous,
+			plugins: [...previous, {
+				manifest: loaded.manifest, packageSha256: loaded.sha256, source: "local",
+				installedAt: Date.now(), enabled: true, customSettings: {},
+			}],
+		});
+
+		await page.getByRole("link", { name: "Core plugins" }).click();
+		const coreSearch = page.getByRole("searchbox");
+		await coreSearch.fill("playback");
+		await page.getByRole("button", { name: "Music", exact: true }).waitFor();
+		assert.equal(await page.getByRole("switch").count(), 1);
+		await coreSearch.clear();
+		await screenshot(page, "plugins-core");
+
+		await page.getByRole("link", { name: "Community plugins" }).click();
+		await page.getByRole("searchbox").fill("offline fixture");
+		const row = page.getByRole("listitem").filter({ hasText: "Plugin settings fixture" });
+		const placement = row.getByRole("combobox");
+		for (const option of ["always", "bar", "launcher", "always"]) {
+			await placement.selectOption(option);
+			await until(async () => {
+				const settings = await invoke(page, "get_settings", {});
+				return (settings["island.pinnedAlways"] ?? []).includes(id) === (option === "always") &&
+					(settings["island.pinned"] ?? []).includes(id) === (option === "bar");
+			}, "Placement choice was not stored");
+		}
+		await row.getByRole("switch").click();
+		await until(() => placement.isDisabled(), "A disabled community plugin still allowed moving its tab");
+		await row.getByRole("switch").click();
+		await until(() => placement.isEnabled(), "Re-enabled community plugin did not restore its placement");
+		assert.equal(await placement.inputValue(), "always");
+		await screenshot(page, "plugins-community");
+
+		await page.getByRole("link", { name: "Reorder display" }).click();
+		await page.getByRole("button", { name: "Move Plugin settings fixture up" }).click();
+		await until(async () => (await invoke(page, "get_settings", {}))["island.order"]?.includes(id), "Mixed order was not stored");
+		await page.getByRole("link", { name: "Community plugins" }).last().click();
+		await until(() => island.evaluate(() => document.documentElement.dataset.qaPluginRunning === "yes"), "Plugin background never ran");
+		await emit(island, "island://toggle-module", id);
+		await island.getByText(marker, { exact: true }).waitFor({ state: "visible" });
+
+		async function restart(text, restricted) {
+			const previousBrowser = browser;
+			await page.getByRole("button", { name: text, exact: true }).click().catch((error) => {
+				if (!page.isClosed() && previousBrowser.isConnected()) throw error;
+			});
+			await until(() => !previousBrowser.isConnected(), "Changing restricted mode did not close the previous WebView", 30000);
+			browser = await until(
+				() => chromium.connectOverCDP("http://127.0.0.1:" + port, { timeout: 2000 }).catch(() => null),
+				"WebView2 did not reconnect after changing restricted mode", 60000,
+			);
+			const restored = await byLabel("island");
+			assert.equal((await invoke(restored, "get_settings", {}))["plugins.restricted"], restricted);
+			await invoke(restored, "open_settings", {});
+			page = await byLabel("settings");
+			await page.getByRole("link", { name: "Community plugins" }).click();
+			return restored;
+		}
+
+		const stopped = await restart("Restart and enable", true);
+		await stopped.locator("[data-island-surface]").waitFor({ state: "visible" });
+		await page.getByText("Restricted mode is on. Community plugins are paused.", { exact: true }).waitFor();
+		assert.equal(await stopped.evaluate(() => document.documentElement.dataset.qaPluginRunning), undefined);
+		assert.equal(await stopped.locator('script[data-plugin="com.qa.plugin-settings"]').count(), 0);
+		await assert.rejects(invoke(stopped, "plugin_load", { id }), /communityPluginsRestricted/);
+		assert.equal(await page.getByRole("switch", { name: "Plugin settings fixture" }).isChecked(), true);
+		assert.equal(await page.getByRole("switch", { name: "Plugin settings fixture" }).isDisabled(), true);
+		await page.getByRole("link", { name: "Core plugins" }).click();
+		assert.equal(await page.getByRole("switch", { name: "Music", exact: true }).isEnabled(), true);
+		await page.getByRole("link", { name: "Community plugins" }).click();
+
+		const resumed = await restart("Restart and disable", false);
+		await until(() => resumed.evaluate(() => document.documentElement.dataset.qaPluginRunning === "yes"), "Plugin did not resume after leaving restricted mode");
+		const settings = await invoke(resumed, "get_settings", {});
+		assert.ok(settings["island.pinnedAlways"].includes(id));
+		assert.ok(settings["island.order"].includes(id));
+		return { searchableLists: true, placements: 3, mixedOrder: true, restrictedStartup: true, pluginsResumed: true };
+	}, island);
+
 } catch (error) {
 	failures.push(String(error));
 } finally {

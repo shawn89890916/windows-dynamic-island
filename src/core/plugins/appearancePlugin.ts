@@ -12,8 +12,12 @@ export function isIslandOverlayPlugin(manifest: PluginManifest) {
 	return manifest.appearance === "island-overlay";
 }
 
+export function hasPluginPlacement(manifest: PluginManifest) {
+	return !isAppearancePlugin(manifest) && manifest.behavior !== "tab-navigation";
+}
+
 export function isModulePlugin(plugin: InstalledPlugin) {
-	return plugin.enabled && !isAppearancePlugin(plugin.manifest) && plugin.manifest.behavior !== "tab-navigation";
+	return plugin.enabled && hasPluginPlacement(plugin.manifest);
 }
 
 export function macAppearanceEnabled(plugins: InstalledPlugin[]) {

@@ -43,6 +43,7 @@ const subscribe = (l: () => void) => {
 const LOCAL_KEY = "island-settings";
 
 let started = false;
+let settingsLoaded = false;
 export async function startSettings() {
 	if (started) return;
 	started = true;
@@ -52,6 +53,7 @@ export async function startSettings() {
 		} catch {
 			values = {};
 		}
+		settingsLoaded = true;
 		notify();
 		return;
 	}
@@ -60,6 +62,7 @@ export async function startSettings() {
 		notify();
 	});
 	values = (await command<Values>("get_settings")) ?? {};
+	settingsLoaded = true;
 	notify();
 }
 
@@ -100,6 +103,20 @@ export function setSetting<T>(def: SettingDef<T> | string, value: T) {
 			/* preview only */
 		}
 	}
+}
+
+export const pluginSettings = {
+	restricted: { key: "plugins.restricted", label: "pluginSettings.restricted", default: false },
+	automaticChecks: { key: "plugins.automaticChecks", label: "pluginSettings.automaticChecks", default: false },
+} satisfies Record<string, SettingDef>;
+
+export function communityPluginsCanRun() {
+	return settingsLoaded && !getSetting(pluginSettings.restricted);
+}
+
+export function useCommunityPluginsCanRun() {
+	useSettings();
+	return communityPluginsCanRun();
 }
 
 /** Every module gets an on/off switch. */

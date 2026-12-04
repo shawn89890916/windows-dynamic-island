@@ -12,7 +12,7 @@ import { useEffect, useRef, useState } from "react";
  * append it to `agents` below.
  */
 import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
-import { useInstalledPlugins } from "../../core/plugins/registry";
+import { useAvailableCommunityPlugins } from "../../core/plugins/registry";
 import { useSetting } from "../../core/settings";
 import type { IslandModule, ModuleView } from "../../core/types";
 import { AgentUsageAlertSettings } from "./AgentUsageAlertSettings";
@@ -56,7 +56,7 @@ export const aiAgentsModule: IslandModule = {
 		</>
 	),
 	useView(): ModuleView {
-		const macCompact = macAppearanceEnabled(useInstalledPlugins());
+		const macCompact = macAppearanceEnabled(useAvailableCommunityPlugins());
 		const peekOnWaiting = useSetting(agentSettings.peekOnWaiting);
 		const peekOnDone = useSetting(agentSettings.peekOnDone);
 		const peekOnLimitsReset = useSetting(agentSettings.peekOnLimitsReset);

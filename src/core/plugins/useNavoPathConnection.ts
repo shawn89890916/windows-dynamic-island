@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { command, isTauri } from "../bridge";
-import { useSettings } from "../settings";
+import { useCommunityPluginsCanRun, useSettings } from "../settings";
 import { resolveNavoPathConnection } from "./navopathConnection";
 import { pluginCredentialReference, useInstalledPlugins, useResolvedPluginSettings } from "./registry";
 
@@ -8,10 +8,11 @@ import { pluginCredentialReference, useInstalledPlugins, useResolvedPluginSettin
 export function useNavoPathConnection() {
 	const settings = useSettings();
 	const plugin = useInstalledPlugins().find((item) => item.manifest.id === "com.island.navopath");
-	const resolved = useResolvedPluginSettings(plugin);
+	const canRun = useCommunityPluginsCanRun();
+	const resolved = useResolvedPluginSettings(plugin, canRun);
 	const [legacy, setLegacy] = useState<Record<string, unknown>>();
 	const legacyToken = settings["calendar.navopath.token"];
-	const useLegacyReference = isTauri && !plugin && legacyToken === pluginCredentialReference;
+	const useLegacyReference = canRun && isTauri && !plugin && legacyToken === pluginCredentialReference;
 	useEffect(() => {
 		if (!useLegacyReference) return;
 		let active = true;
@@ -24,6 +25,7 @@ export function useNavoPathConnection() {
 			active = false;
 		};
 	}, [useLegacyReference]);
+	if (!canRun) return resolveNavoPathConnection(undefined);
 	if (useLegacyReference) return resolveNavoPathConnection(legacy);
 	return resolveNavoPathConnection(plugin ? (resolved ?? { token: "" }) : undefined, settings);
 }

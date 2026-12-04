@@ -20,7 +20,7 @@ import { Navigate, useNavigate, useParams } from "react-router";
 import { Card, Row } from "../../components/ui/card";
 import { Input, Select } from "../../components/ui/form";
 import { useT } from "../../core/i18n";
-import { isAppearancePlugin } from "../../core/plugins/appearancePlugin";
+import { hasPluginPlacement } from "../../core/plugins/appearancePlugin";
 import { useCatalog } from "../../core/plugins/catalog";
 import {
 	installPlugin,
@@ -35,6 +35,7 @@ import {
 } from "../../core/plugins/registry";
 import { diagnosePlugin, ExternalPluginConfigure } from "../../core/plugins/runtime";
 import type { PluginSettingField } from "../../core/plugins/types";
+import { pluginSettings, useSetting } from "../../core/settings";
 import { ParentalControls } from "../../modules/games/ParentalControls";
 import { BackLink } from "../components/Heading";
 import { PlacementSelect } from "../components/PlacementSelect";
@@ -42,15 +43,14 @@ import { Toggle } from "../components/Toggle";
 
 export function PluginPage({
 	pluginId: propPluginId,
-	from = "marketplace",
 	values = {},
 }: {
 	pluginId?: string;
-	from?: "modules" | "marketplace";
 	values?: Record<string, unknown>;
 }) {
 	const t = useT();
 	const navigate = useNavigate();
+	const restricted = useSetting(pluginSettings.restricted);
 	const params = useParams<{ id: string }>();
 	const targetId = propPluginId || params.id;
 
@@ -94,16 +94,16 @@ export function PluginPage({
 	}, [plugin]);
 
 	if (!manifest) {
-		return <Navigate to="/marketplace" replace />;
+		return <Navigate to="/community-plugins" replace />;
 	}
 
 	const settingsManifest = catalogItem || manifest;
 	const title = pluginText(t, settingsManifest.titleKey, settingsManifest.name);
 	const desc = pluginText(t, settingsManifest.descKey, settingsManifest.description);
 	const guide = settingsManifest.guide || catalogItem?.guide;
-	const updateAvailable = Boolean(
-		plugin?.source === "marketplace" && catalogItem?.sha256 && plugin.packageSha256 !== catalogItem.sha256,
-	);
+	const updateAvailable =
+		!restricted &&
+		Boolean(plugin?.source === "marketplace" && catalogItem?.sha256 && plugin.packageSha256 !== catalogItem.sha256);
 
 	const handleSettingChange = async (key: string, value: unknown) => {
 		setFormValues((current) => ({ ...current, [key]: value }));
@@ -170,8 +170,8 @@ export function PluginPage({
 		}
 	};
 
-	const backTo = from === "modules" ? "/modules" : "/marketplace";
-	const backLabel = from === "modules" ? t("modules.title") : t("marketplace.title");
+	const backTo = plugin ? "/community-plugins" : "/marketplace";
+	const backLabel = t(plugin ? "pluginSettings.community" : "marketplace.title");
 
 	return (
 		<div className="flex flex-col gap-4 select-text">
@@ -262,6 +262,11 @@ export function PluginPage({
 				{updateError && <p className="mt-2 text-xs text-red-300">{updateError}</p>}
 			</div>
 
+			{restricted && (
+				<p role="status" className="text-sm text-text-dim">
+					{t("pluginSettings.restrictedActive")}
+				</p>
+			)}
 			{/* If not installed, provide prompt & install button */}
 			{!plugin ? (
 				<Card className="p-5">
@@ -273,7 +278,7 @@ export function PluginPage({
 						<p className="max-w-md text-xs text-text-dim">{t("marketplace.ui.notInstalledDesc")}</p>
 						<button
 							type="button"
-							disabled={installing}
+							disabled={restricted || installing}
 							onClick={async () => {
 								setInstalling(true);
 								setInstallError(null);
@@ -318,19 +323,23 @@ export function PluginPage({
 								</span>
 							}
 						>
-							<Toggle checked={plugin.enabled} onChange={() => togglePlugin(manifest.id)} />
+							<Toggle
+								checked={plugin.enabled}
+								disabled={restricted}
+								onChange={(value) => togglePlugin(manifest.id, value)}
+							/>
 						</Row>
 
-						{!isAppearancePlugin(manifest) && (
-							<Row label={t("layout.place")} desc={t("layout.placeDesc")} disabled={!plugin.enabled}>
-								<PlacementSelect moduleId={manifest.id} disabled={!plugin.enabled} />
+						{hasPluginPlacement(manifest) && (
+							<Row label={t("layout.place")} desc={t("layout.placeDesc")} disabled={restricted || !plugin.enabled}>
+								<PlacementSelect moduleId={manifest.id} disabled={restricted || !plugin.enabled} />
 							</Row>
 						)}
 					</Card>
 
 					{/* Card 2: Parameters & Settings Form */}
-					{targetId === "com.island.mini-games" && <ParentalControls values={values} />}
-					{settingsManifest.configure === "custom" && plugin && (
+					{!restricted && targetId === "com.island.mini-games" && <ParentalControls values={values} />}
+					{!restricted && settingsManifest.configure === "custom" && plugin && (
 						<div className="flex flex-col gap-1.5">
 							<h2 className="px-1 text-xs font-bold tracking-wider text-text-faint uppercase">
 								{t("marketplace.ui.parameters")}
@@ -340,7 +349,8 @@ export function PluginPage({
 							</Card>
 						</div>
 					)}
-					{settingsManifest.configure !== "custom" &&
+					{!restricted &&
+						settingsManifest.configure !== "custom" &&
 						settingsManifest.settings &&
 						settingsManifest.settings.length > 0 && (
 							<div className="flex flex-col gap-1.5">
@@ -464,7 +474,7 @@ export function PluginPage({
 										</div>
 										<button
 											type="button"
-											disabled={diagLoading}
+											disabled={restricted || diagLoading}
 											onClick={runDiagnosticTest}
 											className="flex h-7 items-center gap-1.5 rounded-lg bg-white/10 px-3 text-xs font-medium text-text hover:bg-white/18 active:scale-95 disabled:opacity-50 transition-all cursor-pointer"
 										>
@@ -551,7 +561,7 @@ export function PluginPage({
 											type="button"
 											onClick={() => {
 												void uninstallPlugin(manifest.id)
-													.then(() => navigate("/marketplace"))
+													.then(() => navigate("/community-plugins"))
 													.catch((error) => setInstallError(String(error)));
 											}}
 											className="flex h-8 items-center gap-1.5 rounded-lg bg-red-500/20 px-3 text-xs font-semibold text-red-400 hover:bg-red-500/30 transition-colors"

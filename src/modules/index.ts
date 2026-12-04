@@ -1,5 +1,9 @@
 import { isModulePlugin } from "../core/plugins/appearancePlugin";
-import { createPluginModule, getInstalledPlugins, useInstalledPlugins } from "../core/plugins/registry";
+import {
+	createPluginModule,
+	getAvailableCommunityPlugins,
+	useAvailableCommunityPlugins,
+} from "../core/plugins/registry";
 import type { IslandModule } from "../core/types";
 import { activitiesModule } from "./activities";
 import { aiAgentsModule } from "./ai-agents";
@@ -36,7 +40,7 @@ export const builtinModules: IslandModule[] = [
  * Returns all built-in modules plus all enabled installed plugins.
  */
 export function getAllModules(): IslandModule[] {
-	const pluginModules = getInstalledPlugins().filter(isModulePlugin).map(createPluginModule);
+	const pluginModules = getAvailableCommunityPlugins().filter(isModulePlugin).map(createPluginModule);
 	return [...builtinModules, ...pluginModules];
 }
 
@@ -45,7 +49,7 @@ export function getAllModules(): IslandModule[] {
  * whenever a plugin is installed, enabled, or uninstalled.
  */
 export function useAllModules(): IslandModule[] {
-	const plugins = useInstalledPlugins();
+	const plugins = useAvailableCommunityPlugins();
 	const pluginModules = plugins.filter(isModulePlugin).map(createPluginModule);
 	return [...builtinModules, ...pluginModules];
 }

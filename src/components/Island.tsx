@@ -6,7 +6,8 @@ import { cn } from "../core/cn";
 import { useSyncLocale, useT } from "../core/i18n";
 import { type IslandApi, IslandContext, tabNavigation } from "../core/island";
 import { isIslandOverlayPlugin } from "../core/plugins/appearancePlugin";
-import { useInstalledPlugins } from "../core/plugins/registry";
+import { useAutomaticPluginChecks } from "../core/plugins/catalog";
+import { useAvailableCommunityPlugins, useInstalledPlugins } from "../core/plugins/registry";
 import { ExternalPluginAppearance, PluginBackgrounds } from "../core/plugins/runtime";
 import { islandStatusRing, STATUS_RING_PLUGIN } from "../core/plugins/statusRing";
 import type { IslandOverlayLayout, IslandOverlayRect } from "../core/plugins/types";
@@ -48,7 +49,9 @@ import { Surface, surfaceTint } from "./island/Surface";
 import { useIslandFileDrop } from "./island/useIslandFileDrop";
 
 export function Island() {
-	const plugins = useInstalledPlugins();
+	const plugins = useAvailableCommunityPlugins();
+	const installed = useInstalledPlugins();
+	useAutomaticPluginChecks(installed);
 	const t = useT();
 	const statusReading = islandStatusRing.use();
 	const navigation = tabNavigation.use();

@@ -71,16 +71,7 @@ pub fn watch(activities: Activities) {
 }
 
 fn mac_appearance_enabled(app: &tauri::AppHandle) -> bool {
-    app.state::<Settings>()
-        .get("plugins.installed")
-        .and_then(|value| value.as_array().cloned())
-        .is_some_and(|plugins| {
-            plugins.iter().any(|plugin| {
-                plugin["enabled"] == true
-                    && plugin["packageSha256"].as_str().is_some()
-                    && plugin["manifest"]["appearance"] == "mac-compact"
-            })
-        })
+    crate::capture_privacy::mac_appearance_enabled(app.state::<Settings>().inner())
 }
 
 fn connect() -> Option<IWbemServices> {

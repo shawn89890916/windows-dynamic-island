@@ -13,7 +13,7 @@ import { Empty } from "../../components/ui/text";
 import { useProvider } from "../../core/bridge";
 import { useT } from "../../core/i18n";
 import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
-import { useInstalledPlugins } from "../../core/plugins/registry";
+import { useAvailableCommunityPlugins } from "../../core/plugins/registry";
 import { moduleEnabled, readSetting, useSettings } from "../../core/settings";
 import type { IslandModule, ModuleView } from "../../core/types";
 import { ActivityCard } from "./components/ActivityCard";
@@ -40,7 +40,7 @@ export const activitiesModule: IslandModule = {
 	SettingsSection: ApiSettings,
 	useHiddenSettings() {
 		const state = useProvider<ActivitiesState>(ACTIVITIES_PROVIDER);
-		const macCompact = macAppearanceEnabled(useInstalledPlugins());
+		const macCompact = macAppearanceEnabled(useAvailableCommunityPlugins());
 		return [
 			...(state?.hasBattery === false ? [activitySettings.battery.key] : []),
 			...(!macCompact ? [activitySettings.brightness.key] : []),
@@ -49,7 +49,7 @@ export const activitiesModule: IslandModule = {
 	useView(): ModuleView {
 		const state = useProvider<ActivitiesState>(ACTIVITIES_PROVIDER);
 		const settings = useSettings();
-		const macCompact = macAppearanceEnabled(useInstalledPlugins());
+		const macCompact = macAppearanceEnabled(useAvailableCommunityPlugins());
 
 		const shown = (a: Activity) => {
 			if (a.source === "brightness" && !macCompact) return false;

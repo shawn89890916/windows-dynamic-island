@@ -3,7 +3,7 @@ import { Button } from "../../components/ui/button";
 import { command, isTauri } from "../bridge";
 import { languageSetting, resolveLocale, translator, useT } from "../i18n";
 import { createStore } from "../island";
-import { getSetting } from "../settings";
+import { communityPluginsCanRun, getSetting } from "../settings";
 import { resolvePluginSettings, useResolvedPluginSettings } from "./registry";
 import { ensurePluginSDK } from "./sdk";
 import type { InstalledPlugin, IslandOverlayLayout, LoadedPluginPackage } from "./types";
@@ -81,6 +81,7 @@ async function readPackage(plugin: InstalledPlugin): Promise<LoadedPluginPackage
 	return JSON.parse(content) as LoadedPluginPackage;
 }
 export function loadPlugin(plugin: InstalledPlugin): Promise<PluginModule> {
+	if (!communityPluginsCanRun()) return Promise.reject(Error("communityPluginsRestricted"));
 	const { id, version } = plugin.manifest;
 	const key = `${version}:${plugin.packageSha256 || "missing"}`;
 	const existing = runtime.get()[id];
@@ -93,6 +94,7 @@ export function loadPlugin(plugin: InstalledPlugin): Promise<PluginModule> {
 	const generation = generations.get(id) || 0;
 	const load = (async () => {
 		const loaded = await readPackage(plugin);
+		if (!communityPluginsCanRun()) throw Error("communityPluginsRestricted");
 		if ((generations.get(id) || 0) !== generation) throw Error("插件已停用或卸载");
 		if (loaded.manifest.id !== id || loaded.manifest.version !== version || loaded.sha256 !== plugin.packageSha256)
 			throw Error("插件文件与安装记录不一致，请重新安装");

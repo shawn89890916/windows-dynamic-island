@@ -33,6 +33,7 @@ export function PlacementSelect({
 			className={placementSelect({ compact, inBar: placement !== "launcher" })}
 			disabled={disabled}
 			title={t("layout.place")}
+			aria-label={t("layout.place")}
 			value={placement}
 			onChange={(e) => setPlacement(values, moduleId, e.target.value as Placement)}
 		>

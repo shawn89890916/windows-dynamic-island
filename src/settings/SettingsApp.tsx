@@ -23,7 +23,7 @@ import { DiagnosticsPage } from "./pages/DiagnosticsPage";
 import { GeneralPage } from "./pages/GeneralPage";
 import { MarketplacePage } from "./pages/MarketplacePage";
 import { ModulePage } from "./pages/ModulePage";
-import { ModulesPage } from "./pages/ModulesPage";
+import { ModulesPage, PluginOrderPage } from "./pages/ModulesPage";
 import { PluginPage } from "./pages/PluginPage";
 import { ShortcutsPage } from "./pages/ShortcutsPage";
 
@@ -46,7 +46,7 @@ export function SettingsApp() {
 
 function SettingsContent({ values }: { values: Record<string, unknown> }) {
 	const t = useT();
-	const { pathname } = useLocation();
+	const { pathname, search } = useLocation();
 	const navigate = useNavigate();
 	const content = useRef<HTMLElement>(null);
 
@@ -78,7 +78,12 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 		return () => window.removeEventListener("storage", checkNavigate);
 	}, [navigate, pathname]);
 
-	const isMarketplaceActive = pathname === "/marketplace" || pathname.startsWith("/plugins");
+	const isCommunityOrder = pathname === "/modules/order" && new URLSearchParams(search).get("from") === "community";
+	const isMarketplaceActive =
+		isCommunityOrder ||
+		pathname === "/community-plugins" ||
+		pathname === "/marketplace" ||
+		pathname.startsWith("/plugins/");
 	const interfaceStyle = readSetting(values, appearanceSettings.settingsInterface);
 	const theme = readSetting(values, appearanceSettings.settingsTheme);
 
@@ -97,12 +102,18 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 					<NavItem to="/appearance" icon={<PaletteIcon size={15} />} label={t("appearance.title")} />
 					<NavSection label={t("settings.section.island")} />
 					{/* Stays highlighted on each module's own page too. */}
-					<NavItem to="/modules" end={false} icon={<LayoutGridIcon size={14} />} label={t("modules.title")} />
 					<NavItem
-						to="/marketplace"
+						to="/modules"
+						end={false}
+						active={!isCommunityOrder && (pathname === "/modules" || pathname.startsWith("/modules/"))}
+						icon={<LayoutGridIcon size={14} />}
+						label={t("pluginSettings.core")}
+					/>
+					<NavItem
+						to="/community-plugins"
 						active={isMarketplaceActive}
 						icon={<StoreIcon size={14} />}
-						label={t("marketplace.title")}
+						label={t("pluginSettings.community")}
 					/>
 					<NavItem to="/shortcuts" icon={<CommandIcon size={14} />} label={t("shortcuts.title")} />
 					<NavItem to="/diagnostics" icon={<ActivityIcon size={14} />} label={t("diagnostics.title")} />
@@ -121,7 +132,9 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 								<Route path="modules" element={<ModulesPage values={values} />} />
 								<Route path="modules/:id" element={<ModulePage values={values} />} />
 								<Route path="plugins/:id" element={<PluginPage values={values} />} />
+								<Route path="community-plugins" element={<MarketplacePage manage />} />
 								<Route path="marketplace" element={<MarketplacePage />} />
+								<Route path="modules/order" element={<PluginOrderPage values={values} />} />
 								<Route path="shortcuts" element={<ShortcutsPage values={values} />} />
 								<Route path="diagnostics" element={<DiagnosticsPage values={values} />} />
 								<Route path="about" element={<AboutPage values={values} />} />

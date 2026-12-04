@@ -13,9 +13,11 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { Card } from "../../components/ui/card";
-import { openExternal } from "../../core/bridge";
+import { Button, IconButton } from "../../components/ui/button";
+import { Card, Row } from "../../components/ui/card";
+import { command, isTauri, openExternal } from "../../core/bridge";
 import { useT } from "../../core/i18n";
+import { hasPluginPlacement } from "../../core/plugins/appearancePlugin";
 import { useCatalog } from "../../core/plugins/catalog";
 import {
 	getInstalledPlugins,
@@ -30,7 +32,18 @@ import {
 	useInstalledPlugins,
 } from "../../core/plugins/registry";
 import type { PluginCategory, PluginManifest } from "../../core/plugins/types";
-import { Lead, Title } from "../components/Heading";
+import {
+	inOrder,
+	layoutSettings,
+	pluginSettings,
+	readSetting,
+	setSetting,
+	useSetting,
+	useSettings,
+} from "../../core/settings";
+import { BackLink, Lead, Title } from "../components/Heading";
+import { PlacementSelect } from "../components/PlacementSelect";
+import { PluginListRow, PluginOrderLink, PluginSearch } from "../components/PluginList";
 import { Toggle } from "../components/Toggle";
 
 const CATEGORIES: {
@@ -47,10 +60,17 @@ const CATEGORIES: {
 	{ id: "media", label: "marketplace.ui.categoryMedia" },
 ];
 
-export function MarketplacePage() {
+export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 	const t = useT();
 	const navigate = useNavigate();
-	const [tab, setTab] = useState<"explore" | "installed" | "sideload">("explore");
+	const [browseTab, setBrowseTab] = useState<"explore" | "sideload">("explore");
+	const tab = manage ? "installed" : browseTab;
+	const restricted = useSetting(pluginSettings.restricted);
+	const values = useSettings();
+	const [checking, setChecking] = useState(false);
+	const [lastCheck, setLastCheck] = useState<"success" | "error">();
+	const [restarting, setRestarting] = useState(false);
+	const [restartError, setRestartError] = useState(false);
 	const [search, setSearch] = useState("");
 	const [activeCategory, setActiveCategory] = useState<PluginCategory | "all">("all");
 
@@ -70,8 +90,44 @@ export function MarketplacePage() {
 	const { catalog, error: catalogError, loading: catalogLoading, refresh } = useCatalog();
 	const updatesAvailable = getPluginUpdates(installed, catalog);
 	useEffect(() => {
-		void refresh();
-	}, [refresh]);
+		if (!manage) void refresh();
+	}, [manage, refresh]);
+
+	async function checkUpdates() {
+		setChecking(true);
+		setLastCheck(undefined);
+		setLastCheck((await refresh()) ? "success" : "error");
+		setChecking(false);
+	}
+
+	async function restartWithMode() {
+		setRestarting(true);
+		setRestartError(false);
+		try {
+			if (isTauri) {
+				await command("restart_with_plugin_mode", { restricted: !restricted });
+			} else {
+				setSetting(pluginSettings.restricted, !restricted);
+				window.location.reload();
+			}
+		} catch {
+			setRestarting(false);
+			setRestartError(true);
+		}
+	}
+
+	const installedQuery = search.trim().toLocaleLowerCase();
+	const filteredInstalled = inOrder(
+		installed,
+		({ manifest }) => manifest.id,
+		readSetting(values, layoutSettings.order),
+	).filter(({ manifest }) =>
+		[
+			pluginText(t, manifest.titleKey, manifest.name),
+			pluginText(t, manifest.descKey, manifest.description),
+			manifest.author.name,
+		].some((text) => text.toLocaleLowerCase().includes(installedQuery)),
+	);
 
 	const installFromCatalog = async (manifest: PluginManifest) => {
 		setImportError(null);
@@ -101,7 +157,7 @@ export function MarketplacePage() {
 	};
 
 	const updateAll = async (retry?: PluginManifest[]) => {
-		if (updatingAll || importLoading) return;
+		if (restricted || updatingAll || importLoading) return;
 		const pending = getPluginUpdates(getInstalledPlugins(), catalog)
 			.map(({ manifest }) => manifest)
 			.filter((manifest) => !retry || retry.some((item) => item.id === manifest.id));
@@ -144,7 +200,6 @@ export function MarketplacePage() {
 				void installLocalPlugin(content)
 					.then((plugin) => {
 						setImportSuccess(t("marketplace.ui.successImported", { name: plugin.manifest.name }));
-						setTab("installed");
 					})
 					.catch((err: unknown) => {
 						if (err instanceof Error && err.message !== "pluginInstallCancelled")
@@ -173,77 +228,153 @@ export function MarketplacePage() {
 
 	return (
 		<div className="flex flex-col gap-5">
-			<div>
-				<Title>{t("marketplace.title")}</Title>
-				<Lead>{t("marketplace.desc")}</Lead>
-				<div className="mt-2 flex items-start justify-between gap-3 rounded-lg border border-amber-400/15 bg-amber-400/5 px-3 py-2 text-[11px] leading-relaxed text-text-faint">
-					<p>{t("marketplace.ui.safety")}</p>
-					<div className="flex shrink-0 items-center gap-3">
-						<button
-							type="button"
-							onClick={() =>
-								void openExternal(
-									"https://github.com/shawn89890916/windows-dynamic-island/issues/new?template=plugin-submission.yml",
-								)
-							}
-							className="flex items-center gap-1 text-accent hover:underline"
+			{manage ? (
+				<>
+					<Title>{t("pluginSettings.community")}</Title>
+					<Card>
+						<Row
+							className="flex-wrap gap-x-3 gap-y-2"
+							label={t("pluginSettings.restricted")}
+							desc={t(restricted ? "pluginSettings.restrictedActive" : "pluginSettings.restrictedDesc")}
 						>
-							<ExternalLinkIcon size={12} />
-							{t("marketplace.ui.submitPlugin")}
-						</button>
-						<button
-							type="button"
-							onClick={() => void refresh()}
-							disabled={catalogLoading}
-							className="flex items-center gap-1 text-accent disabled:opacity-50"
+							<Button
+								className="ml-auto"
+								disabled={restarting || updatingAll || importLoading}
+								onClick={() => void restartWithMode()}
+							>
+								{t(
+									restarting
+										? "pluginSettings.restarting"
+										: restricted
+											? "pluginSettings.exitRestricted"
+											: "pluginSettings.enterRestricted",
+								)}
+							</Button>
+						</Row>
+						<Row
+							className="flex-wrap gap-x-3 gap-y-2"
+							label={t("marketplace.title")}
+							desc={t("pluginSettings.browseDesc")}
 						>
-							<RefreshCwIcon size={12} className={catalogLoading ? "animate-spin" : ""} />
-							{t("marketplace.ui.refresh")}
-						</button>
+							<Button className="ml-auto" onClick={() => navigate("/marketplace")}>
+								{t("marketplace.ui.browse")}
+							</Button>
+						</Row>
+						<Row
+							className="flex-wrap gap-x-3 gap-y-2"
+							label={t("pluginSettings.checkUpdates")}
+							desc={catalog.length ? t("pluginSettings.updateCount", { count: updatesAvailable.length }) : undefined}
+						>
+							<Button className="ml-auto" disabled={checking} onClick={() => void checkUpdates()}>
+								<RefreshCwIcon size={13} className={checking ? "animate-spin" : undefined} />
+								{t(checking ? "pluginSettings.checking" : "pluginSettings.checkUpdates")}
+							</Button>
+						</Row>
+						<Row as="label" label={t("pluginSettings.automaticChecks")} desc={t("pluginSettings.automaticDesc")}>
+							<Toggle
+								label={t("pluginSettings.automaticChecks")}
+								checked={readSetting(values, pluginSettings.automaticChecks)}
+								onChange={(value) => setSetting(pluginSettings.automaticChecks, value)}
+							/>
+						</Row>
+					</Card>
+					{restartError && (
+						<p role="alert" className="text-sm text-danger">
+							{t("pluginSettings.restartFailed")}
+						</p>
+					)}
+					{lastCheck && (
+						<p role="status" className="text-xs text-text-dim">
+							{t(lastCheck === "success" ? "pluginSettings.checked" : "pluginQuality.catalogFailed")}
+						</p>
+					)}
+					<div className="flex flex-wrap items-center justify-between gap-2">
+						<h2 className="text-lg font-semibold">{t("pluginSettings.installed", { count: installed.length })}</h2>
+						<div className="ml-auto flex flex-wrap gap-2">
+							<PluginOrderLink community />
+							{updatesAvailable.length > 0 && !restricted && (
+								<Button disabled={updatingAll || importLoading} onClick={() => void updateAll()}>
+									<RefreshCwIcon size={13} className={updatingAll ? "animate-spin" : undefined} />
+									{t(updatingAll ? "marketplace.ui.updatingAll" : "marketplace.ui.updateAll", {
+										count: updatingAll ? (updateSummary?.total ?? updatesAvailable.length) : updatesAvailable.length,
+									})}
+								</Button>
+							)}
+						</div>
 					</div>
-				</div>
-				{catalogError && (
-					<p className="mt-2 text-xs text-amber-200">
-						{t("marketplace.ui.catalogError", { error: t("pluginQuality.catalogFailed") })}
-					</p>
-				)}
-			</div>
+					<PluginSearch label={t("pluginSettings.searchInstalled")} value={search} onChange={setSearch} />
+				</>
+			) : (
+				<>
+					<BackLink to="/community-plugins">{t("pluginSettings.community")}</BackLink>
+					<div>
+						<Title>{t("marketplace.title")}</Title>
+						<Lead>{t("marketplace.desc")}</Lead>
+						<div className="mt-2 flex items-start justify-between gap-3 rounded-lg border border-amber-400/15 bg-amber-400/5 px-3 py-2 text-[11px] leading-relaxed text-text-faint">
+							<p>{t("marketplace.ui.safety")}</p>
+							<div className="flex shrink-0 items-center gap-3">
+								<button
+									type="button"
+									onClick={() =>
+										void openExternal(
+											"https://github.com/shawn89890916/windows-dynamic-island/issues/new?template=plugin-submission.yml",
+										)
+									}
+									className="flex items-center gap-1 text-accent hover:underline"
+								>
+									<ExternalLinkIcon size={12} />
+									{t("marketplace.ui.submitPlugin")}
+								</button>
+								<button
+									type="button"
+									onClick={() => void refresh()}
+									disabled={catalogLoading}
+									className="flex items-center gap-1 text-accent disabled:opacity-50"
+								>
+									<RefreshCwIcon size={12} className={catalogLoading ? "animate-spin" : ""} />
+									{t("marketplace.ui.refresh")}
+								</button>
+							</div>
+						</div>
+						{catalogError && (
+							<p className="mt-2 text-xs text-amber-200">
+								{t("marketplace.ui.catalogError", { error: t("pluginQuality.catalogFailed") })}
+							</p>
+						)}
+					</div>
 
-			{/* Sub Tabs */}
-			<div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/6 bg-white/3 p-1">
-				<TabButton active={tab === "explore"} onClick={() => setTab("explore")}>
-					<PackageIcon size={14} />
-					<span>{t("marketplace.ui.explore")}</span>
-				</TabButton>
-				<TabButton active={tab === "installed"} onClick={() => setTab("installed")}>
-					<CheckIcon size={14} />
-					<span>{t("marketplace.ui.installed")}</span>
-					<span className="ml-1 rounded-full bg-white/10 px-1.5 py-0.2 text-[10px] text-text-faint">
-						{installed.length}
-					</span>
-				</TabButton>
-				<TabButton active={tab === "sideload"} onClick={() => setTab("sideload")}>
-					<Code2Icon size={14} />
-					<span>{t("marketplace.ui.importTab")}</span>
-				</TabButton>
-				{tab === "installed" && (
-					<button
-						type="button"
-						disabled={updatingAll || importLoading || updatesAvailable.length === 0}
-						onClick={() => void updateAll()}
-						className="ml-auto flex items-center gap-1.5 rounded-lg bg-accent/15 px-3 py-1.5 text-xs font-medium text-accent hover:bg-accent/25 disabled:opacity-50"
-					>
-						<RefreshCwIcon size={12} className={updatingAll ? "animate-spin" : ""} />
-						{t(updatingAll ? "marketplace.ui.updatingAll" : "marketplace.ui.updateAll", {
-							count: updatingAll ? (updateSummary?.total ?? updatesAvailable.length) : updatesAvailable.length,
-						})}
-					</button>
-				)}
-			</div>
+					{/* Sub Tabs */}
+					<div className="flex flex-wrap items-center gap-1 rounded-xl border border-white/6 bg-white/3 p-1">
+						<TabButton active={tab === "explore"} onClick={() => setBrowseTab("explore")}>
+							<PackageIcon size={14} />
+							<span>{t("marketplace.ui.explore")}</span>
+						</TabButton>
+						<TabButton active={tab === "sideload"} onClick={() => setBrowseTab("sideload")}>
+							<Code2Icon size={14} />
+							<span>{t("marketplace.ui.importTab")}</span>
+						</TabButton>
+					</div>
+					{restricted && (
+						<p role="status" className="text-xs text-text-dim">
+							{t("pluginSettings.restrictedActive")}
+						</p>
+					)}
+				</>
+			)}
 
 			{/* Tab 1: Explore */}
 			{tab === "explore" && (
 				<div className="flex flex-col gap-4">
+					{importError && (
+						<p role="alert" className="text-xs text-danger">
+							{importError}
+						</p>
+					)}
+					{importSuccess && (
+						<p role="status" className="text-xs text-ok">
+							{importSuccess}
+						</p>
+					)}
 					{/* Search & Categories */}
 					<div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 						<div className="relative flex-1">
@@ -283,6 +414,7 @@ export function MarketplacePage() {
 									key={plugin.id}
 									plugin={plugin}
 									isInstalled={isInstalled}
+									disabled={restricted || importLoading}
 									onInstall={() => void installFromCatalog(plugin)}
 									onConfigure={() => navigate(`/plugins/${plugin.id}`)}
 								/>
@@ -333,7 +465,7 @@ export function MarketplacePage() {
 									{updateSummary.failed.map((item) => pluginText(t, item.titleKey, item.name)).join(" \u00B7 ")}
 								</p>
 							)}
-							{!updatingAll && updateSummary.failed.length > 0 && (
+							{!restricted && !updatingAll && updateSummary.failed.length > 0 && (
 								<button
 									type="button"
 									className="rounded-lg bg-white/8 px-3 py-1.5"
@@ -346,108 +478,79 @@ export function MarketplacePage() {
 					)}
 
 					{importError && <p className="text-xs text-red-300">{importError}</p>}
-					{installed.map((item) => (
-						<Card
-							key={item.manifest.id}
-							collapsible={false}
-							className="p-3.5 overflow-hidden transition-all hover:border-white/12"
-						>
-							<div className="flex items-center justify-between gap-3 min-w-0">
-								<div
-									className="group/item flex min-w-0 flex-1 items-center gap-3 cursor-pointer"
-									onClick={() => navigate(`/plugins/${item.manifest.id}`)}
-								>
-									<div
-										className="flex h-10 w-10 flex-none items-center justify-center rounded-xl bg-white/6 transition-transform group-hover/item:scale-105"
-										style={{ color: item.manifest.accentColor }}
-									>
-										{renderPluginIcon(item.manifest.icon, 20)}
-									</div>
-									<div className="min-w-0 flex-1">
-										<div className="flex items-center gap-2">
-											<h4 className="truncate text-[13px] font-semibold text-text group-hover/item:text-accent transition-colors">
-												{pluginText(t, item.manifest.titleKey, item.manifest.name)}
-											</h4>
-											<span className="flex-none rounded bg-white/8 px-1.5 py-0.2 text-[10px] text-text-faint">
-												v{item.manifest.version}
-											</span>
-											<span className="flex-none rounded bg-white/5 px-1.5 py-0.2 text-[10px] text-text-faint">
-												{t(
-													item.source === "marketplace"
-														? "marketplace.ui.sourceMarketplace"
-														: "marketplace.ui.sourceLocal",
-												)}
-											</span>
-										</div>
-										<p className="truncate text-xs text-text-faint">
-											{pluginText(t, item.manifest.descKey, item.manifest.description)}
-										</p>
-									</div>
-								</div>
-
-								<div className="flex flex-none items-center gap-2">
-									{(() => {
-										const available = catalog.find((entry) => entry.id === item.manifest.id);
-										const needsDownload = !item.packageSha256;
-										const updateAvailable = Boolean(
-											item.source === "marketplace" &&
-												item.packageSha256 &&
-												available?.sha256 &&
-												item.packageSha256 !== available.sha256,
-										);
-										return (needsDownload || updateAvailable) && available ? (
-											<button
-												type="button"
-												disabled={importLoading || updatingAll}
-												onClick={() =>
-													void (updateAvailable ? updateFromCatalog(available) : installFromCatalog(available))
-												}
-												className="flex h-7 items-center gap-1 rounded-lg bg-accent/15 px-2.5 text-[11px] font-medium text-accent hover:bg-accent/25 disabled:opacity-50"
+					{filteredInstalled.length > 0 ? (
+						<Card>
+							<ul className="divide-y divide-hairline">
+								{filteredInstalled.map((item) => {
+									const manifest = item.manifest;
+									const title = pluginText(t, manifest.titleKey, manifest.name);
+									const open = () => navigate(`/plugins/${manifest.id}`);
+									const available = catalog.find((entry) => entry.id === manifest.id);
+									const update = updatesAvailable.find(({ plugin }) => plugin.manifest.id === manifest.id)?.manifest;
+									const download = !item.packageSha256 && available;
+									const settingsLabel = t("pluginSettings.configure", { name: title });
+									return (
+										<PluginListRow
+											key={manifest.id}
+											icon={renderPluginIcon(manifest.icon, 18, manifest.accentColor)}
+											desc={pluginText(t, manifest.descKey, manifest.description)}
+											label={
+												<span className="flex flex-wrap items-baseline gap-x-2">
+													<button type="button" className="text-left hover:underline" onClick={open}>
+														{title}
+													</button>
+													<span className="text-[11.5px] font-medium text-text-faint">
+														v{manifest.version} · {manifest.author.name}
+													</span>
+												</span>
+											}
+										>
+											{(download || update) && (
+												<Button
+													className="h-7 px-2.5 text-xs"
+													disabled={restricted || updatingAll || importLoading}
+													onClick={() =>
+														void (download ? installFromCatalog(download) : update && updateFromCatalog(update))
+													}
+												>
+													{t(download ? "marketplace.ui.downloadInstalled" : "marketplace.ui.update")}
+												</Button>
+											)}
+											<IconButton onClick={open} aria-label={settingsLabel} title={settingsLabel}>
+												<SlidersIcon size={14} />
+											</IconButton>
+											{hasPluginPlacement(manifest) && (
+												<PlacementSelect moduleId={manifest.id} compact disabled={!item.enabled || restricted} />
+											)}
+											<Toggle
+												label={title}
+												checked={item.enabled}
+												disabled={restricted || updatingAll}
+												onChange={(value) => togglePlugin(manifest.id, value)}
+											/>
+											<IconButton
+												tone="danger"
+												disabled={updatingAll || importLoading}
+												aria-label={t("pluginSettings.remove", { name: title })}
+												title={t("marketplace.ui.uninstall")}
+												onClick={() => {
+													if (!window.confirm(t("pluginSettings.confirmRemove", { name: title }))) return;
+													void uninstallPlugin(manifest.id).catch(() =>
+														setImportError(t("pluginQuality.settingsFailed")),
+													);
+												}}
 											>
-												<RefreshCwIcon size={12} />
-												{t(needsDownload ? "marketplace.ui.downloadInstalled" : "marketplace.ui.update")}
-											</button>
-										) : null;
-									})()}
-									<button
-										type="button"
-										onClick={() => navigate(`/plugins/${item.manifest.id}`)}
-										className="flex h-7 items-center gap-1.5 rounded-lg border border-white/8 bg-white/4 px-2.5 text-xs text-text-faint hover:bg-white/10 hover:text-text transition-colors cursor-pointer"
-									>
-										<SlidersIcon size={13} />
-										<span>{t("marketplace.ui.configure")}</span>
-									</button>
-									<Toggle checked={item.enabled} onChange={() => togglePlugin(item.manifest.id)} />
-									<button
-										type="button"
-										disabled={updatingAll || importLoading}
-										onClick={() =>
-											void uninstallPlugin(item.manifest.id).catch(() =>
-												setImportError(t("pluginQuality.settingsFailed")),
-											)
-										}
-										title={t("marketplace.ui.uninstall")}
-										className="flex h-7 w-7 items-center justify-center rounded-lg text-text-faint hover:bg-red-500/10 hover:text-red-400 cursor-pointer"
-									>
-										<Trash2Icon size={14} />
-									</button>
-								</div>
-							</div>
+												<Trash2Icon size={14} />
+											</IconButton>
+										</PluginListRow>
+									);
+								})}
+							</ul>
 						</Card>
-					))}
-
-					{installed.length === 0 && (
-						<div className="flex flex-col items-center justify-center py-12 text-center text-text-faint">
-							<CheckIcon size={32} className="mb-2 opacity-30" />
-							<p className="text-sm">{t("marketplace.ui.noInstalled")}</p>
-							<button
-								type="button"
-								onClick={() => setTab("explore")}
-								className="mt-3 rounded-lg bg-white/10 px-3 py-1.5 text-xs text-text hover:bg-white/15"
-							>
-								{t("marketplace.ui.browse")}
-							</button>
-						</div>
+					) : (
+						<p role="status" className="py-8 text-center text-sm text-text-dim">
+							{t(installed.length ? "marketplace.ui.noResults" : "marketplace.ui.noInstalled")}
+						</p>
 					)}
 				</div>
 			)}
@@ -486,6 +589,7 @@ export function MarketplacePage() {
 										<input
 											type="file"
 											accept=".island-plugin.json,application/json"
+											disabled={restricted || importLoading}
 											className="hidden"
 											onChange={handleFileImport}
 										/>
@@ -581,11 +685,13 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
 function PluginCard({
 	plugin,
 	isInstalled,
+	disabled,
 	onInstall,
 	onConfigure,
 }: {
 	plugin: PluginManifest;
 	isInstalled: boolean;
+	disabled?: boolean;
 	onInstall: () => void;
 	onConfigure?: () => void;
 }) {
@@ -663,6 +769,7 @@ function PluginCard({
 					<button
 						type="button"
 						onClick={onInstall}
+						disabled={disabled}
 						className="flex items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1 text-xs font-medium text-text transition-colors hover:bg-white/20 active:scale-95 cursor-pointer"
 					>
 						<DownloadIcon size={12} />

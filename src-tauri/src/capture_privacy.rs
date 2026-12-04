@@ -48,6 +48,9 @@ fn session_is_live(start: Option<u64>, stop: Option<u64>) -> bool {
 }
 
 pub fn mac_appearance_enabled(settings: &Settings) -> bool {
+    if settings.community_plugins_restricted() {
+        return false;
+    }
     settings
         .get("plugins.installed")
         .and_then(|value| value.as_array().cloned())

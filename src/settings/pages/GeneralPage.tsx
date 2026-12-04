@@ -16,7 +16,7 @@ import { useAppearance } from "../../core/appearance";
 import { command, isTauri } from "../../core/bridge";
 import { type LanguagePref, languageSetting, locales, systemLocale, useT } from "../../core/i18n";
 import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
-import { useInstalledPlugins } from "../../core/plugins/registry";
+import { useAvailableCommunityPlugins } from "../../core/plugins/registry";
 import {
 	appearanceSettings,
 	generalSettings,
@@ -41,7 +41,7 @@ import { Toggle, ToggleRow } from "../components/Toggle";
 export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 	const t = useT();
 	const interfaceStyle = useContext(SettingsInterfaceContext);
-	const plugins = useInstalledPlugins();
+	const plugins = useAvailableCommunityPlugins();
 	const style = macAppearanceEnabled(plugins) ? "windows" : readSetting(values, appearanceSettings.style);
 	const topMargin = topMarginSetting(style);
 	return (

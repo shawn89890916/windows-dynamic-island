@@ -14,6 +14,7 @@ use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder
 
 pub const CHANGED_EVENT: &str = "settings://changed";
 pub const SETTINGS_LABEL: &str = "settings";
+const RESTRICTED_PLUGINS: &str = "plugins.restricted";
 static SETTINGS_OPEN: AtomicBool = AtomicBool::new(false);
 
 pub fn is_open() -> bool {
@@ -68,8 +69,24 @@ impl Settings {
         self.data.lock().unwrap().get(key).cloned()
     }
 
+    pub fn community_plugins_restricted(&self) -> bool {
+        self.get(RESTRICTED_PLUGINS)
+            .and_then(|value| value.as_bool())
+            .unwrap_or(false)
+    }
+
     pub fn snapshot(&self) -> Map<String, Value> {
         self.data.lock().unwrap().clone()
+    }
+
+    fn save_plugin_state(&self, data: &Map<String, Value>) -> Result<(), String> {
+        if let Some(dir) = self.path.parent() {
+            std::fs::create_dir_all(dir).map_err(|_| "Could not create plugin settings directory")?;
+        }
+        let bytes = serde_json::to_vec_pretty(data).map_err(|_| "Could not encode plugin settings")?;
+        let tmp = self.path.with_extension("plugins.tmp");
+        std::fs::write(&tmp, bytes).map_err(|_| "Could not write plugin settings")?;
+        std::fs::rename(&tmp, &self.path).map_err(|_| "Could not replace plugin settings".into())
     }
 
     fn save(&self, data: &Map<String, Value>) {
@@ -138,15 +155,7 @@ pub(crate) fn save_plugins(
         crate::providers::credentials::store_plugin_settings(&mut value)?;
         let mut next = data.clone();
         next.insert("plugins.installed".into(), value.clone());
-        if let Some(dir) = settings.path.parent() {
-            std::fs::create_dir_all(dir)
-                .map_err(|_| "Could not create plugin settings directory")?;
-        }
-        let bytes =
-            serde_json::to_vec_pretty(&next).map_err(|_| "Could not encode plugin settings")?;
-        let tmp = settings.path.with_extension("plugins.tmp");
-        std::fs::write(&tmp, bytes).map_err(|_| "Could not write plugin settings")?;
-        std::fs::rename(&tmp, &settings.path).map_err(|_| "Could not replace plugin settings")?;
+        settings.save_plugin_state(&next)?;
         *data = next;
         data.clone()
     };
@@ -162,6 +171,9 @@ pub fn get_settings(settings: State<Settings>) -> Map<String, Value> {
 
 #[tauri::command]
 pub fn set_setting(app: AppHandle, key: String, value: Value) -> Result<(), String> {
+    if key == RESTRICTED_PLUGINS {
+        return Err("Use the community plugin mode restart command".into());
+    }
     if key == "plugins.installed" {
         return save_plugins(&app, value, None).map(|_| ());
     }
@@ -190,6 +202,26 @@ pub fn set(app: &AppHandle, key: &str, value: Value) {
     if key == crate::tray::HIDDEN_KEY {
         crate::tray::sync_hidden(app);
     }
+}
+
+#[tauri::command]
+pub fn restart_with_plugin_mode(window: tauri::WebviewWindow, restricted: bool) -> Result<(), String> {
+    if window.label() != SETTINGS_LABEL {
+        return Err("Only Settings can change community plugin mode".into());
+    }
+    let app = window.app_handle();
+    let settings = app.state::<Settings>();
+    let snapshot = {
+        let mut data = settings.data.lock().unwrap();
+        let mut next = data.clone();
+        next.insert(RESTRICTED_PLUGINS.into(), Value::Bool(restricted));
+        settings.save_plugin_state(&next)?;
+        *data = next;
+        public_settings(data.clone())
+    };
+    let _ = app.emit(CHANGED_EVENT, snapshot);
+    app.request_restart();
+    Ok(())
 }
 
 #[tauri::command]

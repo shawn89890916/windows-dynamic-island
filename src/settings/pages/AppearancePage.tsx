@@ -12,7 +12,7 @@ import {
 import { cn } from "../../core/cn";
 import { useT } from "../../core/i18n";
 import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
-import { useInstalledPlugins } from "../../core/plugins/registry";
+import { useAvailableCommunityPlugins } from "../../core/plugins/registry";
 import {
 	appearanceSettings,
 	ISLAND_HIDDEN_KEY,
@@ -43,7 +43,7 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 	const thickness = readSetting(values, appearanceSettings.thickness);
 	const rim = borderColors(border, custom);
 	const windows = style === "windows";
-	const macCompact = macAppearanceEnabled(useInstalledPlugins());
+	const macCompact = macAppearanceEnabled(useAvailableCommunityPlugins());
 	const hidden = values[ISLAND_HIDDEN_KEY] === true;
 	const interfaceStyle = readSetting(values, appearanceSettings.settingsInterface);
 	const settingsTheme = readSetting(values, appearanceSettings.settingsTheme);

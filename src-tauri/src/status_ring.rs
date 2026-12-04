@@ -154,7 +154,9 @@ pub fn status_ring_set_taskbar(
     state: State<'_, TaskbarRing>,
     mut reading: Option<LegacyReading>,
 ) {
-    if window.label() != crate::window::ISLAND_LABEL {
+    if window.label() != crate::window::ISLAND_LABEL
+        || window.state::<crate::settings::Settings>().community_plugins_restricted()
+    {
         return;
     }
     if let Some(reading) = reading.as_mut()
@@ -171,7 +173,9 @@ pub fn status_ring_set_taskbar_all(
     state: State<'_, TaskbarRing>,
     mut reading: Option<Reading>,
 ) {
-    if window.label() != crate::window::ISLAND_LABEL {
+    if window.label() != crate::window::ISLAND_LABEL
+        || window.state::<crate::settings::Settings>().community_plugins_restricted()
+    {
         return;
     }
     if let Some(reading) = reading.as_mut()

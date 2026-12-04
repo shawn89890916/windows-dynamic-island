@@ -30,7 +30,7 @@ import { ObsidianIconSvg } from "../../assets/ObsidianIcon";
 import { Marquee } from "../../components/Marquee";
 import { command, isTauri } from "../bridge";
 import { languageSetting, type MessageKey, resolveLocale, type Translate, translator, useT } from "../i18n";
-import { getSetting } from "../settings";
+import { communityPluginsCanRun, getSetting, useCommunityPluginsCanRun } from "../settings";
 import type { IslandModule, ModuleEntry } from "../types";
 import { pluginActivities } from "./activity";
 import { isModulePlugin } from "./appearancePlugin";
@@ -291,6 +291,18 @@ export function useInstalledPlugins() {
 	);
 }
 
+const noCommunityPlugins: InstalledPlugin[] = [];
+
+export function getAvailableCommunityPlugins() {
+	return communityPluginsCanRun() ? getInstalledPlugins() : noCommunityPlugins;
+}
+
+export function useAvailableCommunityPlugins() {
+	const canRun = useCommunityPluginsCanRun();
+	const plugins = useInstalledPlugins();
+	return canRun ? plugins : noCommunityPlugins;
+}
+
 export function getPluginUpdates(installed: InstalledPlugin[], catalog: PluginManifest[]) {
 	const available = new Map(catalog.map((manifest) => [manifest.id, manifest]));
 	return installed.flatMap((plugin) => {
@@ -368,6 +380,7 @@ async function downloadPluginPackage(manifest: PluginManifest): Promise<LoadedPl
 	return loaded;
 }
 export async function installPlugin(manifest: PluginManifest, source: InstalledPlugin["source"] = "marketplace") {
+	if (!communityPluginsCanRun()) throw Error("communityPluginsRestricted");
 	if (updatingPlugins.has(manifest.id)) throw Error("pluginUpdateFailed");
 	if (
 		!window.confirm(
@@ -379,6 +392,7 @@ export async function installPlugin(manifest: PluginManifest, source: InstalledP
 }
 const updatingPlugins = new Set<string>();
 export async function updatePlugin(manifest: PluginManifest) {
+	if (!communityPluginsCanRun()) throw Error("communityPluginsRestricted");
 	const id = manifest.id;
 	const installed = installedPlugins.find((plugin) => plugin.manifest.id === id);
 	if (installed?.source !== "marketplace" || updatingPlugins.has(id)) throw Error("pluginUpdateFailed");
@@ -408,6 +422,7 @@ export async function updatePlugin(manifest: PluginManifest) {
 	}
 }
 export async function installLocalPlugin(content: string) {
+	if (!communityPluginsCanRun()) throw Error("communityPluginsRestricted");
 	const pkg = inspectPluginPackage(content);
 	if (updatingPlugins.has(pkg.manifest.id)) throw Error("pluginUpdateFailed");
 	if (
@@ -571,7 +586,7 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 	return { module, view };
 }
 export function usePluginModuleEntries() {
-	const plugins = useInstalledPlugins();
+	const plugins = useAvailableCommunityPlugins();
 	pluginActivities.use();
 	const t = useT();
 	return plugins.filter(isModulePlugin).map((p) => createPluginModuleEntry(p, t));

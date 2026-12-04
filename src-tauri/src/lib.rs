@@ -155,6 +155,7 @@ pub fn run() {
             settings::get_settings,
             settings::set_setting,
             settings::open_settings,
+            settings::restart_with_plugin_mode,
             settings::get_autostart,
             settings::set_autostart,
             settings::open_repo,

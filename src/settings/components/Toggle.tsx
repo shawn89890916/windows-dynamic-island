@@ -20,10 +20,12 @@ export function Toggle({
 	checked,
 	onChange,
 	disabled,
+	label,
 }: {
 	checked: boolean;
 	onChange: (v: boolean) => void;
 	disabled?: boolean;
+	label?: string;
 }) {
 	const s = toggle({ checked });
 	return (
@@ -31,6 +33,7 @@ export function Toggle({
 			type="button"
 			role="switch"
 			aria-checked={checked}
+			aria-label={label}
 			disabled={disabled}
 			className={s.base()}
 			onClick={(e) => {

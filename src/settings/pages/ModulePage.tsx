@@ -5,22 +5,19 @@ import { useT } from "../../core/i18n";
 import { useInstalledPlugins } from "../../core/plugins/registry";
 import { moduleEnabled, readSetting, setSetting } from "../../core/settings";
 import type { IslandModule } from "../../core/types";
-import { useAllModules } from "../../modules";
+import { builtinModules } from "../../modules";
 import { BackLink, Title } from "../components/Heading";
 import { PlacementSelect } from "../components/PlacementSelect";
 import { ShortcutRow } from "../components/ShortcutRow";
 import { Toggle, ToggleRow } from "../components/Toggle";
-import { PluginPage } from "./PluginPage";
 
 export function ModulePage({ values }: { values: Record<string, unknown> }) {
 	const { id } = useParams();
 	const plugins = useInstalledPlugins();
-	const allModules = useAllModules();
+
 	const plugin = plugins.find((p) => p.manifest.id === id);
-	if (plugin) {
-		return <PluginPage pluginId={id} from="modules" values={values} />;
-	}
-	const module = allModules.find((m) => m.id === id);
+	if (plugin) return <Navigate to={`/plugins/${plugin.manifest.id}`} replace />;
+	const module = builtinModules.find((m) => m.id === id);
 	if (!module) return <Navigate to="/modules" replace />;
 	// Keyed so each module's `useHiddenSettings` hook gets its own component.
 	return <ModuleSettings key={module.id} module={module} values={values} />;
@@ -39,7 +36,7 @@ function ModuleSettings({ module, values }: { module: IslandModule; values: Reco
 
 	return (
 		<>
-			<BackLink to="/modules">{t("modules.title")}</BackLink>
+			<BackLink to="/modules">{t("pluginSettings.core")}</BackLink>
 			<Title icon={module.settingsIcon}>{t(module.title)}</Title>
 			<Card>
 				<Row as="label" label={t("settings.module.label")} desc={t("settings.module.desc")}>
