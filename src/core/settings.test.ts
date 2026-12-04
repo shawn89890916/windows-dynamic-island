@@ -1,8 +1,8 @@
 import { expect, test } from "bun:test";
 import {
 	displayIslandSizePercent,
-	migrateRetiredSettingsPreferences,
 	islandSizeSettings,
+	migrateRetiredSettingsPreferences,
 	readIslandSize,
 	readNumberSetting,
 	storeIslandSizePercent,
@@ -78,7 +78,6 @@ test("editing and resetting normalized sizes still uses the same storage units",
 	expect(storeIslandSizePercent(islandSizeSettings("windows", "collapsed").height, 1.11)).toBe(1);
 	expect(readIslandSize({}, "dynamic", "idle")).toEqual({ width: 100, height: 100 });
 });
-
 
 test("removed settings preferences migrate to Modern and Dark without changing user settings", () => {
 	const original = {
