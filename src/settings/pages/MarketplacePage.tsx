@@ -257,12 +257,12 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 							desc={t("pluginSettings.browseDesc")}
 						>
 							<Button className="ml-auto" onClick={() => navigate("/marketplace")}>
-								{t("marketplace.ui.browse")}
+								{t("pluginSettings.browse")}
 							</Button>
 						</Row>
 						<Row
 							className="flex-wrap gap-x-3 gap-y-2"
-							label={t("pluginSettings.checkUpdates")}
+							label={t("pluginSettings.updates")}
 							desc={catalog.length ? t("pluginSettings.updateCount", { count: updatesAvailable.length }) : undefined}
 						>
 							<Button className="ml-auto" disabled={checking} onClick={() => void checkUpdates()}>
