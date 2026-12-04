@@ -45,6 +45,7 @@ export function AmbientBubbles({
 								aria-label={t(module.title)}
 								data-no-drag
 								data-hit
+								data-island-bubble-backdrop
 								className="pointer-events-auto relative grid flex-none origin-top cursor-pointer place-items-center rounded-full bg-black"
 								style={{ width: 38 * size, height: 38 * size, boxShadow: bubbleShadow(size) }}
 								initial={{ opacity: 0, scale: 0.3, x: 40 }}
@@ -157,6 +158,7 @@ export function SideBubbles({
 						>
 							{notch && <NotchEars ear={ear} earHeight={earHeight} tint={tint} transition={transition} />}
 							<span
+								data-island-bubble-backdrop
 								className="pointer-events-none absolute inset-0 -z-1 rounded-[inherit]"
 								style={{
 									background: role === "status" ? "rgb(0 0 0 / 75%)" : tint,
@@ -201,23 +203,24 @@ export function SideBubbles({
 											style={{ width, height }}
 										>
 											<span
-												className="flex min-w-max items-center justify-center"
-												style={{ transform: `scale(${secondaryScale})`, transformOrigin: "center" }}
+												className="absolute top-1/2 left-1/2 flex min-w-max items-center justify-center"
+												style={{ transform: `translate(-50%, -50%) scale(${secondaryScale})` }}
 											>
 												{secondaryContent}
 											</span>
 										</span>
 									) : (
 										<span
-											className="grid shrink-0 place-items-center overflow-hidden"
+											data-side-island-icon-viewport
+											className="relative block shrink-0 overflow-hidden"
 											style={{ width: iconFit.viewportSize, height: iconFit.viewportSize }}
 										>
 											<span
-												className="pointer-events-none grid shrink-0 place-items-center [&_img]:size-full [&_svg]:size-full"
+												className="pointer-events-none absolute top-1/2 left-1/2 grid place-items-center [&_img]:size-full [&_svg]:size-full"
 												style={{
 													width: SIDE_ICON_BASE_SIZE,
 													height: SIDE_ICON_BASE_SIZE,
-													transform: `scale(${iconFit.scale})`,
+													transform: `translate(-50%, -50%) scale(${iconFit.scale})`,
 													transformOrigin: "center",
 												}}
 											>

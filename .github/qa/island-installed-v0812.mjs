@@ -175,7 +175,7 @@ try {
 		const side = '[data-island-secondary-bubble][data-hit-module="music"]';
 		const summary = [];
 		for (const style of ["dynamic", "windows"]) {
-			for (const [width, height] of [[150, 75], [75, 150]]) {
+			for (const [width, height] of [[150, 75], [75, 150], [60, 90]]) {
 				await settingsValue(island, "appearance.style", style);
 				await settingsValue(island, `island.size.${style}.collapsed.widthPercent`, width);
 				await settingsValue(island, `island.size.${style}.collapsed.heightPercent`, height);
@@ -186,13 +186,14 @@ try {
 					const m = document.querySelector("[data-island-surface]")?.getBoundingClientRect();
 					const button = document.querySelector(selector);
 					const s = button?.getBoundingClientRect();
-					const icon = button?.querySelector("svg")?.getBoundingClientRect();
-					if (!m || !s || !icon) return null;
+					const clip = button?.querySelector("[data-side-island-icon-viewport]")?.getBoundingClientRect();
+					const icon = button?.querySelector("[data-side-island-icon-viewport] > span")?.getBoundingClientRect();
+					if (!m || !s || !clip || !icon) return null;
 					return {
 						topDelta: Math.abs(m.top - s.top),
 						heightDelta: Math.abs(m.height - s.height),
-						iconFits: icon.width > 0 && icon.height > 0 && icon.left >= s.left && icon.right <= s.right &&
-							icon.top >= s.top && icon.bottom <= s.bottom,
+						iconFits: icon.width > 0 && icon.height > 0 && icon.left >= clip.left - 1 && icon.right <= clip.right + 1 &&
+							icon.top >= clip.top - 1 && icon.bottom <= clip.bottom + 1,
 						hit: document.elementFromPoint(s.x + s.width / 2, s.y + s.height / 2)?.closest(selector) === button,
 					};
 				}, side);

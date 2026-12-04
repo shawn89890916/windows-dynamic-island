@@ -420,7 +420,7 @@ export const appearanceSettings = {
 		key: "appearance.idleClock",
 		label: "appearance.idleClock.label",
 		description: "appearance.idleClock.desc",
-		default: true,
+		default: false,
 	} satisfies SettingDef,
 	tabsPosition: {
 		key: "appearance.tabsPosition",
