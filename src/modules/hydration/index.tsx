@@ -1,10 +1,9 @@
 import { DropletIcon } from "lucide-react";
-/** Hydration timer, reminder panel and its optional persistent countdown bubble. */
+/** Hydration timer and its on-demand reminder panel. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../core/i18n";
 import { moduleEnabled, useSetting } from "../../core/settings";
 import type { IslandModule, ModuleView } from "../../core/types";
-import { HydrationBubble } from "./components/HydrationBubble";
 import { HydrationPanel } from "./components/HydrationPanel";
 import { HydrationSettings } from "./components/HydrationSettings";
 import { getPausedReminderRemaining, getReminderSchedule } from "./reminderSchedule";
@@ -108,7 +107,6 @@ export const hydrationModule: IslandModule = {
 		const t = useT();
 		const enabled = useSetting(moduleEnabled(hydrationModule));
 		const autoStart = useSetting(hydrationSettings.autoStart);
-		const showBubble = useSetting(hydrationSettings.showBubble);
 		const interval = useSetting(hydrationInterval);
 		const snooze = useSetting(hydrationSnooze);
 		const limitHours = useSetting(hydrationSettings.limitHours);
@@ -141,7 +139,6 @@ export const hydrationModule: IslandModule = {
 						width: 265,
 					}
 				: undefined,
-			ambient: showBubble && timer.deadline ? <HydrationBubble deadline={timer.deadline} due={timer.due} /> : undefined,
 			expanded: (
 				<HydrationPanel
 					deadline={timer.deadline}

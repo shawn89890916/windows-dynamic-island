@@ -8,12 +8,6 @@ export const hydrationSettings = {
 		description: "hydration.autoStart.desc",
 		default: true,
 	},
-	showBubble: {
-		key: "hydration.showBubble",
-		label: "hydration.showBubble.label",
-		description: "hydration.showBubble.desc",
-		default: false,
-	},
 	limitHours: {
 		key: "hydration.limitHours",
 		label: "hydration.limitHours.label",

@@ -757,10 +757,6 @@
       label: "Iniciar automaticamente",
       desc: "Inicia um novo timer quando a ilha é aberta.",
     },
-    showBubble: {
-      label: "Exibir bolha com tempo",
-      desc: "Mostra o tempo restante ao lado da ilha.",
-    },
     limitHours: {
       label: "Limitar horário dos lembretes",
       desc: "Usa a hora local. Horários iguais permitem lembretes o dia todo.",

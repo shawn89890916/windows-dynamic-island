@@ -1227,8 +1227,6 @@ export type MessageKey =
 	| "hydration.custom"
 	| "hydration.autoStart.label"
 	| "hydration.autoStart.desc"
-	| "hydration.showBubble.label"
-	| "hydration.showBubble.desc"
 	| "hydration.limitHours.label"
 	| "hydration.limitHours.desc"
 	| "hydration.reminderStart"
