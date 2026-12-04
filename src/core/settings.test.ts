@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
 	displayIslandSizePercent,
 	islandSizeSettings,
+	migrateRetiredSettingsPreferences,
 	readIslandSize,
 	readNumberSetting,
 	storeIslandSizePercent,
@@ -76,4 +77,29 @@ test("editing and resetting normalized sizes still uses the same storage units",
 	expect(storeIslandSizePercent(width, 100)).toBe(40);
 	expect(storeIslandSizePercent(islandSizeSettings("windows", "collapsed").height, 1.11)).toBe(1);
 	expect(readIslandSize({}, "dynamic", "idle")).toEqual({ width: 100, height: 100 });
+});
+
+
+test("removed settings preferences migrate to Modern and Dark without changing user settings", () => {
+	const original = {
+		"appearance.settingsInterface": "classic",
+		"appearance.settingsTheme": "light",
+		"appearance.style": "windows",
+		"island.widthPercent": 135,
+	};
+	const migrated = migrateRetiredSettingsPreferences(original);
+	expect(migrated).toEqual({
+		...original,
+		"appearance.settingsInterface": "modern",
+		"appearance.settingsTheme": "dark",
+	});
+	expect(original["appearance.settingsInterface"]).toBe("classic");
+	expect(original["appearance.settingsTheme"]).toBe("light");
+});
+
+test("removed settings migration is a no-op for new installs and already-current values", () => {
+	const empty = {};
+	expect(migrateRetiredSettingsPreferences(empty)).toBe(empty);
+	const current = { "appearance.settingsInterface": "modern", "appearance.settingsTheme": "dark" };
+	expect(migrateRetiredSettingsPreferences(current)).toBe(current);
 });
