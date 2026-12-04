@@ -374,13 +374,26 @@ try {
 		const installedHeading = page.getByRole("heading", { name: /^Installed plugins/ });
 		assert.equal(await row.getByText("Offline fixture used to test plugin management").count(), 0);
 		await installedHeading.waitFor({ state: "visible" });
-		// Measure document layout independently of page transitions and the test clock.
-		const beforeCheck = await installedHeading.evaluate((el) => el.offsetTop);
+		// A route's temporary transform creates an offsetParent that disappears
+		// after its transition. Compare relative to the same route wrapper instead
+		// so scrolling and its common Y translation cannot skew the measurement.
+		const headingLayout = () => installedHeading.evaluate((el) => {
+			const route = el.closest("main")?.firstElementChild;
+			if (!route?.contains(el)) throw new Error("Installed heading is outside its settings route");
+			return {
+				top: el.getBoundingClientRect().top - route.getBoundingClientRect().top,
+				offsetTop: el.offsetTop,
+				offsetParent: el.offsetParent === route ? "route" : el.offsetParent?.tagName,
+			};
+		});
+		const beforeCheck = await headingLayout();
 		await page.getByRole("button", { name: "Check for updates", exact: true }).click();
 		const feedback = page.getByRole("status").filter({ hasText: /Update check complete|Checked the backup catalog|Updates available/ });
 		await feedback.waitFor({ state: "visible", timeout: 28000 });
 		assert.equal(await feedback.evaluate((el) => getComputedStyle(el.parentElement).position), "fixed");
-		assert.equal(await installedHeading.evaluate((el) => el.offsetTop), beforeCheck);
+		const afterCheck = await headingLayout();
+		log.push(`LAYOUT plugin-update-feedback ${JSON.stringify({ beforeCheck, afterCheck })}`);
+		assert.ok(Math.abs(afterCheck.top - beforeCheck.top) < 0.25, "The update toast changed the installed plugin layout");
 		await page.getByRole("button", { name: "Dismiss", exact: true }).click();
 		for (const option of ["always", "bar", "launcher", "always"]) {
 			await placement.selectOption(option);
