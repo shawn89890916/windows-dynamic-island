@@ -105,7 +105,7 @@ export function WorkCountdownWidget({ settings }: { settings: Record<string, unk
 						)}
 					</p>
 				</div>
-				<dl className="flex min-w-0 flex-wrap gap-2">
+				<dl className="flex min-w-0 gap-2">
 					{metrics.map(([label, value]) => (
 						<div key={label} className="min-w-0 border-s border-white/10 ps-2">
 							<dt className="text-[11px]/tight text-text-dim">{label}</dt>
