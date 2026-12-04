@@ -168,6 +168,66 @@ try {
 		await caption(page, "Close").click();
 		return { resetToGeneral: true, explicitNavigationStillWorks: true };
 	}, island);
+	await check("appearance-defaults-and-notch-edge", async () => {
+		const windowsProfile = {
+			"appearance.settingsInterface": "classic",
+			"appearance.settingsTheme": "light",
+			"appearance.style": "windows",
+			"island.topMargin": -4,
+			"island.size.windows.idle.widthPercent": 40,
+			"island.size.windows.idle.heightPercent": 90,
+			"island.size.windows.collapsed.widthPercent": 60,
+			"island.size.windows.collapsed.heightPercent": 90,
+			"island.size.windows.expanded.widthPercent": 80,
+			"island.size.windows.expanded.heightPercent": 100,
+			"island.returnDelay": 3,
+		};
+		for (const [key, value] of Object.entries(windowsProfile)) await settingsValue(island, key, value);
+		await invoke(island, "open_settings", {});
+		const page = await byLabel("settings");
+		const advanced = caption(page, "Advanced settings");
+		await advanced.waitFor({ state: "visible" });
+		assert.equal(await advanced.getAttribute("aria-expanded"), "false");
+		assert.equal(await page.locator("main button[aria-expanded='true']").count(), 4);
+		assert.equal(await page.getByRole("spinbutton", { name: /Return after/ }).inputValue(), "3");
+		await advanced.press("Enter");
+		const top = page.getByRole("spinbutton", { name: "Top vertical offset", exact: true });
+		assert.equal(await top.inputValue(), "0");
+		const sizes = page.getByRole("region", { name: "Windows Island" }).getByRole("spinbutton");
+		assert.deepEqual(await sizes.evaluateAll((fields) => fields.map((field) => field.value)), Array(6).fill("100"));
+		assert.equal(await page.getByRole("region", { name: "Notch" }).getByRole("spinbutton").count(), 6);
+		await screenshot(page, "appearance-advanced");
+		const width = sizes.first();
+		await width.fill("125");
+		await width.press("Enter");
+		await until(async () =>
+			(await invoke(island, "get_settings", {}))["island.size.windows.idle.widthPercent"] === 50,
+		"Edited 125% idle width did not reach the native settings store");
+		await caption(page, "Restore default island sizes").click();
+		await until(async () => await width.inputValue() === "100", "Default widths were not restored");
+		await top.fill("52");
+		await top.press("Enter");
+		await until(async () => (await invoke(island, "get_settings", {}))["island.topMargin"] === 48,
+			"Edited Windows offset did not reach the native settings store");
+		await page.getByRole("link", { name: "Appearance", exact: true }).click();
+		assert.equal(await page.locator("main button[aria-expanded='true']").count(), 3);
+		assert.equal(await page.getByText(/settings interface|settings theme|preview/i).count(), 0);
+		await caption(page, "Notch").click();
+		await caption(page, "Close").click();
+		await settingsValue(island, "island.notchTopMargin", 0);
+		await emit(island, "island://taskbar-center", 24);
+		await sleep(450);
+		const surface = island.locator("[data-island-surface]");
+		await until(async () => {
+			const box = await surface.boundingBox();
+			return box && Math.abs(box.y) < 0.5;
+		}, "The default notch detached from the display edge when a top taskbar was reported");
+		await screenshot(island, "appearance-notch-edge");
+		await emit(island, "island://taskbar-center", await invoke(island, "island_taskbar_center", {}));
+		await settingsValue(island, "island.topMargin", 10);
+		await settingsValue(island, "island.notchTopMargin", 10);
+		return { normalizedSizes: 6, defaultOffset: 0, notchTop: 0 };
+	}, island);
 	await check("xia32-side-geometry", async () => {
 		const update = (id, data) => emit(island, "provider://update", { id, data });
 		const feed = () => Promise.all([
