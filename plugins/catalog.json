@@ -233,7 +233,7 @@
       "name": "番茄钟",
       "titleKey": "marketplace.plugins.pomodoro.name",
       "descKey": "marketplace.plugins.pomodoro.desc",
-      "version": "1.0.2",
+      "version": "1.1.6",
       "description": "科学高效的番茄工作法计时器，胶囊栏常驻倒计时进度，并在休息时智能提醒。",
       "author": {
         "name": "Island Team",
@@ -264,16 +264,75 @@
           "default": 5
         },
         {
+          "key": "longBreakDuration",
+          "label": "长休息时长（分钟）",
+          "labelKey": "pluginQuality.copy.longBreakDurationMinutes",
+          "type": "number",
+          "default": 15
+        },
+        {
+          "key": "longBreakEvery",
+          "label": "每几轮专注后长休息",
+          "labelKey": "pluginQuality.copy.focusSessionsPerLongBreak",
+          "type": "number",
+          "default": 4
+        },
+        {
           "key": "autoStartBreak",
           "label": "专注结束后自动开始休息",
           "labelKey": "marketplace.pluginSettings.pomodoro.autoStartBreak",
           "type": "boolean",
           "default": true
+        },
+        {
+          "key": "soundEnabled",
+          "label": "阶段结束时播放提示音",
+          "labelKey": "pluginQuality.copy.playASoundAtStageEnd",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "key": "notificationEnabled",
+          "label": "阶段结束时发送系统通知",
+          "labelKey": "pluginQuality.copy.notifyAtStageEnd",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "key": "volume",
+          "label": "提示音音量（0–100）",
+          "labelKey": "pluginQuality.copy.alertVolume0100",
+          "type": "number",
+          "default": 65
+        },
+        {
+          "key": "soundTone",
+          "label": "提示音样式",
+          "labelKey": "pluginQuality.copy.alertTone",
+          "type": "select",
+          "default": "classic",
+          "options": [
+            {
+              "label": "经典",
+              "labelKey": "pluginQuality.copy.classic",
+              "value": "classic"
+            },
+            {
+              "label": "柔和",
+              "labelKey": "pluginQuality.copy.soft",
+              "value": "soft"
+            },
+            {
+              "label": "清脆",
+              "labelKey": "pluginQuality.copy.bright",
+              "value": "bright"
+            }
+          ]
         }
       ],
       "expandedSize": {
         "width": 580,
-        "height": 160
+        "height": 204
       },
       "sdkVersion": 1,
       "guide": {
@@ -302,9 +361,9 @@
         "在灵动岛窗口执行代码",
         "使用宿主提供的界面与系统接口"
       ],
-      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.pomodoro.island-plugin.json",
-      "sha256": "f753b9df867f93a16abbbe39786205067c5ef0b1522bb772ea52d29c9a3393d0",
-      "packageSize": 46791
+      "sha256": "a4482f31e44a3aa401239f3a19ea306367a18cdeef88cd1910b1e1e5f5f3943d",
+      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.pomodoro-1.1.6.island-plugin.json",
+      "packageSize": 57880
     },
     {
       "id": "com.island.weather",
