@@ -419,6 +419,10 @@ try {
 		await options.click();
 		await panel.getByRole("button", { name: "Reset", exact: true }).click();
 		await panel.getByText("25:00", { exact: true }).waitFor({ state: "visible", timeout: 7000 });
+		await until(async () => {
+			const timer = (await invoke(current, "get_settings", {}))["pomodoro.state"];
+			return timer?.mode === "work" && timer?.hasStarted === false && timer?.isRunning === false && timer?.timeLeft === 1500;
+		}, "Reset timer did not persist before the cold-start test");
 		return { pluginVersion: loaded.manifest.version, idle: "25:00", fontSize, centered: true, focusAccent: "#ff6b64", cycle: true, countsDown: true, pauseAndReset: true, overflowQuickAdjust: true };
 	});
 
@@ -488,7 +492,26 @@ try {
 		assert.equal(await fresh.evaluate(() => localStorage.getItem("qa_cold_start_profile")), "retained", "Reopened app must use the same persisted WebView profile");
 		await fresh.evaluate(() => localStorage.removeItem("qa_cold_start_profile"));
 		assert.equal(await fresh.evaluate(() => localStorage.getItem("settings_navigate")), null);
-		assert.equal(await fresh.locator("[data-pomodoro-panel]").count(), 0);
+		// Observe the installed UI while the community package and persisted
+		// timer state are reconciled, not just one instant during first paint.
+		const observation = await fresh.evaluate(async () => {
+			let panelMounted = Boolean(document.querySelector("[data-pomodoro-panel]"));
+			const observer = new MutationObserver(() => {
+				panelMounted ||= Boolean(document.querySelector("[data-pomodoro-panel]"));
+			});
+			observer.observe(document.body, { childList: true, subtree: true });
+			await new Promise((resolve) => window.setTimeout(resolve, 4200));
+			observer.disconnect();
+			return { panelMounted, route: localStorage.getItem("settings_navigate") };
+		});
+		if (observation.panelMounted || observation.route !== null) {
+			const { island: state } = await invoke(fresh, "diagnostics_snapshot", {});
+			const timer = (await invoke(fresh, "get_settings", {}))["pomodoro.state"];
+			log.push(`STATE cold-start ${JSON.stringify({ state, observation, timer: timer && { mode: timer.mode, timeLeft: timer.timeLeft, isRunning: timer.isRunning, hasStarted: timer.hasStarted } })}`);
+			await screenshot(fresh, "failure-cold-start");
+		}
+		assert.equal(observation.route, null, "Legacy route was repopulated after cold startup");
+		assert.equal(observation.panelMounted, false, "An idle, reset Pomodoro panel mounted during cold startup");
 		for (const context of browser.contexts()) {
 			for (const page of context.pages()) {
 				const label = await page.evaluate(() => window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label).catch(() => null);
