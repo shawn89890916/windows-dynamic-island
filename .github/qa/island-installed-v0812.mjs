@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import http from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -143,6 +144,35 @@ try {
 		const { island: state } = await invoke(island, "diagnostics_snapshot", {});
 		return state && state.mode !== "hidden";
 	}, "Fixture island did not leave fullscreen-hidden mode");
+	await check("xia95-installed-app-icon", async () => {
+		const expected = createHash("sha256").update(await readFile("src-tauri/icons/128x128.png")).digest("hex");
+		await invoke(island, "open_settings", {});
+		const page = await byLabel("settings");
+		const icon = page.locator("svg image").first();
+		await icon.waitFor({ state: "visible", timeout: 7000 });
+		const actual = await icon.evaluate(async (node) => {
+			const response = await fetch(node.getAttribute("href"));
+			if (!response.ok) throw Error("Cannot read rendered settings icon");
+			const hash = await crypto.subtle.digest("SHA-256", await response.arrayBuffer());
+			return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, "0")).join("");
+		});
+		assert.equal(actual, expected, "Settings must render the approved icon asset");
+		const native = spawnSync("pwsh", ["-NoProfile", "-NonInteractive", "-Command",
+			'$ErrorActionPreference = "Stop"; Add-Type -AssemblyName System.Drawing.Common; ' +
+			'$icon = [System.Drawing.Icon]::ExtractAssociatedIcon($env:ISLAND_QA_EXE); ' +
+			'if (!$icon) { throw "Installed EXE has no icon" }; $bmp = $icon.ToBitmap(); ' +
+			'$middle = $bmp.GetPixel([int]($bmp.Width / 2), [int]($bmp.Height / 2)); ' +
+			'$corner = $bmp.GetPixel(2, 2); ' +
+			'$bmp.Save((Join-Path (Resolve-Path island-qa-evidence) "xia95-exe-icon.png"), [System.Drawing.Imaging.ImageFormat]::Png); ' +
+			'if ($middle.R -gt 65 -or $middle.G -gt 65 -or $middle.B -gt 65 -or ' +
+			'$corner.R -lt 185 -or $corner.G -lt 185 -or $corner.B -lt 185) { throw "Unexpected installed executable icon tones" }; ' +
+			'$bmp.Dispose(); $icon.Dispose();'
+		], { encoding: "utf8", timeout: 10000 });
+		assert.equal(native.status, 0, native.error?.message || native.stderr);
+		await screenshot(page, "xia95-settings-icon");
+		await caption(page, "Close").click();
+		return { settingsAssetMatches: true, exeIconExtracted: true };
+	}, island);
 	await check("xia34-relaunch", async () => {
 		await invoke(island, "open_settings", {});
 		const page = await byLabel("settings");
@@ -408,8 +438,12 @@ try {
 	await writeFile(path.join(evidence, "startup-diagnostics.txt"), diagnostics);
 	if (failures.length) console.log(diagnostics);
 	await writeFile(path.join(evidence, "result.txt"), [...log, ...failures.map((f) => `FAIL ${f}`)].join("\n"));
-	console.log([...log, ...failures].join("\n"));
-	await browser?.close().catch(() => {});
+	// Persist and flush real test results before attempting bounded CDP cleanup.
+	await new Promise((resolve) => process.stdout.write([...log, ...failures].join("\n") + "\n", resolve));
+	if (browser) await Promise.race([browser.close().catch(() => {}), sleep(3500)]);
 	if (app?.exitCode === null) app.kill();
+	app?.stdout?.destroy();
+	app?.stderr?.destroy();
+	app?.unref();
 }
-if (failures.length) process.exitCode = 1;
+process.exit(failures.length ? 1 : 0);
