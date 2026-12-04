@@ -44,7 +44,8 @@ if (widget === "starter") {
 	const { MARKETPLACE_CATALOG } = await import("../plugins/catalog.source");
 	const manifest = MARKETPLACE_CATALOG.find((item) => item.id === "com.island.work-countdown");
 	if (!manifest) throw Error("Missing work countdown manifest");
-	if (!localStorage.getItem("island_installed_plugins")) {
+	const installed = JSON.parse(localStorage.getItem("island_installed_plugins") ?? "[]");
+	if (!installed.some((item: { manifest?: { id?: string } }) => item.manifest?.id === manifest.id)) {
 		localStorage.setItem("island_installed_plugins", JSON.stringify([{
 			manifest, installedAt: Date.now(), enabled: true, customSettings: {}, source: "dev",
 		}]));

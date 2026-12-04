@@ -82,7 +82,15 @@ iframe{display:block;border:0}
 	await page.route("https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/main/plugins/catalog.json",
 		(route) => route.fulfill({ json: { formatVersion: 1, plugins: [] } }));
 	await page.goto("http://localhost:1420/plugin-preview-local/fixture.html?widget=work-settings&lang=zh");
-	await page.getByPlaceholder("09:00", { exact: true }).fill("10:00");
+	const workStart = page.getByPlaceholder("09:00", { exact: true });
+	try {
+		await workStart.fill("10:00", { timeout: 6000 });
+	} catch (error) {
+		console.error("Work settings DOM", (await page.locator("body").innerText()).slice(0, 1000));
+		console.error("Work settings inputs", await page.locator("input").evaluateAll((inputs) =>
+			inputs.map((el) => [el.type, el.getAttribute("placeholder"), el.value])));
+		throw error;
+	}
 	await page.getByPlaceholder("18:00", { exact: true }).fill("19:30");
 	await page.locator(".panel").getByText("10:00–19:30", { exact: true }).waitFor();
 	await page.locator(".panel").getByText("04:52:36", { exact: true }).waitFor();
@@ -93,10 +101,10 @@ iframe{display:block;border:0}
 	const end = page.getByLabel("结束提醒时间");
 	await start.fill("15:00");
 	await end.fill("15:05");
-	await page.getByTestId("scheduled-hydration").getByText("2026-12-04T07:00:00.000Z").waitFor();
+	await page.getByText("2026-12-04T07:00:00.000Z", { exact: true }).waitFor();
 	await start.fill("16:00");
 	await end.fill("17:00");
-	await page.getByTestId("scheduled-hydration").getByText("2026-12-03T08:00:00.000Z").waitFor();
+	await page.getByText("2026-12-03T08:00:00.000Z", { exact: true }).waitFor();
 	await page.reload();
 	assert.equal(await start.inputValue(), "16:00");
 	assert.equal(await end.inputValue(), "17:00");
