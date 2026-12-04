@@ -264,25 +264,45 @@ try {
 					const m = document.querySelector("[data-island-surface]")?.getBoundingClientRect();
 					const button = document.querySelector(selector);
 					const s = button?.getBoundingClientRect();
-					const clip = button?.querySelector("[data-side-island-icon-viewport]")?.getBoundingClientRect();
-					const icon = button?.querySelector("[data-side-island-icon-viewport] > span")?.getBoundingClientRect();
-					const image = button?.querySelector("[data-side-island-icon-viewport] img");
-					const art = image?.getBoundingClientRect();
-					if (!m || !s || !clip || !icon || !art) return null;
+					const viewport = button?.querySelector("[data-side-island-icon-viewport]");
+					const clip = viewport?.getBoundingClientRect();
+					const mount = viewport?.firstElementChild;
+					const icon = mount?.getBoundingClientRect();
+					const image = viewport?.querySelector("img");
+					const artwork = image?.parentElement?.parentElement;
+					if (!m || !s || !clip || !icon || !artwork || !mount.offsetWidth) return null;
+					// The square image's rotated bounding box grows even though its
+					// circular clipping frame has a constant visible diameter.
+					const circle = getComputedStyle(artwork);
+					const radius = parseFloat(circle.borderTopLeftRadius);
+					const diameter = 2 * radius * icon.width / mount.offsetWidth;
+					const artBounds = artwork.getBoundingClientRect();
+					const cx = artBounds.left + artBounds.width / 2;
+					const cy = artBounds.top + artBounds.height / 2;
+					const r = diameter / 2;
+					const coversFrame = image.offsetWidth === artwork.offsetWidth && image.offsetHeight === artwork.offsetHeight;
+					const circularClip = circle.overflowX === "hidden" && circle.overflowY === "hidden" &&
+						artwork.offsetWidth === artwork.offsetHeight && radius === artwork.offsetWidth / 2 &&
+						[circle.borderTopRightRadius, circle.borderBottomLeftRadius, circle.borderBottomRightRadius].every((corner) => parseFloat(corner) === radius);
+					const visibleCoverFits = getComputedStyle(viewport).overflow === "hidden" &&
+						cx - r >= clip.left - 0.5 && cy - r >= clip.top - 0.5 && cx + r <= clip.right + 0.5 && cy + r <= clip.bottom + 0.5;
 					return {
 						topDelta: Math.abs(m.top - s.top),
 						heightDelta: Math.abs(m.height - s.height),
 						iconFits: icon.width > 0 && icon.height > 0 && icon.left >= clip.left - 1 && icon.right <= clip.right + 1 &&
 							icon.top >= clip.top - 1 && icon.bottom <= clip.bottom + 1,
-						coverLoaded: image.complete && image.naturalWidth > 0,
-						coverRatio: art.width / Math.min(s.width, s.height),
-						coverInset: Math.min(art.left - s.left, art.top - s.top, s.right - art.right, s.bottom - art.bottom),
+						coverLoaded: image.complete && image.naturalWidth > 0 && getComputedStyle(image).opacity === "1",
+						coverRatio: diameter / Math.min(s.width, s.height),
+						coverInset: Math.min(cx - r - s.left, cy - r - s.top, s.right - cx - r, s.bottom - cy - r),
+						coversFrame,
+						circularClip,
+						visibleCoverFits,
 						coverShortSide: Math.min(s.width, s.height),
 						hit: document.elementFromPoint(s.x + s.width / 2, s.y + s.height / 2)?.closest(selector) === button,
 					};
 				}, side);
 				assert.ok(got && got.topDelta <= 1.5 && got.heightDelta <= 1.5 && got.iconFits && got.hit, JSON.stringify({ style, width, height, ...got }));
-				assert.ok(got.coverLoaded && Math.abs(got.coverRatio - 0.64) < 0.025 && got.coverInset / got.coverShortSide >= 0.165,
+				assert.ok(got.coverLoaded && got.coversFrame && got.circularClip && got.visibleCoverFits && Math.abs(got.coverRatio - 0.64) < 0.025 && got.coverInset / got.coverShortSide >= 0.165,
 					"Album cover must fill the side island with a safety inset: " + JSON.stringify({ style, width, height, ...got }));
 				await screenshot(island, `xia32-${style}-${width}x${height}`);
 				summary.push({ style, width, height, ...got });
