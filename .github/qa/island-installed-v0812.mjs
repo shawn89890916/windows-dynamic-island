@@ -389,7 +389,7 @@ try {
 		await openPinnedTab(current, "Pomodoro");
 		const dial = current.locator("[data-pomodoro-dial]");
 		await dial.getByText("25:00", { exact: true }).waitFor({ state: "visible", timeout: 7000 });
-		assert.equal(await dial.getByText("25:00", { exact: true }).evaluate((el) => getComputedStyle(el).fontSize), "44px");
+		assert.equal(await dial.getByText("25:00", { exact: true }).evaluate((el) => getComputedStyle(el).fontSize), "62px");
 		await screenshot(current, "xia94-pomodoro-dial");
 		const start = current.locator("[data-pomodoro-start]");
 		await start.click();
@@ -398,7 +398,7 @@ try {
 		await current.getByRole("button", { name: "Resume", exact: true }).waitFor({ state: "visible", timeout: 7000 });
 		await current.getByRole("button", { name: "Reset", exact: true }).click();
 		await dial.getByText("25:00", { exact: true }).waitFor({ state: "visible", timeout: 7000 });
-		return { pluginVersion: loaded.manifest.version, idle: "25:00", fontSize: "44px", countsDown: true, pauseAndReset: true };
+		return { pluginVersion: loaded.manifest.version, idle: "25:00", fontSize: "62px", countsDown: true, pauseAndReset: true };
 	});
 
 	await check("xia95-installed-app-icon", async () => {

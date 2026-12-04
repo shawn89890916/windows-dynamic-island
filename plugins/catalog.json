@@ -768,7 +768,7 @@
       "name": "番茄钟",
       "titleKey": "marketplace.plugins.pomodoro.name",
       "descKey": "marketplace.plugins.pomodoro.desc",
-      "version": "1.1.5",
+      "version": "1.1.6",
       "description": "科学高效的番茄工作法计时器，胶囊栏常驻倒计时进度，并在休息时智能提醒。",
       "author": {
         "name": "Island Team",
@@ -897,8 +897,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.pomodoro.island-plugin.json",
-      "sha256": "d34c9e35975cee630837db46f8e4e35a3127f2ab13b814a1b735606ae7923058",
-      "packageSize": 54232
+      "sha256": "a6fe3313069974eb67d79f7b98ec12c06f9e8f3ea167325e5c59658a5ccd75fe",
+      "packageSize": 53096
     },
     {
       "id": "com.island.weather",

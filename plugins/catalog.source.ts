@@ -289,7 +289,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "番茄钟",
 		titleKey: "marketplace.plugins.pomodoro.name",
 		descKey: "marketplace.plugins.pomodoro.desc",
-		version: "1.1.5",
+		version: "1.1.6",
 		description: "科学高效的番茄工作法计时器，胶囊栏常驻倒计时进度，并在休息时智能提醒。",
 		author: {
 			name: "Island Team",
