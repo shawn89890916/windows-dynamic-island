@@ -33,10 +33,11 @@ impl Settings {
             .app_config_dir()
             .unwrap_or_else(|_| std::env::temp_dir())
             .join("settings.json");
-        let mut data = std::fs::read_to_string(&path)
+        let saved = std::fs::read_to_string(&path)
             .ok()
-            .and_then(|t| serde_json::from_str::<Map<String, Value>>(&t).ok())
-            .unwrap_or_default();
+            .and_then(|t| serde_json::from_str::<Map<String, Value>>(&t).ok());
+        let had_saved_settings = saved.is_some();
+        let mut data = saved.unwrap_or_default();
         let original = data.clone();
         migrate_notch_margin(&mut data);
         if let Some(plugins) = data.get_mut("plugins.installed") {
@@ -54,13 +55,13 @@ impl Settings {
         {
             *token = crate::providers::credentials::PLUGIN_REFERENCE.into();
         }
-        let changed = data != original;
+        let changed = had_saved_settings && data != original;
         let settings = Self {
             path,
             data: Mutex::new(data),
         };
         if changed {
-            settings.save(&settings.data.lock().unwrap());
+            let _ = settings.save_atomically(&settings.data.lock().unwrap());
         }
         settings
     }
@@ -80,14 +81,14 @@ impl Settings {
         self.data.lock().unwrap().clone()
     }
 
-    fn save_plugin_state(&self, data: &Map<String, Value>) -> Result<(), String> {
+    fn save_atomically(&self, data: &Map<String, Value>) -> Result<(), String> {
         if let Some(dir) = self.path.parent() {
-            std::fs::create_dir_all(dir).map_err(|_| "Could not create plugin settings directory")?;
+            std::fs::create_dir_all(dir).map_err(|_| "Could not create settings directory")?;
         }
-        let bytes = serde_json::to_vec_pretty(data).map_err(|_| "Could not encode plugin settings")?;
-        let tmp = self.path.with_extension("plugins.tmp");
-        std::fs::write(&tmp, bytes).map_err(|_| "Could not write plugin settings")?;
-        std::fs::rename(&tmp, &self.path).map_err(|_| "Could not replace plugin settings".into())
+        let bytes = serde_json::to_vec_pretty(data).map_err(|_| "Could not encode settings")?;
+        let tmp = self.path.with_extension("tmp");
+        std::fs::write(&tmp, bytes).map_err(|_| "Could not write settings")?;
+        std::fs::rename(&tmp, &self.path).map_err(|_| "Could not replace settings".into())
     }
 
     fn save(&self, data: &Map<String, Value>) {
@@ -170,7 +171,7 @@ pub(crate) fn save_plugins(
         crate::providers::credentials::store_plugin_settings(&mut value)?;
         let mut next = data.clone();
         next.insert("plugins.installed".into(), value.clone());
-        settings.save_plugin_state(&next)?;
+        settings.save_atomically(&next)?;
         *data = next;
         data.clone()
     };
@@ -230,7 +231,7 @@ pub fn restart_with_plugin_mode(window: tauri::WebviewWindow, restricted: bool) 
         let mut data = settings.data.lock().unwrap();
         let mut next = data.clone();
         next.insert(RESTRICTED_PLUGINS.into(), Value::Bool(restricted));
-        settings.save_plugin_state(&next)?;
+        settings.save_atomically(&next)?;
         *data = next;
         public_settings(data.clone())
     };
