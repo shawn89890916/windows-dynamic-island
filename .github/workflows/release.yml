@@ -12,6 +12,10 @@ on:
         description: Also publish marketplace packages
         type: boolean
         default: false
+      marketplace_only:
+        description: Publish marketplace packages without rebuilding or replacing the Windows release
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ github.ref }}
@@ -55,7 +59,7 @@ jobs:
           cargo test --locked --lib
 
       - name: Build marketplace packages
-        if: github.event_name != 'workflow_dispatch' || inputs.publish_marketplace
+        if: github.event_name != 'workflow_dispatch' || inputs.publish_marketplace || inputs.marketplace_only
         run: |
           bun run plugins:build --only=com.island.timer
           bun run plugins:build --only=com.island.schedule-assistant
@@ -80,6 +84,7 @@ jobs:
       # plus GitHub's generated list of merged pull requests (whose own commits
       # are left out of the first list, being off the first-parent line).
       - name: Release notes
+        if: github.event_name != 'workflow_dispatch' || !inputs.marketplace_only
         id: notes
         shell: bash
         env:
@@ -119,12 +124,14 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Prepare verified NSIS tools
+        if: github.event_name != 'workflow_dispatch' || !inputs.marketplace_only
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: ./scripts/prepare-nsis.ps1
 
       - uses: tauri-apps/tauri-action@v1
+        if: github.event_name != 'workflow_dispatch' || !inputs.marketplace_only
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Signs the updater artifacts; the app checks them against the
@@ -151,6 +158,7 @@ jobs:
       # existing installations update without depending on GitHub's REST API
       # download quota for anonymous clients.
       - name: Use direct updater asset URLs
+        if: github.event_name != 'workflow_dispatch' || !inputs.marketplace_only
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -178,6 +186,7 @@ jobs:
       # Portable build: the same exe plus an empty `.portable` marker, which
       # turns off self-update and autostart-on-first-run (src/portable.rs).
       - name: Portable zip
+        if: github.event_name != 'workflow_dispatch' || !inputs.marketplace_only
         shell: pwsh
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -192,7 +201,7 @@ jobs:
           gh release upload "v$version" $zip --clobber
 
       - name: Publish marketplace packages
-        if: github.event_name != 'workflow_dispatch' || inputs.publish_marketplace
+        if: github.event_name != 'workflow_dispatch' || inputs.publish_marketplace || inputs.marketplace_only
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
