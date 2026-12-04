@@ -42,22 +42,51 @@ const subscribe = (l: () => void) => {
 
 const LOCAL_KEY = "island-settings";
 
+const retiredSettingsPreferences = {
+	"appearance.settingsInterface": "modern",
+	"appearance.settingsTheme": "dark",
+} as const;
+
+/** Normalize the preferences removed by the Modern-only, Dark-only Settings UI. */
+export function migrateRetiredSettingsPreferences(all: Values): Values {
+	let migrated = all;
+	for (const [key, value] of Object.entries(retiredSettingsPreferences)) {
+		if (key in all && all[key] !== value) {
+			if (migrated === all) migrated = { ...all };
+			migrated[key] = value;
+		}
+	}
+	return migrated;
+}
+
 let started = false;
 let settingsLoaded = false;
 export async function startSettings() {
 	if (started) return;
 	started = true;
 	if (!isTauri) {
+		let stored: Values = {};
 		try {
-			values = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "{}") ?? {};
-			// Match the native migration when opening an older browser fixture.
-			if (!(notchTopMarginKey in values)) {
-				const offset = values[positionSettings.topMargin.key];
-				values[notchTopMarginKey] =
-					values[appearanceSettings.style.key] !== "windows" && typeof offset === "number" ? Math.max(0, offset) : 0;
-			}
+			stored = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "{}") ?? {};
 		} catch {
-			values = {};
+			stored = {};
+		}
+		values = migrateRetiredSettingsPreferences(stored);
+		// Match the native migration when opening an older browser fixture.
+		if (!(notchTopMarginKey in values)) {
+			const offset = values[positionSettings.topMargin.key];
+			values = {
+				...values,
+				[notchTopMarginKey]:
+					values[appearanceSettings.style.key] !== "windows" && typeof offset === "number" ? Math.max(0, offset) : 0,
+			};
+		}
+		if (values !== stored) {
+			try {
+				localStorage.setItem(LOCAL_KEY, JSON.stringify(values));
+			} catch {
+				/* Keep the migrated values in memory if browser storage is unavailable. */
+			}
 		}
 		settingsLoaded = true;
 		notify();
@@ -67,7 +96,19 @@ export async function startSettings() {
 		values = e.payload;
 		notify();
 	});
-	values = (await command<Values>("get_settings")) ?? {};
+	const stored = (await command<Values>("get_settings")) ?? {};
+	values = migrateRetiredSettingsPreferences(stored);
+	if (values !== stored) {
+		for (const key of Object.keys(retiredSettingsPreferences) as Array<keyof typeof retiredSettingsPreferences>) {
+			if (key in values && values[key] !== stored[key]) {
+				try {
+					await command("set_setting", { key, value: values[key] });
+				} catch {
+					// Keep the safe Modern/Dark value active for this session if persistence fails.
+				}
+			}
+		}
+	}
 	settingsLoaded = true;
 	notify();
 }
