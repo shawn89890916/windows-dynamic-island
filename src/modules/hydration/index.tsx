@@ -135,7 +135,7 @@ export const hydrationModule: IslandModule = {
 								{t("hydration.titleDue")}
 							</span>
 						),
-						right: <span className="text-[12px] font-bold text-[#82ddf3]">{t("hydration.reminder")}</span>,
+						right: null,
 						width: 265,
 					}
 				: undefined,

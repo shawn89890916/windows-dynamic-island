@@ -299,19 +299,31 @@ try {
 		await settingsValue(island, "module.hydration.enabled", true);
 		await sleep(600);
 		const bubble = island.locator("[data-island-ambient-bubbles]").getByRole("button", { name: "Hydration reminder", exact: true });
-		if (await bubble.isVisible()) {
-			await bubble.click({ timeout: 5000 });
-		} else {
-			// An already-open island has no ambient bubbles. Open Hydration via
-			// the same event as its global shortcut, then exercise real buttons.
-			await emit(island, "island://toggle-module", "hydration");
-		}
+		assert.equal(await bubble.count(), 0, "Legacy background bubble setting must not display");
+		await emit(island, "island://toggle-module", "hydration");
 		const pause = caption(island, "Pause");
 		await pause.waitFor({ state: "visible" });
 		await pause.click();
-		await island.getByText("Reminder paused", { exact: true }).waitFor({ state: "visible" });
+		await island.locator(".hydration-hint").filter({ hasText: /^Paused$/ }).waitFor({ state: "visible" });
 		const paused = island.getByRole("button", { name: "Resume", exact: true });
-		const text = await paused.locator("xpath=../..").locator("strong").textContent();
+		const readout = island.locator("[data-hydration-countdown]");
+		const text = await readout.getAttribute("data-hydration-countdown");
+		const design = await readout.evaluate((el) => {
+			const hint = el.querySelector(".hydration-hint");
+			const digits = el.querySelector("text[clip-path]");
+			if (!hint || !digits) return null;
+			const canvas = document.createElement("canvas").getContext("2d");
+			const ink = getComputedStyle(digits), tag = getComputedStyle(hint);
+			canvas.font = `${ink.fontWeight} ${ink.fontSize} ${ink.fontFamily}`;
+			canvas.letterSpacing = ink.letterSpacing;
+			const digitsRight = canvas.measureText(digits.textContent).actualBoundingBoxRight;
+			canvas.font = `${tag.fontWeight} ${tag.fontSize} ${tag.fontFamily}`;
+			canvas.letterSpacing = "0px";
+			canvas.textAlign = "right";
+			const labelRight = Number(hint.getAttribute("x")) + canvas.measureText(hint.textContent).actualBoundingBoxRight;
+			return { gap: Math.abs(labelRight - digitsRight), cut: !!digits.getAttribute("clip-path") };
+		});
+		assert.ok(design?.cut && design.gap <= 1, JSON.stringify(design));
 		assert.match(text ?? "", /^(10:0[01]|9:5[5-9])$/, "Paused duration must retain the wait to the window");
 		await screenshot(island, "xia33-paused-countdown");
 		await island.clock.fastForward(5 * 60000);
@@ -320,8 +332,14 @@ try {
 		assert.equal(await island.getByText("Have some water", { exact: true }).isVisible(), false, "Reminder fired at 07:30 too early");
 		await island.clock.fastForward(6 * 60000);
 		await island.getByText("Have some water", { exact: true }).first().waitFor({ state: "visible" });
-		await screenshot(island, "xia33-reminder-after-resume");
-		return { pausedCountdown: text, respectsOpeningAndResumedDeadline: true };
+		const due = await island.locator(".hydration-due").evaluate((el) => {
+			const a = el.getBoundingClientRect(), b = el.closest(".hydration-layout").getBoundingClientRect();
+			return { offset: Math.abs((a.left + a.right - b.left - b.right) / 2), size: parseFloat(getComputedStyle(el).fontSize) };
+		});
+		assert.ok(due.offset <= 1 && due.size >= 29, JSON.stringify(due));
+		assert.equal(await island.locator(".hydration-hint").count(), 0);
+		await screenshot(island, "xia99-reminder-after-resume");
+		return { pausedCountdown: text, respectsOpeningAndResumedDeadline: true, noAmbientBubble: true, design, due };
 	}, island);
 	// The hydration case ends with an active forced panel. Clear it before tab navigation.
 	await settingsValue(island, "module.hydration.enabled", false);
