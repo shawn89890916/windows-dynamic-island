@@ -400,7 +400,7 @@
       "name": "下班倒计时",
       "titleKey": "marketplace.plugins.workCountdown.name",
       "descKey": "marketplace.plugins.workCountdown.desc",
-      "version": "1.0.0",
+      "version": "1.0.2",
       "description": "打工人专属摸鱼神器：直观显示距离今日下班与周末的倒计时刻，自动计算今日进度百分比。",
       "author": {
         "name": "FishMaster",
@@ -429,6 +429,20 @@
           "labelKey": "marketplace.pluginSettings.workCountdown.workStartTime",
           "type": "text",
           "default": "09:00"
+        },
+        {
+          "key": "workDays",
+          "label": "Workdays",
+          "labelKey": "pluginQuality.workDays",
+          "type": "text",
+          "default": "1,2,3,4,5"
+        },
+        {
+          "key": "holidayCalendars",
+          "label": "Holiday calendars",
+          "labelKey": "pluginQuality.holidayCalendars",
+          "type": "text",
+          "default": ""
         },
         {
           "key": "weekendCountdown",
@@ -465,16 +479,15 @@
         "在灵动岛窗口执行代码",
         "使用宿主提供的界面与系统接口"
       ],
-      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.work-countdown.island-plugin.json",
-      "sha256": "11192bdb8b995dbe8f7f087538c461b2002bce1496b6ca3de84488643f3db02c",
-      "packageSize": 40608
+      "sha256": "3062c4f135a124b00be07cee16fa852301f64646abb872e7690b4a3dbbf6df09",
+      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.work-countdown-1.0.2.island-plugin.json"
     },
     {
       "id": "com.island.quick-memo",
       "name": "灵动速记",
       "titleKey": "marketplace.plugins.memo.name",
       "descKey": "marketplace.plugins.memo.desc",
-      "version": "1.0.5",
+      "version": "1.0.7",
       "description": "快速收集剪藏与灵感便签，随时随地展开记录，支持 Markdown 语法高亮与一键导出。",
       "author": {
         "name": "NoteStudio",
@@ -544,9 +557,8 @@
         "在灵动岛窗口执行代码",
         "使用宿主提供的界面与系统接口"
       ],
-      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.quick-memo.island-plugin.json",
-      "sha256": "22fcd7d1f3c133fd1bc85ead6dea40580cad028a71d294a4fa7e851541dc7188",
-      "packageSize": 40895
+      "sha256": "5fb607523db736449872852c00fd123fc8f18f253e200ef6fc94e035c7526e99",
+      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.quick-memo-1.0.7.island-plugin.json"
     },
     {
       "id": "com.island.crypto-ticker",
