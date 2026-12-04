@@ -434,9 +434,21 @@ try {
 
 	await check("xia34-cold-start-with-legacy-pending-route", async () => {
 		const current = await byLabel("island");
+		// Close.click() can resolve before the Settings webview is destroyed.
+		// Otherwise its storage listener can consume the fixture before boot.
+		await until(async () => {
+			for (const context of browser.contexts()) {
+				for (const page of context.pages()) {
+					const label = await page.evaluate(() => window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label).catch(() => null);
+					if (label === "settings" && !page.isClosed()) return false;
+				}
+			}
+			return true;
+		}, "Previous Settings webview did not close before cold-start setup", 10000);
 		const pending = () => localStorage.setItem("settings_navigate", "/plugins/com.island.pomodoro");
+		await current.evaluate(() => localStorage.setItem("qa_cold_start_profile", "retained"));
 		await current.evaluate(pending);
-		assert.equal(await current.evaluate(() => localStorage.getItem("settings_navigate")), "/plugins/com.island.pomodoro");
+		assert.equal(await current.evaluate(() => localStorage.getItem("settings_navigate")), "/plugins/com.island.pomodoro", "Old route must exist before restart");
 		// Fully terminate the installed executable, retaining the WebView2 profile.
 		const existingBrowser = browser;
 		const stop = spawnSync("pwsh", ["-NoProfile", "-NonInteractive", "-Command",
@@ -452,6 +464,8 @@ try {
 		);
 		const fresh = await byLabel("island");
 		await fresh.locator("[data-island-surface]").waitFor({ state: "visible", timeout: 7000 });
+		assert.equal(await fresh.evaluate(() => localStorage.getItem("qa_cold_start_profile")), "retained", "Reopened app must use the same persisted WebView profile");
+		await fresh.evaluate(() => localStorage.removeItem("qa_cold_start_profile"));
 		assert.equal(await fresh.evaluate(() => localStorage.getItem("settings_navigate")), null);
 		assert.equal(await fresh.locator("[data-pomodoro-panel]").count(), 0);
 		for (const context of browser.contexts()) {
