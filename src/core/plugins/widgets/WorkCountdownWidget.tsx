@@ -68,18 +68,18 @@ export function WorkCountdownWidget({ settings }: { settings: Record<string, unk
 	];
 
 	return (
-		<div className="flex h-full min-h-0 flex-col gap-2 overflow-y-auto px-1 select-none">
-			<header className="flex flex-wrap items-baseline justify-between gap-x-3 border-b border-white/8 pb-1.5">
+		<div className="flex h-full min-h-0 flex-col gap-1.5 overflow-y-auto px-1 select-none">
+			<header className="flex items-center justify-between gap-2 border-b border-white/8 pb-1.5">
 				<div className="flex min-w-0 items-center gap-2">
 					<div className="shrink-0 text-text-dim" aria-hidden="true">
 						{isOffWork ? <PartyPopperIcon size={16} /> : <CoffeeIcon size={16} />}
 					</div>
-					<strong className="text-[14px] font-semibold text-text">
+					<strong className="text-[13px]/tight font-semibold text-text">
 						{t(isOffWork ? "marketplace.widgets.workCountdown.freeTime" : "marketplace.widgets.workCountdown.title")}
 					</strong>
 				</div>
 				{settings.weekendCountdown !== false && (
-					<span className="flex items-center gap-1 text-xs text-text-dim">
+					<span className="flex max-w-[38%] shrink-0 items-center gap-1 text-[11px]/tight text-text-dim">
 						<SparklesIcon size={12} className="shrink-0" aria-hidden="true" />
 						{weekend === 0
 							? t("marketplace.widgets.workCountdown.weekendParty")
@@ -88,14 +88,14 @@ export function WorkCountdownWidget({ settings }: { settings: Record<string, unk
 				)}
 			</header>
 
-			<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+			<div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-1.5">
 				<div className="min-w-0">
 					{shift && (
-						<p className="text-[11px] text-text-dim">
+						<p className="text-[11px]/tight text-text-dim">
 							{t(beforeWork ? "pluginQuality.untilWork" : "marketplace.widgets.workCountdown.remainingTitle")}
 						</p>
 					)}
-					<p className="text-[30px]/[1.1] font-bold tracking-tight text-text tabular-nums">
+					<p className="text-[30px]/none font-bold tracking-tight text-text tabular-nums">
 						{isOffWork ? (
 							<span className="text-[20px] text-amber-300">
 								{t(!shift ? "pluginQuality.nonWorkDay" : "marketplace.widgets.workCountdown.achieved")}
@@ -108,14 +108,14 @@ export function WorkCountdownWidget({ settings }: { settings: Record<string, unk
 				<dl className="flex min-w-0 flex-wrap gap-2">
 					{metrics.map(([label, value]) => (
 						<div key={label} className="min-w-0 border-s border-white/10 ps-2">
-							<dt className="text-[11px] text-text-dim">{label}</dt>
-							<dd className="text-xs font-semibold text-text tabular-nums">{value}</dd>
+							<dt className="text-[11px]/tight text-text-dim">{label}</dt>
+							<dd className="text-xs/tight font-semibold text-text tabular-nums">{value}</dd>
 						</div>
 					))}
 				</dl>
 			</div>
 			{shift && (
-				<p className="text-[11px] text-text-dim">
+				<p className="text-[11px]/tight text-text-dim">
 					{t("marketplace.widgets.workCountdown.target", { start: startTimeStr, end: offTimeStr })}
 				</p>
 			)}

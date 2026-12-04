@@ -32,6 +32,12 @@ iframe{display:block;border:0}
 			const panel = frame.locator(".panel");
 			await (row.widget === "memo" ? panel.getByRole("textbox") : panel.getByText("03:22:36")).waitFor();
 			assert.ok(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth + 1), `${side} horizontal overflow`);
+			if (side === "after" && row.widget === "countdown") {
+				assert.ok(
+					await panel.locator(":scope > div").evaluate((el) => el.scrollHeight <= el.clientHeight + 1),
+					`${row.lang} candidate clips countdown or metrics vertically`,
+				);
+			}
 		}
 		await page.screenshot({path:`plugin-ui-previews/${row.file}`, animations: "disabled"});
 	}
