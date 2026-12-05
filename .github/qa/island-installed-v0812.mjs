@@ -339,14 +339,50 @@ try {
 		assert.equal(await island.getByText("Have some water", { exact: true }).isVisible(), false, "Reminder fired at 07:30 too early");
 		await island.clock.fastForward(6 * 60000);
 		await island.getByText("Have some water", { exact: true }).first().waitFor({ state: "visible" });
-		const due = await island.locator(".hydration-due").evaluate((el) => {
-			const a = el.getBoundingClientRect(), b = el.closest(".hydration-layout").getBoundingClientRect();
-			return { offset: Math.abs((a.left + a.right - b.left - b.right) / 2), size: parseFloat(getComputedStyle(el).fontSize) };
-		});
-		assert.ok(due.offset <= 1 && due.size >= 29, JSON.stringify(due));
-		assert.equal(await island.locator(".hydration-hint").count(), 0);
-		await screenshot(island, "xia99-reminder-after-resume");
-		return { pausedCountdown: text, respectsOpeningAndResumedDeadline: true, noAmbientBubble: true, design, due };
+		const verifyDue = async (title, snoozeName, confirmName, minimum) => {
+			const panel = island.locator(".hydration-panel[data-due]");
+			const label = panel.locator(".hydration-due");
+			await label.filter({ hasText: title }).waitFor({ state: "visible" });
+			assert.equal(await label.textContent(), title);
+			for (const name of [snoozeName, confirmName]) {
+				const button = panel.getByRole("button", { name, exact: true });
+				await button.waitFor({ state: "visible" });
+				await button.click({ trial: true });
+			}
+			const due = await label.evaluate((el) => {
+				const panel = el.closest(".hydration-panel");
+				const label = el.getBoundingClientRect(), area = panel.getBoundingClientRect();
+				const range = document.createRange();
+				range.selectNodeContents(el);
+				const lines = [...range.getClientRects()];
+				const actions = [...panel.querySelectorAll(".hydration-actions button")].map((button) =>
+					button.getBoundingClientRect(),
+				);
+				const fits = (box) => box.left >= area.left - 1 && box.top >= area.top - 1 &&
+					box.right <= area.right + 1 && box.bottom <= area.bottom + 1;
+				const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 &&
+					Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+				return {
+					offset: Math.abs((label.left + label.right - area.left - area.right) / 2),
+					size: parseFloat(getComputedStyle(el).fontSize),
+					lines: lines.length,
+					fits: lines.every(fits) && actions.every(fits),
+					overlap: lines.some((line) => actions.some((action) => overlap(line, action))),
+				};
+			});
+			assert.ok(due.offset <= 1 && due.size >= minimum && due.lines >= 1 && due.lines <= 2 &&
+				due.fits && !due.overlap, JSON.stringify(due));
+			assert.equal(await panel.locator(".hydration-hint").count(), 0);
+			return due;
+		};
+		const due = await verifyDue("Have some water", "Snooze", "I drank water", 18);
+		await screenshot(island, "xia103-hydration-due-en");
+		await settingsValue(island, "app.language", "zh-CN");
+		const dueZh = await verifyDue("该喝水了", "稍后提醒", "已喝水", 27);
+		await screenshot(island, "xia103-hydration-due-zh");
+		await settingsValue(island, "app.language", "en");
+		await island.locator(".hydration-due").filter({ hasText: "Have some water" }).waitFor({ state: "visible" });
+		return { pausedCountdown: text, respectsOpeningAndResumedDeadline: true, noAmbientBubble: true, design, due, dueZh };
 	}, island);
 	// The hydration case ends with an active forced panel. Clear it before tab navigation.
 	await settingsValue(island, "module.hydration.enabled", false);
