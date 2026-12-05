@@ -17,7 +17,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 2
+          fetch-depth: 0
           persist-credentials: false
       - name: Require successful checks on the reviewed source
         env:
@@ -25,8 +25,8 @@ jobs:
         run: |
           set -euo pipefail
           checked=8530851641da4d8b93e22866ecba894863a746e3
-          test "$(git rev-parse HEAD^)" = "$checked"
-          git diff --exit-code HEAD^ HEAD -- src scripts plugins package.json bun.lock
+          git merge-base --is-ancestor "$checked" HEAD
+          git diff --exit-code "$checked" HEAD -- src scripts plugins package.json bun.lock
           for run in 47371061454; do
             for attempt in {1..35}; do
               result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run")
@@ -66,48 +66,10 @@ jobs:
           mv catalog.json rollback.json
           jq -e '(.plugins | length) >= 25 and ([.plugins[].id] | unique | length) == (.plugins | length)' rollback.json >/dev/null
           verify_catalog() {
-            local file="$1" row sha pkg bytes scratch
+            local file="$1" sha pkg bytes scratch
             mkdir -p verify-packages
             jq -r '.plugins[] | [.sha256, .packageUrl, (.packageSize | tostring)] | @tsv' "$file" > package-list
-            while IFS=
-          url="$base/$package"
-          jq -e --arg id "$id" --arg v "$version" --arg sha "$digest" --arg url "$url" --argjson size "$size" --slurpfile plugin "$package" '
-            if .formatVersion != 1 or ([.plugins[] | select(.id == $id)] | length) != 1
-            then error("unexpected catalog structure")
-            else .plugins |= map(
-              if .id != $id then .
-              elif .version == $v and .sha256 == $sha and .packageUrl == $url then .
-              elif .version == "1.1.6" then $plugin[0].manifest + {sha256:$sha,packageUrl:$url,packageSize:$size}
-              else error("unexpected live Pomodoro version, skipping publication") end)
-            end
-          ' rollback.json > next.json
-          if ! gh release view plugins --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fx "$package"; then
-            gh release upload plugins "$package" --repo "$GITHUB_REPOSITORY"
-          fi
-          for attempt in {1..10}; do
-            if curl -fsSL --max-time 20 "$url?verify=$GITHUB_RUN_ID-$attempt" -o received && cmp -s "$package" received; then break; fi
-            test "$attempt" -lt 10
-            sleep 4
-          done
-          mkdir live
-          gh release download plugins --repo "$GITHUB_REPOSITORY" --pattern catalog.json --dir "$temp/live"
-          cmp rollback.json live/catalog.json
-          jq -S . rollback.json > prior.sorted
-          jq -S . next.json > next.sorted
-          if ! cmp -s prior.sorted next.sorted; then
-            mv next.json catalog.json
-            gh release upload plugins catalog.json --repo "$GITHUB_REPOSITORY" --clobber
-          fi
-          for attempt in {1..10}; do
-            if curl -fsSL --max-time 20 "$base/catalog.json?verify=$GITHUB_RUN_ID-$attempt" -o public.json && jq -S . public.json > public.sorted && cmp -s next.sorted public.sorted; then
-              verify_catalog public.json
-              echo "Pomodoro $version verified on the public plugin channel (SHA-256 $digest)."
-              exit 0
-            fi
-            sleep 5
-          done
-          exit 1
-\t' read -r sha pkg bytes; do
+            while IFS=$'\t' read -r sha pkg bytes; do
               [[ "$sha" =~ ^[a-f0-9]{64}$ && "$pkg" == "$base/"* && "$bytes" =~ ^[0-9]+$ ]]
               scratch="verify-packages/$sha"
               if [[ ! -f "$scratch" ]]; then
@@ -148,6 +110,7 @@ jobs:
           fi
           for attempt in {1..10}; do
             if curl -fsSL --max-time 20 "$base/catalog.json?verify=$GITHUB_RUN_ID-$attempt" -o public.json && jq -S . public.json > public.sorted && cmp -s next.sorted public.sorted; then
+              verify_catalog public.json
               echo "Pomodoro $version verified on the public plugin channel (SHA-256 $digest)."
               exit 0
             fi
