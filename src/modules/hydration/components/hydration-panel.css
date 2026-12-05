@@ -75,42 +75,55 @@
 	}
 }
 
-/* Reminder copy is longer than a timer readout. Give it its own layout, so it
- * does not compete for the same column width as the countdown or the buttons. */
+/* The due reminder has its own layout: center the copy, and place the quiet
+ * secondary action below the primary rather than crowding the title. */
 .hydration-panel[data-due] .hydration-layout {
-	grid-template-columns: minmax(179px, 1fr) minmax(0, 1.35fr) minmax(179px, 1fr);
+	grid-template-columns: minmax(110px, 1fr) minmax(0, 1.45fr) minmax(110px, 1fr);
 }
 .hydration-panel[data-due] .hydration-due {
 	max-width: 100%;
-	font-size: clamp(27px, 6.4cqw, 39px);
+	font-size: clamp(26px, 6.4cqw, 39px);
 	overflow-wrap: anywhere;
 }
 .hydration-panel[data-due] .hydration-due:lang(en),
 .hydration-panel[data-due] .hydration-due:lang(pt) {
-	font-size: clamp(18px, 4.2cqw, 28px);
+	font-size: clamp(18px, 5cqw, 29px);
+}
+.hydration-panel[data-due] .hydration-actions {
+	flex-flow: column nowrap;
+	gap: 2px;
+	align-items: center;
+	justify-self: end;
+	max-width: none;
 }
 .hydration-panel[data-due] .hydration-actions > button {
+	flex: none;
 	white-space: nowrap;
 }
-@container (max-width: 539px) {
+@container (max-width: 429px) {
 	.hydration-panel[data-due] .hydration-layout {
 		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: minmax(0, 1fr) auto;
-		gap: 4px;
-		padding-block: 3px;
+		gap: 2px;
 	}
 	.hydration-panel[data-due] .hydration-icon {
 		position: absolute;
 		inset-inline-start: 8px;
-		inset-block-start: 24%;
+		inset-block-start: 19%;
 		transform: translateY(-50%);
 	}
 	.hydration-panel[data-due] .hydration-display {
 		padding-inline: 28px;
 	}
+	.hydration-panel[data-due] .hydration-due {
+		font-size: clamp(23px, 5.8cqw, 25px);
+	}
 	.hydration-panel[data-due] .hydration-actions {
-		justify-content: center;
-		max-width: none;
+		gap: 0;
+		justify-self: center;
+	}
+	.hydration-panel[data-due] .hydration-actions > button:first-child {
+		height: 28px;
 	}
 }
 @container (max-width: 340px) {

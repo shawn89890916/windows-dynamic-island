@@ -60,11 +60,15 @@ export function HydrationPanel({
 				<div className="hydration-actions">
 					{due ? (
 						<>
-							<button type="button" className={secondary} onClick={() => onSnooze()}>
-								{t("hydration.snooze.action")}
-							</button>
 							<button type="button" className={primary} onClick={() => onConfirm()}>
 								{t("hydration.confirm")}
+							</button>
+							<button
+								type="button"
+								className="hydration-snooze h-6 min-w-10 rounded-md px-2 text-[11px] font-semibold text-text-dim transition-colors hover:text-text focus-visible:outline-2 focus-visible:outline-offset-1"
+								onClick={() => onSnooze()}
+							>
+								{t("hydration.snooze.action")}
 							</button>
 						</>
 					) : running ? (
