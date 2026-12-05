@@ -11,6 +11,7 @@ const fixture = (name, enabled, settings, titleKey, id) => ({
 	customSettings: { workDuration: 32 },
 	installedAt: 1,
 	source: "marketplace",
+	packageSha256: id === "com.island.pomodoro" ? "84dfef0ecb98b98b0b326087047ae10e1278c8f3753f49a86273a96597fe78ea" : undefined,
 	manifest: {
 		id,
 		name,

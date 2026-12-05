@@ -101,7 +101,10 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 		<SettingsToastProvider className="settings-shell flex h-full min-h-0 min-w-0 flex-col" data-settings>
 			<TitleBar />
 			<div className="flex min-h-0 flex-1">
-				<nav aria-label={t("island.settings")} className="settings-sidebar flex min-h-0 w-53 flex-none flex-col gap-0.5 overflow-y-auto px-2.5 pt-2 pb-4">
+				<nav
+					aria-label={t("island.settings")}
+					className="settings-sidebar flex min-h-0 w-53 flex-none flex-col gap-0.5 overflow-y-auto px-2.5 pt-2 pb-4"
+				>
 					<NavSection label={t("settings.section.app")} />
 					<NavItem to="/" icon={<SettingsIcon size={15} />} label={t("settings.general")} />
 					<NavItem to="/appearance" icon={<PaletteIcon size={15} />} label={t("appearance.title")} />

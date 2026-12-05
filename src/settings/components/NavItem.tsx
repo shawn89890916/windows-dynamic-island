@@ -39,11 +39,7 @@ export function NavItem({
 			end={end}
 			className={({ isActive: navActive }) => {
 				const current = active ?? navActive;
-				return cn(
-					navEntryClass,
-					compact && "h-8 text-[12.5px]",
-					current && "text-text",
-				);
+				return cn(navEntryClass, compact && "h-8 text-[12.5px]", current && "text-text");
 			}}
 		>
 			{({ isActive: navActive }) => {
@@ -57,7 +53,9 @@ export function NavItem({
 								transition={{ type: "spring", stiffness: 500, damping: 38 }}
 							/>
 						)}
-						<span aria-hidden="true" className="relative grid w-4 shrink-0 place-items-center">{icon}</span>
+						<span aria-hidden="true" className="relative grid w-4 shrink-0 place-items-center">
+							{icon}
+						</span>
 						<span className={cn("relative truncate", off && "opacity-50")} title={compact ? label : undefined}>
 							{label}
 						</span>

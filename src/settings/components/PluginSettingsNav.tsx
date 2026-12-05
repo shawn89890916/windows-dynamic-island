@@ -13,8 +13,7 @@ export function usePluginSettingsEntries(values: Values) {
 	return [
 		...builtinModules
 			.filter(
-				(module) =>
-					readSetting(values, moduleEnabled(module)) && (module.settings?.length || module.SettingsSection),
+				(module) => readSetting(values, moduleEnabled(module)) && (module.settings?.length || module.SettingsSection),
 			)
 			.map((module) => ({
 				to: `/modules/${module.id}`,
