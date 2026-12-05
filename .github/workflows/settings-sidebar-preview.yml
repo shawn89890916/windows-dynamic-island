@@ -1,0 +1,42 @@
+name: Settings plugin sidebar preview
+on:
+  push:
+    branches: [feat/settings-plugin-sidebar-xia-101]
+permissions:
+  contents: read
+jobs:
+  screenshot:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build and serve the real settings application
+        run: |
+          bun install --frozen-lockfile
+          bun run build
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.58.2 --no-audit --no-fund
+          node "$RUNNER_TEMP/pw/node_modules/playwright/cli.js" install --with-deps chromium
+          sudo apt-get install -y -q fonts-noto-cjk
+          bunx vite preview --host 127.0.0.1 --port 1455 > "$RUNNER_TEMP/island-vite.log" 2>&1 &
+          for try in {1..30}; do
+            if curl -fsS http://127.0.0.1:1455/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/island-vite.log"
+          exit 1
+      - name: Test collapse, direct links, filters, navigation and screenshots
+        run: node .github/qa/settings-plugin-sidebar.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: settings-plugin-sidebar-previews
+          path: settings-sidebar-previews/*.png
+          if-no-files-found: error

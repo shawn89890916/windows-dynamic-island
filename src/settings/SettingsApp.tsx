@@ -14,6 +14,7 @@ import { useTauriEvent } from "../core/bridge";
 import { useSyncLocale, useT } from "../core/i18n";
 import { useSettings } from "../core/settings";
 import { NavItem, NavSection } from "./components/NavItem";
+import { PluginSettingsNav, usePluginSettingsEntries } from "./components/PluginSettingsNav";
 import { SettingsToastProvider } from "./components/SettingsToast";
 import { TitleBar } from "./components/TitleBar";
 import {
@@ -55,6 +56,8 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 	const { pathname, search } = useLocation();
 	const navigate = useNavigate();
 	const content = useRef<HTMLElement>(null);
+	const pluginSettingsEntries = usePluginSettingsEntries(values);
+	const activePluginSettingsPath = pluginSettingsEntries.find((entry) => entry.to === pathname)?.to;
 
 	useLayoutEffect(() => {
 		if (content.current && content.current.dataset.route !== pathname) {
@@ -92,13 +95,13 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 		isCommunityOrder ||
 		pathname === "/community-plugins" ||
 		pathname === "/marketplace" ||
-		pathname.startsWith("/plugins/");
+		(pathname.startsWith("/plugins/") && !activePluginSettingsPath);
 
 	return (
 		<SettingsToastProvider className="settings-shell flex h-full min-h-0 min-w-0 flex-col" data-settings>
 			<TitleBar />
 			<div className="flex min-h-0 flex-1">
-				<nav className="settings-sidebar flex min-h-0 w-53 flex-none flex-col gap-0.5 overflow-y-auto px-2.5 pt-2 pb-4">
+				<nav aria-label={t("island.settings")} className="settings-sidebar flex min-h-0 w-53 flex-none flex-col gap-0.5 overflow-y-auto px-2.5 pt-2 pb-4">
 					<NavSection label={t("settings.section.app")} />
 					<NavItem to="/" icon={<SettingsIcon size={15} />} label={t("settings.general")} />
 					<NavItem to="/appearance" icon={<PaletteIcon size={15} />} label={t("appearance.title")} />
@@ -106,8 +109,11 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 					{/* Stays highlighted on each module's own page too. */}
 					<NavItem
 						to="/modules"
-						end={false}
-						active={!isCommunityOrder && (pathname === "/modules" || pathname.startsWith("/modules/"))}
+						active={
+							!isCommunityOrder &&
+							!activePluginSettingsPath &&
+							(pathname === "/modules" || pathname.startsWith("/modules/"))
+						}
 						icon={<LayoutGridIcon size={14} />}
 						label={t("pluginSettings.core")}
 					/>
@@ -117,6 +123,7 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 						icon={<StoreIcon size={14} />}
 						label={t("pluginSettings.community")}
 					/>
+					<PluginSettingsNav entries={pluginSettingsEntries} activePath={activePluginSettingsPath} />
 					<NavItem to="/shortcuts" icon={<CommandIcon size={14} />} label={t("shortcuts.title")} />
 					<NavItem to="/diagnostics" icon={<ActivityIcon size={14} />} label={t("diagnostics.title")} />
 					<div className="flex-1" />

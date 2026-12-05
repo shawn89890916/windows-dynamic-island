@@ -2,6 +2,7 @@
 export type MessageKey =
 	| "pluginSettings.core"
 	| "pluginSettings.community"
+	| "pluginSettings.sidebar"
 	| "pluginSettings.searchCore"
 	| "pluginSettings.searchInstalled"
 	| "pluginSettings.order"

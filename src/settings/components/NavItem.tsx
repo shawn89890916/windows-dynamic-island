@@ -12,6 +12,9 @@ export function NavSection({ label }: { label: string }) {
 	);
 }
 
+export const navEntryClass =
+	"relative flex h-9 shrink-0 cursor-pointer items-center gap-2.75 rounded-[9px] px-3 text-left text-[13.5px] font-[550] text-text-dim no-underline transition-colors duration-150 [-webkit-user-drag:none] hover:bg-white/3.5 hover:text-text focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent";
+
 /** Sidebar entry; the pill slides to whichever one is active (`end: false` also matches sub-pages). */
 export function NavItem({
 	to,
@@ -20,6 +23,7 @@ export function NavItem({
 	off,
 	end = true,
 	active,
+	compact,
 }: {
 	to: string;
 	icon: ReactNode;
@@ -27,6 +31,7 @@ export function NavItem({
 	off?: boolean;
 	end?: boolean;
 	active?: boolean;
+	compact?: boolean;
 }) {
 	return (
 		<NavLink
@@ -35,7 +40,8 @@ export function NavItem({
 			className={({ isActive: navActive }) => {
 				const current = active ?? navActive;
 				return cn(
-					"relative flex h-9 cursor-pointer items-center gap-2.75 rounded-[9px] px-3 text-left text-[13.5px] font-[550] text-text-dim no-underline transition-colors duration-150 [-webkit-user-drag:none] hover:bg-white/3.5 hover:text-text",
+					navEntryClass,
+					compact && "h-8 text-[12.5px]",
 					current && "text-text",
 				);
 			}}
@@ -51,8 +57,10 @@ export function NavItem({
 								transition={{ type: "spring", stiffness: 500, damping: 38 }}
 							/>
 						)}
-						<span className="relative grid w-4 place-items-center">{icon}</span>
-						<span className={cn("relative truncate", off && "opacity-50")}>{label}</span>
+						<span aria-hidden="true" className="relative grid w-4 shrink-0 place-items-center">{icon}</span>
+						<span className={cn("relative truncate", off && "opacity-50")} title={compact ? label : undefined}>
+							{label}
+						</span>
 					</>
 				);
 			}}

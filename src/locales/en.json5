@@ -8,6 +8,7 @@
   pluginSettings: {
     core: "Core plugins",
     community: "Community plugins",
+    sidebar: "Plugin settings",
     searchCore: "Search by plugin name or description",
     searchInstalled: "Search installed plugins",
     order: "Reorder display",

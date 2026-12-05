@@ -4,6 +4,7 @@
   pluginSettings: {
     core: "核心插件",
     community: "社区插件",
+    sidebar: "插件设置",
     searchCore: "搜索插件名称或描述",
     searchInstalled: "搜索已安装的插件",
     order: "调整显示顺序",
