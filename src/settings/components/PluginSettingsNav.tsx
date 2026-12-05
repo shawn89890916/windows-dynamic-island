@@ -1,5 +1,5 @@
 import { ChevronRightIcon, PuzzleIcon } from "lucide-react";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { cn } from "../../core/cn";
 import { useT } from "../../core/i18n";
 import { pluginText, renderPluginIcon, useAvailableCommunityPlugins } from "../../core/plugins/registry";
@@ -43,12 +43,25 @@ export function PluginSettingsNav({
 }) {
 	const t = useT();
 	const id = useId();
+	const list = useRef<HTMLUListElement>(null);
 	const [expanded, setExpanded] = useState(false);
 
 	// Direct links make their destination visible without changing the default on Settings Home.
 	useEffect(() => {
 		if (activePath) setExpanded(true);
 	}, [activePath]);
+
+	useLayoutEffect(() => {
+		if (!expanded || !activePath) return;
+		const current = list.current?.querySelector('[aria-current="page"]');
+		const sidebar = list.current?.closest("nav");
+		if (!current || !sidebar) return;
+		const row = current.getBoundingClientRect();
+		const viewport = sidebar.getBoundingClientRect();
+		// Only scroll this rail. Do not move focus or scroll the settings content.
+		if (row.top < viewport.top) sidebar.scrollTop += row.top - viewport.top;
+		else if (row.bottom > viewport.bottom) sidebar.scrollTop += row.bottom - viewport.bottom;
+	}, [activePath, expanded]);
 
 	if (!entries.length) return null;
 	return (
@@ -71,7 +84,7 @@ export function PluginSettingsNav({
 					)}
 				/>
 			</button>
-			<ul id={id} hidden={!expanded} className="ml-4 min-w-0 space-y-0.5 border-l border-hairline pl-1">
+			<ul ref={list} id={id} hidden={!expanded} className="ml-4 min-w-0 space-y-0.5 border-l border-hairline pl-1">
 				{entries.map((item) => (
 					<li key={item.to}>
 						<NavItem {...item} compact />

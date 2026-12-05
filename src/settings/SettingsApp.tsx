@@ -108,6 +108,8 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 					<NavSection label={t("settings.section.app")} />
 					<NavItem to="/" icon={<SettingsIcon size={15} />} label={t("settings.general")} />
 					<NavItem to="/appearance" icon={<PaletteIcon size={15} />} label={t("appearance.title")} />
+					<NavItem to="/shortcuts" icon={<CommandIcon size={14} />} label={t("shortcuts.title")} />
+					<NavItem to="/diagnostics" icon={<ActivityIcon size={14} />} label={t("diagnostics.title")} />
 					<NavSection label={t("settings.section.island")} />
 					{/* Stays highlighted on each module's own page too. */}
 					<NavItem
@@ -127,8 +129,6 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 						label={t("pluginSettings.community")}
 					/>
 					<PluginSettingsNav entries={pluginSettingsEntries} activePath={activePluginSettingsPath} />
-					<NavItem to="/shortcuts" icon={<CommandIcon size={14} />} label={t("shortcuts.title")} />
-					<NavItem to="/diagnostics" icon={<ActivityIcon size={14} />} label={t("diagnostics.title")} />
 					<div className="flex-1" />
 					<NavItem to="/about" icon={<InfoIcon size={15} />} label={t("settings.about.title")} />
 				</nav>

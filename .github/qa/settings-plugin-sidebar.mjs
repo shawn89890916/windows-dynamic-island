@@ -59,7 +59,15 @@ try {
 	await disclosure.waitFor();
 	assert.equal(await disclosure.getAttribute("aria-expanded"), "false");
 	assert.equal(await nav.getByRole("link", { name: "番茄钟", exact: true }).count(), 0);
+	assert.deepEqual(
+		(await nav.getByRole("link").allTextContents()).slice(0, 6).map((name) => name.trim()),
+		["常规", "外观", "快捷键", "诊断", "核心插件", "社区插件"],
+	);
 	await shot(page, "01-settings-collapsed.png");
+	for (const name of ["快捷键", "诊断", "常规"]) {
+		await nav.getByRole("link", { name, exact: true }).click();
+		await page.getByRole("heading", { name, exact: true }).first().waitFor();
+	}
 	await disclosure.focus();
 	await page.keyboard.press("Enter");
 	const pomodoro = nav.getByRole("link", { name: "番茄钟", exact: true });
@@ -86,9 +94,15 @@ try {
 	assert.equal(await directNav.getByRole("button", { name: "Plugin settings", exact: true }).getAttribute("aria-expanded"), "true");
 	const metrics = await direct.page.locator("nav").evaluate((el) => ({ width: el.clientWidth, scrollWidth: el.scrollWidth }));
 	assert.ok(metrics.scrollWidth <= metrics.width + 1, JSON.stringify(metrics));
+	const activeVisible = await directItem.evaluate((el) => {
+		const sidebar = el.closest("nav").getBoundingClientRect();
+		const active = el.getBoundingClientRect();
+		return active.top >= sidebar.top - 1 && active.bottom <= sidebar.bottom + 1;
+	});
+	assert.ok(activeVisible, "Direct-link highlight must be visible without manual sidebar scrolling");
 	await shot(direct.page, "03-settings-narrow-direct.png");
 	await direct.context.close();
-	console.log("Settings sidebar passed collapse, keyboard disclosure, enabled config only, both management pages, direct link and horizontal overflow.");
+	console.log("Settings sidebar passed collapse, keyboard disclosure, enabled config only, both management pages, upper app navigation order, direct-link visibility and horizontal overflow.");
 } finally {
 	await browser.close();
 }
