@@ -143,6 +143,28 @@ try {
 		const { island: state } = await invoke(island, "diagnostics_snapshot", {});
 		return state && state.mode !== "hidden";
 	}, "Fixture island did not leave fullscreen-hidden mode");
+	await check("xia101-settings-navigation", async () => {
+		await invoke(island, "open_settings", {});
+		const page = await byLabel("settings");
+		const nav = page.getByRole("navigation");
+		const disclosure = nav.getByRole("button", { name: "Plugin settings", exact: true });
+		await disclosure.waitFor();
+		assert.equal(await disclosure.getAttribute("aria-expanded"), "false");
+		assert.deepEqual((await nav.getByRole("link").allTextContents()).slice(0, 6).map((name) => name.trim()),
+			["General", "Appearance", "Shortcuts", "Diagnostics", "Core plugins", "Community plugins"]);
+		for (const name of ["Shortcuts", "Diagnostics", "Core plugins", "Community plugins", "General"]) {
+			await nav.getByRole("link", { name, exact: true }).click();
+			await page.getByRole("heading", { name, exact: true }).first().waitFor();
+		}
+		await disclosure.focus();
+		await page.keyboard.press("Enter");
+		await until(async () => (await disclosure.getAttribute("aria-expanded")) === "true", "Keyboard opens plugin group");
+		await screenshot(page, "xia101-settings-sidebar-native");
+		await page.keyboard.press("Enter");
+		await until(async () => (await disclosure.getAttribute("aria-expanded")) === "false", "Keyboard closes plugin group");
+		await caption(page, "Close").click();
+		return { order: "General, Appearance, Shortcuts, Diagnostics", defaultCollapsed: true, legacyManagement: true };
+	}, island);
 	await check("xia34-relaunch", async () => {
 		await invoke(island, "open_settings", {});
 		const page = await byLabel("settings");
@@ -339,14 +361,48 @@ try {
 		assert.equal(await island.getByText("Have some water", { exact: true }).isVisible(), false, "Reminder fired at 07:30 too early");
 		await island.clock.fastForward(6 * 60000);
 		await island.getByText("Have some water", { exact: true }).first().waitFor({ state: "visible" });
-		const due = await island.locator(".hydration-due").evaluate((el) => {
-			const a = el.getBoundingClientRect(), b = el.closest(".hydration-layout").getBoundingClientRect();
-			return { offset: Math.abs((a.left + a.right - b.left - b.right) / 2), size: parseFloat(getComputedStyle(el).fontSize) };
-		});
-		assert.ok(due.offset <= 1 && due.size >= 29, JSON.stringify(due));
+		const panel = island.locator(".hydration-panel[data-due]");
+		const dueLabel = panel.locator(".hydration-due");
+		const readDueLayout = (primary, secondary) => dueLabel.evaluate((el, { primary, secondary }) => {
+			const root = el.closest(".hydration-panel"), p = root.getBoundingClientRect();
+			const box = el.closest(".hydration-layout").getBoundingClientRect();
+			const buttons = [...root.querySelectorAll("button")];
+			const confirmation = buttons.find((node) => node.textContent.trim() === primary);
+			const snooze = buttons.find((node) => node.textContent.trim() === secondary);
+			if (!confirmation || !snooze) return null;
+			const head = document.createRange();
+			head.selectNodeContents(el);
+			const r = head.getBoundingClientRect(), a = confirmation.getBoundingClientRect(), b = snooze.getBoundingClientRect();
+			const center = (node) => (node.left + node.right) / 2;
+			const fits = (rect) => rect.left >= p.left - 1 && rect.top >= p.top - 1
+				&& rect.right <= p.right + 1 && rect.bottom <= p.bottom + 1;
+			const overlaps = (x, y) => Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1
+				&& Math.min(x.bottom, y.bottom) - Math.max(x.top, y.top) > 1;
+			const snoozeStyle = getComputedStyle(snooze);
+			return { width: p.width, headlineCenter: Math.abs(center(r) - center(box)), actionCenter: Math.abs(center(a) - center(b)),
+				fits: [r, a, b].every(fits), noOverlap: !overlaps(r, a) && !overlaps(r, b) && !overlaps(a, b),
+				snoozeLower: b.top >= a.bottom - 1, secondarySmall: parseFloat(snoozeStyle.fontSize) < parseFloat(getComputedStyle(confirmation).fontSize),
+				secondaryBare: ["transparent", "rgba(0, 0, 0, 0)"].includes(snoozeStyle.backgroundColor) && parseFloat(snoozeStyle.borderTopWidth) === 0 };
+		}, { primary, secondary });
+		const verify = async (title, primary, secondary, name) => {
+			await dueLabel.filter({ hasText: title }).waitFor({ state: "visible", timeout: 10000 });
+			const result = await readDueLayout(primary, secondary);
+			assert.ok(result && result.fits && result.noOverlap && result.snoozeLower && result.secondarySmall &&
+				result.secondaryBare && result.headlineCenter < 5 && result.actionCenter < 5, JSON.stringify(result));
+			await screenshot(island, name);
+			return result;
+		};
+		const en = await verify("Have some water", "I drank water", "Snooze", "xia103-hydration-en");
+		await settingsValue(island, "island.size.dynamic.expanded.widthPercent", 68);
+		await until(async () => (await panel.boundingBox())?.width > 0 && (await panel.boundingBox())?.width < en.width * 0.9,
+			"Native hydration window did not adapt to compact display");
+		const compact = await verify("Have some water", "I drank water", "Snooze", "xia103-hydration-en-narrow");
+		await settingsValue(island, "app.language", "zh-CN");
+		const zh = await verify("该喝水了", "已喝水", "稍后提醒", "xia103-hydration-zh-narrow");
+		await settingsValue(island, "app.language", "en");
+		await settingsValue(island, "island.size.dynamic.expanded.widthPercent", 100);
 		assert.equal(await island.locator(".hydration-hint").count(), 0);
-		await screenshot(island, "xia99-reminder-after-resume");
-		return { pausedCountdown: text, respectsOpeningAndResumedDeadline: true, noAmbientBubble: true, design, due };
+		return { pausedCountdown: text, respectsOpeningAndResumedDeadline: true, noAmbientBubble: true, design, en, compact, zh };
 	}, island);
 	// The hydration case ends with an active forced panel. Clear it before tab navigation.
 	await settingsValue(island, "module.hydration.enabled", false);
