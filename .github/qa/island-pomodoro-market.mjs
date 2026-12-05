@@ -69,7 +69,9 @@ try{
  await row.getByText(/v1\.1\.7/).waitFor({state:"visible",timeout:75000});
  const installed=(await readState())["plugins.installed"].find(p=>p.manifest.id===id);
  assert.equal(installed.packageSha256,process.env.POMO_NEW_SHA256);
- assert.deepEqual(installed.customSettings,customSettings);
+ const expectedSettings={...Object.fromEntries(installed.manifest.settings.map(field=>[field.key,field.default])),...customSettings};
+ assert.deepEqual(installed.customSettings,expectedSettings);
+ console.log('Verified actual 1.1.6 → 1.1.7 market download, digest and retained settings.');
  await settings.screenshot({path:path.join(proof,"pomodoro-1.1.7-updated.png")});
  await settings.getByRole("button",{name:"关闭",exact:true}).click();
  const tab=island.locator('[data-island-surface] button[title^="番茄钟"]');
