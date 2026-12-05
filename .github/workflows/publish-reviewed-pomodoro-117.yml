@@ -1,0 +1,156 @@
+name: Publish reviewed Pomodoro 1.1.7
+on:
+  push:
+    branches: [publish/island-pomodoro-1.1.7]
+    paths: [.github/workflows/publish-reviewed-pomodoro.yml]
+concurrency:
+  group: community-plugin-catalog
+  cancel-in-progress: false
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'shawn89890916/windows-dynamic-island'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Require successful checks on the reviewed source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          checked=8530851641da4d8b93e22866ecba894863a746e3
+          test "$(git rev-parse HEAD^)" = "$checked"
+          git diff --exit-code HEAD^ HEAD -- src scripts plugins package.json bun.lock
+          for run in 47371061454; do
+            for attempt in {1..35}; do
+              result=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run")
+              jq -e --arg sha "$checked" '.head_sha == $sha' <<< "$result" >/dev/null
+              status=$(jq -r .status <<< "$result")
+              if test "$status" = completed; then
+                jq -e '.conclusion == "success"' <<< "$result" >/dev/null
+                break
+              fi
+              test "$attempt" -lt 35
+              sleep 10
+            done
+          done
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - name: Build the Windows-reviewed Pomodoro source
+        run: |
+          bun install --frozen-lockfile
+          bun run plugins:build --only=com.island.pomodoro
+      - name: Publish only Pomodoro 1.1.7
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          id=com.island.pomodoro
+          version=1.1.7
+          package="$id-$version.island-plugin.json"
+          base="https://github.com/$GITHUB_REPOSITORY/releases/download/plugins"
+          temp=$(mktemp -d)
+          cp "plugins/dist/$id.island-plugin.json" "$temp/$package"
+          cd "$temp"
+          digest=$(sha256sum "$package" | cut -d' ' -f1)
+          size=$(wc -c < "$package")
+          jq -e --arg id "$id" --arg v "$version" '.formatVersion == 1 and .manifest.id == $id and .manifest.sdkVersion == 1 and .manifest.version == $v and (.code | (contains("#ff6b64") and contains("data-pomodoro-clock")))' "$package" >/dev/null
+          gh release download plugins --repo "$GITHUB_REPOSITORY" --pattern catalog.json --dir "$temp"
+          mv catalog.json rollback.json
+          jq -e '(.plugins | length) >= 25 and ([.plugins[].id] | unique | length) == (.plugins | length)' rollback.json >/dev/null
+          verify_catalog() {
+            local file="$1" row sha pkg bytes scratch
+            mkdir -p verify-packages
+            jq -r '.plugins[] | [.sha256, .packageUrl, (.packageSize | tostring)] | @tsv' "$file" > package-list
+            while IFS=
+          url="$base/$package"
+          jq -e --arg id "$id" --arg v "$version" --arg sha "$digest" --arg url "$url" --argjson size "$size" --slurpfile plugin "$package" '
+            if .formatVersion != 1 or ([.plugins[] | select(.id == $id)] | length) != 1
+            then error("unexpected catalog structure")
+            else .plugins |= map(
+              if .id != $id then .
+              elif .version == $v and .sha256 == $sha and .packageUrl == $url then .
+              elif .version == "1.1.6" then $plugin[0].manifest + {sha256:$sha,packageUrl:$url,packageSize:$size}
+              else error("unexpected live Pomodoro version, skipping publication") end)
+            end
+          ' rollback.json > next.json
+          if ! gh release view plugins --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fx "$package"; then
+            gh release upload plugins "$package" --repo "$GITHUB_REPOSITORY"
+          fi
+          for attempt in {1..10}; do
+            if curl -fsSL --max-time 20 "$url?verify=$GITHUB_RUN_ID-$attempt" -o received && cmp -s "$package" received; then break; fi
+            test "$attempt" -lt 10
+            sleep 4
+          done
+          mkdir live
+          gh release download plugins --repo "$GITHUB_REPOSITORY" --pattern catalog.json --dir "$temp/live"
+          cmp rollback.json live/catalog.json
+          jq -S . rollback.json > prior.sorted
+          jq -S . next.json > next.sorted
+          if ! cmp -s prior.sorted next.sorted; then
+            mv next.json catalog.json
+            gh release upload plugins catalog.json --repo "$GITHUB_REPOSITORY" --clobber
+          fi
+          for attempt in {1..10}; do
+            if curl -fsSL --max-time 20 "$base/catalog.json?verify=$GITHUB_RUN_ID-$attempt" -o public.json && jq -S . public.json > public.sorted && cmp -s next.sorted public.sorted; then
+              verify_catalog public.json
+              echo "Pomodoro $version verified on the public plugin channel (SHA-256 $digest)."
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
+\t' read -r sha pkg bytes; do
+              [[ "$sha" =~ ^[a-f0-9]{64}$ && "$pkg" == "$base/"* && "$bytes" =~ ^[0-9]+$ ]]
+              scratch="verify-packages/$sha"
+              if [[ ! -f "$scratch" ]]; then
+                curl -fsSL --retry 2 --max-time 20 "$pkg?integrity=$GITHUB_RUN_ID" -o "$scratch"
+              fi
+              test "$(wc -c < "$scratch")" = "$bytes"
+              printf '%s  %s\n' "$sha" "$scratch" | sha256sum --check --status
+            done < package-list
+          }
+          verify_catalog rollback.json
+          url="$base/$package"
+          jq -e --arg id "$id" --arg v "$version" --arg sha "$digest" --arg url "$url" --argjson size "$size" --slurpfile plugin "$package" '
+            if .formatVersion != 1 or ([.plugins[] | select(.id == $id)] | length) != 1
+            then error("unexpected catalog structure")
+            else .plugins |= map(
+              if .id != $id then .
+              elif .version == $v and .sha256 == $sha and .packageUrl == $url then .
+              elif .version == "1.1.6" then $plugin[0].manifest + {sha256:$sha,packageUrl:$url,packageSize:$size}
+              else error("unexpected live Pomodoro version, skipping publication") end)
+            end
+          ' rollback.json > next.json
+          if ! gh release view plugins --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' | grep -Fx "$package"; then
+            gh release upload plugins "$package" --repo "$GITHUB_REPOSITORY"
+          fi
+          for attempt in {1..10}; do
+            if curl -fsSL --max-time 20 "$url?verify=$GITHUB_RUN_ID-$attempt" -o received && cmp -s "$package" received; then break; fi
+            test "$attempt" -lt 10
+            sleep 4
+          done
+          mkdir live
+          gh release download plugins --repo "$GITHUB_REPOSITORY" --pattern catalog.json --dir "$temp/live"
+          cmp rollback.json live/catalog.json
+          jq -S . rollback.json > prior.sorted
+          jq -S . next.json > next.sorted
+          if ! cmp -s prior.sorted next.sorted; then
+            mv next.json catalog.json
+            gh release upload plugins catalog.json --repo "$GITHUB_REPOSITORY" --clobber
+          fi
+          for attempt in {1..10}; do
+            if curl -fsSL --max-time 20 "$base/catalog.json?verify=$GITHUB_RUN_ID-$attempt" -o public.json && jq -S . public.json > public.sorted && cmp -s next.sorted public.sorted; then
+              echo "Pomodoro $version verified on the public plugin channel (SHA-256 $digest)."
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1
