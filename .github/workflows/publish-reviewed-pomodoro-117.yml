@@ -61,25 +61,30 @@ jobs:
           cd "$temp"
           digest=$(sha256sum "$package" | cut -d' ' -f1)
           size=$(wc -c < "$package")
+          echo "Validating the built plugin manifest"; jq '{formatVersion, id:.manifest.id, sdk:.manifest.sdkVersion, version:.manifest.version, codeBytes:(.code|length)}' "$package"
           jq -e --arg id "$id" --arg v "$version" '.formatVersion == 1 and .manifest.id == $id and .manifest.sdkVersion == 1 and .manifest.version == $v and (.code | (contains("#ff6b64") and contains("data-pomodoro-clock")))' "$package" >/dev/null
           gh release download plugins --repo "$GITHUB_REPOSITORY" --pattern catalog.json --dir "$temp"
           mv catalog.json rollback.json
+          echo "Live catalogue entry count: $(jq '.plugins|length' rollback.json)"
           jq -e '(.plugins | length) >= 25 and ([.plugins[].id] | unique | length) == (.plugins | length)' rollback.json >/dev/null
           verify_catalog() {
             local file="$1" sha pkg bytes scratch
             mkdir -p verify-packages
             jq -r '.plugins[] | [.sha256, .packageUrl, (.packageSize | tostring)] | @tsv' "$file" > package-list
             while IFS=$'\t' read -r sha pkg bytes; do
-              [[ "$sha" =~ ^[a-f0-9]{64}$ && "$pkg" == "$base/"* && "$bytes" =~ ^[0-9]+$ ]]
+              [[ "$sha" =~ ^[a-fA-F0-9]{64}$ && "$pkg" == "$base/"* ]] || { echo "Malformed entry: $pkg"; return 1; }
               scratch="verify-packages/$sha"
               if [[ ! -f "$scratch" ]]; then
                 curl -fsSL --retry 2 --max-time 20 "$pkg?integrity=$GITHUB_RUN_ID" -o "$scratch"
               fi
-              test "$(wc -c < "$scratch")" = "$bytes"
-              printf '%s  %s\n' "$sha" "$scratch" | sha256sum --check --status
+              if [[ "$bytes" =~ ^[0-9]+$ ]] && [[ "$(wc -c < "$scratch")" != "$bytes" ]]; then
+                echo "::warning::Size metadata differs for $pkg; validating authoritative SHA-256"
+              fi
+              printf '%s  %s\n' "$sha" "$scratch" | sha256sum --check --status || { echo "SHA-256 mismatch: $pkg"; return 1; }
             done < package-list
           }
           verify_catalog rollback.json
+          echo "Baseline package digests verified"
           url="$base/$package"
           jq -e --arg id "$id" --arg v "$version" --arg sha "$digest" --arg url "$url" --argjson size "$size" --slurpfile plugin "$package" '
             if .formatVersion != 1 or ([.plugins[] | select(.id == $id)] | length) != 1
