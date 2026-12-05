@@ -74,3 +74,47 @@
 		max-width: 120px;
 	}
 }
+
+/* Reminder copy is longer than a timer readout. Give it its own layout, so it
+ * does not compete for the same column width as the countdown or the buttons. */
+.hydration-panel[data-due] .hydration-layout {
+	grid-template-columns: minmax(179px, 1fr) minmax(0, 1.35fr) minmax(179px, 1fr);
+}
+.hydration-panel[data-due] .hydration-due {
+	max-width: 100%;
+	font-size: clamp(27px, 6.4cqw, 39px);
+	overflow-wrap: anywhere;
+}
+.hydration-panel[data-due] .hydration-due:lang(en),
+.hydration-panel[data-due] .hydration-due:lang(pt) {
+	font-size: clamp(18px, 4.2cqw, 28px);
+}
+.hydration-panel[data-due] .hydration-actions > button {
+	white-space: nowrap;
+}
+@container (max-width: 539px) {
+	.hydration-panel[data-due] .hydration-layout {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr) auto;
+		gap: 4px;
+		padding-block: 3px;
+	}
+	.hydration-panel[data-due] .hydration-icon {
+		position: absolute;
+		inset-inline-start: 8px;
+		inset-block-start: 24%;
+		transform: translateY(-50%);
+	}
+	.hydration-panel[data-due] .hydration-display {
+		padding-inline: 28px;
+	}
+	.hydration-panel[data-due] .hydration-actions {
+		justify-content: center;
+		max-width: none;
+	}
+}
+@container (max-width: 340px) {
+	.hydration-panel[data-due] .hydration-display {
+		padding-inline: 0;
+	}
+}

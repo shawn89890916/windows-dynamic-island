@@ -1,0 +1,43 @@
+name: Hydration due-state layout
+on:
+  push:
+    branches: [fix/hydration-due-label-fit]
+    paths:
+      - 'src/modules/hydration/**'
+      - '.github/qa/hydration-due/**'
+      - '.github/workflows/hydration-due-layout.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          bun install --frozen-lockfile
+          npm install --prefix "$RUNNER_TEMP/pw" playwright@1.58.2 --no-audit --no-fund
+          mv "$RUNNER_TEMP/pw/node_modules/playwright" "$RUNNER_TEMP/pw/node_modules/playwright-core" node_modules/
+          node node_modules/playwright/cli.js install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Verify the due reminder text and real action hit locations
+        run: |
+          mkdir -p hydration-due-test
+          cp .github/qa/hydration-due/{index.html,fixture.tsx} hydration-due-test/
+          bun run dev --port 1455 > "$RUNNER_TEMP/hydration-vite.log" 2>&1 &
+          for try in {1..30}; do
+            if curl -fsS http://localhost:1455/hydration-due-test/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node .github/qa/hydration-due/test.mjs || { cat "$RUNNER_TEMP/hydration-vite.log"; exit 1; }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hydration-due-layout-previews
+          path: hydration-due-previews/
+          if-no-files-found: warn
