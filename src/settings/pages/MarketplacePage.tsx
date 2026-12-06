@@ -14,7 +14,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import { Button, IconButton } from "../../components/ui/button";
 import { Card, Row } from "../../components/ui/card";
-import { command, isTauri, openExternal } from "../../core/bridge";
+import { command, isTauri, openExternal, useProvider } from "../../core/bridge";
 import { translator, useLocale, useT } from "../../core/i18n";
 import { hasPluginPlacement } from "../../core/plugins/appearancePlugin";
 import { MARKETPLACE_CATALOG, useCatalog } from "../../core/plugins/catalog";
@@ -30,6 +30,7 @@ import {
 	updatePlugin,
 	useInstalledPlugins,
 } from "../../core/plugins/registry";
+import { getPluginSetupStatus, pluginSupportsGuidedSetup } from "../../core/plugins/setupStatus";
 import type { PluginCategory, PluginManifest } from "../../core/plugins/types";
 import {
 	inOrder,
@@ -40,6 +41,7 @@ import {
 	useSetting,
 	useSettings,
 } from "../../core/settings";
+import { NOTIFICATIONS_PROVIDER, type NotificationsState } from "../../modules/notifications/types";
 import { BackLink, Title } from "../components/Heading";
 import { PlacementSelect } from "../components/PlacementSelect";
 import { PluginListRow, PluginOrderLink, PluginSearch } from "../components/PluginList";
@@ -79,6 +81,7 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 	const [updatingAll, setUpdatingAll] = useState(false);
 
 	const installed = useInstalledPlugins();
+	const notifState = useProvider<NotificationsState>(NOTIFICATIONS_PROVIDER);
 	const { catalog, loading: catalogLoading, refresh } = useCatalog();
 	const updatesAvailable = getPluginUpdates(installed, catalog);
 	useEffect(() => {
@@ -142,6 +145,9 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 			await installPlugin(manifest);
 			notify({
 				message: t("marketplace.ui.successInstalled", { name: pluginText(t, manifest.titleKey, manifest.name) }),
+				action: pluginSupportsGuidedSetup(manifest.id)
+					? { label: t("setupUx.configureNow"), run: () => navigate(`/plugins/${manifest.id}`) }
+					: undefined,
 			});
 		} catch (err) {
 			if (!(err instanceof Error) || err.message !== "pluginInstallCancelled")
@@ -415,6 +421,7 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 									const update = updatesAvailable.find(({ plugin }) => plugin.manifest.id === manifest.id)?.manifest;
 									const download = !item.packageSha256 && available;
 									const settingsLabel = t("pluginSettings.configure", { name: title });
+									const setup = item.enabled ? getPluginSetupStatus(item, notifState?.access) : null;
 									return (
 										<PluginListRow
 											key={manifest.id}
@@ -427,6 +434,15 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 													<span className="text-[11.5px] font-medium text-text-faint">
 														v{manifest.version} · {manifest.author.name}
 													</span>
+													{setup?.needsSetup && (
+														<button
+															type="button"
+															onClick={open}
+															className="rounded-full bg-amber-500/18 px-2 py-0.5 text-[10.5px] font-semibold text-amber-300 hover:bg-amber-500/28 cursor-pointer"
+														>
+															{t("setupUx.statusNeedsSetup")}
+														</button>
+													)}
 												</span>
 											}
 										>

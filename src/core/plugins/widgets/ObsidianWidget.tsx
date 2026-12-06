@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef, useState } from "react";
-import { command } from "../../../core/bridge";
+import { command, isTauri } from "../../../core/bridge";
 import { useLocale, useT } from "../../../core/i18n";
 import { useIsland } from "../../../core/island";
 import {
@@ -109,6 +109,15 @@ export function ObsidianWidget({ settings }: { settings: Record<string, unknown>
 				accentColor="#8B5CF6"
 				externalUrl="obsidian://"
 				externalLabel={t("marketplace.widgets.obsidian.openApp")}
+				autoDetectLabel={isTauri ? t("setupUx.autoDetectVault") : undefined}
+				onAutoDetect={
+					isTauri
+						? async () => {
+								const list = await command<{ path: string }[]>("detect_obsidian_vaults");
+								return list?.length ? { vaultPath: list[0].path } : null;
+							}
+						: undefined
+				}
 				settingsDefs={
 					getInstalledPlugins().find((p) => p.manifest.id === "com.island.obsidian")?.manifest.settings ?? []
 				}

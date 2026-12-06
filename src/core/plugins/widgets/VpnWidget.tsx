@@ -6,13 +6,14 @@ import {
 	RefreshCwIcon,
 	ShieldCheckIcon,
 	SlidersIcon,
+	SparklesIcon,
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button, IconButton } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { Segmented, Select } from "../../../components/ui/form";
 import { Toggle } from "../../../settings/components/Toggle";
-import { command } from "../../bridge";
+import { command, isTauri } from "../../bridge";
 import { useT } from "../../i18n";
 import { setPluginActivity } from "../activity";
 import { updatePluginSettings } from "../registry";
@@ -60,6 +61,8 @@ export function VpnWidget({ settings }: { settings: Record<string, unknown> }) {
 	const vpn = useVpn();
 	const t = useT();
 	const [showAll, setShowAll] = useState(false);
+	const [detecting, setDetecting] = useState(false);
+	const [detectMiss, setDetectMiss] = useState(false);
 	const current = vpn.snapshot?.proxies[vpn.group]?.now;
 	const fastest = fastestNodes(vpn.nodes, vpn.config.topCount);
 	const currentNode = vpn.nodes.find((n) => n.name === current);
@@ -75,6 +78,33 @@ export function VpnWidget({ settings }: { settings: Record<string, unknown> }) {
 	const openSettings = () => {
 		localStorage.setItem("settings_navigate", "/plugins/com.island.vpn");
 		void command("open_settings");
+	};
+	const handleAutoDetect = async () => {
+		if (!isTauri || detecting) return;
+		setDetecting(true);
+		setDetectMiss(false);
+		try {
+			const res = await command<{
+				found: boolean;
+				endpoint?: string | null;
+				secret?: string | null;
+				defaultGroup?: string | null;
+			}>("detect_vpn_controller");
+			if (res?.found && res.endpoint) {
+				await updatePluginSettings("com.island.vpn", {
+					controllerUrl: res.endpoint,
+					...(res.secret ? { controllerSecret: res.secret } : {}),
+					...(res.defaultGroup ? { proxyGroup: res.defaultGroup } : {}),
+				});
+				void vpn.refresh();
+			} else {
+				setDetectMiss(true);
+			}
+		} catch {
+			setDetectMiss(true);
+		} finally {
+			setDetecting(false);
+		}
 	};
 	return (
 		<section
@@ -200,9 +230,22 @@ export function VpnWidget({ settings }: { settings: Record<string, unknown> }) {
 							/>
 						</>
 					) : (
-						<Button onClick={openSettings} className="h-7 justify-center px-2 text-[11px]">
-							{t("marketplace.widgets.vpn.configure")}
-						</Button>
+						<div className="flex flex-col gap-1.5">
+							{isTauri && (
+								<Button
+									onClick={() => void handleAutoDetect()}
+									disabled={detecting || vpn.busy}
+									className="h-7 justify-center gap-1 px-2 text-[11px]"
+								>
+									<SparklesIcon size={11} className={detecting ? "animate-spin" : undefined} />
+									{t(detecting ? "setupUx.detecting" : "setupUx.autoDetectShort")}
+								</Button>
+							)}
+							<Button onClick={openSettings} className="h-7 justify-center px-2 text-[11px]">
+								{t("marketplace.widgets.vpn.configure")}
+							</Button>
+							{detectMiss && <p className="text-[10px] text-amber-300">{t("setupUx.detectNothingShort")}</p>}
+						</div>
 					)}
 				</Card>
 				<Card className="flex min-h-0 flex-col px-2.5 py-2" aria-label={t("marketplace.widgets.vpn.nodesTitle")}>

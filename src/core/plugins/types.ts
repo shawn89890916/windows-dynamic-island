@@ -9,6 +9,7 @@ export interface PluginSettingField {
 	labelKey?: MessageKey;
 	description?: string;
 	descriptionKey?: MessageKey;
+	advanced?: boolean;
 	type: "text" | "number" | "boolean" | "select" | "password";
 	options?: { label: string; labelKey?: MessageKey; value: string }[];
 	default: unknown;

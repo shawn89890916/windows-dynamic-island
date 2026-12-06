@@ -1,4 +1,4 @@
-import { CheckIcon, ExternalLinkIcon, SlidersIcon } from "lucide-react";
+import { CheckIcon, ExternalLinkIcon, SlidersIcon, SparklesIcon } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { command } from "../../../core/bridge";
 import { useT } from "../../../core/i18n";
@@ -16,6 +16,8 @@ export function NeedsConfigCard({
 	externalUrl,
 	externalLabel,
 	onConfigured,
+	onAutoDetect,
+	autoDetectLabel,
 }: {
 	pluginId: string;
 	title: string;
@@ -27,6 +29,8 @@ export function NeedsConfigCard({
 	externalUrl?: string;
 	externalLabel?: string;
 	onConfigured?: (settings: Record<string, unknown>) => void;
+	onAutoDetect?: () => Promise<Record<string, unknown> | null>;
+	autoDetectLabel?: string;
 }) {
 	const t = useT();
 	const [formValues, setFormValues] = useState<Record<string, unknown>>(() => ({
@@ -37,8 +41,34 @@ export function NeedsConfigCard({
 		),
 	}));
 	const [saving, setSaving] = useState(false);
+	const [detecting, setDetecting] = useState(false);
+	const [detectMiss, setDetectMiss] = useState(false);
 	const [failed, setFailed] = useState(false);
 	const [savedSuccess, setSavedSuccess] = useState(false);
+
+	const handleAutoDetect = async () => {
+		if (!onAutoDetect || detecting || saving) return;
+		setDetecting(true);
+		setDetectMiss(false);
+		setFailed(false);
+		try {
+			const detected = await onAutoDetect();
+			if (!detected) {
+				setDetectMiss(true);
+				return;
+			}
+			const updated = { ...formValues, ...detected, configured: true };
+			setFormValues(updated);
+			await updatePluginSettings(pluginId, updated);
+			setSavedSuccess(true);
+			onConfigured?.(updated);
+			setTimeout(() => setSavedSuccess(false), 2000);
+		} catch {
+			setFailed(true);
+		} finally {
+			setDetecting(false);
+		}
+	};
 
 	const handleSave = async (e: React.FormEvent) => {
 		e.preventDefault();
@@ -162,9 +192,23 @@ export function NeedsConfigCard({
 					</div>
 
 					<div className="mt-1 flex items-center justify-end gap-2">
+						{detectMiss && (
+							<span className="mr-auto text-[11px] text-amber-300">{t("setupUx.detectNothingShort")}</span>
+						)}
+						{onAutoDetect && (
+							<button
+								type="button"
+								disabled={detecting || saving}
+								onClick={() => void handleAutoDetect()}
+								className="flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/8 px-2.5 text-[11.5px] font-medium text-text hover:bg-white/14 disabled:opacity-50"
+							>
+								<SparklesIcon size={12} className={detecting ? "animate-spin" : undefined} />
+								<span>{autoDetectLabel || t("setupUx.autoDetectShort")}</span>
+							</button>
+						)}
 						<button
 							type="submit"
-							disabled={saving}
+							disabled={saving || detecting}
 							className="flex h-7 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-[11.5px] font-semibold text-white shadow-sm transition-transform active:scale-95"
 							style={{ background: savedSuccess ? "#10B981" : accentColor }}
 						>

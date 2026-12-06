@@ -14,6 +14,7 @@ import { pushPluginAlert, setPluginActivity } from "../activity";
 import { updatePluginSettings } from "../registry";
 import {
 	classifyWeatherCode,
+	detectLocalCity,
 	detectSevereWeather,
 	fetchWeatherForecast,
 	formatWeatherCityLabel,
@@ -165,6 +166,11 @@ export function WeatherWidget({ settings }: { settings: Record<string, unknown> 
 				title={t("marketplace.widgets.pluginExtras.weather.needsTitle")}
 				description={t("marketplace.widgets.pluginExtras.weather.needsDescription")}
 				icon={<CloudSunIcon size={18} />}
+				autoDetectLabel={t("setupUx.autoDetectCity")}
+				onAutoDetect={async () => {
+					const detected = await detectLocalCity();
+					return detected ? { city: detected } : null;
+				}}
 				settingsDefs={[
 					{ key: "city", label: t("marketplace.widgets.pluginExtras.weather.cityLabel"), type: "text", default: "" },
 				]}

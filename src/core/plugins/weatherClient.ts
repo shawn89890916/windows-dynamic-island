@@ -130,3 +130,24 @@ export async function fetchWeatherForecast(
 		inflight.delete(cacheKey);
 	}
 }
+
+export async function detectLocalCity(signal?: AbortSignal): Promise<string | null> {
+	const endpoints: { url: string; pick: (data: Record<string, unknown>) => unknown }[] = [
+		{ url: "https://get.geojs.io/v1/ip/geo.json", pick: (d) => d.city },
+		{ url: "https://ipwho.is/", pick: (d) => (d.success === false ? null : d.city) },
+	];
+	for (const endpoint of endpoints) {
+		try {
+			const res = await fetch(endpoint.url, { signal: signal ?? AbortSignal.timeout(4000) });
+			if (!res.ok) continue;
+			const data = (await res.json()) as Record<string, unknown>;
+			const city = endpoint.pick(data);
+			if (typeof city === "string" && city.trim()) {
+				return city.trim();
+			}
+		} catch {
+			if (signal?.aborted) return null;
+		}
+	}
+	return null;
+}

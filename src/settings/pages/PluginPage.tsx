@@ -15,6 +15,7 @@ import { useEffect, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { Card, Row } from "../../components/ui/card";
 import { Input, Select } from "../../components/ui/form";
+import { useProvider } from "../../core/bridge";
 import { useT } from "../../core/i18n";
 import { hasPluginPlacement } from "../../core/plugins/appearancePlugin";
 import { useCatalog } from "../../core/plugins/catalog";
@@ -30,11 +31,14 @@ import {
 	useInstalledPlugins,
 } from "../../core/plugins/registry";
 import { diagnosePlugin, ExternalPluginConfigure } from "../../core/plugins/runtime";
+import { getPluginSetupStatus } from "../../core/plugins/setupStatus";
 import type { PluginSettingField } from "../../core/plugins/types";
 import { pluginSettings, useSetting } from "../../core/settings";
 import { ParentalControls } from "../../modules/games/ParentalControls";
+import { NOTIFICATIONS_PROVIDER, type NotificationsState } from "../../modules/notifications/types";
 import { BackLink } from "../components/Heading";
 import { PlacementSelect } from "../components/PlacementSelect";
+import { PluginSetupAssistant } from "../components/PluginSetupAssistant";
 import { PomodoroStatistics } from "../components/PomodoroStatistics";
 import { useSettingsToast } from "../components/SettingsToast";
 import { Toggle } from "../components/Toggle";
@@ -55,6 +59,7 @@ export function PluginPage({
 
 	const installed = useInstalledPlugins();
 	const plugin = installed.find((p) => p.manifest.id === targetId);
+	const notifState = useProvider<NotificationsState>(NOTIFICATIONS_PROVIDER);
 	const { catalog, refresh } = useCatalog();
 	useEffect(() => {
 		void refresh();
@@ -95,17 +100,21 @@ export function PluginPage({
 		!restricted &&
 		Boolean(plugin?.source === "marketplace" && catalogItem?.sha256 && plugin.packageSha256 !== catalogItem.sha256);
 
-	const handleSettingChange = async (key: string, value: unknown) => {
-		setFormValues((current) => ({ ...current, [key]: value }));
+	const handleBatchSettingChange = async (patch: Record<string, unknown>) => {
+		setFormValues((current) => ({ ...current, ...patch }));
 		if (plugin) {
 			try {
-				await updatePluginSettings(plugin.manifest.id, { [key]: value });
+				await updatePluginSettings(plugin.manifest.id, patch);
 			} catch {
 				notify({ message: t("pluginQuality.settingsFailed"), error: true });
-				return;
 			}
-			notify({ message: t("marketplace.ui.autoSaved") });
 		}
+	};
+
+	const handleSettingChange = (key: string, value: unknown) => {
+		void handleBatchSettingChange({ [key]: value }).then(() => {
+			if (plugin) notify({ message: t("marketplace.ui.autoSaved") });
+		});
 	};
 
 	const handleResetDefaults = async () => {
@@ -282,6 +291,22 @@ export function PluginPage({
 						)}
 					</Card>
 
+					{!restricted && (
+						<PluginSetupAssistant
+							plugin={plugin}
+							formValues={formValues}
+							diagLoading={diagLoading}
+							hasDiagnostic={[
+								"com.island.navopath",
+								"com.island.vpn",
+								"com.island.obsidian",
+								"com.island.everything",
+							].includes(manifest.id)}
+							onApplyBatch={handleBatchSettingChange}
+							onRunDiagnostic={runDiagnosticTest}
+						/>
+					)}
+
 					{/* Card 2: Parameters & Settings Form */}
 					{!restricted && targetId === "com.island.mini-games" && <ParentalControls values={values} />}
 					{!restricted && settingsManifest.configure === "custom" && plugin && (
@@ -297,49 +322,57 @@ export function PluginPage({
 					{!restricted &&
 						settingsManifest.configure !== "custom" &&
 						settingsManifest.settings &&
-						settingsManifest.settings.length > 0 && (
-							<div className="flex flex-col gap-1.5">
-								<div className="flex items-center justify-between px-1">
-									<h2 className="text-xs font-bold tracking-wider text-text-faint uppercase">
-										{t("marketplace.ui.parameters")}
-									</h2>
-									<button
-										type="button"
-										onClick={handleResetDefaults}
-										className="flex items-center gap-1 text-[11px] text-text-faint hover:text-text transition-colors"
-									>
-										<RotateCcwIcon size={11} />
-										<span>{t("marketplace.ui.resetDefaults")}</span>
-									</button>
-								</div>
+						settingsManifest.settings.length > 0 &&
+						(() => {
+							const primaryFields = settingsManifest.settings.filter((f) => !f.advanced);
+							const advancedFields = settingsManifest.settings.filter((f) => f.advanced);
+							const renderField = (field: PluginSettingField) => (
+								<SettingRow
+									key={field.key}
+									field={field}
+									value={formValues[field.key] ?? field.default}
+									showPassword={Boolean(showPasswords[field.key])}
+									onTogglePassword={() => setShowPasswords((prev) => ({ ...prev, [field.key]: !prev[field.key] }))}
+									onChange={(val) => handleSettingChange(field.key, val)}
+								/>
+							);
+							return (
+								<div className="flex flex-col gap-2">
+									<div className="flex items-center justify-between px-1">
+										<h2 className="text-xs font-bold tracking-wider text-text-faint uppercase">
+											{t("marketplace.ui.parameters")}
+										</h2>
+										<button
+											type="button"
+											onClick={handleResetDefaults}
+											className="flex items-center gap-1 text-[11px] text-text-faint hover:text-text transition-colors cursor-pointer"
+										>
+											<RotateCcwIcon size={11} />
+											<span>{t("marketplace.ui.resetDefaults")}</span>
+										</button>
+									</div>
 
-								<Card>
-									{settingsManifest.settings.map((field) => (
-										<SettingRow
-											key={field.key}
-											field={field}
-											value={formValues[field.key] ?? field.default}
-											showPassword={Boolean(showPasswords[field.key])}
-											onTogglePassword={() => setShowPasswords((prev) => ({ ...prev, [field.key]: !prev[field.key] }))}
-											onChange={(val) => handleSettingChange(field.key, val)}
-										/>
-									))}
-								</Card>
-							</div>
-						)}
+									{primaryFields.length > 0 && <Card>{primaryFields.map(renderField)}</Card>}
+									{advancedFields.length > 0 && (
+										<Card heading={t("settings.advanced")} collapsible defaultOpen={false}>
+											{advancedFields.map(renderField)}
+										</Card>
+									)}
+								</div>
+							);
+						})()}
 
 					{targetId === "com.island.pomodoro" && <PomodoroStatistics snapshot={values["pomodoro.state"]} />}
-					{/* Card 3: Dedicated Tutorial & Setup Guide */}
+					{/* Card 3: Collapsible Tutorial & Setup Guide */}
 					{guide && (
-						<div className="flex flex-col gap-1.5">
-							<div className="flex items-center gap-1.5 px-1">
-								<BookOpenIcon size={13} className="text-accent" />
-								<h2 className="text-xs font-bold tracking-wider text-text uppercase">
-									{t("marketplace.ui.setupGuide")}
-								</h2>
-							</div>
-
-							<Card className="p-4.5">
+						<Card
+							heading={t("marketplace.ui.setupGuide")}
+							collapsible
+							defaultOpen={
+								getPluginSetupStatus({ ...plugin, customSettings: formValues }, notifState?.access).needsSetup
+							}
+						>
+							<div className="py-3">
 								{/* Summary */}
 								<div className="rounded-xl border border-white/6 bg-white/2 p-3 text-xs text-text-dim leading-relaxed">
 									<strong className="text-text font-semibold mr-1.5">{t("marketplace.ui.pluginMechanism")}</strong>
@@ -449,8 +482,8 @@ export function PluginPage({
 										</div>
 									</div>
 								)}
-							</Card>
-						</div>
+							</div>
+						</Card>
 					)}
 
 					{/* Card 4: Danger Zone & Uninstallation */}
@@ -522,8 +555,9 @@ function SettingRow({
 }) {
 	const t = useT();
 	const [secretDraft, setSecretDraft] = useState<string | null>(null);
+	const desc = field.descriptionKey ? t(field.descriptionKey) : field.description;
 	return (
-		<Row label={field.labelKey ? t(field.labelKey) : field.label}>
+		<Row label={field.labelKey ? t(field.labelKey) : field.label} desc={desc}>
 			{field.type === "text" && (
 				<Input
 					value={String(value ?? "")}

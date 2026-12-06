@@ -17,6 +17,7 @@ mod plugins;
 mod providers;
 mod screen;
 mod settings;
+mod setup_detect;
 mod sound;
 mod status_ring;
 mod store;
@@ -167,6 +168,9 @@ pub fn run() {
             uniscout::uniscout_courses,
             sports::sports_data,
             vpn::vpn_request,
+            setup_detect::detect_vpn_controller,
+            setup_detect::detect_obsidian_vaults,
+            setup_detect::detect_everything_port,
             capture_privacy::capture_privacy,
             plugins::plugin_catalog,
             plugins::plugin_download,

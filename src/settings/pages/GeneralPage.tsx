@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router";
+import { button } from "../../components/ui/button";
 import { Card, Row } from "../../components/ui/card";
 import { NumberField, Select } from "../../components/ui/form";
-import { command, isTauri } from "../../core/bridge";
+import { command, isTauri, useProvider } from "../../core/bridge";
 import { type LanguagePref, languageSetting, locales, systemLocale, useT } from "../../core/i18n";
 import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
-import { useAvailableCommunityPlugins } from "../../core/plugins/registry";
+import { pluginText, renderPluginIcon, useAvailableCommunityPlugins } from "../../core/plugins/registry";
+import { getPluginSetupStatus } from "../../core/plugins/setupStatus";
 import {
 	appearanceSettings,
 	displayIslandSizePercent,
@@ -24,6 +27,7 @@ import {
 	taskCountSetting,
 	topMarginSetting,
 } from "../../core/settings";
+import { NOTIFICATIONS_PROVIDER, type NotificationsState } from "../../modules/notifications/types";
 import { Title } from "../components/Heading";
 import { useSettingsToast } from "../components/SettingsToast";
 import { Toggle, ToggleRow } from "../components/Toggle";
@@ -34,11 +38,36 @@ const sizeModes = ["idle", "collapsed", "expanded"] as const;
 export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 	const t = useT();
 	const plugins = useAvailableCommunityPlugins();
+	const notifState = useProvider<NotificationsState>(NOTIFICATIONS_PROVIDER);
+	const pendingSetup = plugins
+		.filter((plugin) => plugin.enabled)
+		.map((plugin) => ({ plugin, status: getPluginSetupStatus(plugin, notifState?.access) }))
+		.filter((entry) => entry.status.needsSetup);
 	const style = macAppearanceEnabled(plugins) ? "windows" : readSetting(values, appearanceSettings.style);
 	const topMargin = topMarginSetting(style);
 	return (
 		<>
 			<Title>{t("settings.general")}</Title>
+			{pendingSetup.length > 0 && (
+				<Card heading={t("setupUx.pendingBannerTitle", { n: pendingSetup.length })} collapsible>
+					{pendingSetup.map(({ plugin, status }) => (
+						<Row
+							key={plugin.manifest.id}
+							label={
+								<span className="flex items-center gap-2">
+									{renderPluginIcon(plugin.manifest.icon, 15, plugin.manifest.accentColor)}
+									<span>{pluginText(t, plugin.manifest.titleKey, plugin.manifest.name)}</span>
+								</span>
+							}
+							desc={status.reasonKey ? t(status.reasonKey) : undefined}
+						>
+							<Link className={button()} to={`/plugins/${plugin.manifest.id}`}>
+								{t("setupUx.configureNow")}
+							</Link>
+						</Row>
+					))}
+				</Card>
+			)}
 			<Card heading={t("settings.general")} collapsible>
 				<LanguageRow value={readSetting(values, languageSetting)} />
 				<AutostartRow />
