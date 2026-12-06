@@ -260,9 +260,6 @@ const css = `
 	font-size: 13px;
 	font-weight: 600;
 }
-.example-lap-timer-reset {
-	margin-right: -6px;
-}
 .example-lap-timer-reset:disabled {
 	opacity: 0.35;
 	cursor: default;
@@ -330,7 +327,6 @@ const css = `
 	min-height: 0;
 	overflow-y: auto;
 	padding: 3px;
-	margin: -3px;
 }
 .example-lap-timer-empty {
 	margin: 0;

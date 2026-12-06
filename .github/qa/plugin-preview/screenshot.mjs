@@ -199,6 +199,7 @@ img{display:block}
 		await noteInput.press("Enter");
 		await page.getByText("#3", { exact: true }).waitFor();
 		assert.equal(await page.getByText("#2", { exact: true }).count(), 1);
+		assert.ok(await page.locator(".example-lap-timer").evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
 	}
 	console.log("Generated Lap Timer verified in zh/en at 320px and 448px with empty, long-text, and keyboard flows.");
 	await page.setViewportSize({ width: 860, height: 760 });
