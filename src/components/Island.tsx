@@ -300,7 +300,7 @@ export function Island() {
 		},
 		side: separatedRects,
 	};
-	useHitRects(islandLook.blurEffect, !attachedNotch);
+	const scheduleHitRects = useHitRects(islandLook.blurEffect, !attachedNotch);
 	const hidden = !macCompact && mode === "hidden";
 	const swallowed = !macCompact && mode === "swallowed";
 	const hideMacCompact = macCompact && macCompactHidden;
@@ -357,11 +357,13 @@ export function Island() {
 				>
 					<motion.div
 						ref={swipe.shellRef}
+						data-island-shell
 						className={cn(
 							"pointer-events-auto relative touch-none will-change-[width,height,transform]",
 							(anchorOnly || hideMacCompact) && "pointer-events-none",
 							drag.dragging && "cursor-grabbing **:cursor-grabbing",
 						)}
+						data-island-not-visible={hidden || swallowed || hideMacCompact ? "true" : undefined}
 						data-swipe-main={
 							ctl.swipeEnabled && (mode === "compact" || (mode === "idle" && ctl.hiddenTaskCount > 0))
 								? (primary?.module.id ?? "")
@@ -380,7 +382,10 @@ export function Island() {
 							swipe.onClickCapture(event);
 							if (!event.defaultPrevented) drag.onClickCapture(event);
 						}}
-						onUpdate={drag.onShellUpdate}
+						onUpdate={(latest) => {
+							drag.onShellUpdate(latest);
+							scheduleHitRects();
+						}}
 						onKeyDown={(event) => {
 							if (event.key === "Escape" && big && !event.defaultPrevented) ctl.collapse();
 						}}

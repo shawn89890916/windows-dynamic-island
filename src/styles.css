@@ -194,3 +194,10 @@ body.preview {
 		animation: none;
 	}
 }
+
+/* Keep decorative CSS animations from running while the island is fully hidden. */
+[data-island-not-visible="true"] *,
+[data-island-not-visible="true"] *::before,
+[data-island-not-visible="true"] *::after {
+	animation-play-state: paused;
+}
