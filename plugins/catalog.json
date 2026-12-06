@@ -100,7 +100,7 @@
         "name": "Island Community"
       },
       "category": "tools",
-      "icon": "Activity",
+      "icon": "Trophy",
       "accentColor": "#7DD3FC",
       "homepage": "https://www.thesportsdb.com",
       "tags": [
@@ -162,8 +162,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.live-sports.island-plugin.json",
-      "sha256": "61e8d7be8b7e9f341308def4018a6885a1b48cb58fa40c39b9dfc798f1aaf0aa",
-      "packageSize": 59957
+      "sha256": "f9d9b24ed4708f9d434e65e6d5992cb5082aadd78d09aff3d6144ea563d29629",
+      "packageSize": 63182
     },
     {
       "id": "com.island.uniscout",

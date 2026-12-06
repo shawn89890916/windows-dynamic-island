@@ -21,6 +21,7 @@ import {
 	StickyNoteIcon,
 	TimerIcon,
 	TrendingUpIcon,
+	TrophyIcon,
 	UtensilsIcon,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
@@ -74,6 +75,7 @@ export function renderPluginIcon(iconName: string, size = 14, color?: string): R
 		Activity: ActivityIcon,
 		Camera: CameraIcon,
 		Timer: TimerIcon,
+		Trophy: TrophyIcon,
 		CloudSun: CloudSunIcon,
 		Coffee: CoffeeIcon,
 		BookOpen: BookOpenIcon,

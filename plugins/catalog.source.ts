@@ -106,7 +106,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		description: "Follow teams, leagues and matches using public schedules and scores from TheSportsDB.",
 		author: { name: "Island Community" },
 		category: "tools",
-		icon: "Activity",
+		icon: "Trophy",
 		accentColor: "#7DD3FC",
 		homepage: "https://www.thesportsdb.com",
 		tags: ["sports", "scores", "CSL"],
