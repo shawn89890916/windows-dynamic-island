@@ -73,11 +73,16 @@
     multiTask: "Multi-task Display",
     multiTaskDesc: "Turn off to replace the live activity with five-second reminders at the start and end of each class.",
     reminder: {
-      start: "Class starting",
+      start: "Class started",
       end: "Class ended",
       change: "Class change",
+      between: "Between classes",
+      untilEnd: "Until class ends",
+      untilStart: "Until next class",
+      currentCourse: "Current class",
+      nextCourse: "Next class",
       ended: "{name} ended",
-      finished: "Classes are finished for today",
+      finished: "All classes have ended for today",
     },
     portraits: {
       show: "Show Teacher Avatar",

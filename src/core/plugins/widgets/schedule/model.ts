@@ -142,15 +142,23 @@ export function courseKey(name: string) {
 	return identityKey(name.replace(/\s*\d+\s*班$/u, ""));
 }
 
-export function imageFor(entry: ScheduleEntry, settings: Record<string, unknown>) {
-	const lookup = (setting: string, key: string) => {
-		const images = settings[setting] as Record<string, unknown> | undefined;
-		const source = key && images && Object.hasOwn(images, key) ? images[key] : undefined;
-		return typeof source === "string" && /^data:image\/webp;base64,[a-z\d+/=]+$/i.test(source) ? source : undefined;
-	};
-	return lookup(AVATARS_KEY, identityKey(entry.teacher ?? "")) ?? lookup(LOGOS_KEY, courseKey(entry.name));
+function storedImage(setting: string, key: string, settings: Record<string, unknown>) {
+	const images = settings[setting] as Record<string, unknown> | undefined;
+	const source = key && images && Object.hasOwn(images, key) ? images[key] : undefined;
+	return typeof source === "string" && /^data:image\/webp;base64,[a-z\d+/=]+$/i.test(source) ? source : undefined;
 }
 
+export function teacherAvatarFor(entry: ScheduleEntry, settings: Record<string, unknown>) {
+	return storedImage(AVATARS_KEY, identityKey(entry.teacher ?? ""), settings);
+}
+
+export function courseLogoFor(entry: ScheduleEntry, settings: Record<string, unknown>) {
+	return storedImage(LOGOS_KEY, courseKey(entry.name), settings);
+}
+
+export function imageFor(entry: ScheduleEntry, settings: Record<string, unknown>) {
+	return teacherAvatarFor(entry, settings) ?? courseLogoFor(entry, settings);
+}
 export function scheduleIconImage(
 	entry: ScheduleEntry | undefined,
 	settings: Record<string, unknown>,
@@ -318,6 +326,13 @@ export function remaining(deadline: number, now: Date): string {
 	const remainder = String(seconds % 60).padStart(2, "0");
 	const minute = String(Math.floor((seconds % 3600) / 60)).padStart(2, "0");
 	return seconds >= 3600 ? `${Math.floor(seconds / 3600)}:${minute}:${remainder}` : `${minute}:${remainder}`;
+}
+
+export function remainingMmSs(deadline: number, now: Date): string {
+	const seconds = Math.max(0, Math.ceil((deadline - now.getTime()) / 1000));
+	const minutes = String(Math.floor(seconds / 60)).padStart(2, "0");
+	const remainder = String(seconds % 60).padStart(2, "0");
+	return `${minutes}:${remainder}`;
 }
 
 export function scheduleDisplayMode(multiTask: boolean, active: boolean, hasNotice: boolean) {

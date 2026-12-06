@@ -4,6 +4,7 @@ import {
 	avatarEntry,
 	courseBoundaries,
 	courseIdentity,
+	courseLogoFor,
 	entriesOn,
 	imageFor,
 	isSupportedPortraitDimensions,
@@ -13,11 +14,13 @@ import {
 	readSchedule,
 	readTeacherDirectory,
 	remaining,
+	remainingMmSs,
 	type ScheduleData,
 	type ScheduleEntry,
 	scheduleDisplayMode,
 	scheduleStatus,
 	suggestLegacyTeacher,
+	teacherAvatarFor,
 	updateTeacherAssignments,
 } from "./model";
 
@@ -131,6 +134,12 @@ describe("class reminders and portraits", () => {
 		expect(deleted.week[1]?.[0]?.name).toBe(math.name);
 		expect(deleted.week[1]?.[0]?.teacher).toBeUndefined();
 	});
+	test("instant reminder countdown keeps total minutes and clamps at zero", () => {
+		const now = monday(8, 0);
+		expect(remainingMmSs(now.getTime() + 70 * 60_000, now)).toBe("70:00");
+		expect(remainingMmSs(now.getTime() + 15 * 60_000, now)).toBe("15:00");
+		expect(remainingMmSs(now.getTime() - 1, now)).toBe("00:00");
+	});
 	test("class reminders take precedence without disabling multi-task activities", () => {
 		expect(scheduleDisplayMode(true, true, true)).toBe("reminder");
 		expect(scheduleDisplayMode(false, true, false)).toBe("idle");
@@ -145,7 +154,10 @@ describe("class reminders and portraits", () => {
 		const course = { ...math, teacher: "Ms. Li" };
 		const settings = { teacherAvatars: { "ms. li": teacher }, courseLogos: { mathematics: logo } };
 		expect(imageFor(course, settings)).toBe(teacher);
+		expect(teacherAvatarFor(course, settings)).toBe(teacher);
+		expect(courseLogoFor(course, settings)).toBe(logo);
 		expect(imageFor(course, { ...settings, teacherAvatars: {} })).toBe(logo);
+		expect(teacherAvatarFor(course, { ...settings, teacherAvatars: {} })).toBeUndefined();
 		expect(imageFor(course, {})).toBeUndefined();
 	});
 	test("validates portrait file formats and decoded dimensions", () => {

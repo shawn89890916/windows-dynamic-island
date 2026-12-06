@@ -308,7 +308,16 @@ export function Island() {
 	const anchorOnly = macCompact && (mode === "hidden" || mode === "swallowed");
 	const macMusic = macCompact && mode === "compact" && primary?.module.id === "music";
 	const contentTop = macCompact && big ? MAC_CAMERA_BAND : 0;
-	const transition = big ? v.expandSpring : v.shellSpring;
+	const reminderPeek = mode === "peek" && focused?.module.id === "com.island.schedule-assistant";
+	const transition = reminderPeek
+		? {
+				...v.expandSpring,
+				width: { ...v.expandSpring, delay: 0 },
+				height: { ...v.expandSpring, delay: 0.1 },
+			}
+		: big
+			? v.expandSpring
+			: v.shellSpring;
 
 	const drag = useIslandDrag({
 		width: g.width,
