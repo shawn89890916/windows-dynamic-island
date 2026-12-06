@@ -25,7 +25,7 @@ use windows::Win32::System::DataExchange::GetClipboardSequenceNumber;
 
 use self::image::Picture;
 use self::os::{Clip, Copied, Payload};
-use super::{now_ms, Provider};
+use super::{now_ms, scan_interval, Provider};
 use crate::hub::Hub;
 use crate::i18n;
 use crate::settings::Settings;
@@ -347,7 +347,7 @@ fn watch(ctx: Arc<Ctx>) {
     let mut seen: Option<u32> = None;
     let mut failures = 0;
     loop {
-        std::thread::sleep(POLL);
+        std::thread::sleep(scan_interval(ctx.hub.app(), POLL));
         if !ctx.enabled() {
             if ctx.clear() {
                 ctx.publish();
