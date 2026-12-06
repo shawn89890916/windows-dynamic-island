@@ -95,9 +95,13 @@ fn enabled(activities: &Activities) -> bool {
 }
 
 /// Holds a local agent permission request open until decided in the island or timed out.
-pub fn hold(activities: &Activities, v: &Value, request: Request) -> Result<Option<Request>, (u16, Value, Request)> {
+pub fn hold(
+    activities: &Activities,
+    v: &Value,
+    request: Request,
+) -> Result<Option<Request>, Box<(u16, Value, Request)>> {
     let Some(parsed) = parse_request(v) else {
-        return Err((400, json!({ "error": "missing required 'tool' field" }), request));
+        return Err(Box::new((400, json!({ "error": "missing required 'tool' field" }), request)));
     };
     if !enabled(activities) {
         return Ok(Some(request));
@@ -161,11 +165,7 @@ pub fn decide(id: &str, decision: Decision) -> Result<(), String> {
 pub fn cancel(id: &str) -> bool {
     let removed = {
         let mut list = queue().lock().unwrap();
-        if let Some(idx) = list.iter().position(|p| p.view.id == id) {
-            Some(list.remove(idx))
-        } else {
-            None
-        }
+        list.iter().position(|p| p.view.id == id).map(|idx| list.remove(idx))
     };
     let Some(pending) = removed else {
         return false;

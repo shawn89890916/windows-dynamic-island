@@ -53,7 +53,8 @@ pub fn serve(activities: Activities) {
                         respond(back, 200, Some(json!({ "decision": "disabled" })));
                         continue;
                     }
-                    Err((status, payload, back)) => {
+                    Err(boxed) => {
+                        let (status, payload, back) = *boxed;
                         respond(back, status, Some(payload));
                         continue;
                     }

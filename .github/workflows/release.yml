@@ -75,6 +75,9 @@ jobs:
           bun run plugins:build --only=com.island.obsidian
           bun run plugins:build --only=com.island.vpn
           bun run plugins:build --only=com.island.island-intelligence
+          bun run plugins:build --only=com.island.crypto-ticker
+          bun run plugins:build --only=com.island.ai-hub
+          bun run plugins:build --only=com.island.im-notifications
 
       # Release notes: commits pushed straight to main since the previous tag,
       # plus GitHub's generated list of merged pull requests (whose own commits
