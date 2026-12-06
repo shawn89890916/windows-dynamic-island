@@ -23,15 +23,16 @@ export function AmbientBubbles({
 	visible,
 	shrunk,
 	size = 1,
+	offsetExtra = 0,
 	hoverEnabled = true,
 	...bubble
-}: BubbleProps & { entries: ModuleEntry[]; visible: boolean; shrunk: boolean; size?: number }) {
+}: BubbleProps & { entries: ModuleEntry[]; visible: boolean; shrunk: boolean; size?: number; offsetExtra?: number }) {
 	const t = useT();
 	return (
 		<div
 			data-island-ambient-bubbles
 			className="pointer-events-none absolute top-0 right-[calc(100%+10px)] flex flex-row-reverse"
-			style={{ gap: 8 * size, right: `calc(100% + ${10 * size}px)` }}
+			style={{ gap: 8 * size, right: `calc(100% + ${10 * size + offsetExtra}px)` }}
 		>
 			<AnimatePresence>
 				{visible &&
@@ -71,9 +72,10 @@ function bubbleShadow(scale: number, notch = false) {
 	return `0 ${12 * scale}px ${28 * scale}px -${10 * scale}px rgba(0,0,0,.85)${notch ? "" : `, 0 0 0 ${scale}px rgba(255,255,255,.08)`}`;
 }
 
-/** The layout also feeds the overlay and native hit boxes. Coordinates are relative to the main island's right edge. */
+/** The layout also feeds the overlay and native hit boxes. Coordinates are relative to the main island's edge. */
 export function SideBubbles({
 	row,
+	side = "right",
 	labeled,
 	look,
 	tint,
@@ -86,6 +88,7 @@ export function SideBubbles({
 	onOpen,
 }: Omit<BubbleProps, "rim"> & {
 	row: ReturnType<typeof sideIslandLayout<ModuleEntry>>;
+	side?: "left" | "right";
 	labeled: boolean;
 	look: Appearance;
 	tint: string;
@@ -96,8 +99,17 @@ export function SideBubbles({
 	hoverEnabled?: boolean;
 }) {
 	const t = useT();
+	const isLeft = side === "left";
 	return (
-		<div className="pointer-events-none absolute inset-y-0 left-full" data-island-side-bubbles>
+		<div
+			className={
+				isLeft
+					? "pointer-events-none absolute inset-y-0 right-full"
+					: "pointer-events-none absolute inset-y-0 left-full"
+			}
+			data-island-side-bubbles
+			data-island-side={side}
+		>
 			<AnimatePresence initial={false}>
 				{row.rects.map((rect) => {
 					const { item, role, shape, width, height, ear, earHeight, radius, radiusY } = rect;
@@ -141,9 +153,25 @@ export function SideBubbles({
 								{ width, height, ear, earHeight, radius: radius ?? 0, radiusY: radiusY ?? 0 },
 								!notch,
 							)}
-							initial={{ opacity: 0, scale: 0.35, x: -20, left: rect.x, top: rect.y, width, height }}
-							animate={{ opacity: 1, scale: 1, x: 0, left: rect.x, top: rect.y, width, height }}
-							exit={{ opacity: 0, scale: 0.35, x: -20 }}
+							initial={{
+								opacity: 0,
+								scale: 0.35,
+								x: isLeft ? 20 : -20,
+								...(isLeft ? { right: rect.x } : { left: rect.x }),
+								top: rect.y,
+								width,
+								height,
+							}}
+							animate={{
+								opacity: 1,
+								scale: 1,
+								x: 0,
+								...(isLeft ? { right: rect.x } : { left: rect.x }),
+								top: rect.y,
+								width,
+								height,
+							}}
+							exit={{ opacity: 0, scale: 0.35, x: isLeft ? 20 : -20 }}
 							transition={transition}
 							whileTap={notch ? undefined : { scale: 0.94 }}
 							onPointerEnter={!swipeEnabled && hoverEnabled && id ? () => onOpen(id) : undefined}

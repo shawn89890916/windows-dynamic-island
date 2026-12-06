@@ -572,6 +572,7 @@
       optionSingle: "One together, then side islands",
       optionPair: "Two together, then side islands",
       optionSeparated: "Separate capsules",
+      optionSymmetric: "Symmetric (split left & right)",
       overflow: "{count} more tasks",
     },
     expandOnHover: {

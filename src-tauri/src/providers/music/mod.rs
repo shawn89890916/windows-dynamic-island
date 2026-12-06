@@ -25,6 +25,7 @@ use crate::hub::Hub;
 
 pub const ID: &str = "music";
 pub const LEVEL_EVENT: &str = "music://level";
+pub const SPECTRUM_EVENT: &str = "music://spectrum";
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]

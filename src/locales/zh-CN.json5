@@ -568,6 +568,7 @@
       optionSingle: "1 个在主岛，其余分岛",
       optionPair: "2 个在主岛，第三个起分岛",
       optionSeparated: "任务分离显示",
+      optionSymmetric: "对称分列（左右双侧副岛）",
       overflow: "另有 {count} 个任务",
     },
     expandOnHover: {

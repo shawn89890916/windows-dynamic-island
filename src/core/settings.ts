@@ -230,7 +230,7 @@ export const mainTaskCountSetting = {
 	description: "settings.mainTaskCount.desc",
 	default: 2,
 	min: 1,
-	max: 3,
+	max: 4,
 } satisfies NumberSettingDef;
 
 /** Whether installed builds automatically check for and install updates. */

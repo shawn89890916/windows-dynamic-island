@@ -152,6 +152,7 @@ function TaskArrangementSetting({ value }: { value: number }) {
 				<option value={1}>{t("settings.mainTaskCount.optionSingle")}</option>
 				<option value={2}>{t("settings.mainTaskCount.optionPair")}</option>
 				<option value={3}>{t("settings.mainTaskCount.optionSeparated")}</option>
+				<option value={4}>{t("settings.mainTaskCount.optionSymmetric")}</option>
 			</Select>
 		</Row>
 	);

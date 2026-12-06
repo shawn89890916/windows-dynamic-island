@@ -4,6 +4,7 @@ import {
 	fitSeparatedCapsuleSize,
 	fitSeparatedCapsules,
 	fitSideIslandIcon,
+	partitionSymmetricTasks,
 	SEPARATED_NOTCH_WIDTH,
 	SEPARATED_OVERFLOW_WIDTH,
 	sideIslandLayout,
@@ -165,5 +166,36 @@ describe("scaled side-island icon fitting", () => {
 		const fitted = fitSideIslandIcon(18, 12, 22, 0.5);
 		expect(fitted.viewportSize).toBe(11);
 		expect(fitted.baseSize * fitted.scale).toBeCloseTo(11);
+	});
+});
+
+describe("symmetric dual-side multitask layout", () => {
+	it("enables symmetric labeled mode when arrangement is 4", () => {
+		const split = splitIslandTasks(["music", "agents", "pomodoro"], 4, 4, () => true);
+		expect(split.main).toEqual(["music"]);
+		expect(split.side).toEqual(["agents", "pomodoro"]);
+		expect(split.labeled).toBe(true);
+		expect(split.symmetric).toBe(true);
+	});
+
+	it("keeps a single secondary task on the right", () => {
+		const onlyOne = [{ id: "agents" }];
+		expect(partitionSymmetricTasks(onlyOne)).toEqual({ left: [], right: onlyOne });
+	});
+
+	it("places icon-only tasks on the left and pill/custom-width tasks on the right", () => {
+		const agent = { id: "agents" };
+		const pomo = { id: "pomodoro", width: 92, shape: "pill" as const };
+		const clock = { id: "timer", shape: "pill" as const };
+		expect(partitionSymmetricTasks([pomo, agent])).toEqual({ left: [agent], right: [pomo] });
+		expect(partitionSymmetricTasks([agent, pomo, clock])).toEqual({ left: [agent], right: [pomo, clock] });
+	});
+
+	it("balances homogeneous tasks evenly across both sides", () => {
+		const a = { id: "a" };
+		const b = { id: "b" };
+		const c = { id: "c" };
+		expect(partitionSymmetricTasks([a, b])).toEqual({ left: [a], right: [b] });
+		expect(partitionSymmetricTasks([a, b, c])).toEqual({ left: [a], right: [b, c] });
 	});
 });

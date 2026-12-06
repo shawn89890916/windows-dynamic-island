@@ -527,6 +527,7 @@ export type MessageKey =
 	| "settings.mainTaskCount.optionSingle"
 	| "settings.mainTaskCount.optionPair"
 	| "settings.mainTaskCount.optionSeparated"
+	| "settings.mainTaskCount.optionSymmetric"
 	| "settings.mainTaskCount.overflow"
 	| "settings.expandOnHover.label"
 	| "settings.expandOnHover.desc"

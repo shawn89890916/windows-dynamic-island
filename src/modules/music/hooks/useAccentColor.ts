@@ -57,6 +57,11 @@ function extract(img: HTMLImageElement) {
 	return boost(r / total, g / total, b / total);
 }
 
+/** Vertical gradient for visualizer bars: luminous tint on top, album accent below. */
+export function spectrumGradient(color: string): string {
+	return `linear-gradient(180deg, color-mix(in srgb, ${color} 55%, #ffffff), ${color})`;
+}
+
 /** Push lightness/saturation up so the color reads well on black. */
 function boost(r: number, g: number, b: number) {
 	const max = Math.max(r, g, b, 1);

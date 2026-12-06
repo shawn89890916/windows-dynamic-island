@@ -109,6 +109,7 @@
       optionSingle: "Uma junta; depois, ilhas laterais",
       optionPair: "Duas juntas; depois, ilhas laterais",
       optionSeparated: "Cápsulas separadas",
+      optionSymmetric: "Simétrico (esquerda e direita)",
       overflow: "Mais {count} tarefas",
     },
     expandOnHover: {

@@ -214,7 +214,40 @@ export function splitIslandTasks<T>(
 			.slice(capacity)
 			.filter(sideEligible)
 			.slice(0, Math.max(0, limit - capacity)),
-		labeled: arrangement === 3,
+		labeled: arrangement === 3 || arrangement === 4,
+		symmetric: arrangement === 4,
+	};
+}
+
+export interface SymmetricTaskItem {
+	width?: number;
+	shape?: "pill";
+}
+
+/**
+ * Split secondary tasks across the left (compact circular) and right (labeled/capsule)
+ * sides of the island when symmetric layout is active.
+ */
+export function partitionSymmetricTasks<T extends object>(tasks: T[]): { left: T[]; right: T[] } {
+	if (tasks.length < 2) {
+		return { left: [], right: tasks };
+	}
+	const isPillLike = (t: T) => {
+		const item = t as T & SymmetricTaskItem;
+		return item.width !== undefined || item.shape === "pill";
+	};
+	const iconLike = tasks.filter((t) => !isPillLike(t));
+	const pillLike = tasks.filter(isPillLike);
+	const maxLeft = Math.floor(tasks.length / 2);
+
+	if (iconLike.length > 0 && pillLike.length > 0) {
+		const left = iconLike.slice(0, maxLeft);
+		const overflowLeft = iconLike.slice(maxLeft);
+		return { left, right: [...pillLike, ...overflowLeft] };
+	}
+	return {
+		left: tasks.slice(0, maxLeft),
+		right: tasks.slice(maxLeft),
 	};
 }
 

@@ -71,7 +71,16 @@ export function startMock() {
 		find: { keys: "Ctrl+Alt+F", taken: null },
 	});
 	setInterval(() => {
-		if (playing) emitLocal("music://level", 0.25 + Math.random() * 0.6);
+		if (!playing) return;
+		const now = performance.now() / 1000;
+		emitLocal("music://level", 0.25 + Math.random() * 0.6);
+		emitLocal("music://spectrum", [
+			0.4 + 0.55 * Math.abs(Math.sin(now * 4.2)),
+			0.35 + 0.5 * Math.abs(Math.sin(now * 5.7 + 0.8)),
+			0.3 + 0.55 * Math.abs(Math.sin(now * 7.1 + 1.6)),
+			0.25 + 0.5 * Math.abs(Math.sin(now * 9.3 + 2.4)),
+			0.2 + 0.45 * Math.abs(Math.sin(now * 11.4 + 3.1)),
+		]);
 	}, 33);
 
 	// Space toggles playback in the mock to preview state changes (ignore if typing in an input).

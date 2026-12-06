@@ -35,6 +35,7 @@ export interface Volume {
 
 export const MUSIC_PROVIDER = "music";
 export const LEVEL_EVENT = "music://level";
+export const SPECTRUM_EVENT = "music://spectrum";
 
 /** How long a paused track keeps its spot in the compact island. */
 const PAUSE_GRACE_MS = 15_000;

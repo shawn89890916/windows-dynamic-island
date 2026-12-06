@@ -37,6 +37,7 @@ import {
 	fitTaskBubbleSize,
 	geometry,
 	MAC_CAMERA_BAND,
+	partitionSymmetricTasks,
 	SECONDARY_TASK_WIDTH,
 	sideIslandLayout,
 	splitIslandTasks,
@@ -112,7 +113,14 @@ export function Island() {
 		void command("diagnostics_island_state", {
 			mode,
 			style: look.style,
-			layout: taskArrangement === 1 ? "single" : taskArrangement === 2 ? "pair" : "separated",
+			layout:
+				taskArrangement === 1
+					? "single"
+					: taskArrangement === 2
+						? "pair"
+						: taskArrangement === 4
+							? "symmetric"
+							: "separated",
 			maxTasks: taskCount,
 			animation: islandAnimating ? "animating" : "idle",
 			activeTasks: ctl.activeTasks.length,
@@ -252,31 +260,66 @@ export function Island() {
 				? (secondaryTask.view.compact?.secondaryWidth ?? SECONDARY_TASK_WIDTH) * taskBubbleSize.widthScale
 				: 0,
 	};
+	const { left: leftSideTasks, right: rightSideTasks } =
+		layout.symmetric && mode === "compact" ? partitionSymmetricTasks(sideTasks) : { left: [], right: sideTasks };
 	const main = fitGeometry(baseGeometry, { ...fitOptions, maxWidth: viewportWidth });
 	const layoutOptions = {
-		tasks: sideTasks,
+		tasks: rightSideTasks,
 		labeled: layout.labeled,
 		notch: attachedNotch,
 		widthPercent: size.width,
 		heightPercent: size.height,
 		status: Boolean(sideStatus),
 	};
-	const desired = sideIslandLayout({ ...layoutOptions, main, space: Infinity });
-	const mainReserve = Math.min(desired.rightExtra, viewportWidth * 0.58);
+	const desiredRight = sideIslandLayout({ ...layoutOptions, main, space: Infinity });
+	const desiredLeft = leftSideTasks.length
+		? sideIslandLayout({
+				...layoutOptions,
+				tasks: leftSideTasks,
+				labeled: false,
+				status: false,
+				main,
+				space: Infinity,
+			})
+		: null;
+	const mainReserve = Math.min(desiredRight.rightExtra + (desiredLeft?.rightExtra ?? 0), viewportWidth * 0.58);
 	const g = fitGeometry(baseGeometry, {
 		...fitOptions,
 		maxWidth: viewportWidth - (attachedNotch ? main.ear : 0) - mainReserve,
 	});
-	const leftExtra = (attachedNotch ? g.ear : 0) + ambientLeftExtra;
-	const side = sideIslandLayout({ ...layoutOptions, main: g, space: viewport.width - 24 - leftExtra - g.width });
-	const separatedRects: IslandOverlayRect[] = side.rects.map(({ item: _item, label: _label, ...rect }) => ({
-		...rect,
-		x: rect.x + leftExtra + g.width,
-	}));
+	const leftSpace = Math.max(0, (viewport.width - 24 - g.width) / 2 - ambientLeftExtra);
+	const leftSide = leftSideTasks.length
+		? sideIslandLayout({
+				...layoutOptions,
+				tasks: leftSideTasks,
+				labeled: false,
+				status: false,
+				main: g,
+				space: leftSpace,
+			})
+		: { rects: [], rightExtra: 0, overflow: 0, size: taskBubbleSize };
+	const leftTaskExtra = leftSide.rects.length ? leftSide.rightExtra : 0;
+	const leftExtra = (attachedNotch ? g.ear : 0) + ambientLeftExtra + leftTaskExtra;
+	const side = sideIslandLayout({
+		...layoutOptions,
+		main: g,
+		space: Math.max(0, viewport.width - 24 - leftExtra - g.width),
+	});
+	const separatedRects: IslandOverlayRect[] = [
+		...side.rects.map(({ item: _item, label: _label, ...rect }) => ({
+			...rect,
+			x: rect.x + leftExtra + g.width,
+		})),
+		...leftSide.rects.map(({ item: _item, label: _label, ...rect }) => ({
+			...rect,
+			x: leftExtra - rect.x - rect.width,
+		})),
+	];
 	for (let index = 0; index < ambientCount; index++) {
 		separatedRects.push({
 			x:
 				leftExtra -
+				leftTaskExtra -
 				taskBubbleSize.offset -
 				taskBubbleSize.diameter -
 				index * (taskBubbleSize.gap + taskBubbleSize.diameter),
@@ -293,7 +336,9 @@ export function Island() {
 		style: windows ? "windows" : "dynamic",
 		attachedNotch,
 		macCompact,
-		separated: layout.labeled && side.rects.some((rect) => rect.role === "task"),
+		separated:
+			layout.labeled &&
+			(side.rects.some((rect) => rect.role === "task") || leftSide.rects.some((rect) => rect.role === "task")),
 		groupWidth,
 		groupHeight: Math.max(g.height, ...separatedRects.map((rect) => rect.y + rect.height)),
 		notch: attachedNotch ? { ear: g.ear, earHeight: g.earHeight, radius: g.radius, radiusY: g.radiusY } : undefined,
@@ -322,7 +367,7 @@ export function Island() {
 		width: g.width,
 		leftExtra,
 		rightExtra: side.rightExtra,
-		centerSideBubbles: side.rects.length > 0,
+		centerSideBubbles: side.rects.length > 0 || leftSide.rects.length > 0,
 		canReturn: !big,
 		onDragChange: ctl.lockHover,
 	});
@@ -489,11 +534,24 @@ export function Island() {
 							visible={resting}
 							shrunk={mode === "idle" && !windows}
 							size={taskBubbleSize.scale}
+							offsetExtra={leftTaskExtra}
 							hoverEnabled={!isTauri || ctl.pointerHoverArmed}
 							{...bubble}
 						/>
 						<SideBubbles
+							row={leftSide}
+							side="left"
+							labeled={false}
+							look={look}
+							tint={islandLook.blurEffect === "none" ? tint : "rgb(0 0 0 / 80%)"}
+							swipeEnabled={ctl.swipeEnabled}
+							hoverEnabled={!isTauri || ctl.pointerHoverArmed}
+							transition={v.shellSpring}
+							onOpen={ctl.expand}
+						/>
+						<SideBubbles
 							row={side}
+							side="right"
 							labeled={layout.labeled}
 							look={look}
 							tint={islandLook.blurEffect === "none" ? tint : "rgb(0 0 0 / 80%)"}
