@@ -64,11 +64,7 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 				/>
 			</Card>
 			<Card heading={t("settings.scanSpeed.title")} collapsible>
-				<Row
-					as="label"
-					label={t(generalSettings.backgroundScanSpeed.label)}
-					desc={t("settings.scanSpeed.desc")}
-				>
+				<Row as="label" label={t(generalSettings.backgroundScanSpeed.label)} desc={t("settings.scanSpeed.desc")}>
 					<Select
 						value={readSetting(values, generalSettings.backgroundScanSpeed)}
 						onChange={(event) =>
