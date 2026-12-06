@@ -13,17 +13,37 @@ localStorage.setItem("island-settings", JSON.stringify({
 	"app.language": lang,
 	...(widget === "hydration-settings" ? { "hydration.limitHours": true } : {}),
 }));
-localStorage.setItem("island_memo_items", JSON.stringify([
-	{ id: "one", text: lang === "zh-CN" ? "核对首页的移动端间距" : "Check mobile spacing on the home page", done: false },
-	{ id: "two", text: lang === "zh-CN" ? "整理本周的项目更新" : "Draft this week’s project update", done: false },
-	{ id: "three", text: lang === "zh-CN" ? "导出设计稿" : "Export the design draft", done: true },
-]));
+const memoMode = params.get("memo");
+const memoItems =
+	memoMode === "empty"
+		? []
+		: memoMode === "long"
+			? [
+					{
+						id: "long-1",
+						text:
+							lang === "zh-CN"
+								? "核对超长任务标题与连续英文标识符superlongidentifierwithoutspaces在320px最窄面板下的折行表现"
+								: "Verify very long note text with continuousIdentifierWithoutSpacesInNarrowPanel at 320px width",
+						done: false,
+					},
+					{ id: "long-2", text: lang === "zh-CN" ? "整理本周项目更新" : "Draft this week’s project update", done: false },
+					{ id: "long-3", text: lang === "zh-CN" ? "导出设计稿" : "Export the design draft", done: true },
+					{ id: "long-4", text: lang === "zh-CN" ? "确认键盘焦点可见" : "Verify visible keyboard focus", done: false },
+				]
+			: [
+					{ id: "one", text: lang === "zh-CN" ? "核对首页的移动端间距" : "Check mobile spacing on the home page", done: false },
+					{ id: "two", text: lang === "zh-CN" ? "整理本周的项目更新" : "Draft this week’s project update", done: false },
+					{ id: "three", text: lang === "zh-CN" ? "导出设计稿" : "Export the design draft", done: true },
+				];
+localStorage.setItem("island_memo_items", JSON.stringify(memoItems));
 await startSettings();
 const root = createRoot(document.getElementById("preview")!);
-if (widget === "starter") {
+const packageFile = params.get("package");
+if (widget === "starter" || packageFile) {
 	const { loadPlugin, unloadPlugin } = await import("../src/core/plugins/runtime");
-	const response = await fetch("./com.example.island-counter.island-plugin.json");
-	if (!response.ok) throw Error("Could not load the generated starter package");
+	const response = await fetch(`./${packageFile ?? "com.example.island-counter.island-plugin.json"}`);
+	if (!response.ok) throw Error("Could not load the generated plugin package");
 	const bytes = await response.arrayBuffer();
 	const sha256 = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)),
 		(byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -37,8 +57,9 @@ if (widget === "starter") {
 		customSettings: {},
 		source: "local",
 	});
-	if (Background) throw Error("The starter must not add a background surface");
-	root.render(<section className="panel" style={{ height: 128 }}><Panel settings={{}} /></section>);
+	if (Background) throw Error("The generated plugin must not add a background surface");
+	const height = Number(params.get("height")) || pkg.manifest.expandedSize?.height || 128;
+	root.render(<section className="panel" style={{ height }}><Panel settings={{}} /></section>);
 	window.addEventListener("pagehide", () => unloadPlugin(pkg.manifest.id), { once: true });
 } else if (widget === "work-settings") {
 	const { MARKETPLACE_CATALOG } = await import("../plugins/catalog.source");
