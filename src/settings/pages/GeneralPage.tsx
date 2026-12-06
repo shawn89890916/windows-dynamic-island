@@ -67,7 +67,7 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 				<Row
 					as="label"
 					label={t(generalSettings.backgroundScanSpeed.label)}
-					desc={t(generalSettings.backgroundScanSpeed.description!)}
+					desc={t("settings.scanSpeed.desc")}
 				>
 					<Select
 						value={readSetting(values, generalSettings.backgroundScanSpeed)}
