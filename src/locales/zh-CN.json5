@@ -584,6 +584,10 @@
       label: "悬停切换面板",
       desc: "启用「丝滑切换」时，鼠标停在面板图标上即可切换。关掉此开关后，点击图标切换。",
     },
+    soundEffects: {
+      label: "交互微音效",
+      desc: "在展开、收起、弹出活动与岛内授权确认时播放轻柔提示音。",
+    },
     monitor: {
       label: "显示器",
       desc: "灵动岛所在的屏幕位置。自动模式将跟随 Windows 中设置的主显示器。",
@@ -1311,6 +1315,10 @@
       // {rule}: 规则名称，例如 "Bash(npm test)"
       alwaysTitle: "不再询问：{rule}",
       deny: "拒绝",
+      allowed: "已允许",
+      alwaysAllowed: "已始终允许",
+      denied: "已拒绝",
+      resuming: "{project} 继续运行",
       // {n}: 其他等待审批的请求数
       more: "+{n} 条等待中",
       hint: "或在 Claude Code 中回答",
@@ -1561,6 +1569,10 @@
     glow: {
       label: "光晕效果",
       desc: "在边框颜色周围显示一层柔和的晕光。",
+    },
+    compactRim: {
+      label: "收起态流光边框",
+      desc: "灵动岛收起时也保留柔和的彩色边框与微光。",
     },
     idleClock: {
       label: "静止时钟",

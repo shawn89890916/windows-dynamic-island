@@ -206,6 +206,12 @@ export const generalSettings = {
 		description: "settings.switchPanelsOnHover.desc",
 		default: true,
 	},
+	soundEffects: {
+		key: "island.soundEffects",
+		label: "settings.soundEffects.label",
+		description: "settings.soundEffects.desc",
+		default: false,
+	},
 } satisfies Record<string, SettingDef>;
 
 export const taskCountSetting = {
@@ -475,6 +481,12 @@ export const appearanceSettings = {
 		label: "appearance.glow.label",
 		description: "appearance.glow.desc",
 		default: true,
+	} satisfies SettingDef,
+	compactRim: {
+		key: "appearance.compactRim",
+		label: "appearance.compactRim.label",
+		description: "appearance.compactRim.desc",
+		default: false,
 	} satisfies SettingDef,
 	idleClock: {
 		key: "appearance.idleClock",

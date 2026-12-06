@@ -1,7 +1,9 @@
+import { motion, type Transition } from "motion/react";
 import type { CSSProperties } from "react";
 import { tv } from "tailwind-variants";
 import { type Appearance, rimBackground } from "../../core/appearance";
 import { cn } from "../../core/cn";
+import { cornerRadius, type FittedGeo } from "./geometry";
 
 /** A gradient ring masked to the border, inside the parent's rounded shape. */
 const rim = tv({
@@ -151,4 +153,38 @@ export function glowStyle(look: Appearance): CSSProperties | undefined {
 	if (!look.glow || !look.rim.length) return undefined;
 	const color = look.rim[Math.floor(look.rim.length / 2)];
 	return { boxShadow: `0 0 20px -2px ${color}bb, 0 14px 34px -14px rgba(0, 0, 0, 0.7)` };
+}
+
+/** Multi-color blurred conic halo outside `<Surface>` that spins in sync with the rim. */
+export function AmbientGlow({
+	look,
+	g,
+	transition,
+	visible,
+	compact = false,
+}: {
+	look: Appearance;
+	g: FittedGeo;
+	transition: Transition;
+	visible: boolean;
+	compact?: boolean;
+}) {
+	if (!visible || !look.glow || !look.rim.length) return null;
+	const background = rimBackground(look.rim);
+	if (!background) return null;
+	return (
+		<motion.span
+			data-island-ambient-glow
+			aria-hidden="true"
+			className={cn(
+				"pointer-events-none absolute -z-1 bg-(image:--rim-bg)",
+				compact ? "-inset-1 blur-[12px] opacity-45" : "-inset-1.5 blur-[18px] opacity-60",
+				look.animate && "animate-rim-spin",
+			)}
+			style={{ "--rim-bg": background } as CSSProperties}
+			initial={false}
+			animate={cornerRadius(g, true)}
+			transition={transition}
+		/>
+	);
 }

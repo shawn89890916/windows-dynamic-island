@@ -68,6 +68,12 @@ pub struct Activity {
     pub expand: bool,
     /// "api", "volume", "battery", "bluetooth", "notification", "ask"…
     pub source: String,
+    /// Short pill badge next to the title (e.g. "橙色", "LIVE").
+    pub badge: Option<String>,
+    /// Prominent right-side readout (e.g. "19°", "85%").
+    pub metric: Option<String>,
+    /// Subtle trailing tag (e.g. ":5199", "上海 · 实时天气").
+    pub tag: Option<String>,
     pub updated_at: u64,
 }
 

@@ -15,6 +15,9 @@ export interface Activity {
 	style: "standard" | "level";
 	expand: boolean;
 	source: string;
+	badge?: string | null;
+	metric?: string | null;
+	tag?: string | null;
 	updatedAt: number;
 }
 

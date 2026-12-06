@@ -64,11 +64,14 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 				/>
 			</Card>
 			<Card heading={t("settings.swipeToHide.interaction")} collapsible>
-				{[generalSettings.expandOnHover, generalSettings.switchPanelsOnHover, generalSettings.swipeToHide].map(
-					(def) => (
-						<ToggleRow key={def.key} def={def} value={readSetting(values, def)} />
-					),
-				)}
+				{[
+					generalSettings.expandOnHover,
+					generalSettings.switchPanelsOnHover,
+					generalSettings.swipeToHide,
+					generalSettings.soundEffects,
+				].map((def) => (
+					<ToggleRow key={def.key} def={def} value={readSetting(values, def)} />
+				))}
 			</Card>
 			<Card heading={t("settings.monitor.label")} collapsible>
 				<MonitorRow value={readSetting(values, monitorSettings.monitor)} />

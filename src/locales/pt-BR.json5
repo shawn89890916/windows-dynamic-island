@@ -119,6 +119,10 @@
       label: "Trocar de painel ao passar o mouse",
       desc: "Com o Smooth Tabs ativado, passe o mouse sobre o ícone do painel para trocar. Com esta opção desativada, clique no ícone.",
     },
+    soundEffects: {
+      label: "Efeitos sonoros sutis",
+      desc: "Reproduz feedback sonoro suave ao expandir, recolher ou confirmar ações.",
+    },
     monitor: {
       label: "Monitor",
       desc: "Onde a ilha fica. Automático segue o monitor principal definido no Windows.",
@@ -788,6 +792,10 @@
       always: "Sempre permitir",
       alwaysTitle: "Não perguntar de novo para: {rule}",
       deny: "Negar",
+      allowed: "Permitido",
+      alwaysAllowed: "Sempre permitido",
+      denied: "Negado",
+      resuming: "{project} continuando",
       more: "+{n} aguardando",
       hint: "ou responda no Claude Code",
     },
@@ -1024,6 +1032,10 @@
     glow: {
       label: "Brilho na borda",
       desc: "Um halo suave na cor da borda.",
+    },
+    compactRim: {
+      label: "Borda no modo compacto",
+      desc: "Mantém uma borda colorida e brilho sutis quando a ilha está recolhida.",
     },
     idleClock: {
       label: "Relógio em repouso",

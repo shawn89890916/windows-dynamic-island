@@ -64,6 +64,7 @@ export interface Appearance {
 	thickness: number;
 	animate: boolean;
 	glow: boolean;
+	compactRim: boolean;
 	idleClock: boolean;
 	blurEffect: BlurEffect;
 }
@@ -87,6 +88,7 @@ export function useAppearance(): Appearance {
 		thickness: Math.min(3, Math.max(1, Number(readSetting(s, appearanceSettings.thickness)) || 2)),
 		animate: readSetting(s, appearanceSettings.animate),
 		glow: readSetting(s, appearanceSettings.glow),
+		compactRim: readSetting(s, appearanceSettings.compactRim),
 		idleClock: readSetting(s, appearanceSettings.idleClock),
 		blurEffect,
 	};

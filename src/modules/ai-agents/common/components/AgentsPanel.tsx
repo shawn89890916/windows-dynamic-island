@@ -1,9 +1,10 @@
-import { ExternalLinkIcon } from "lucide-react";
+import { CheckIcon, ExternalLinkIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { SectionLabel } from "../../../../components/ui/text";
 import { cn } from "../../../../core/cn";
 import { useT } from "../../../../core/i18n";
 import { useNow } from "../format";
+import { feedbackCopyKey, type PermissionFeedback } from "../permissionFeedback";
 import type { AgentDefinition, AgentSessionRef, AgentSnapshot, UsageAlert as UsageAlertData } from "../types";
 import { AgentCard } from "./AgentCard";
 import { PermissionPrompt } from "./PermissionPrompt";
@@ -17,11 +18,15 @@ export function AgentsPanel({
 	snapshots,
 	sessions,
 	usageAlert,
+	permissionFeedback,
+	onPermissionDecided,
 }: {
 	agents: AgentDefinition[];
 	snapshots: AgentSnapshot[];
 	sessions: AgentSessionRef[];
 	usageAlert?: UsageAlertData | null;
+	permissionFeedback?: PermissionFeedback | null;
+	onPermissionDecided?: (feedback: PermissionFeedback) => void;
 }) {
 	const busy = sessions.some((s) => s.session.status === "working" || s.session.status === "waiting");
 	const now = useNow(busy ? 1000 : 30_000);
@@ -56,8 +61,13 @@ export function AgentsPanel({
 	if (asking.length) {
 		return (
 			<div className="flex h-full flex-col gap-3">
-				{/* biome-ignore lint/style/noNonNullAssertion: asking only holds sessions with a pending permission */}
-				<PermissionPrompt key={asking[0].session.permission!.id} item={asking[0]} now={now} more={asking.length - 1} />
+				<PermissionPrompt
+					key={asking[0].session.permission?.id}
+					item={asking[0]}
+					now={now}
+					more={asking.length - 1}
+					onDecided={onPermissionDecided}
+				/>
 				<div className="flex min-h-0 flex-col gap-1.5">
 					<SectionLabel>{t("agents.now")}</SectionLabel>
 					<SessionList items={sessions} now={now} showAgent={agents.length > 1} />
@@ -122,6 +132,7 @@ export function AgentsPanel({
 			</div>
 
 			{usageAlert && <UsageAlertBanner alert={usageAlert} />}
+			{permissionFeedback && !usageAlert && <PermissionFeedbackBanner feedback={permissionFeedback} />}
 
 			<AgentCard key={agent.id} agent={agent} snapshot={snapshots[index]} now={now} />
 
@@ -131,6 +142,34 @@ export function AgentsPanel({
 				<SectionLabel>{t("agents.now")}</SectionLabel>
 				<SessionList items={sessions} now={now} showAgent={agents.length > 1} />
 			</div>
+		</div>
+	);
+}
+
+function PermissionFeedbackBanner({ feedback }: { feedback: PermissionFeedback }) {
+	const t = useT();
+	const denied = feedback.decision === "deny";
+	return (
+		<div
+			className={cn(
+				"flex items-center gap-2.5 rounded-[14px] px-3 py-2 text-[12.5px]",
+				denied
+					? "bg-[rgba(255,69,58,0.12)] shadow-[inset_0_0_0_1px_rgba(255,69,58,0.28)]"
+					: "bg-[rgba(48,209,88,0.12)] shadow-[inset_0_0_0_1px_rgba(48,209,88,0.3)]",
+			)}
+		>
+			<span
+				className={cn(
+					"grid size-5 flex-none place-items-center rounded-full",
+					denied ? "bg-[rgba(255,69,58,0.2)] text-[#ff453a]" : "bg-ok text-[#04210d]",
+				)}
+			>
+				{denied ? <XIcon size={12} strokeWidth={2.5} /> : <CheckIcon size={12} strokeWidth={3} />}
+			</span>
+			<span className="font-bold text-text">{t(feedbackCopyKey(feedback.decision))}</span>
+			<span className="min-w-0 truncate text-text-dim">
+				{denied ? feedback.project : t("agents.permission.resuming", { project: feedback.project })}
+			</span>
 		</div>
 	);
 }

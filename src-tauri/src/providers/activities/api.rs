@@ -156,6 +156,9 @@ struct ActivityRequest {
     style: Option<String>,
     expand: Option<bool>,
     source: Option<String>,
+    badge: Option<String>,
+    metric: Option<String>,
+    tag: Option<String>,
 }
 
 fn to_activity(r: ActivityRequest, notify: bool) -> Option<Activity> {
@@ -185,6 +188,9 @@ fn to_activity(r: ActivityRequest, notify: bool) -> Option<Activity> {
         style: if r.style.is_some_and(|s| s.eq_ignore_ascii_case("level")) { Style::Level } else { Style::Standard },
         expand: r.expand.unwrap_or(notify),
         source: truncate(r.source, 40).unwrap_or_else(|| "api".into()),
+        badge: truncate(r.badge, 24),
+        metric: truncate(r.metric, 20),
+        tag: truncate(r.tag, 40),
         updated_at: 0,
     })
 }
@@ -260,5 +266,41 @@ mod tests {
         assert!(a.action.is_none());
         assert!(a.color.is_none());
         assert!(a.expires_at.is_some());
+    }
+
+    #[test]
+    fn accepts_and_truncates_rich_fields() {
+        let long_badge = "B".repeat(40);
+        let long_metric = "M".repeat(30);
+        let long_tag = "T".repeat(60);
+        let a = to_activity(
+            ActivityRequest {
+                title: Some("Deploy done".into()),
+                badge: Some(long_badge),
+                metric: Some(long_metric),
+                tag: Some(long_tag),
+                ..Default::default()
+            },
+            true,
+        )
+        .unwrap();
+        assert_eq!(a.badge.as_deref().map(|s| s.chars().count()), Some(24));
+        assert_eq!(a.metric.as_deref().map(|s| s.chars().count()), Some(20));
+        assert_eq!(a.tag.as_deref().map(|s| s.chars().count()), Some(40));
+
+        let blank = to_activity(
+            ActivityRequest {
+                title: Some("Ok".into()),
+                badge: Some("   ".into()),
+                metric: Some("19°".into()),
+                tag: Some(":5199".into()),
+                ..Default::default()
+            },
+            true,
+        )
+        .unwrap();
+        assert_eq!(blank.badge, None);
+        assert_eq!(blank.metric.as_deref(), Some("19°"));
+        assert_eq!(blank.tag.as_deref(), Some(":5199"));
     }
 }

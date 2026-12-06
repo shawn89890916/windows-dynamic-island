@@ -47,11 +47,11 @@ export function Toggle({
 }
 
 /** A row bound to a boolean setting. */
-export function ToggleRow({ def, value }: { def: SettingDef; value: boolean }) {
+export function ToggleRow({ def, value, disabled }: { def: SettingDef; value: boolean; disabled?: boolean }) {
 	const t = useT();
 	return (
-		<Row as="label" label={t(def.label)}>
-			<Toggle checked={value} onChange={(v) => setSetting(def, v)} />
+		<Row as="label" label={t(def.label)} disabled={disabled}>
+			<Toggle checked={value} disabled={disabled} onChange={(v) => setSetting(def, v)} />
 		</Row>
 	);
 }

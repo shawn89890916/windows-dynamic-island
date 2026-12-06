@@ -1,5 +1,5 @@
-import { motion } from "motion/react";
-import { useEffect, useMemo, useState } from "react";
+import { motion, useReducedMotion } from "motion/react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppearance } from "../core/appearance";
 import { command, isTauri, useTauriEvent } from "../core/bridge";
 import { cn } from "../core/cn";
@@ -20,6 +20,8 @@ import {
 	useSettings,
 } from "../core/settings";
 import { moduleShortcutFocus } from "../core/shortcuts";
+import { playIslandSound, resolveTransitionSound } from "../core/sound";
+import type { IslandMode } from "../core/types";
 import { useActivitySwipe } from "../core/useActivitySwipe";
 import { useHitRects } from "../core/useHitRects";
 import { useIslandController } from "../core/useIslandController";
@@ -43,7 +45,7 @@ import {
 import { launcherSize } from "./island/Launcher";
 import { MacCamera } from "./island/MacCamera";
 import { NotchEars } from "./island/NotchEars";
-import { AttachedNotchRim, Rim } from "./island/Rim";
+import { AmbientGlow, AttachedNotchRim, Rim } from "./island/Rim";
 import { StatusRing } from "./island/StatusRing";
 import { Surface, surfaceTint } from "./island/Surface";
 import { useIslandFileDrop } from "./island/useIslandFileDrop";
@@ -57,6 +59,13 @@ export function Island() {
 	const navigation = tabNavigation.use();
 	const ctl = useIslandController(builtinModules);
 	const { mode, primary, focused } = ctl;
+	const reducedMotion = useReducedMotion();
+	const prevMode = useRef<IslandMode | null>(null);
+	useEffect(() => {
+		const sound = resolveTransitionSound(prevMode.current, mode);
+		prevMode.current = mode;
+		if (sound) playIslandSound(sound);
+	}, [mode]);
 	const baseLook = useAppearance();
 	const macCompactPlugin = plugins.find(
 		(plugin) => plugin.enabled && Boolean(plugin.packageSha256) && plugin.manifest.appearance === "mac-compact",
@@ -336,7 +345,11 @@ export function Island() {
 		[mode, ctl.tab, ctl.expand, ctl.collapse, ctl.keepOpen],
 	);
 
-	const rim = !macCompact && big && !attachedNotch ? <Rim look={look} openTop={!windows} /> : null;
+	const showCompactRim = windows && look.compactRim && look.rim.length > 0 && resting && !hidden && !swallowed;
+	const rim =
+		!macCompact && !attachedNotch && (big || showCompactRim) ? (
+			<Rim look={look} openTop={!windows} thicknessScale={big ? 1 : 0.75} />
+		) : null;
 	const bubble = { transition: v.shellSpring, rim, onOpen: ctl.expand };
 
 	return (
@@ -352,8 +365,17 @@ export function Island() {
 					style={taskbarAligned ? { top: taskbarCenter, translate: `0 max(-50%, ${-taskbarCenter}px)` } : undefined}
 					initial={false}
 					aria-hidden={hideMacCompact || undefined}
-					animate={swallowed || hideMacCompact ? { scale: 0, opacity: 0 } : { scale: 1, opacity: 1 }}
-					transition={{ type: "spring", stiffness: 420, damping: 38, mass: 0.9, bounce: 0 }}
+					animate={
+						swallowed || hideMacCompact
+							? {
+									scale: 0.25,
+									opacity: 0,
+									y: reducedMotion ? 0 : -14,
+									filter: reducedMotion ? "none" : "blur(6px)",
+								}
+							: { scale: 1, opacity: 1, y: 0, filter: "blur(0px)" }
+					}
+					transition={{ type: "spring", stiffness: 420, damping: 28, mass: 0.85 }}
 				>
 					<motion.div
 						ref={swipe.shellRef}
@@ -419,6 +441,21 @@ export function Island() {
 							data-blur={islandLook.blurEffect !== "none"}
 						>
 							{attachedNotch && <NotchEars {...g} tint={tint} transition={transition} hit />}
+							<AmbientGlow
+								look={islandLook}
+								g={g}
+								transition={transition}
+								visible={
+									!macCompact &&
+									windows &&
+									islandLook.glow &&
+									islandLook.rim.length > 0 &&
+									(big || islandLook.compactRim) &&
+									!hidden &&
+									!swallowed
+								}
+								compact={!big}
+							/>
 							<Surface
 								g={g}
 								big={big}

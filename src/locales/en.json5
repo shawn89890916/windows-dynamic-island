@@ -588,6 +588,10 @@
       label: "Switch panels on hover",
       desc: "Hover over a panel icon to switch when Smooth Tabs is enabled. When off, click the icon to switch.",
     },
+    soundEffects: {
+      label: "Subtle sound effects",
+      desc: "Play soft audio feedback when expanding, collapsing, or confirming actions.",
+    },
     monitor: {
       label: "Monitor",
       desc: "Where the island lives. Automatic follows the primary monitor set in Windows.",
@@ -1314,6 +1318,11 @@
       // {rule}: the permission rules that get saved, e.g. "Bash(npm test)"
       alwaysTitle: "Don't ask again for: {rule}",
       deny: "Deny",
+      allowed: "Allowed",
+      alwaysAllowed: "Always allowed",
+      denied: "Denied",
+      // {project}: session project name
+      resuming: "{project} continuing",
       // {n}: other requests waiting
       more: "+{n} waiting",
       hint: "or answer in Claude Code",
@@ -1564,6 +1573,10 @@
     glow: {
       label: "Glow",
       desc: "A soft halo in the rim's color.",
+    },
+    compactRim: {
+      label: "Compact rim",
+      desc: "Keep a subtle colored rim and glow when the island is collapsed.",
     },
     idleClock: {
       label: "Clock at rest",

@@ -1,4 +1,4 @@
-import { SparklesIcon } from "lucide-react";
+import { CheckIcon, SparklesIcon, XIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 /**
  * AI Agents module — shows what coding agents are doing.
@@ -11,6 +11,8 @@ import { useEffect, useRef, useState } from "react";
  * To support another agent, add a folder exporting an `AgentDefinition` and
  * append it to `agents` below.
  */
+import { cn } from "../../core/cn";
+import { useT } from "../../core/i18n";
 import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
 import { useAvailableCommunityPlugins } from "../../core/plugins/registry";
 import { useSetting } from "../../core/settings";
@@ -23,6 +25,7 @@ import { AgentsPanel } from "./common/components/AgentsPanel";
 import { StatusGlyph } from "./common/components/StatusGlyph";
 import { UsageAlertCompact } from "./common/components/UsageAlert";
 import { useNow } from "./common/format";
+import { feedbackCopyKey, PERMISSION_FEEDBACK_TTL_MS, type PermissionFeedback } from "./common/permissionFeedback";
 import { pickPrimary } from "./common/primary";
 import type { AgentDefinition, AgentSessionRef, AgentStatus, UsageAlert } from "./common/types";
 import { geminiAgent } from "./gemini";
@@ -64,6 +67,7 @@ export const aiAgentsModule: IslandModule = {
 		const weeklyThreshold = useSetting(agentUsageAlertSettings.weekly);
 		const seenAboveThreshold = useRef(new Map<string, boolean>());
 		const [usageAlert, setUsageAlert] = useState<UsageAlert | null>(null);
+		const [permissionFeedback, setPermissionFeedback] = useState<PermissionFeedback | null>(null);
 		const peekOn: Partial<Record<AgentStatus, boolean>> = {
 			waiting: peekOnWaiting,
 			done: peekOnDone,
@@ -101,6 +105,12 @@ export const aiAgentsModule: IslandModule = {
 			return () => window.clearTimeout(timer);
 		}, [usageAlert]);
 
+		useEffect(() => {
+			if (!permissionFeedback) return;
+			const timer = window.setTimeout(() => setPermissionFeedback(null), PERMISSION_FEEDBACK_TTL_MS);
+			return () => window.clearTimeout(timer);
+		}, [permissionFeedback]);
+
 		const sessions: AgentSessionRef[] = visible
 			.flatMap((agent, i) => snapshots[i].sessions.map((session) => ({ agent, session })))
 			.sort((a, b) => RANK[a.session.status] - RANK[b.session.status] || b.session.lastEventAt - a.session.lastEventAt);
@@ -124,21 +134,44 @@ export const aiAgentsModule: IslandModule = {
 		const primary = pickPrimary(visible, snapshots);
 		const asking = sessions.some((s) => s.session.permission && s.agent.decide);
 
+		useEffect(() => {
+			if (asking) setPermissionFeedback(null);
+		}, [asking]);
+
+		const feedback = asking || usageAlert ? null : permissionFeedback;
+
 		return {
-			active: !!hot || !!usageAlert,
-			sideEligible: !!hot,
-			priority: usageAlert ? 85 : hot ? PRIORITY[hot.session.status] : 0,
+			active: !!hot || !!usageAlert || !!feedback,
+			sideEligible: !!hot && !feedback,
+			priority: feedback
+				? Math.max(88, hot ? PRIORITY[hot.session.status] : 0)
+				: usageAlert
+					? 85
+					: hot
+						? PRIORITY[hot.session.status]
+						: 0,
 			// A permission to answer: opening the island goes straight to it.
 			attention: asking,
 			icon: <StatusGlyph agent={hot?.agent ?? primary} status={hot?.session.status ?? "idle"} size={18} />,
-			compact: usageAlert
-				? { left: <UsageAlertCompact alert={usageAlert} />, right: null, width: 340 }
-				: hot && {
-						left: <AgentCompactLeft hot={hot} busyCount={busyCount} macCompact={macCompact} />,
-						right: <AgentCompactRight hot={hot} />,
-						width: 340,
-					},
-			expanded: <AgentsPanel agents={visible} snapshots={snapshots} sessions={recent} usageAlert={usageAlert} />,
+			compact: feedback
+				? { left: <PermissionFeedbackCompact feedback={feedback} />, right: null, width: 320 }
+				: usageAlert
+					? { left: <UsageAlertCompact alert={usageAlert} />, right: null, width: 340 }
+					: hot && {
+							left: <AgentCompactLeft hot={hot} busyCount={busyCount} macCompact={macCompact} />,
+							right: <AgentCompactRight hot={hot} />,
+							width: 340,
+						},
+			expanded: (
+				<AgentsPanel
+					agents={visible}
+					snapshots={snapshots}
+					sessions={recent}
+					usageAlert={usageAlert}
+					permissionFeedback={feedback}
+					onPermissionDecided={setPermissionFeedback}
+				/>
+			),
 			expandedSize: asking
 				? { width: 620, height: PERMISSION_PROMPT + Math.max(1, recent.length) * 30 }
 				: {
@@ -158,6 +191,27 @@ export const aiAgentsModule: IslandModule = {
 		};
 	},
 };
+
+function PermissionFeedbackCompact({ feedback }: { feedback: PermissionFeedback }) {
+	const t = useT();
+	const denied = feedback.decision === "deny";
+	return (
+		<div className="flex min-w-0 items-center gap-2">
+			<span
+				className={cn(
+					"grid size-5.5 flex-none place-items-center rounded-full",
+					denied ? "bg-[rgba(255,69,58,0.2)] text-[#ff453a]" : "bg-ok text-[#04210d]",
+				)}
+			>
+				{denied ? <XIcon size={13} strokeWidth={2.5} /> : <CheckIcon size={13} strokeWidth={3} />}
+			</span>
+			<span className="flex-none text-[13px] font-bold text-text">{t(feedbackCopyKey(feedback.decision))}</span>
+			<span className="min-w-0 truncate text-[12.5px] text-text-dim">
+				{denied ? feedback.project : t("agents.permission.resuming", { project: feedback.project })}
+			</span>
+		</div>
+	);
+}
 
 /** Brief provider gaps during a Codex rollout rewrite should not hide the island. */
 function useStickyHot(hot?: AgentSessionRef) {

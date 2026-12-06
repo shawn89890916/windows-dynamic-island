@@ -76,16 +76,16 @@ export const activitiesModule: IslandModule = {
 			compact: top && {
 				left: <ActivityCompactLeft activity={top} />,
 				right: <ActivityCompactRight activity={top} />,
-				width: top.style === "level" ? 300 : 340,
+				width: top.style === "level" ? 336 : 340,
 			},
 			expanded: alert ? (
 				<div className="flex h-full flex-col gap-1 overflow-y-auto [scrollbar-width:none]">
-					<ActivityCard activity={alert} />
+					<ActivityCard activity={alert} apiPort={state?.apiPort} />
 				</div>
 			) : (
 				<div className="flex h-full flex-col gap-1 overflow-y-auto [scrollbar-width:none]" data-scroll>
 					{ongoing.map((a) => (
-						<ActivityCard key={a.id} activity={a} compact />
+						<ActivityCard key={a.id} activity={a} compact apiPort={state?.apiPort} />
 					))}
 					{!ongoing.length && <NothingYet />}
 				</div>
