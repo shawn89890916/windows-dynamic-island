@@ -1,13 +1,24 @@
 import { expect, test } from "bun:test";
 import {
 	displayIslandSizePercent,
+	generalSettings,
 	islandSizeSettings,
 	migrateRetiredSettingsPreferences,
 	readIslandSize,
 	readNumberSetting,
+	readSetting,
 	storeIslandSizePercent,
 	topMarginSetting,
 } from "./settings";
+
+test("background scan speed preserves saved profiles and defaults to balanced", () => {
+	const setting = generalSettings.backgroundScanSpeed;
+	expect(setting.key).toBe("app.backgroundScanSpeed");
+	expect(readSetting({}, setting)).toBe("balanced");
+	for (const profile of ["highEfficiency", "balanced", "powerSaving"] as const) {
+		expect(readSetting({ [setting.key]: profile }, setting)).toBe(profile);
+	}
+});
 
 test("island scale settings accept values above the old percentage cap", () => {
 	expect(

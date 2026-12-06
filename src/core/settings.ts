@@ -182,6 +182,12 @@ export const moduleEnabled = ({
 });
 
 export const generalSettings = {
+	backgroundScanSpeed: {
+		key: "app.backgroundScanSpeed",
+		label: "settings.scanSpeed.label",
+		description: "settings.scanSpeed.desc",
+		default: "balanced" as "highEfficiency" | "balanced" | "powerSaving",
+	} satisfies SettingDef<"highEfficiency" | "balanced" | "powerSaving">,
 	swipeToHide: {
 		key: "island.swipeToHide",
 		label: "settings.swipeToHide.label",
@@ -212,7 +218,7 @@ export const generalSettings = {
 		description: "settings.soundEffects.desc",
 		default: false,
 	},
-} satisfies Record<string, SettingDef>;
+} satisfies Record<string, SettingDef<unknown>>;
 
 export const taskCountSetting = {
 	key: "island.taskCount",

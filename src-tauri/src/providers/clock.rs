@@ -17,7 +17,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, PWSTR, w};
 
-use super::{Provider, find::ocr};
+use super::{Provider, find::ocr, scan_interval};
 use crate::{hub::Hub, screen, settings::Settings};
 
 const ID: &str = "windows-clock";
@@ -73,7 +73,7 @@ fn watch(hub: &Hub) {
             window = None;
             previous.clear();
             hub.publish(ID, Option::<Reading>::None);
-            std::thread::sleep(IDLE_POLL);
+            std::thread::sleep(scan_interval(hub.app(), IDLE_POLL));
             continue;
         }
         let next_window = window
@@ -88,7 +88,7 @@ fn watch(hub: &Hub) {
         }
         let Some((hwnd, engine)) = window.zip(engine.as_ref()) else {
             hub.publish(ID, Option::<Reading>::None);
-            std::thread::sleep(IDLE_POLL);
+            std::thread::sleep(scan_interval(hub.app(), IDLE_POLL));
             continue;
         };
         let now = Instant::now();
@@ -117,7 +117,7 @@ fn watch(hub: &Hub) {
             .map(|seconds| Reading { seconds });
         hub.publish(ID, reading);
         previous = samples;
-        std::thread::sleep(POLL);
+        std::thread::sleep(scan_interval(hub.app(), POLL));
     }
 }
 

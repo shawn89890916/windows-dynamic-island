@@ -117,6 +117,21 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 				/>
 			</Card>
 			<Card heading={t("settings.advanced")} collapsible defaultOpen={false}>
+				<Row as="label" label={t(generalSettings.backgroundScanSpeed.label)} desc={t("settings.scanSpeed.desc")}>
+					<Select
+						value={readSetting(values, generalSettings.backgroundScanSpeed)}
+						onChange={(event) =>
+							setSetting(
+								generalSettings.backgroundScanSpeed,
+								event.target.value as "highEfficiency" | "balanced" | "powerSaving",
+							)
+						}
+					>
+						<option value="highEfficiency">{t("settings.scanSpeed.highEfficiency")}</option>
+						<option value="balanced">{t("settings.scanSpeed.balanced")}</option>
+						<option value="powerSaving">{t("settings.scanSpeed.powerSaving")}</option>
+					</Select>
+				</Row>
 				<TopMarginRow def={topMargin} value={readNumberSetting(values, topMargin)} />
 				{sizeStyles.map((sizeStyle) => (
 					<section key={sizeStyle} aria-labelledby={`island-size-${sizeStyle}`} className="border-t border-hairline">

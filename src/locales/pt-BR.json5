@@ -79,6 +79,14 @@
       island: "Ilha",
     },
     general: "Geral",
+    scanSpeed: {
+      title: "Verificação em segundo plano",
+      label: "Velocidade de verificação",
+      desc: "Ajusta a frequência das verificações em segundo plano. O modo de alto desempenho verifica mais vezes; a economia de energia verifica menos. Alertas agendados continuam no horário previsto.",
+      highEfficiency: "Alto desempenho",
+      balanced: "Equilibrado (recomendado)",
+      powerSaving: "Economia de energia",
+    },
     minimize: "Minimizar",
     close: "Fechar",
     module: {

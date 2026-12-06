@@ -537,6 +537,14 @@
       island: "灵动岛",
     },
     general: "常规",
+    scanSpeed: {
+      title: "后台扫描",
+      label: "扫描速度",
+      desc: "调整后台状态检查频率。高效模式检查更频繁，省电模式降低检查频率；定时提醒仍按截止时间触发。",
+      highEfficiency: "高效",
+      balanced: "平衡（推荐）",
+      powerSaving: "省电",
+    },
     minimize: "最小化",
     close: "关闭",
     module: {

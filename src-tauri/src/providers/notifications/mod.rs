@@ -23,7 +23,7 @@ use windows::UI::Notifications::Management::{UserNotificationListener, UserNotif
 use windows::UI::Notifications::{KnownNotificationBindings, NotificationKinds, UserNotification};
 
 use super::activities::{self, Activity, BLUE};
-use super::{now_ms, Provider};
+use super::{now_ms, scan_interval, Provider};
 use crate::hub::Hub;
 
 pub const ID: &str = "notifications";
@@ -234,7 +234,7 @@ fn run(ctx: Arc<Ctx>) {
     let mut logos: HashMap<String, Option<String>> = HashMap::new();
 
     loop {
-        std::thread::sleep(POLL);
+        std::thread::sleep(scan_interval(ctx.hub.app(), POLL));
         if !enabled(&ctx) {
             continue;
         }
@@ -310,7 +310,7 @@ fn watch_im_processes(ctx: Arc<Ctx>) {
         if changed {
             ctx.publish();
         }
-        std::thread::sleep(IM_PROCESS_POLL);
+        std::thread::sleep(scan_interval(ctx.hub.app(), IM_PROCESS_POLL));
     }
 }
 

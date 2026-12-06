@@ -28,7 +28,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::{now_ms, Provider};
+use super::{now_ms, Provider, scan_interval};
 use crate::hub::Hub;
 
 pub(crate) use hooks::preview;
@@ -394,7 +394,7 @@ impl Provider for ClaudeProvider {
 fn tick_loop(ctx: Ctx) {
     let mut tick = 0u32;
     loop {
-        std::thread::sleep(Duration::from_secs(5));
+        std::thread::sleep(scan_interval(ctx.hub.app(), Duration::from_secs(5)));
         tick += 1;
         let limits_expired;
         {

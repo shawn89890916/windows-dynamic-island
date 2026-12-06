@@ -541,6 +541,14 @@
       island: "Island",
     },
     general: "General",
+    scanSpeed: {
+      title: "Background scanning",
+      label: "Scan speed",
+      desc: "Adjust how often background status sources are checked. High efficiency checks more often; power saving checks less often. Scheduled alerts still fire at their deadlines.",
+      highEfficiency: "High efficiency",
+      balanced: "Balanced (recommended)",
+      powerSaving: "Power saving",
+    },
     minimize: "Minimize",
     close: "Close",
     module: {
