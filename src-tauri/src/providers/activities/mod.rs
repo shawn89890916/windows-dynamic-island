@@ -14,7 +14,7 @@ mod brightness;
 mod volume;
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::Duration;
 
 use serde::Serialize;
@@ -97,6 +97,7 @@ struct ActivitiesState {
 struct Inner {
     hub: Arc<Hub>,
     items: Mutex<HashMap<String, Activity>>,
+    expiry_changed: Condvar,
     api_port: Mutex<Option<u16>>,
 }
 
@@ -123,12 +124,20 @@ impl Activities {
     /// Adds or replaces an activity (same id = update).
     pub fn upsert(&self, mut activity: Activity) {
         activity.updated_at = now_ms();
-        self.0.items.lock().unwrap().insert(activity.id.clone(), activity);
+        let mut items = self.0.items.lock().unwrap();
+        items.insert(activity.id.clone(), activity);
+        self.0.expiry_changed.notify_one();
+        drop(items);
         self.publish();
     }
 
     pub fn remove(&self, id: &str) -> bool {
-        let removed = self.0.items.lock().unwrap().remove(id).is_some();
+        let mut items = self.0.items.lock().unwrap();
+        let removed = items.remove(id).is_some();
+        if removed {
+            self.0.expiry_changed.notify_one();
+        }
+        drop(items);
         if removed {
             self.publish();
         }
@@ -161,6 +170,29 @@ impl Activities {
         self.0.hub.publish(ID, &state);
     }
 
+    /// Waits until the next deadline or until an activity changes the queue.
+    /// The condition variable shares the item mutex so updates cannot be lost
+    /// between checking the queue and beginning the wait.
+    fn expiry_loop(&self) {
+        loop {
+            let items = self.0.items.lock().unwrap();
+            let deadline = next_expiry(&items);
+            match deadline {
+                None => {
+                    drop(self.0.expiry_changed.wait(items).unwrap());
+                }
+                Some(at) => {
+                    let wait = Duration::from_millis(at.saturating_sub(now_ms()));
+                    let (items, result) = self.0.expiry_changed.wait_timeout(items, wait).unwrap();
+                    drop(items);
+                    if result.timed_out() {
+                        self.expire();
+                    }
+                }
+            }
+        }
+    }
+
     /// Drops expired alerts.
     fn expire(&self) {
         let now = now_ms();
@@ -176,6 +208,10 @@ impl Activities {
     }
 }
 
+fn next_expiry(items: &HashMap<String, Activity>) -> Option<u64> {
+    items.values().filter_map(|activity| activity.expires_at).min()
+}
+
 fn sorted(items: &HashMap<String, Activity>) -> Vec<Activity> {
     let mut list: Vec<Activity> = items.values().cloned().collect();
     list.sort_by(|a, b| {
@@ -185,6 +221,29 @@ fn sorted(items: &HashMap<String, Activity>) -> Vec<Activity> {
             .then(a.id.cmp(&b.id))
     });
     list
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn expiry_deadline_is_the_earliest_finite_deadline() {
+        let items = HashMap::from([
+            ("persistent".into(), Activity { expires_at: None, ..Default::default() }),
+            ("later".into(), Activity { expires_at: Some(500), ..Default::default() }),
+            ("earlier".into(), Activity { expires_at: Some(120), ..Default::default() }),
+        ]);
+        assert_eq!(next_expiry(&items), Some(120));
+    }
+
+    #[test]
+    fn expiry_deadline_is_empty_without_timed_activities() {
+        let items = HashMap::from([
+            ("persistent".into(), Activity { expires_at: None, ..Default::default() }),
+        ]);
+        assert_eq!(next_expiry(&items), None);
+    }
 }
 
 #[derive(Default)]
@@ -199,16 +258,14 @@ impl Provider for ActivitiesProvider {
         let activities = Activities(Arc::new(Inner {
             hub,
             items: Mutex::default(),
+            expiry_changed: Condvar::default(),
             api_port: Mutex::default(),
         }));
         let _ = HANDLE.set(activities.clone());
         activities.publish();
 
         let expiry = activities.clone();
-        std::thread::spawn(move || loop {
-            std::thread::sleep(Duration::from_millis(200));
-            expiry.expire();
-        });
+        std::thread::spawn(move || expiry.expiry_loop());
 
         let server = activities.clone();
         std::thread::spawn(move || api::serve(server));

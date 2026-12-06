@@ -21,7 +21,7 @@ use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTAT
 
 use self::pdh::{Counter, Query};
 use super::activities::{self, Activity, ORANGE, RED};
-use super::{process, Provider};
+use super::{process, scan_interval, Provider};
 use crate::hub::Hub;
 use crate::i18n;
 use crate::settings::Settings;
@@ -312,7 +312,7 @@ fn run(ctx: Arc<Ctx>) {
     let mut history: VecDeque<Sample> = VecDeque::with_capacity(HISTORY);
     let (mut cpu_watch, mut memory_watch) = (Watch::default(), Watch::default());
     loop {
-        std::thread::sleep(TICK);
+        std::thread::sleep(scan_interval(ctx.hub.app(), TICK));
         if !ctx.setting(ENABLED_KEY, true) {
             sampler = None;
             history.clear();

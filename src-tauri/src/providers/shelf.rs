@@ -12,7 +12,7 @@ use serde_json::Value;
 use tauri::Manager;
 
 use super::ask::{data_url, image_media_type};
-use super::Provider;
+use super::{Provider, scan_interval};
 use crate::hub::Hub;
 
 pub const ID: &str = "shelf";
@@ -109,7 +109,7 @@ impl Provider for ShelfProvider {
         ctx.commit();
         // Notice files deleted or moved meanwhile.
         std::thread::spawn(move || loop {
-            std::thread::sleep(Duration::from_secs(10));
+            std::thread::sleep(scan_interval(ctx.hub.app(), Duration::from_secs(10)));
             ctx.commit();
         });
     }

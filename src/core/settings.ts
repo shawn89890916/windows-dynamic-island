@@ -159,7 +159,7 @@ export function saveSetting<T>(def: SettingDef<T> | string, value: T) {
 export const pluginSettings = {
 	restricted: { key: "plugins.restricted", label: "pluginSettings.restricted", default: false },
 	automaticChecks: { key: "plugins.automaticChecks", label: "pluginSettings.automaticChecks", default: false },
-} satisfies Record<string, SettingDef>;
+} satisfies Record<string, SettingDef<unknown>>;
 
 export function communityPluginsCanRun() {
 	return settingsLoaded && !getSetting(pluginSettings.restricted);
@@ -182,6 +182,12 @@ export const moduleEnabled = ({
 });
 
 export const generalSettings = {
+	backgroundScanSpeed: {
+		key: "app.backgroundScanSpeed",
+		label: "settings.scanSpeed.label",
+		description: "settings.scanSpeed.desc",
+		default: "balanced",
+	} satisfies SettingDef<"highEfficiency" | "balanced" | "powerSaving">,
 	swipeToHide: {
 		key: "island.swipeToHide",
 		label: "settings.swipeToHide.label",
@@ -206,7 +212,7 @@ export const generalSettings = {
 		description: "settings.switchPanelsOnHover.desc",
 		default: true,
 	},
-} satisfies Record<string, SettingDef>;
+} satisfies Record<string, SettingDef<unknown>>;
 
 export const taskCountSetting = {
 	key: "island.taskCount",

@@ -28,12 +28,52 @@ pub mod shelf;
 pub mod shortcuts;
 
 use std::sync::Arc;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
-use tauri::State;
+use tauri::{AppHandle, Manager, State};
 
 use crate::hub::Hub;
+use crate::settings::Settings;
+
+pub const BACKGROUND_SCAN_SPEED_KEY: &str = "app.backgroundScanSpeed";
+
+/// Scale a non-deadline background poll using the user's selected scan profile.
+/// Exact activity expiry and visible animation/audio cadence do not use this.
+pub fn scan_interval(app: &AppHandle, baseline: Duration) -> Duration {
+    let mode = app
+        .state::<Settings>()
+        .get(BACKGROUND_SCAN_SPEED_KEY)
+        .and_then(|value| value.as_str().map(str::to_owned));
+    scaled_scan_interval(mode.as_deref(), baseline)
+}
+
+fn scaled_scan_interval(mode: Option<&str>, baseline: Duration) -> Duration {
+    let multiplier = match mode {
+        Some("highEfficiency") => 0.5,
+        Some("powerSaving") => 2.0,
+        _ => 1.0,
+    };
+    let millis = (baseline.as_millis() as f64 * multiplier)
+        .round()
+        .clamp(100.0, 60_000.0) as u64;
+    Duration::from_millis(millis)
+}
+
+#[cfg(test)]
+mod scan_speed_tests {
+    use super::*;
+
+    #[test]
+    fn scan_modes_scale_background_intervals_and_default_to_balanced() {
+        let baseline = Duration::from_secs(2);
+        assert_eq!(scaled_scan_interval(Some("highEfficiency"), baseline), Duration::from_secs(1));
+        assert_eq!(scaled_scan_interval(Some("balanced"), baseline), baseline);
+        assert_eq!(scaled_scan_interval(Some("powerSaving"), baseline), Duration::from_secs(4));
+        assert_eq!(scaled_scan_interval(None, baseline), baseline);
+        assert_eq!(scaled_scan_interval(Some("unknown"), baseline), baseline);
+    }
+}
 
 pub trait Provider: Send + Sync + 'static {
     /// Unique id; the frontend reads this provider's state with `useProvider(id)`.
