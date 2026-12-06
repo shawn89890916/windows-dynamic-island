@@ -167,7 +167,17 @@ try {
 		await panel.getByText("No laps yet", { exact: true }).waitFor({ timeout: 10000 });
 		const readout = panel.locator("output");
 		assert.equal(await readout.textContent(), "00:00.0");
-		assert.ok(await panel.evaluate((p) => p.scrollWidth <= p.clientWidth + 1), "Native panel overflow");
+		await until(async () => {
+			const { island: state } = await invoke(island, "diagnostics_snapshot", {});
+			return state?.mode === "expanded" && state.animation !== "animating";
+		}, "Native expansion did not settle", 8000);
+		const layout = () => panel.evaluate((p) => ({
+			scrollWidth: p.scrollWidth, clientWidth: p.clientWidth,
+			panelWidth: p.getBoundingClientRect().width,
+			containerWidth: p.parentElement?.getBoundingClientRect().width,
+		}));
+		const settled = await layout();
+		log.push(`NATIVE_LAYOUT_IDLE ${JSON.stringify(settled)}`);
 		await screenshot(island, "01-installed-idle");
 		const action = (name) => panel.getByRole("button", { name, exact: true });
 		await action("Start").click();
@@ -193,7 +203,9 @@ try {
 		await action("Reset").click();
 		await panel.getByText("No laps yet", { exact: true }).waitFor({ timeout: 7000 });
 		assert.equal(await readout.textContent(), "00:00.0");
-		return { host: "0.8.20", plugin: manifest.id, sdk: 1, hash: loaded.sha256, nativeLocalImport: true, keyboardSubmit: true, startPauseReset: true, uniqueLapsAfterDelete: true };
+		log.push("PASS native install, keyboard submission and lap actions");
+		assert.ok(settled.scrollWidth <= settled.clientWidth + 1, `Native settled panel overflow: ${JSON.stringify(settled)}`);
+		return { host: "0.8.20", plugin: manifest.id, sdk: 1, hash: loaded.sha256, nativeLocalImport: true, keyboardSubmit: true, startPauseReset: true, uniqueLapsAfterDelete: true, settled };
 	}, island);
 
 } catch (error) {
