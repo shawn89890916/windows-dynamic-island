@@ -1,13 +1,60 @@
-import { CheckIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
+import { CheckIcon, DownloadIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { command } from "../../bridge";
+import { command, openExternal } from "../../bridge";
 import { useT } from "../../i18n";
 import { useIsland } from "../../island";
+import { formatMemosAsMarkdown, type MemoItem, parseMemoMarkdownTokens } from "./quickMemoMarkdown";
 
-interface MemoItem {
-	id: string;
-	text: string;
-	done: boolean;
+function renderMemoMarkdown(text: string) {
+	return parseMemoMarkdownTokens(text).map((tok, i) => {
+		const key = `${i}:${tok.kind}`;
+		switch (tok.kind) {
+			case "bold":
+				return (
+					<strong key={key} className="font-semibold text-white">
+						{tok.value}
+					</strong>
+				);
+			case "italic":
+				return (
+					<em key={key} className="italic text-white/90">
+						{tok.value}
+					</em>
+				);
+			case "code":
+				return (
+					<code key={key} className="rounded bg-white/10 px-1 py-px font-mono text-[10.5px] text-amber-200">
+						{tok.value}
+					</code>
+				);
+			case "tag":
+				return (
+					<span
+						key={key}
+						className="inline-block rounded-md bg-sky-400/15 px-1 py-px text-[10.5px] font-medium text-sky-300"
+					>
+						{tok.value}
+					</span>
+				);
+			case "link":
+				return (
+					<a
+						key={key}
+						href={tok.url}
+						onClick={(e) => {
+							e.preventDefault();
+							e.stopPropagation();
+							void openExternal(tok.url);
+						}}
+						className="underline decoration-amber-300/60 underline-offset-2 text-amber-200 hover:text-amber-100"
+					>
+						{tok.label}
+					</a>
+				);
+			default:
+				return tok.value;
+		}
+	});
 }
 
 const storageKey = "island_memo_items";
@@ -36,6 +83,7 @@ export function QuickMemoWidget({ settings }: { settings: Record<string, unknown
 	const [editing, setEditing] = useState<string | null>(null);
 	const [editText, setEditText] = useState("");
 	const [failed, setFailed] = useState(false);
+	const [exported, setExported] = useState(false);
 	useEffect(() => {
 		const reload = (event: StorageEvent) => {
 			if (event.key === storageKey) setMemos(loadMemos());
@@ -59,6 +107,29 @@ export function QuickMemoWidget({ settings }: { settings: Record<string, unknown
 			return false;
 		}
 	};
+
+	const handleExportMarkdown = () => {
+		if (!memos.length) return;
+		const md = `# ${t("marketplace.widgets.memo.title")}\n\n${formatMemosAsMarkdown(memos)}\n`;
+		if (navigator.clipboard) {
+			void navigator.clipboard.writeText(md).catch(() => {});
+		}
+		try {
+			const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
+			const url = URL.createObjectURL(blob);
+			const link = document.createElement("a");
+			const date = new Date().toISOString().slice(0, 10);
+			link.href = url;
+			link.download = `island-memos-${date}.md`;
+			link.click();
+			setTimeout(() => URL.revokeObjectURL(url), 1000);
+		} catch {
+			// Clipboard copy already ran above if download is blocked.
+		}
+		setExported(true);
+		setTimeout(() => setExported(false), 2000);
+	};
+
 	const visible = all
 		? memos.filter((item) => item.text.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
 		: memos.slice(0, 3);
@@ -77,9 +148,30 @@ export function QuickMemoWidget({ settings }: { settings: Record<string, unknown
 		<section className="flex h-full min-h-0 flex-col gap-2 text-xs" data-no-drag>
 			<header className="flex flex-wrap items-center justify-between gap-2">
 				<strong>{t("marketplace.widgets.memo.title")}</strong>
-				<button type="button" className="rounded-lg bg-white/8 px-2 py-1" onClick={() => setAll(!all)}>
-					{t(all ? "pluginQuality.memoRecent" : "pluginQuality.memoAll", { n: memos.length })}
-				</button>
+				<div className="flex items-center gap-1.5">
+					{memos.length > 0 && (
+						<button
+							type="button"
+							className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] transition-colors cursor-pointer ${
+								exported ? "bg-emerald-500/20 text-emerald-300" : "bg-white/8 hover:bg-white/14"
+							}`}
+							onClick={handleExportMarkdown}
+							title={t("marketplace.widgets.memo.exportMarkdown")}
+						>
+							{exported ? <CheckIcon size={12} /> : <DownloadIcon size={12} />}
+							<span>
+								{t(exported ? "marketplace.widgets.memo.exported" : "marketplace.widgets.memo.exportMarkdown")}
+							</span>
+						</button>
+					)}
+					<button
+						type="button"
+						className="rounded-lg bg-white/8 px-2 py-1 hover:bg-white/14 transition-colors cursor-pointer"
+						onClick={() => setAll(!all)}
+					>
+						{t(all ? "pluginQuality.memoRecent" : "pluginQuality.memoAll", { n: memos.length })}
+					</button>
+				</div>
 			</header>
 			<form
 				className="flex gap-2"
@@ -101,7 +193,7 @@ export function QuickMemoWidget({ settings }: { settings: Record<string, unknown
 					type="submit"
 					aria-label={t("pluginQuality.add")}
 					disabled={!draft.trim()}
-					className="rounded-lg bg-amber-400 px-2 text-black disabled:opacity-40"
+					className="rounded-lg bg-amber-400 px-2 text-black disabled:opacity-40 cursor-pointer"
 				>
 					<PlusIcon size={14} />
 				</button>
@@ -174,7 +266,7 @@ export function QuickMemoWidget({ settings }: { settings: Record<string, unknown
 									className={`min-w-0 flex-1 wrap-anywhere ${item.done ? "text-text-faint line-through" : ""}`}
 									style={{ fontSize: settings.fontSize === "large" ? 15 : undefined }}
 								>
-									{item.text}
+									{renderMemoMarkdown(item.text)}
 								</span>
 								<button
 									type="button"

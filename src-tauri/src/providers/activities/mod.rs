@@ -18,7 +18,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::AppHandle;
 
@@ -197,6 +197,69 @@ fn sorted(items: &HashMap<String, Activity>) -> Vec<Activity> {
 #[derive(Default)]
 pub struct ActivitiesProvider;
 
+#[derive(Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+struct PluginAlertPayload {
+    id: String,
+    title: String,
+    subtitle: Option<String>,
+    caption: Option<String>,
+    icon: Option<String>,
+    color: Option<String>,
+    badge: Option<String>,
+    metric: Option<String>,
+    tag: Option<String>,
+    progress: Option<f64>,
+    duration_secs: Option<f64>,
+    priority: Option<i32>,
+    expand: Option<bool>,
+    action: Option<String>,
+}
+
+fn build_plugin_alert(payload: PluginAlertPayload) -> Result<Activity, String> {
+    let id = payload.id.trim();
+    let Some(suffix) = id.strip_prefix("plugin.") else {
+        return Err("plugin alert id must start with 'plugin.'".into());
+    };
+    if suffix.is_empty() || id.chars().count() > 80 {
+        return Err("invalid plugin alert id".into());
+    }
+    let title = api::truncate(Some(payload.title), 120).ok_or("plugin alert title is required")?;
+    let duration_secs = payload
+        .duration_secs
+        .filter(|d| d.is_finite())
+        .unwrap_or(6.0)
+        .clamp(2.0, 30.0);
+    let progress = payload.progress.filter(|p| p.is_finite()).map(|p| p.clamp(0.0, 1.0));
+    let priority = payload.priority.unwrap_or(55).clamp(0, 85);
+    let color = payload.color.filter(|c| api::is_hex_color(c));
+    let action = payload
+        .action
+        .map(|a| a.trim().to_string())
+        .filter(|a| a.starts_with("https://") || a.starts_with("http://"));
+
+    Ok(Activity {
+        id: id.to_string(),
+        title,
+        subtitle: api::truncate(payload.subtitle, 300),
+        caption: api::truncate(payload.caption, 60),
+        icon: api::truncate(payload.icon, 32),
+        image: None,
+        color,
+        progress,
+        expires_at: Some(now_ms() + (duration_secs * 1000.0) as u64),
+        priority,
+        action,
+        style: Style::Standard,
+        expand: payload.expand.unwrap_or(true),
+        source: "plugin".into(),
+        badge: api::truncate(payload.badge, 24),
+        metric: api::truncate(payload.metric, 20),
+        tag: api::truncate(payload.tag, 40),
+        updated_at: 0,
+    })
+}
+
 impl Provider for ActivitiesProvider {
     fn id(&self) -> &'static str {
         ID
@@ -231,19 +294,109 @@ impl Provider for ActivitiesProvider {
 
     fn action(&self, action: &str, payload: Value) -> Result<Value, String> {
         let activities = handle().ok_or("activities not started")?;
-        let id = payload.as_str().unwrap_or_default();
         match action {
             "remove" => {
+                let id = payload.as_str().unwrap_or_default();
                 activities.remove(id);
             }
             // Click on an activity: open its link or app.
             "open" => {
+                let id = payload.as_str().unwrap_or_default();
                 if let Some(target) = activities.get(id).and_then(|a| a.action) {
                     crate::settings::open_url(&target);
                 }
             }
+            "upsertPluginAlert" => {
+                let req: PluginAlertPayload =
+                    serde_json::from_value(payload).map_err(|e| format!("invalid plugin alert: {e}"))?;
+                let activity = build_plugin_alert(req)?;
+                activities.upsert(activity);
+            }
             _ => return Err(format!("{ID}: unknown action '{action}'")),
         }
         Ok(Value::Null)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_invalid_plugin_alert_id_and_empty_title() {
+        assert!(build_plugin_alert(PluginAlertPayload {
+            id: "volume".into(),
+            title: "Hijack".into(),
+            ..Default::default()
+        })
+        .is_err());
+
+        assert!(build_plugin_alert(PluginAlertPayload {
+            id: "plugin.".into(),
+            title: "Empty".into(),
+            ..Default::default()
+        })
+        .is_err());
+
+        assert!(build_plugin_alert(PluginAlertPayload {
+            id: format!("plugin.{}", "a".repeat(80)),
+            title: "Too long".into(),
+            ..Default::default()
+        })
+        .is_err());
+
+        assert!(build_plugin_alert(PluginAlertPayload {
+            id: "plugin.weather".into(),
+            title: "   ".into(),
+            ..Default::default()
+        })
+        .is_err());
+    }
+
+    #[test]
+    fn clamps_priority_duration_progress_and_filters_unsafe_actions() {
+        let a = build_plugin_alert(PluginAlertPayload {
+            id: "plugin.weather.severe".into(),
+            title: "暴雨预警".into(),
+            subtitle: Some("体感 17°".into()),
+            caption: Some("实时天气".into()),
+            icon: Some("warning".into()),
+            color: Some("#FF9F0A".into()),
+            badge: Some("橙色".into()),
+            metric: Some("19°".into()),
+            tag: Some("上海 · 实时天气".into()),
+            progress: Some(1.4),
+            duration_secs: Some(120.0),
+            priority: Some(100),
+            expand: Some(true),
+            action: Some("file:///C:/Windows/calc.exe".into()),
+        })
+        .unwrap();
+
+        assert_eq!(a.source, "plugin");
+        assert_eq!(a.priority, 85);
+        assert_eq!(a.progress, Some(1.0));
+        assert!(a.action.is_none());
+        assert_eq!(a.badge.as_deref(), Some("橙色"));
+        assert_eq!(a.metric.as_deref(), Some("19°"));
+        assert_eq!(a.tag.as_deref(), Some("上海 · 实时天气"));
+        let expires_in_ms = a.expires_at.unwrap().saturating_sub(now_ms());
+        assert!(expires_in_ms <= 30_000 && expires_in_ms >= 29_000);
+
+        let b = build_plugin_alert(PluginAlertPayload {
+            id: "plugin.crypto.btc".into(),
+            title: "BTC".into(),
+            color: Some("not-a-hex".into()),
+            duration_secs: Some(0.1),
+            priority: Some(-10),
+            action: Some("https://www.binance.com".into()),
+            ..Default::default()
+        })
+        .unwrap();
+        assert!(b.color.is_none());
+        assert_eq!(b.priority, 0);
+        assert_eq!(b.action.as_deref(), Some("https://www.binance.com"));
+        let min_expires_ms = b.expires_at.unwrap().saturating_sub(now_ms());
+        assert!(min_expires_ms <= 2_100 && min_expires_ms >= 1_800);
     }
 }

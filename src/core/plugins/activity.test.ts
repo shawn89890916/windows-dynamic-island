@@ -1,5 +1,12 @@
 import { expect, test } from "bun:test";
-import { pluginActivities, pluginAttentionKey, setPluginActivity } from "./activity";
+import {
+	normalizePluginAlertId,
+	pluginActivities,
+	pluginAttentionKey,
+	pushPluginAlert,
+	resetPluginAlertCooldowns,
+	setPluginActivity,
+} from "./activity";
 
 test("repeated VPN background reports do not invalidate the island snapshot", () => {
 	setPluginActivity("vpn-regression", { left: "VPN", right: "Monitoring" });
@@ -23,4 +30,17 @@ test("an idle Pomodoro hydration or reset does not request an automatic peek", (
 	expect(pluginAttentionKey(pomodoro, { active: false, activityKey: "restored-stage" })).toBeUndefined();
 	expect(pluginAttentionKey(pomodoro, { active: true, activityKey: "running-or-paused" })).toBe("running-or-paused");
 	expect(pluginAttentionKey("com.example.other", { activityKey: "notification" })).toBe("notification");
+});
+
+test("normalizePluginAlertId enforces plugin. prefix and length bound", () => {
+	expect(normalizePluginAlertId("weather.severe")).toBe("plugin.weather.severe");
+	expect(normalizePluginAlertId("plugin.vpn.failover")).toBe("plugin.vpn.failover");
+	expect(normalizePluginAlertId("   ")).toBe("plugin.alert");
+	expect(normalizePluginAlertId("x".repeat(120)).length).toBe(80);
+});
+
+test("pushPluginAlert returns false safely outside Tauri and ignores blank titles", async () => {
+	resetPluginAlertCooldowns();
+	expect(await pushPluginAlert({ id: "test", title: "   " })).toBe(false);
+	expect(await pushPluginAlert({ id: "test", title: "暴雨预警" }, { dedupeKey: "k", cooldownMs: 1000 })).toBe(false);
 });

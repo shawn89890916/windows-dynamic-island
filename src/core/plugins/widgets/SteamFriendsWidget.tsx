@@ -1,8 +1,9 @@
 import { CircleIcon, ExternalLinkIcon, Gamepad2Icon, MessageSquareIcon, RefreshCwIcon } from "lucide-react";
 import { motion } from "motion/react";
-import { useCallback } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { command, isTauri, openExternal } from "../../../core/bridge";
 import { useT } from "../../../core/i18n";
+import { pushPluginAlert } from "../activity";
 import { NeedsConfigCard } from "./NeedsConfigCard";
 import { usePluginRefresh } from "./usePluginRefresh";
 
@@ -21,65 +22,135 @@ interface RawPlayer {
 	personastate: number;
 }
 
+async function fetchSteamPlayersList(apiKey: string, steamId: string, signal?: AbortSignal): Promise<SteamFriend[]> {
+	let players: RawPlayer[];
+	if (isTauri) {
+		try {
+			players = await command<RawPlayer[]>("plugin_steam_friends", { steamId });
+		} catch (error) {
+			throw Error(typeof error === "string" ? error : "steamError");
+		}
+	} else {
+		const request = async <T,>(method: string, args: Record<string, string>): Promise<T> => {
+			const params = new URLSearchParams({ key: apiKey, ...args });
+			const response = await fetch(`https://api.steampowered.com/ISteamUser/${method}/?${params}`, { signal });
+			if (response.status === 401 || response.status === 403) throw Error("steamPrivate");
+			if (response.status === 429) throw Error("steamRate");
+			if (!response.ok) throw Error("steamError");
+			return response.json() as Promise<T>;
+		};
+		const list = await request<{ friendslist?: { friends?: { steamid: string }[] } }>("GetFriendList/v0001", {
+			steamid: steamId,
+			relationship: "friend",
+		});
+		if (!Array.isArray(list.friendslist?.friends)) throw Error("steamError");
+		const ids = [
+			...new Set(list.friendslist.friends.map((friend) => friend.steamid).filter((id) => /^\d{17}$/.test(id))),
+		];
+		players = [];
+		for (let offset = 0; offset < ids.length; offset += 100) {
+			const result = await request<{ response?: { players?: RawPlayer[] } }>("GetPlayerSummaries/v0002", {
+				steamids: ids.slice(offset, offset + 100).join(","),
+			});
+			if (!Array.isArray(result.response?.players)) throw Error("steamError");
+			players.push(...result.response.players);
+		}
+	}
+	const rank = { inGame: 0, online: 1, away: 2, offline: 3 };
+	return players
+		.map(
+			(player): SteamFriend => ({
+				id: player.steamid,
+				name: player.personaname ?? "",
+				game: player.gameextrainfo,
+				status:
+					(player.gameid && player.gameid !== "0") || player.gameextrainfo
+						? "inGame"
+						: player.personastate === 0
+							? "offline"
+							: [2, 3, 4].includes(player.personastate)
+								? "away"
+								: "online",
+			}),
+		)
+		.sort((a, b) => rank[a.status] - rank[b.status] || a.name.localeCompare(b.name));
+}
+
+export function SteamFriendsBackground({ settings }: { settings: Record<string, unknown> }) {
+	const t = useT();
+	const apiKey = String(settings.steamApiKey ?? "").trim();
+	const steamId = String(settings.steamId64 ?? "").trim();
+	const notifyOnGameStart = settings.notifyOnGameStart !== false;
+	const isConfigured = Boolean(apiKey && steamId);
+	const initializedRef = useRef(false);
+	const previousGamesRef = useRef<Map<string, string | undefined>>(new Map());
+
+	useEffect(() => {
+		initializedRef.current = false;
+		previousGamesRef.current.clear();
+		if (!isConfigured || !notifyOnGameStart) return;
+
+		let disposed = false;
+		const controller = new AbortController();
+
+		const poll = async () => {
+			try {
+				const list = await fetchSteamPlayersList(apiKey, steamId, controller.signal);
+				if (disposed) return;
+
+				if (!initializedRef.current) {
+					initializedRef.current = true;
+					for (const f of list) previousGamesRef.current.set(f.id, f.status === "inGame" ? f.game : undefined);
+					return;
+				}
+
+				for (const f of list) {
+					const prevGame = previousGamesRef.current.get(f.id);
+					const nextGame = f.status === "inGame" ? f.game || "Steam" : undefined;
+					previousGamesRef.current.set(f.id, nextGame);
+					if (nextGame && nextGame !== prevGame) {
+						void pushPluginAlert(
+							{
+								id: `plugin.steam.${f.id}`,
+								caption: "Steam",
+								title: f.name || t("marketplace.widgets.pluginExtras.steam.friendFallback"),
+								badge: t("marketplace.widgets.pluginExtras.steam.inGameBadge"),
+								subtitle: t("marketplace.widgets.pluginExtras.steam.playing", { game: nextGame }),
+								icon: "star",
+								color: "#AB47BC",
+								expand: true,
+								priority: 58,
+								durationSecs: 6,
+							},
+							{ dedupeKey: `steam:${f.id}:${nextGame}`, cooldownMs: 10 * 60_000 },
+						);
+						break;
+					}
+				}
+			} catch {
+				// Ignore transient Steam polling failures.
+			}
+		};
+
+		void poll();
+		const timer = window.setInterval(() => void poll(), 120_000);
+		return () => {
+			disposed = true;
+			controller.abort();
+			window.clearInterval(timer);
+		};
+	}, [apiKey, steamId, isConfigured, notifyOnGameStart, t]);
+
+	return null;
+}
+
 export function SteamFriendsWidget({ settings }: { settings: Record<string, unknown> }) {
 	const t = useT();
 	const apiKey = String(settings.steamApiKey ?? "").trim();
 	const steamId = String(settings.steamId64 ?? "").trim();
 	const isConfigured = Boolean(apiKey && steamId);
 	const fetchSteamFriends = useCallback(
-		async (signal: AbortSignal) => {
-			let players: RawPlayer[];
-			if (isTauri) {
-				try {
-					players = await command<RawPlayer[]>("plugin_steam_friends", { steamId });
-				} catch (error) {
-					throw Error(typeof error === "string" ? error : "steamError");
-				}
-			} else {
-				const request = async <T,>(method: string, args: Record<string, string>): Promise<T> => {
-					const params = new URLSearchParams({ key: apiKey, ...args });
-					const response = await fetch(`https://api.steampowered.com/ISteamUser/${method}/?${params}`, { signal });
-					if (response.status === 401 || response.status === 403) throw Error("steamPrivate");
-					if (response.status === 429) throw Error("steamRate");
-					if (!response.ok) throw Error("steamError");
-					return response.json() as Promise<T>;
-				};
-				const list = await request<{ friendslist?: { friends?: { steamid: string }[] } }>("GetFriendList/v0001", {
-					steamid: steamId,
-					relationship: "friend",
-				});
-				if (!Array.isArray(list.friendslist?.friends)) throw Error("steamError");
-				const ids = [
-					...new Set(list.friendslist.friends.map((friend) => friend.steamid).filter((id) => /^\d{17}$/.test(id))),
-				];
-				players = [];
-				for (let offset = 0; offset < ids.length; offset += 100) {
-					const result = await request<{ response?: { players?: RawPlayer[] } }>("GetPlayerSummaries/v0002", {
-						steamids: ids.slice(offset, offset + 100).join(","),
-					});
-					if (!Array.isArray(result.response?.players)) throw Error("steamError");
-					players.push(...result.response.players);
-				}
-			}
-			const rank = { inGame: 0, online: 1, away: 2, offline: 3 };
-			return players
-				.map(
-					(player): SteamFriend => ({
-						id: player.steamid,
-						name: player.personaname ?? "",
-						game: player.gameextrainfo,
-						status:
-							(player.gameid && player.gameid !== "0") || player.gameextrainfo
-								? "inGame"
-								: player.personastate === 0
-									? "offline"
-									: [2, 3, 4].includes(player.personastate)
-										? "away"
-										: "online",
-					}),
-				)
-				.sort((a, b) => rank[a.status] - rank[b.status] || a.name.localeCompare(b.name));
-		},
+		async (signal: AbortSignal) => fetchSteamPlayersList(apiKey, steamId, signal),
 		[apiKey, steamId],
 	);
 	const {

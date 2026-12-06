@@ -31,6 +31,8 @@ export interface ModuleView {
 		secondaryShape?: "pill";
 		/** Optional label used by the task's separated capsule. */
 		sideLabel?: string;
+		/** Optional 0..100 progress bar drawn along the bottom edge of the compact pill. */
+		progress?: number;
 		/** Pill width in px (default 300). */
 		width?: number;
 	};

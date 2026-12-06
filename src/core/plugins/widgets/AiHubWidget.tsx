@@ -188,14 +188,23 @@ export function AiHubWidget({ settings }: { settings: Record<string, unknown> })
 					})}
 				</div>
 
-				<button
-					type="button"
-					onClick={(e) => handleLaunchApp(currentMeta, e)}
-					className="flex items-center gap-1 rounded-xl bg-white/6 border border-white/8 px-2.5 py-1 text-[11px] text-text-muted hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-				>
-					<span className="text-[10.5px]">{t("marketplace.widgets.pluginExtras.aiHub.openClient")}</span>
-					<ExternalLinkIcon size={11} />
-				</button>
+				<div className="flex items-center gap-1.5">
+					<button
+						type="button"
+						onClick={() => island.expand(activeAgentId)}
+						className="flex items-center gap-1 rounded-xl bg-white/8 border border-white/10 px-2.5 py-1 text-[10.5px] font-medium text-text hover:bg-white/14 transition-colors cursor-pointer"
+					>
+						<span>{t("marketplace.widgets.pluginExtras.aiHub.openInIsland")}</span>
+					</button>
+					<button
+						type="button"
+						onClick={(e) => handleLaunchApp(currentMeta, e)}
+						className="flex items-center gap-1 rounded-xl bg-white/6 border border-white/8 px-2.5 py-1 text-[11px] text-text-muted hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+					>
+						<span className="text-[10.5px]">{t("marketplace.widgets.pluginExtras.aiHub.openClient")}</span>
+						<ExternalLinkIcon size={11} />
+					</button>
+				</div>
 			</div>
 
 			{/* Middle Row: Real Agent HUD Telemetry */}

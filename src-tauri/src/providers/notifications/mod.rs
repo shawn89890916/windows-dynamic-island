@@ -28,10 +28,55 @@ use crate::hub::Hub;
 
 pub const ID: &str = "notifications";
 const ENABLED_KEY: &str = "module.notifications.enabled";
+const IM_DND_KEY: &str = "module.notifications.imDnd";
+const WECHAT_GREEN: &str = "#07C160";
+const QQ_BLUE: &str = "#12B7F5";
 const POLL: Duration = Duration::from_secs(1);
+const IM_PROCESS_POLL: Duration = Duration::from_secs(5);
 /// After sleep/resume many can arrive at once; only surface the newest few.
 const MAX_BURST: usize = 3;
 const MAX_HISTORY: usize = 20;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum ImBrand {
+    WeChat,
+    Qq,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub struct ImRunning {
+    pub wechat: bool,
+    pub qq: bool,
+}
+
+fn classify_im_app(app: &str, aumid: &str) -> Option<ImBrand> {
+    let app_l = app.trim().to_lowercase();
+    let aumid_l = aumid.trim().to_lowercase();
+    if app_l.contains("wechat")
+        || app_l.contains("weixin")
+        || app.contains("微信")
+        || aumid_l.contains("wechat")
+        || aumid_l.contains("weixin")
+    {
+        return Some(ImBrand::WeChat);
+    }
+    if app_l == "qq"
+        || app_l == "tim"
+        || app_l == "tim.exe"
+        || app_l.contains("tencent qq")
+        || app_l.contains("qqnt")
+        || app.contains("腾讯qq")
+        || app.contains("腾讯 qq")
+        || aumid_l.contains("tencent.qq")
+        || aumid_l.contains("tencent.tim")
+        || aumid_l.contains("qqnt")
+        || app_l.split(|c: char| !c.is_alphanumeric()).any(|tok| tok == "qq")
+    {
+        return Some(ImBrand::Qq);
+    }
+    None
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Default)]
 #[serde(rename_all = "camelCase")]
@@ -65,6 +110,7 @@ struct State {
     items: Vec<Item>,
     /// Last error of the "enable" action (Developer Mode off, …).
     error: Option<String>,
+    im_running: ImRunning,
 }
 
 struct Ctx {
@@ -93,6 +139,8 @@ impl Provider for NotificationsProvider {
         let ctx = Arc::new(Ctx { hub, state: Mutex::default() });
         *self.ctx.lock().unwrap() = Some(ctx.clone());
         ctx.publish();
+        let proc_ctx = ctx.clone();
+        std::thread::spawn(move || watch_im_processes(proc_ctx));
         std::thread::spawn(move || {
             package::refresh_assets();
             package::refresh_registration(ctx.hub.app());
@@ -123,7 +171,34 @@ impl Provider for NotificationsProvider {
                     item.read = true;
                 }
             }
+            "markImRead" => {
+                for item in &mut ctx.state.lock().unwrap().items {
+                    if classify_im_app(&item.app, &item.aumid).is_some() {
+                        item.read = true;
+                    }
+                }
+            }
             "clear" => ctx.state.lock().unwrap().items.clear(),
+            "clearIm" => {
+                let removed_ids: Vec<u32> = {
+                    let mut state = ctx.state.lock().unwrap();
+                    let ids: Vec<u32> = state
+                        .items
+                        .iter()
+                        .filter(|i| classify_im_app(&i.app, &i.aumid).is_some())
+                        .map(|i| i.id)
+                        .collect();
+                    state
+                        .items
+                        .retain(|i| classify_im_app(&i.app, &i.aumid).is_none());
+                    ids
+                };
+                if let Some(a) = activities::handle() {
+                    for id in removed_ids {
+                        a.remove(&activity_id(id));
+                    }
+                }
+            }
             // Register the sparse package, then relaunch to pick up the identity.
             "enable" => match package::register(ctx.hub.app()) {
                 Ok(()) => {
@@ -205,6 +280,40 @@ fn enabled(ctx: &Ctx) -> bool {
         .unwrap_or(true)
 }
 
+fn im_dnd_enabled(ctx: &Ctx) -> bool {
+    ctx.hub
+        .app()
+        .state::<crate::settings::Settings>()
+        .get(IM_DND_KEY)
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false)
+}
+
+fn watch_im_processes(ctx: Arc<Ctx>) {
+    loop {
+        let next = ImRunning {
+            wechat: crate::providers::process::find_exe("wechat").is_some()
+                || crate::providers::process::find_exe("weixin").is_some(),
+            qq: crate::providers::process::find_exe("qq").is_some()
+                || crate::providers::process::find_exe("qqnt").is_some()
+                || crate::providers::process::find_exe("tim").is_some(),
+        };
+        let changed = {
+            let mut state = ctx.state.lock().unwrap();
+            if state.im_running != next {
+                state.im_running = next;
+                true
+            } else {
+                false
+            }
+        };
+        if changed {
+            ctx.publish();
+        }
+        std::thread::sleep(IM_PROCESS_POLL);
+    }
+}
+
 fn request_access() -> Access {
     if !package::has_identity() {
         return Access::NoIdentity;
@@ -274,7 +383,42 @@ fn read_item(n: &UserNotification, logos: &mut HashMap<String, Option<String>>) 
     Some(Item { id, app, aumid, logo, title, body, received_at: now_ms(), read: false })
 }
 
+fn build_notification_activity(item: &Item) -> Activity {
+    let brand = classify_im_app(&item.app, &item.aumid);
+    let mut alert = Activity::alert(activity_id(item.id), "notification", Duration::from_secs(6));
+    alert.caption = match brand {
+        Some(ImBrand::WeChat) => Some("微信".into()),
+        Some(ImBrand::Qq) => Some("QQ".into()),
+        None => (!item.app.is_empty()).then(|| item.app.clone()),
+    };
+    alert.badge = match brand {
+        Some(ImBrand::WeChat) => Some("微信".into()),
+        Some(ImBrand::Qq) => Some("QQ".into()),
+        None => None,
+    };
+    alert.title = item.title.clone();
+    alert.subtitle = item.body.clone();
+    alert.image = item.logo.clone();
+    alert.icon = Some(if brand.is_some() { "chat" } else { "bell" }.into());
+    alert.color = Some(match brand {
+        Some(ImBrand::WeChat) => WECHAT_GREEN,
+        Some(ImBrand::Qq) => QQ_BLUE,
+        None => BLUE,
+    }
+    .into());
+    alert.priority = 60;
+    alert.expand = true;
+    // Clicking the alert opens the app that sent it.
+    alert.action = (!item.aumid.is_empty()).then(|| format!("shell:AppsFolder\\{}", item.aumid));
+    alert
+}
+
+fn should_suppress_popup(brand: Option<ImBrand>, im_dnd: bool) -> bool {
+    brand.is_some() && im_dnd
+}
+
 fn show(ctx: &Ctx, item: Item) {
+    let brand = classify_im_app(&item.app, &item.aumid);
     {
         let mut state = ctx.state.lock().unwrap();
         state.items.insert(0, item.clone());
@@ -282,19 +426,11 @@ fn show(ctx: &Ctx, item: Item) {
     }
     ctx.publish();
 
+    if should_suppress_popup(brand, im_dnd_enabled(ctx)) {
+        return;
+    }
     let Some(activities) = activities::handle() else { return };
-    let mut alert = Activity::alert(activity_id(item.id), "notification", Duration::from_secs(6));
-    alert.caption = (!item.app.is_empty()).then(|| item.app.clone());
-    alert.title = item.title;
-    alert.subtitle = item.body;
-    alert.image = item.logo;
-    alert.icon = Some("bell".into());
-    alert.color = Some(BLUE.into());
-    alert.priority = 60;
-    alert.expand = true;
-    // Clicking the alert opens the app that sent it.
-    alert.action = (!item.aumid.is_empty()).then(|| format!("shell:AppsFolder\\{}", item.aumid));
-    activities.upsert(alert);
+    activities.upsert(build_notification_activity(&item));
 }
 
 fn activity_id(id: u32) -> String {
@@ -322,4 +458,63 @@ fn read_image(reference: &RandomAccessStreamReference) -> Option<String> {
     reader.ReadBytes(&mut buf).ok()?;
     let mime = if mime.is_empty() { "image/png".to_string() } else { mime };
     Some(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(&buf)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn classifies_wechat_and_qq_without_false_positives() {
+        assert_eq!(classify_im_app("微信", ""), Some(ImBrand::WeChat));
+        assert_eq!(classify_im_app("WeChat", ""), Some(ImBrand::WeChat));
+        assert_eq!(classify_im_app("", "Tencent.Weixin_123"), Some(ImBrand::WeChat));
+
+        assert_eq!(classify_im_app("QQ", ""), Some(ImBrand::Qq));
+        assert_eq!(classify_im_app("TIM", ""), Some(ImBrand::Qq));
+        assert_eq!(classify_im_app("QQNT 9.9", ""), Some(ImBrand::Qq));
+        assert_eq!(classify_im_app("", "com.tencent.qq"), Some(ImBrand::Qq));
+
+        assert_eq!(classify_im_app("Timer", ""), None);
+        assert_eq!(classify_im_app("Runtime", ""), None);
+        assert_eq!(classify_im_app("Steam", ""), None);
+        assert_eq!(classify_im_app("Slack", "com.tinyspeck.slackmacgap"), None);
+    }
+
+    #[test]
+    fn builds_branded_im_activity_and_respects_dnd() {
+        let wechat_item = Item {
+            id: 42,
+            app: "微信".into(),
+            aumid: "Tencent.WeChat".into(),
+            logo: None,
+            title: "林晓".into(),
+            body: Some("晚饭一起吗？".into()),
+            received_at: 1000,
+            read: false,
+        };
+        let activity = build_notification_activity(&wechat_item);
+        assert_eq!(activity.color.as_deref(), Some(WECHAT_GREEN));
+        assert_eq!(activity.badge.as_deref(), Some("微信"));
+        assert_eq!(activity.caption.as_deref(), Some("微信"));
+        assert_eq!(activity.icon.as_deref(), Some("chat"));
+
+        let qq_item = Item {
+            id: 43,
+            app: "QQ".into(),
+            aumid: "Tencent.QQ".into(),
+            logo: None,
+            title: "项目群".into(),
+            body: Some("发版了".into()),
+            received_at: 2000,
+            read: false,
+        };
+        let qq_activity = build_notification_activity(&qq_item);
+        assert_eq!(qq_activity.color.as_deref(), Some(QQ_BLUE));
+        assert_eq!(qq_activity.badge.as_deref(), Some("QQ"));
+
+        assert!(should_suppress_popup(Some(ImBrand::WeChat), true));
+        assert!(!should_suppress_popup(Some(ImBrand::WeChat), false));
+        assert!(!should_suppress_popup(None, true));
+    }
 }

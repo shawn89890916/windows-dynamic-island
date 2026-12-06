@@ -1,4 +1,5 @@
 import {
+	AlertTriangleIcon,
 	CloudFogIcon,
 	CloudLightningIcon,
 	CloudRainIcon,
@@ -7,44 +8,135 @@ import {
 	RefreshCwIcon,
 	SunIcon,
 } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useLocale, useT } from "../../i18n";
+import { pushPluginAlert, setPluginActivity } from "../activity";
 import { updatePluginSettings } from "../registry";
+import {
+	classifyWeatherCode,
+	detectSevereWeather,
+	fetchWeatherForecast,
+	formatWeatherCityLabel,
+	type SevereWeatherKind,
+	type WeatherConditionKind,
+} from "../weatherClient";
 import { NeedsConfigCard } from "./NeedsConfigCard";
 import { usePluginRefresh } from "./usePluginRefresh";
 
-type City = {
-	id: number;
-	name: string;
-	latitude: number;
-	longitude: number;
-	admin1?: string;
-	admin2?: string;
-	country?: string;
-};
-type Forecast = {
-	current: {
-		temperature_2m: number;
-		apparent_temperature: number;
-		relative_humidity_2m: number;
-		wind_speed_10m: number;
-		weather_code: number;
-	};
-	daily: { time: string[]; weather_code: number[]; temperature_2m_max: number[]; temperature_2m_min: number[] };
-};
 const interval = 15 * 60_000;
 const pluginId = "com.island.weather";
-const label = (city: City) =>
-	[...new Set([city.name, city.admin2, city.admin1, city.country].filter(Boolean))].join(", ");
-function weather(code: number) {
-	if (code === 0) return ["clear", SunIcon] as const;
-	if (code >= 1 && code <= 3) return ["cloudy", CloudSunIcon] as const;
-	if (code === 45 || code === 48) return ["fog", CloudFogIcon] as const;
-	if ([71, 73, 75, 77, 85, 86].includes(code)) return ["snow", CloudSnowIcon] as const;
-	if ([95, 96, 99].includes(code)) return ["storm", CloudLightningIcon] as const;
-	if ([51, 53, 55, 56, 57, 80, 81, 82].includes(code)) return ["showers", CloudRainIcon] as const;
-	if ([61, 63, 65, 66, 67].includes(code)) return ["rain", CloudRainIcon] as const;
-	return ["unknown", CloudSunIcon] as const;
+
+function weatherIcon(kind: WeatherConditionKind) {
+	switch (kind) {
+		case "clear":
+			return SunIcon;
+		case "cloudy":
+			return CloudSunIcon;
+		case "fog":
+			return CloudFogIcon;
+		case "snow":
+			return CloudSnowIcon;
+		case "storm":
+			return CloudLightningIcon;
+		case "showers":
+		case "rain":
+			return CloudRainIcon;
+		default:
+			return CloudSunIcon;
+	}
+}
+
+const SEVERE_TITLE_KEYS: Record<SevereWeatherKind, Parameters<ReturnType<typeof useT>>[0]> = {
+	storm: "marketplace.widgets.pluginExtras.weather.alertStorm",
+	heavyRain: "marketplace.widgets.pluginExtras.weather.alertHeavyRain",
+	heavySnow: "marketplace.widgets.pluginExtras.weather.alertHeavySnow",
+	highWind: "marketplace.widgets.pluginExtras.weather.alertHighWind",
+};
+
+const SEVERE_LEVEL_KEYS = {
+	red: "marketplace.widgets.pluginExtras.weather.levelRed",
+	orange: "marketplace.widgets.pluginExtras.weather.levelOrange",
+	yellow: "marketplace.widgets.pluginExtras.weather.levelYellow",
+} as const;
+
+export function WeatherBackground({ settings }: { settings: Record<string, unknown> }) {
+	const t = useT();
+	const locale = useLocale();
+	const city = String(settings.city ?? "").trim();
+	const selected = Number(settings.locationId);
+	const fahrenheit = settings.unit === "fahrenheit";
+	const showInCompact = settings.showInCompact !== false;
+	const severeAlertEnabled = settings.severeAlert !== false && settings.alertRain !== false;
+
+	useEffect(() => {
+		if (!city) {
+			setPluginActivity(pluginId, null);
+			return;
+		}
+		let disposed = false;
+		const controller = new AbortController();
+
+		const poll = async () => {
+			try {
+				const result = await fetchWeatherForecast(city, selected, fahrenheit, locale, controller.signal);
+				if (disposed || !result.forecast) {
+					if (!disposed) setPluginActivity(pluginId, null);
+					return;
+				}
+				const forecast = result.forecast;
+				const temp = `${Math.round(forecast.current.temperature_2m)}°`;
+				const cityName = result.location?.name || city;
+				const severe = detectSevereWeather(forecast);
+
+				if (showInCompact) {
+					setPluginActivity(pluginId, {
+						active: Boolean(severe),
+						priority: severe ? 72 : 18,
+						left: severe ? `${cityName} · ${t(SEVERE_TITLE_KEYS[severe.kind])}` : cityName,
+						right: temp,
+						accent: severe?.color ?? "#38BDF8",
+						icon: "CloudSun",
+					});
+				} else {
+					setPluginActivity(pluginId, null);
+				}
+
+				if (severeAlertEnabled && severe) {
+					const unitSymbol = fahrenheit ? "°F" : "°C";
+					void pushPluginAlert(
+						{
+							id: "plugin.weather.severe",
+							caption: t("marketplace.widgets.pluginExtras.weather.needsTitle"),
+							title: t(SEVERE_TITLE_KEYS[severe.kind]),
+							badge: t(SEVERE_LEVEL_KEYS[severe.level]),
+							metric: `${Math.round(forecast.current.temperature_2m)}°`,
+							tag: `${cityName} · ${t("marketplace.widgets.pluginExtras.weather.needsTitle")}`,
+							subtitle: `${t("marketplace.widgets.weather.feelsLike")} ${Math.round(forecast.current.apparent_temperature)}${unitSymbol} · ${t("marketplace.widgets.weather.humidity")} ${forecast.current.relative_humidity_2m}% · ${Math.round(forecast.current.wind_speed_10m)} km/h`,
+							icon: "warning",
+							color: severe.color,
+							expand: true,
+							priority: 75,
+							durationSecs: 8,
+						},
+						{ dedupeKey: `weather:${cityName.toLowerCase()}:${severe.kind}`, cooldownMs: 60 * 60_000 },
+					);
+				}
+			} catch {
+				// Keep the last compact reading untouched on transient background fetch failures.
+			}
+		};
+
+		void poll();
+		const timer = window.setInterval(() => void poll(), interval);
+		return () => {
+			disposed = true;
+			controller.abort();
+			window.clearInterval(timer);
+		};
+	}, [city, selected, fahrenheit, locale, showInCompact, severeAlertEnabled, t]);
+
+	useEffect(() => () => setPluginActivity(pluginId, null), []);
+	return null;
 }
 
 export function WeatherWidget({ settings }: { settings: Record<string, unknown> }) {
@@ -55,30 +147,7 @@ export function WeatherWidget({ settings }: { settings: Record<string, unknown> 
 	const selected = Number(settings.locationId);
 	const fahrenheit = settings.unit === "fahrenheit";
 	const getForecast = useCallback(
-		async (signal: AbortSignal) => {
-			const geocode = new URLSearchParams({ name: city, count: "10", language: locale.split("-")[0] });
-			const geo = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${geocode}`, { signal });
-			if (!geo.ok) throw Error("unavailable");
-			const { results: cities = [] } = (await geo.json()) as { results?: City[] };
-			if (!cities.length) throw Error("cityNotFound");
-			const location = cities.find((result) => result.id === selected) ?? (cities.length === 1 ? cities[0] : undefined);
-			if (!location) return { cities, location, forecast: undefined };
-			const params = new URLSearchParams({
-				latitude: String(location.latitude),
-				longitude: String(location.longitude),
-				timezone: "auto",
-				temperature_unit: fahrenheit ? "fahrenheit" : "celsius",
-				current: "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m",
-				daily: "weather_code,temperature_2m_max,temperature_2m_min",
-				forecast_days: "3",
-			});
-			const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`, { signal });
-			if (!response.ok) throw Error("unavailable");
-			const forecast = (await response.json()) as Forecast;
-			if (!Number.isFinite(forecast.current?.temperature_2m) || !Array.isArray(forecast.daily?.time))
-				throw Error("unavailable");
-			return { cities, location, forecast };
-		},
+		async (signal: AbortSignal) => fetchWeatherForecast(city, selected, fahrenheit, locale, signal, false),
 		[city, selected, fahrenheit, locale],
 	);
 	const { data, updated, loading, error, refresh } = usePluginRefresh(
@@ -102,12 +171,16 @@ export function WeatherWidget({ settings }: { settings: Record<string, unknown> 
 				currentSettings={settings}
 			/>
 		);
+
 	const forecast = data?.forecast;
-	const [condition, Icon] = weather(forecast?.current.weather_code ?? -1);
+	const condition = classifyWeatherCode(forecast?.current.weather_code ?? -1);
+	const Icon = weatherIcon(condition);
+	const severe = detectSevereWeather(forecast);
 	const stale = Boolean(forecast && (error || (updated && Date.now() - updated > 2 * interval)));
 	const temperature = fahrenheit ? "°F" : "°C";
+
 	return (
-		<section className="flex h-full min-h-0 flex-col gap-2 overflow-y-auto text-xs" data-no-drag>
+		<section className="flex h-full min-h-0 flex-col gap-2 overflow-y-auto px-1 text-xs" data-no-drag>
 			<header className="flex flex-wrap items-center gap-2">
 				{data && data.cities.length > 1 ? (
 					<select
@@ -126,16 +199,27 @@ export function WeatherWidget({ settings }: { settings: Record<string, unknown> 
 						</option>
 						{data.cities.map((entry) => (
 							<option value={entry.id} key={entry.id}>
-								{label(entry)}
+								{formatWeatherCityLabel(entry)}
 							</option>
 						))}
 					</select>
 				) : (
-					<strong className="min-w-0 wrap-anywhere">{data?.location ? label(data.location) : city}</strong>
+					<strong className="min-w-0 wrap-anywhere text-[13px] font-semibold">
+						{data?.location ? formatWeatherCityLabel(data.location) : city}
+					</strong>
+				)}
+				{severe && (
+					<span
+						className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
+						style={{ backgroundColor: `${severe.color}24`, color: severe.color }}
+					>
+						<AlertTriangleIcon size={11} />
+						{t(SEVERE_TITLE_KEYS[severe.kind])} · {t(SEVERE_LEVEL_KEYS[severe.level])}
+					</span>
 				)}
 				<button
 					type="button"
-					className="ml-auto rounded-lg bg-white/8 p-1.5"
+					className="ml-auto rounded-lg bg-white/8 p-1.5 hover:bg-white/14 transition-colors cursor-pointer"
 					onClick={refresh}
 					disabled={loading}
 					aria-label={t("marketplace.ui.refresh")}
@@ -158,23 +242,34 @@ export function WeatherWidget({ settings }: { settings: Record<string, unknown> 
 					)}
 				</p>
 			)}
-			{loading && !forecast && <p>{t("marketplace.widgets.pluginExtras.weather.loading", { city })}</p>}
+			{loading && !forecast && (
+				<p className="text-text-dim">{t("marketplace.widgets.pluginExtras.weather.loading", { city })}</p>
+			)}
 			{forecast && (
 				<>
-					<div className="flex flex-wrap items-center gap-3">
-						<Icon size={26} className="text-sky-300" />
-						<strong className="text-xl">
-							{Math.round(forecast.current.temperature_2m)}
-							{temperature}
-						</strong>
-						<span>
-							{t(
-								condition === "fog" || condition === "unknown"
-									? `pluginQuality.${condition}`
-									: `marketplace.widgets.pluginExtras.weather.${condition}`,
-							)}
-						</span>
-						<div className="flex flex-wrap gap-x-3 text-text-dim">
+					<div
+						className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 px-3 py-2"
+						style={{
+							background: severe
+								? `linear-gradient(135deg, ${severe.color}22, rgba(255,255,255,0.03))`
+								: "linear-gradient(135deg, rgba(56,189,248,0.14), rgba(255,255,255,0.03))",
+						}}
+					>
+						<div className="flex items-center gap-3">
+							<Icon size={28} style={{ color: severe?.color ?? "#7DD3FC" }} />
+							<strong className="text-2xl font-bold tracking-tight tabular-nums">
+								{Math.round(forecast.current.temperature_2m)}
+								{temperature}
+							</strong>
+							<span className="rounded-md bg-white/8 px-2 py-0.5 text-[11px] font-medium">
+								{t(
+									condition === "fog" || condition === "unknown"
+										? `pluginQuality.${condition}`
+										: `marketplace.widgets.pluginExtras.weather.${condition}`,
+								)}
+							</span>
+						</div>
+						<div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] text-text-dim">
 							<span>
 								{t("marketplace.widgets.weather.feelsLike")} {Math.round(forecast.current.apparent_temperature)}
 								{temperature}
@@ -187,26 +282,34 @@ export function WeatherWidget({ settings }: { settings: Record<string, unknown> 
 							</span>
 						</div>
 					</div>
-					<div className="flex flex-wrap gap-2">
+					<div className="grid grid-cols-3 gap-2">
 						{forecast.daily.time.map((day, index) => {
-							const [, DayIcon] = weather(forecast.daily.weather_code[index]);
+							const DayIcon = weatherIcon(classifyWeatherCode(forecast.daily.weather_code[index]));
 							return (
-								<span key={day} className="flex items-center gap-1.5 rounded-lg bg-white/6 px-2 py-1">
-									{t(
-										index === 0
-											? "marketplace.widgets.weather.today"
-											: index === 1
-												? "marketplace.widgets.weather.tomorrow"
-												: "marketplace.widgets.weather.dayAfter",
-									)}
-									<DayIcon size={14} /> {Math.round(forecast.daily.temperature_2m_max[index])}° /{" "}
-									{Math.round(forecast.daily.temperature_2m_min[index])}°
+								<span
+									key={day}
+									className="flex items-center justify-between gap-1.5 rounded-lg border border-white/6 bg-white/5 px-2.5 py-1.5"
+								>
+									<span className="text-text-dim">
+										{t(
+											index === 0
+												? "marketplace.widgets.weather.today"
+												: index === 1
+													? "marketplace.widgets.weather.tomorrow"
+													: "marketplace.widgets.weather.dayAfter",
+										)}
+									</span>
+									<span className="flex items-center gap-1.5 font-mono tabular-nums">
+										<DayIcon size={13} className="text-sky-300" />
+										{Math.round(forecast.daily.temperature_2m_max[index])}°/
+										{Math.round(forecast.daily.temperature_2m_min[index])}°
+									</span>
 								</span>
 							);
 						})}
 					</div>
 					{updated && (
-						<p className="flex flex-wrap justify-between gap-x-3 text-text-dim">
+						<p className="flex flex-wrap justify-between gap-x-3 text-[10.5px] text-text-dim">
 							<span>
 								{t(stale ? "pluginQuality.weatherStale" : "pluginQuality.weatherUpdated", {
 									time: new Intl.DateTimeFormat(locale, { dateStyle: "short", timeStyle: "short" }).format(updated),

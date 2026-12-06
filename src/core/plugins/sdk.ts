@@ -17,7 +17,7 @@ import * as Bridge from "../bridge";
 import * as I18n from "../i18n";
 import * as Island from "../island";
 import * as Settings from "../settings";
-import { pluginActivities, setPluginActivity } from "./activity";
+import { pluginActivities, pushPluginAlert, setPluginActivity } from "./activity";
 import { MARKETPLACE_CATALOG } from "./catalog";
 import * as Registry from "./registry";
 import { registerPlugin } from "./runtime";
@@ -39,7 +39,7 @@ export function ensurePluginSDK() {
 			I18n,
 			Island,
 			Settings,
-			Activity: { pluginActivities, setPluginActivity },
+			Activity: { pluginActivities, setPluginActivity, pushPluginAlert },
 			Registry,
 			getCatalog: () => [
 				...MARKETPLACE_CATALOG,
@@ -51,6 +51,7 @@ export function ensurePluginSDK() {
 			assets: { navopath },
 			registerPlugin,
 			setPluginActivity,
+			pushPluginAlert,
 			pluginActivities,
 			setIslandStatusRing,
 		},

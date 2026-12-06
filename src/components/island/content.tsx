@@ -45,10 +45,19 @@ export function islandContent(
 	const windows = look.style === "windows";
 
 	if (mode === "compact" && primary?.view.compact) {
+		const compactProgress =
+			typeof primary.view.compact.progress === "number" && Number.isFinite(primary.view.compact.progress)
+				? Math.max(0, Math.min(100, primary.view.compact.progress))
+				: null;
 		return {
 			key: `compact:${primary.module.id}`,
 			node: (
-				<div className={cn("flex h-full items-center justify-between", macCompact ? "gap-1 px-0" : "gap-1 pr-2 pl-2")}>
+				<div
+					className={cn(
+						"relative flex h-full items-center justify-between",
+						macCompact ? "gap-1 px-0" : "gap-1 pr-2 pl-2",
+					)}
+				>
 					<div className="flex min-w-0 flex-1 items-center justify-between gap-2">
 						<div className={cn("flex min-w-0 flex-1 items-center", macCompact ? "gap-1" : "gap-2")}>
 							{primary.view.compact.left}
@@ -57,6 +66,20 @@ export function islandContent(
 							{primary.view.compact.right}
 						</div>
 					</div>
+					{compactProgress !== null && (
+						<div
+							aria-hidden
+							className="pointer-events-none absolute inset-x-3 bottom-[2px] h-[2px] overflow-hidden rounded-full bg-white/10"
+						>
+							<div
+								className="h-full rounded-full transition-[width] duration-300"
+								style={{
+									width: `${compactProgress}%`,
+									backgroundColor: primary.view.accent || "#a9a49b",
+								}}
+							/>
+						</div>
+					)}
 					{secondaryTask && (
 						<motion.button
 							key={secondaryTask.module.id}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from "react";
 import { createStore } from "../island";
+import { pushPluginAlert } from "./activity";
 import {
 	failoverNode,
 	groupNodes,
@@ -111,6 +112,21 @@ export function createVpnMonitor(config: VpnConfig) {
 					snapshot = await readVpnSnapshot(currentConfig);
 					if (snapshot.proxies[group.name]?.now !== target) throw Error("控制器未确认自动切换，当前节点状态未知");
 					notice = `原节点超时或不可用，已切换至 ${target}`;
+					void pushPluginAlert(
+						{
+							id: "plugin.vpn.failover",
+							caption: "VPN",
+							title: target,
+							badge: "Failover",
+							subtitle: notice,
+							icon: "wifi",
+							color: "#06B6D4",
+							expand: true,
+							priority: 65,
+							durationSecs: 7,
+						},
+						{ dedupeKey: `vpn:failover:${target}`, cooldownMs: 60_000 },
+					);
 				} else snapshot = fresh;
 			}
 			const current = snapshot.proxies[group.name]?.now;

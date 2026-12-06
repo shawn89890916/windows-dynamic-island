@@ -4,6 +4,378 @@
   "version": "1.2.1",
   "plugins": [
     {
+      "id": "com.island.island-intelligence",
+      "name": "Island Intelligence",
+      "titleKey": "pluginQuality.islandIntelligence.title",
+      "descKey": "pluginQuality.islandIntelligence.description",
+      "version": "1.0.0",
+      "description": "A powerful AI assistant for your Island, featuring immersive visual effects, voice interaction, and customizable AI providers.",
+      "author": {
+        "name": "Island Community",
+        "url": "https://github.com/shawn89890916"
+      },
+      "category": "productivity",
+      "icon": "Sparkles",
+      "accentColor": "#A5B4FC",
+      "homepage": "https://github.com/shawn89890916/windows-dynamic-island",
+      "tags": [
+        "AI",
+        "assistant",
+        "productivity",
+        "voice"
+      ],
+      "configure": "custom",
+      "permissions": [
+        "User initiated AI requests",
+        "Optional microphone access",
+        "User-selected image attachments"
+      ],
+      "settings": [
+        {
+          "key": "enabled",
+          "label": "Enable Island Intelligence",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "key": "provider",
+          "label": "AI provider",
+          "type": "select",
+          "default": "openai",
+          "options": [
+            {
+              "label": "OpenAI",
+              "value": "openai"
+            },
+            {
+              "label": "Google Gemini",
+              "value": "gemini"
+            },
+            {
+              "label": "Alibaba Cloud Qwen",
+              "value": "qwen"
+            },
+            {
+              "label": "DeepSeek",
+              "value": "deepseek"
+            },
+            {
+              "label": "Custom OpenAI-compatible API",
+              "value": "custom"
+            }
+          ]
+        },
+        {
+          "key": "openaiApiKey",
+          "label": "OpenAI API Key",
+          "type": "password",
+          "default": ""
+        },
+        {
+          "key": "geminiApiKey",
+          "label": "Gemini API Key",
+          "type": "password",
+          "default": ""
+        },
+        {
+          "key": "qwenApiKey",
+          "label": "Qwen API Key",
+          "type": "password",
+          "default": ""
+        },
+        {
+          "key": "deepseekApiKey",
+          "label": "DeepSeek API Key",
+          "type": "password",
+          "default": ""
+        },
+        {
+          "key": "customApiKey",
+          "label": "Custom API Key",
+          "type": "password",
+          "default": ""
+        },
+        {
+          "key": "openaiChatModel",
+          "label": "OpenAI chat model",
+          "type": "text",
+          "default": "gpt-4.1-mini"
+        },
+        {
+          "key": "openaiVisionModel",
+          "label": "OpenAI vision model",
+          "type": "text",
+          "default": "gpt-4.1-mini"
+        },
+        {
+          "key": "openaiSpeechModel",
+          "label": "OpenAI speech recognition model",
+          "type": "text",
+          "default": "gpt-4o-mini-transcribe"
+        },
+        {
+          "key": "openaiTtsModel",
+          "label": "OpenAI speech model",
+          "type": "text",
+          "default": "gpt-4o-mini-tts"
+        },
+        {
+          "key": "geminiChatModel",
+          "label": "Gemini chat model",
+          "type": "text",
+          "default": "gemini-2.5-flash"
+        },
+        {
+          "key": "geminiVisionModel",
+          "label": "Gemini vision model",
+          "type": "text",
+          "default": "gemini-2.5-flash"
+        },
+        {
+          "key": "geminiBaseUrl",
+          "label": "Gemini API base URL",
+          "type": "text",
+          "default": "https://generativelanguage.googleapis.com/v1beta"
+        },
+        {
+          "key": "qwenChatModel",
+          "label": "Qwen chat model",
+          "type": "text",
+          "default": "qwen-plus"
+        },
+        {
+          "key": "qwenVisionModel",
+          "label": "Qwen vision model",
+          "type": "text",
+          "default": "qwen-vl-max"
+        },
+        {
+          "key": "qwenBaseUrl",
+          "label": "Qwen API base URL",
+          "type": "text",
+          "default": "https://dashscope.aliyuncs.com/compatible-mode/v1"
+        },
+        {
+          "key": "deepseekChatModel",
+          "label": "DeepSeek chat model",
+          "type": "text",
+          "default": "deepseek-flash"
+        },
+        {
+          "key": "deepseekVisionModel",
+          "label": "DeepSeek vision model",
+          "type": "text",
+          "default": "deepseek-flash"
+        },
+        {
+          "key": "customChatModel",
+          "label": "Custom chat model",
+          "type": "text",
+          "default": ""
+        },
+        {
+          "key": "customVisionModel",
+          "label": "Custom vision model",
+          "type": "text",
+          "default": ""
+        },
+        {
+          "key": "customBaseUrl",
+          "label": "Custom API base URL",
+          "type": "text",
+          "default": ""
+        },
+        {
+          "key": "voiceSelection",
+          "label": "OpenAI speech voice",
+          "type": "select",
+          "default": "alloy",
+          "options": [
+            {
+              "label": "Alloy",
+              "value": "alloy"
+            },
+            {
+              "label": "Ash",
+              "value": "ash"
+            },
+            {
+              "label": "Ballad",
+              "value": "ballad"
+            },
+            {
+              "label": "Coral",
+              "value": "coral"
+            },
+            {
+              "label": "Echo",
+              "value": "echo"
+            },
+            {
+              "label": "Fable",
+              "value": "fable"
+            },
+            {
+              "label": "Nova",
+              "value": "nova"
+            },
+            {
+              "label": "Onyx",
+              "value": "onyx"
+            },
+            {
+              "label": "Sage",
+              "value": "sage"
+            },
+            {
+              "label": "Shimmer",
+              "value": "shimmer"
+            }
+          ]
+        },
+        {
+          "key": "connectionTimeout",
+          "label": "Connection timeout (seconds)",
+          "type": "number",
+          "default": 45
+        },
+        {
+          "key": "animationStyle",
+          "label": "Animation style",
+          "type": "select",
+          "default": "edgeGlow",
+          "options": [
+            {
+              "label": "Edge Glow",
+              "value": "edgeGlow"
+            },
+            {
+              "label": "Liquid Glass Orb",
+              "value": "orb"
+            }
+          ]
+        },
+        {
+          "key": "animationIntensity",
+          "label": "Animation intensity",
+          "type": "number",
+          "default": 65
+        },
+        {
+          "key": "animationSpeed",
+          "label": "Animation speed",
+          "type": "number",
+          "default": 50
+        },
+        {
+          "key": "orbSize",
+          "label": "Orb size",
+          "type": "number",
+          "default": 280
+        },
+        {
+          "key": "displaySelection",
+          "label": "Effect display",
+          "type": "select",
+          "default": "current",
+          "options": [
+            {
+              "label": "Current display",
+              "value": "current"
+            },
+            {
+              "label": "All displays",
+              "value": "all"
+            }
+          ]
+        },
+        {
+          "key": "reduceMotion",
+          "label": "Reduce motion",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "key": "voiceInput",
+          "label": "Enable voice input",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "key": "voiceResponse",
+          "label": "Enable voice response",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "key": "microphoneDevice",
+          "label": "Microphone device ID",
+          "type": "text",
+          "default": ""
+        },
+        {
+          "key": "audioOutputDevice",
+          "label": "Audio output device ID",
+          "type": "text",
+          "default": ""
+        },
+        {
+          "key": "pushToTalk",
+          "label": "Push-to-talk mode",
+          "type": "select",
+          "default": "hold",
+          "options": [
+            {
+              "label": "Hold to talk",
+              "value": "hold"
+            },
+            {
+              "label": "Click to talk",
+              "value": "toggle"
+            }
+          ]
+        },
+        {
+          "key": "allowImages",
+          "label": "Allow user-selected image attachments",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "key": "allowMicrophone",
+          "label": "Allow microphone access",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "key": "conversationHistory",
+          "label": "Save conversation history locally",
+          "type": "boolean",
+          "default": false
+        },
+        {
+          "key": "responseLanguage",
+          "label": "Response language",
+          "type": "text",
+          "default": "auto"
+        },
+        {
+          "key": "systemPrompt",
+          "label": "Assistant instructions",
+          "type": "text",
+          "default": ""
+        }
+      ],
+      "expandedSize": {
+        "width": 570,
+        "height": 420
+      },
+      "sdkVersion": 1,
+      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.island-intelligence.island-plugin.json",
+      "sha256": "c40c16dac7c4a637ba793865ed13c4db7312acd2dba3a73eae3c6a807dd35e0f",
+      "packageSize": 78782
+    },
+    {
       "id": "com.island.schedule-assistant",
       "name": "Schedule Assistant",
       "titleKey": "scheduleAssistant.title",
@@ -33,8 +405,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.schedule-assistant.island-plugin.json",
-      "sha256": "63d480fad9c4f150dedfdee1dab89db04cea9eedd8056f6039e32bc1d77f7f58",
-      "packageSize": 169936
+      "sha256": "b86c4bf73734bdb7177542afa53a79691d07ef2689bc7b34354ed07d6684b24b",
+      "packageSize": 203995
     },
     {
       "id": "com.island.mini-games",
@@ -86,8 +458,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.mini-games.island-plugin.json",
-      "sha256": "62f627051d5c1be39f5885e2edaa3e194fd8a0c0e81dc66fe4df5d03e07ad3f0",
-      "packageSize": 205824
+      "sha256": "0fe41c19c5a211f5a80f0560f69be1eead96e889528021f62a465461939ad186",
+      "packageSize": 204886
     },
     {
       "id": "com.island.live-sports",
@@ -162,8 +534,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.live-sports.island-plugin.json",
-      "sha256": "61e8d7be8b7e9f341308def4018a6885a1b48cb58fa40c39b9dfc798f1aaf0aa",
-      "packageSize": 59957
+      "sha256": "4ea0ee64c95a2149a89f29a396870441202465f569665f4b409afe2276961480",
+      "packageSize": 63046
     },
     {
       "id": "com.island.uniscout",
@@ -221,8 +593,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.uniscout.island-plugin.json",
-      "sha256": "53350b6143f3e856214b1bfa29d6c78423f11593eae2aa568403751fcb330f3d",
-      "packageSize": 48889
+      "sha256": "d4d5bc838dc9b62f751e334b7533c648b27e41a90bdcf99c18d98faef108de32",
+      "packageSize": 47739
     },
     {
       "id": "com.island.status-ring",
@@ -294,8 +666,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.status-ring.island-plugin.json",
-      "sha256": "ed4fab68ed255def900d6e380297b955d5adc3b7f68138bf0f3de828db516f66",
-      "packageSize": 41329
+      "sha256": "325931bdec87182eb9c2e4095c8259157271bb165e9b6d56b9f5d2069d629f75",
+      "packageSize": 40179
     },
     {
       "id": "com.island.smooth-tabs",
@@ -381,8 +753,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.smooth-tabs-1.0.2.island-plugin.json",
-      "sha256": "7fd2ca678fbcf6ff6e5b7906a055ff17e683e86f882f635258f71b94872fa234",
-      "packageSize": 31586
+      "sha256": "0994c9fea0cb5b7188007f04158a03841a9d58ed3d6ecf44f7b6d151a68acc1a",
+      "packageSize": 30436
     },
     {
       "id": "com.island.mac-compact",
@@ -420,8 +792,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.mac-compact.island-plugin.json",
-      "sha256": "98aaf10e7f095525a7b3d2d71cef4952f69418f88c2edb3ffbd1556fdba97a03",
-      "packageSize": 31499
+      "sha256": "c5dc756f4485abbd7467cc5d2e4d9675b1c7a44a2ee4b0fa49142c8393d53e16",
+      "packageSize": 30413
     },
     {
       "id": "com.island.desktop-glass",
@@ -452,8 +824,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.desktop-glass.island-plugin.json",
-      "sha256": "a05959f987829c233326d54bc580c6446bbfc620c54206eabef49688ab3257de",
-      "packageSize": 31103
+      "sha256": "e7a0431a3ad74f390017a58389d08481357559363536b82ce27d58e6e0f6f807",
+      "packageSize": 30132
     },
     {
       "id": "com.island.festive-island",
@@ -673,8 +1045,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.festive-island.island-plugin.json",
-      "sha256": "559c439fd5e095384d4f0ab347cc46af89e296ee448be7f044f38638c7832e5d",
-      "packageSize": 54001
+      "sha256": "7fc9819a6ce91c0f6eb937dbed04ac3c5eaa5a3f8c985afba15640a5e8c99bd6",
+      "packageSize": 52851
     },
     {
       "id": "com.island.timer",
@@ -760,15 +1132,15 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.timer.island-plugin.json",
-      "sha256": "3a9e58d2688337117f8a244c2fed41c1b86cfc74ec328578e1bedcd9118cb401",
-      "packageSize": 46099
+      "sha256": "448aa18a106619bbf7ea34e8c156388762b15ae88026dde13b9106ae5ccdddeb",
+      "packageSize": 45128
     },
     {
       "id": "com.island.pomodoro",
       "name": "番茄钟",
       "titleKey": "marketplace.plugins.pomodoro.name",
       "descKey": "marketplace.plugins.pomodoro.desc",
-      "version": "1.1.5",
+      "version": "1.1.7",
       "description": "科学高效的番茄工作法计时器，胶囊栏常驻倒计时进度，并在休息时智能提醒。",
       "author": {
         "name": "Island Team",
@@ -897,16 +1269,16 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.pomodoro.island-plugin.json",
-      "sha256": "d34c9e35975cee630837db46f8e4e35a3127f2ab13b814a1b735606ae7923058",
-      "packageSize": 54232
+      "sha256": "84dfef0ecb98b98b0b326087047ae10e1278c8f3753f49a86273a96597fe78ea",
+      "packageSize": 57809
     },
     {
       "id": "com.island.weather",
       "name": "实时天气",
       "titleKey": "marketplace.plugins.weather.name",
       "descKey": "marketplace.plugins.weather.desc",
-      "version": "1.1.1",
-      "description": "实时获取当前城市天气、温度与体感，雨雪恶劣天气自动在灵动岛展开预警。",
+      "version": "1.2.0",
+      "description": "实时获取当前城市天气、温度与体感，暴雨/暴雪/雷暴/大风自动在灵动岛展开预警。",
       "author": {
         "name": "MeteoLab",
         "url": "https://github.com/shawn89890916"
@@ -949,19 +1321,26 @@
         },
         {
           "key": "alertRain",
-          "label": "降雨降雪恶劣天气主动提醒",
+          "label": "雷暴、暴雨雪与大风主动预警",
           "labelKey": "marketplace.pluginSettings.weather.alertRain",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "key": "showInCompact",
+          "label": "在收起态胶囊显示城市与实时气温",
+          "labelKey": "marketplace.pluginSettings.weather.showInCompact",
           "type": "boolean",
           "default": true
         }
       ],
       "expandedSize": {
         "width": 580,
-        "height": 165
+        "height": 185
       },
       "sdkVersion": 1,
       "guide": {
-        "summary": "基于全球领先的 Open-Meteo 开源气象库与逆地理编码，精准显示实时气温、体感与恶劣天气预警，永久免费免 Key。",
+        "summary": "基于全球领先的 Open-Meteo 开源气象库与逆地理编码，实时显示气温、体感、3 日预报，并在强降雨/暴雪/雷暴/大风时主动在灵动岛展开预警卡片。",
         "prerequisites": [
           "设备正常联网即可，100% 永久免费，完全无需注册或购买任何付费 API Key"
         ],
@@ -972,13 +1351,13 @@
           },
           {
             "title": "选择温标与预警选项",
-            "desc": "可根据个人习惯选择摄氏度 (°C) 或华氏度 (°F)。勾选「降雨降雪恶劣天气主动提醒」后，若未来 2 小时内有雨雪天气，灵动岛将主动展开动效预警。"
+            "desc": "可选择摄氏度 (°C) 或华氏度 (°F)。开启恶劣天气预警后，后台每 15 分钟轮询一次，命中雷暴、暴雨、暴雪或大风时自动弹出预警卡片（同一预警每小时冷却一次）。"
           }
         ],
         "features": [
           "高精度实时气温、天气图符与体感温度",
-          "未来数小时天气趋势预测与降水概率",
-          "雨、雪、暴风雨恶劣天气胶囊栏动态警报"
+          "收起态胶囊可选显示当前城市与实时气温",
+          "雷暴/暴雨/暴雪/大风在灵动岛自动展开红/橙/黄预警卡片"
         ]
       },
       "permissions": [
@@ -986,16 +1365,16 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.weather.island-plugin.json",
-      "sha256": "ced7e37d0d6e750408ac9aa03ba00f0d8c01860eefae560f16e32ccd586d93db",
-      "packageSize": 49757
+      "sha256": "2378d8ba94e093244b0a72909e51cbc57ef53572632cf6b9882522b90eb6edd2",
+      "packageSize": 54961
     },
     {
       "id": "com.island.work-countdown",
       "name": "下班倒计时",
       "titleKey": "marketplace.plugins.workCountdown.name",
       "descKey": "marketplace.plugins.workCountdown.desc",
-      "version": "1.0.1",
-      "description": "打工人专属摸鱼神器：直观显示距离今日下班与周末的倒计时刻，自动计算今日进度百分比。",
+      "version": "1.1.0",
+      "description": "打工人专属计时器：支持下班前顶栏胶囊常驻、到点庆祝弹窗、今日工时进度与周末倒计时。",
       "author": {
         "name": "FishMaster",
         "url": "https://github.com/shawn89890916"
@@ -1039,6 +1418,30 @@
           "default": ""
         },
         {
+          "key": "compactMode",
+          "label": "顶栏胶囊展示时机",
+          "labelKey": "marketplace.pluginSettings.workCountdown.compactMode",
+          "type": "select",
+          "options": [
+            {
+              "label": "下班前 1 小时",
+              "labelKey": "marketplace.pluginSettings.workCountdown.compactLastHour",
+              "value": "lastHour"
+            },
+            {
+              "label": "工作时段常驻",
+              "labelKey": "marketplace.pluginSettings.workCountdown.compactAlways",
+              "value": "always"
+            },
+            {
+              "label": "关闭胶囊常驻",
+              "labelKey": "marketplace.pluginSettings.workCountdown.compactOff",
+              "value": "off"
+            }
+          ],
+          "default": "lastHour"
+        },
+        {
           "key": "weekendCountdown",
           "label": "周五下午展示周末倒计时",
           "labelKey": "marketplace.pluginSettings.workCountdown.weekendCountdown",
@@ -1048,7 +1451,7 @@
       ],
       "expandedSize": {
         "width": 580,
-        "height": 160
+        "height": 175
       },
       "sdkVersion": 1,
       "guide": {
@@ -1074,16 +1477,16 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.work-countdown.island-plugin.json",
-      "sha256": "2695990320263d56613290f88b0b2ba80fb36efa651c56f452d24002e1c47283",
-      "packageSize": 43869
+      "sha256": "0d2267735e8f15cda70aa1914b0bfa71ae9a18ed33a4bfc2001c3b13c7ccf805",
+      "packageSize": 46060
     },
     {
       "id": "com.island.quick-memo",
       "name": "灵动速记",
       "titleKey": "marketplace.plugins.memo.name",
       "descKey": "marketplace.plugins.memo.desc",
-      "version": "1.0.6",
-      "description": "快速收集剪藏与灵感便签，随时随地展开记录，支持 Markdown 语法高亮与一键导出。",
+      "version": "1.1.0",
+      "description": "轻量本地便签与待办清单，支持 Markdown 行内渲染、标签高亮与一键导出 .md 文件。",
       "author": {
         "name": "NoteStudio",
         "url": "https://github.com/shawn89890916"
@@ -1131,21 +1534,21 @@
       },
       "sdkVersion": 1,
       "guide": {
-        "summary": "快速收集剪藏与灵感便签，随时随地展开记录，支持 Markdown 语法高亮与一键导出。",
+        "summary": "轻量本地便签与待办清单，支持 Markdown 行内渲染、标签高亮与一键导出 .md 文件。",
         "steps": [
           {
-            "title": "快速记录灵感与待办",
-            "desc": "展开灵动岛快速点击灵动速记输入框，直接键入闪念想法或任务待办，按回车立即添加。"
+            "title": "快速记录与 Markdown 排版",
+            "desc": "展开灵动岛点击输入框，支持 **加粗**、*斜体*、`行内代码`、#标签 与 [链接](https://...) 语法，按回车立即保存。"
           },
           {
-            "title": "勾选完成与管理",
-            "desc": "点击便签左侧圆圈可标记任务完成；若开启上方「自动清理已勾选的待办项」，已完成的任务会自动从列表中移出以保持清爽。"
+            "title": "一键导出 Markdown 清单",
+            "desc": "点击顶部「导出」按钮，可将全部便签导出为标准 `- [ ] / - [x]` 格式 `.md` 文件并同步复制到剪贴板。"
           }
         ],
         "features": [
-          "毫秒级展开，支持快速暂存文字与代码片段",
+          "支持粗体、斜体、代码、标签与安全外链的轻量 Markdown 渲染",
           "字体大小支持标准 (13px) 与大号 (15px) 随心切换",
-          "支持一键全部清空与剪贴板快速复制"
+          "支持一键导出标准 Markdown 文档并复制到剪贴板"
         ]
       },
       "permissions": [
@@ -1153,16 +1556,16 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.quick-memo.island-plugin.json",
-      "sha256": "c4265b3a1959d9e5e197b56df98b587524723204d2311977d04a310b08677d2a",
-      "packageSize": 39973
+      "sha256": "1c5ffaeea06737847fe196e396c8d30918a628d877d04b4dbb6ae493390c64a5",
+      "packageSize": 43932
     },
     {
       "id": "com.island.crypto-ticker",
       "name": "行情监控",
       "titleKey": "marketplace.plugins.crypto.name",
       "descKey": "marketplace.plugins.crypto.desc",
-      "version": "1.2.1",
-      "description": "自选股票与加密货币实时价格看板，红绿涨跌波动一目了然，支持高低价波动阈值提醒。",
+      "version": "1.3.0",
+      "description": "加密货币（USDT 交易对）实时行情看板，支持 24h 涨跌幅阈值波动弹窗提醒。",
       "author": {
         "name": "QuantLab",
         "url": "https://github.com/shawn89890916"
@@ -1172,14 +1575,14 @@
       "accentColor": "#66BB6A",
       "tags": [
         "金融",
-        "股票",
         "加密货币",
-        "行情"
+        "行情",
+        "Binance"
       ],
       "settings": [
         {
           "key": "symbols",
-          "label": "监控代码（逗号分隔，如 BTC, ETH, AAPL）",
+          "label": "监控币种（逗号分隔，如 BTC, ETH, SOL）",
           "labelKey": "marketplace.pluginSettings.crypto.symbols",
           "type": "text",
           "default": "BTC, ETH"
@@ -1190,6 +1593,20 @@
           "labelKey": "marketplace.pluginSettings.crypto.refreshInterval",
           "type": "number",
           "default": 30
+        },
+        {
+          "key": "alertThresholdPct",
+          "label": "24h 涨跌幅弹窗阈值（%，填 0 关闭）",
+          "labelKey": "marketplace.pluginSettings.crypto.alertThresholdPct",
+          "type": "number",
+          "default": 5
+        },
+        {
+          "key": "showInCompact",
+          "label": "在收起态胶囊显示领涨/关注币种",
+          "labelKey": "marketplace.pluginSettings.crypto.showInCompact",
+          "type": "boolean",
+          "default": false
         }
       ],
       "expandedSize": {
@@ -1198,25 +1615,25 @@
       },
       "sdkVersion": 1,
       "guide": {
-        "summary": "直连币安 (Binance) 现货高频行情公网公开接口，自选加密货币与股票实时报价看板，红绿涨跌波动一目了然。",
+        "summary": "直连币安 (Binance) 现货公开行情接口（支持备用镜像域名自动回退），实时跟踪自选加密货币 USDT 交易对价格与 24h 涨跌幅。",
         "prerequisites": [
-          "设备正常联网，直连公网行情接口，无需账号或 Token 即可使用"
+          "设备正常联网并可访问 Binance 公开行情接口，无需账号或 Token"
         ],
         "steps": [
           {
-            "title": "自定义关注代码",
-            "desc": "在上方「监控代码」中填入关注的代码，以半角逗号分隔。支持 BTC, ETH, SOL, BNB, DOGE, XRP, ADA 等热门资产。",
-            "tip": "输入代码会自动转换为 USDT 现货交易对并实时拉取最新价格与 24h 涨跌幅。"
+            "title": "自定义关注币种",
+            "desc": "在上方「监控币种」中填入关注的币种代码，以半角逗号分隔（如 BTC, ETH, SOL, BNB, DOGE）。仅支持 USDT 现货交易对。",
+            "tip": "输入代码会自动转换为 USDT 交易对并实时拉取最新价格与 24h 涨跌幅。"
           },
           {
-            "title": "调整刷新间隔",
-            "desc": "可根据个人需求设置刷新频率（推荐 15 ~ 60 秒），既能保证行情敏锐度，又几乎不占用系统带宽。"
+            "title": "设置波动阈值弹窗",
+            "desc": "当某币种 24h 涨跌幅达到设定的百分比阈值（默认 5%，填 0 关闭）时，后台轮询将在灵动岛弹出红/绿行情提醒卡片。"
           }
         ],
         "features": [
-          "24h 涨跌幅百分比与最新成交价实时滚动",
-          "自适应红绿行情配色与极简波形看板",
-          "价格异常大幅剧烈波动时胶囊栏闪烁提醒"
+          "主备域名自动切换，提升实时行情可达性",
+          "24h 涨跌幅百分比与最高/最低价实时看板",
+          "达到涨跌幅阈值时在灵动岛主动弹出波动提醒"
         ]
       },
       "permissions": [
@@ -1224,16 +1641,16 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.crypto-ticker.island-plugin.json",
-      "sha256": "903d49bd011425eb4660a76090630c1d36ba47bd5277759a1c5603e1c9c9f933",
-      "packageSize": 49356
+      "sha256": "a043b8b29479641e388848f98152074e4c7464ab6ad5a7d49ed8a5219c2fc7e6",
+      "packageSize": 50581
     },
     {
       "id": "com.island.steam-friends",
       "name": "Steam 动态",
       "titleKey": "marketplace.plugins.steam.name",
       "descKey": "marketplace.plugins.steam.desc",
-      "version": "1.0.1",
-      "description": "查看正在线上的游戏好友及他们当前玩的游戏，有好友启动联机游戏时及时通知。",
+      "version": "1.1.0",
+      "description": "查看正在线上的游戏好友及当前游玩状态，好友新启动游戏时在灵动岛弹出提醒。",
       "author": {
         "name": "ValveFan",
         "url": "https://github.com/shawn89890916"
@@ -1261,6 +1678,13 @@
           "labelKey": "marketplace.pluginSettings.steam.steamId64",
           "type": "text",
           "default": ""
+        },
+        {
+          "key": "notifyOnGameStart",
+          "label": "好友启动新游戏时弹窗提醒",
+          "labelKey": "marketplace.pluginSettings.steam.notifyOnGameStart",
+          "type": "boolean",
+          "default": true
         }
       ],
       "expandedSize": {
@@ -1307,8 +1731,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.steam-friends.island-plugin.json",
-      "sha256": "9286cf78e56ce6197d40d5a0e7e59d6648eb81605074c6a8fcb69fb15042be2f",
-      "packageSize": 51778
+      "sha256": "a382d7c1379f170625ae20334ae6233b07b252d40c5ab17653fb417aee265fd4",
+      "packageSize": 52191
     },
     {
       "id": "com.island.music-story",
@@ -1426,8 +1850,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.music-story.island-plugin.json",
-      "sha256": "743dcd49f87467c2aca50dc2841e62a18afc23c3e0dc2d05af93f4d3e41db918",
-      "packageSize": 86440
+      "sha256": "d766182425d0996cc4bae8054ef928f8d6f1750695a2cd53b0f142d8dc06cb21",
+      "packageSize": 85262
     },
     {
       "id": "com.island.navopath",
@@ -1512,8 +1936,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.navopath.island-plugin.json",
-      "sha256": "4488fb7a75207e38e1bfd987f825be78157f88a90309fba0a24475978b5aa4a0",
-      "packageSize": 55193
+      "sha256": "c1ea7b4c02862d77968da4c5e8b6e92475eff0e78c951dfc73d14534c474a0f8",
+      "packageSize": 54280
     },
     {
       "id": "com.island.everything",
@@ -1598,8 +2022,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.everything.island-plugin.json",
-      "sha256": "b3c02b0c803fdcf1620e042918d6751e139209ea70ab83c9ff572f9a69040c89",
-      "packageSize": 61558
+      "sha256": "d03058f1f9123f0858c8cbf48d758de4ebf7791e041333807097ba26611d5aac",
+      "packageSize": 60587
     },
     {
       "id": "com.island.obsidian",
@@ -1711,16 +2135,16 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.obsidian-1.0.4.island-plugin.json",
-      "sha256": "ebc639e58b5ed8f88013222f392ba6ff882d69a360e8e0aa84a8d10a0bbe6fd1",
-      "packageSize": 69031
+      "sha256": "7d7933bc06f48427cd954d7d62287b7e29c2bf98131816edd9c2776090b69532",
+      "packageSize": 68124
     },
     {
       "id": "com.island.ai-hub",
       "name": "AI 智能中枢",
       "titleKey": "marketplace.plugins.aiHub.name",
       "descKey": "marketplace.plugins.aiHub.desc",
-      "version": "1.0.1",
-      "description": "全场景 AI 智能体控制中枢，聚合 Antigravity、Claude Code、Codex 与 ChatGPT 运行监控与全局指令调度。",
+      "version": "1.1.0",
+      "description": "聚合监控 Antigravity、Claude Code、Codex 与 ChatGPT 会话状态与 Token 消耗，支持岛内直达及复制提示词并唤起客户端。",
       "author": {
         "name": "Antigravity",
         "url": "https://deepmind.google/antigravity"
@@ -1769,21 +2193,21 @@
       },
       "sdkVersion": 1,
       "guide": {
-        "summary": "全场景 AI 智能体控制中枢，聚合 Antigravity、Claude Code、Codex 与 ChatGPT 运行监控与全局指令调度。",
+        "summary": "聚合监控 Antigravity、Claude Code、Codex 与 ChatGPT 会话状态与 Token 消耗，支持岛内直达及复制提示词并唤起客户端。",
         "steps": [
           {
             "title": "选择默认聚焦智能体",
-            "desc": "在上方配置项选择你最常用的智能体（Gemini / Antigravity、Claude Code、Codex 或 ChatGPT）。灵动岛每次展开时将默认聚焦该智能体。"
+            "desc": "在上方配置项选择常用智能体（Antigravity、Claude Code、Codex 或 ChatGPT）。在面板中可点击「岛内详情」直接切换至内置原生模块。"
           },
           {
-            "title": "全局指令调度",
-            "desc": "在展开面板底部的全局指令框中输入你想提问或交代的问题，回车即可调度并直接唤醒对应桌面客户端。"
+            "title": "复制提示词并唤起客户端",
+            "desc": "在底部输入框填写指令并点击「复制并唤起」，插件会将文本写入系统剪贴板并打开对应客户端协议（因桌面客户端无通用外部注入接口，需自行粘贴发送）。"
           }
         ],
         "features": [
-          "多模型智能体活跃状态与今日 Token 消耗统计看板",
-          "真实读取本地 Claude Code 与 Codex 运行轨迹与会话",
-          "一键调度并唤醒对应 Agent 客户端主窗口"
+          "真实读取 Antigravity、Claude Code 与 Codex 本地会话状态与 Token 统计",
+          "支持一键切换至灵动岛内置对应 Agent 详情面板",
+          "支持复制提示词并快速唤起对应桌面客户端"
         ]
       },
       "permissions": [
@@ -1791,16 +2215,16 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.ai-hub.island-plugin.json",
-      "sha256": "a5e6545b9b4630df78e9e6c4b71583b985523bbdabc87acc3d7990a0f2339244",
-      "packageSize": 49781
+      "sha256": "1b05e21e132a33b81907a5427e734c6ced34123143abcbc327091b4241b4b889",
+      "packageSize": 49385
     },
     {
       "id": "com.island.vpn",
       "name": "VPN 代理监控",
       "titleKey": "marketplace.plugins.vpn.name",
       "descKey": "marketplace.plugins.vpn.desc",
-      "version": "1.0.4",
-      "description": "连接本机 Clash 控制器，实时显示测速结果，按延迟排序查看全部或最快节点，并支持指定候选节点故障切换。",
+      "version": "1.0.5",
+      "description": "连接本机 Clash 控制器，实时在胶囊与面板显示延迟色阶、按延迟切换节点，并支持自动容灾弹窗。",
       "author": {
         "name": "UniClash",
         "url": "https://github.com"
@@ -1923,20 +2347,20 @@
         "在灵动岛窗口执行代码",
         "使用宿主提供的界面与系统接口"
       ],
-      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.vpn-1.0.4.island-plugin.json",
-      "sha256": "88acb14c28bdbf1c2ec3998a040805d5167286a21f34182187b8718a8f8e3c8c",
-      "packageSize": 59458
+      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.vpn-1.0.5.island-plugin.json",
+      "sha256": "7338f8579a9173e92e2a3521e94f3920d560d1c14a57f8b8a8189d624c50cac7",
+      "packageSize": 60629
     },
     {
       "id": "com.island.im-notifications",
       "name": "微信 · QQ 消息中枢",
       "titleKey": "marketplace.plugins.im.name",
       "descKey": "marketplace.plugins.im.desc",
-      "version": "1.0.0",
-      "description": "微信与 QQ 桌面消息聚合，支持双端在线状态、未读动态预览、一键唤起客户端与灵动闪速回复。",
+      "version": "1.1.0",
+      "description": "接入 Windows 系统通知与桌面进程检测，实时聚合微信 4.0+/QQNT 通知并弹窗，支持真免打扰与复制跳转回复。",
       "author": {
-        "name": "Tencent",
-        "url": "https://im.qq.com"
+        "name": "Island Community",
+        "url": "https://github.com/shawn89890916/windows-dynamic-island"
       },
       "category": "social",
       "icon": "MessageSquare",
@@ -1972,25 +2396,29 @@
       ],
       "expandedSize": {
         "width": 580,
-        "height": 185
+        "height": 195
       },
       "sdkVersion": 1,
       "guide": {
-        "summary": "微信与 QQ 桌面消息聚合，支持双端在线状态、未读动态预览、一键唤起客户端与灵动闪速回复。",
+        "summary": "接入 Windows 系统通知中心与本地进程检测，聚合微信（4.0+ 开启系统通知）与 QQNT 消息并弹出品牌色卡片，支持真免打扰与复制跳转回复。",
+        "prerequisites": [
+          "在 Windows「开发者设置」开启开发者模式并授予灵动岛系统通知读取权限",
+          "在微信（4.0+）/ QQNT 设置中开启「使用系统通知」或桌面 Toast 提醒（老版自绘弹窗无法被系统捕获）"
+        ],
         "steps": [
           {
-            "title": "设置默认回复应用",
-            "desc": "在上方「默认回复目标」选择微信 (WeChat) 或腾讯 QQ，作为灵动岛快捷唤醒的首选应用。"
+            "title": "完成通知授权与默认应用设置",
+            "desc": "若面板提示未授权，点击面板内一键注册按钮或前往系统隐私设置开启通知读取权限；在上方选择默认快捷回复跳转目标。"
           },
           {
-            "title": "一键唤醒与快捷预览",
-            "desc": "有未读消息时灵动岛胶囊栏将常驻显示未读气泡与头像提示，点击对应头像即可将微信或 QQ 窗口置顶唤起。"
+            "title": "真免打扰与复制跳转回复",
+            "desc": "开启「专注免打扰」后新消息仅写入面板历史，不再弹出灵动岛打扰；输入回复或点击预设短语将内容复制到剪贴板并唤起对应客户端窗口。"
           }
         ],
         "features": [
-          "桌面微信与 QQ 状态聚合与未读消息计数",
-          "一键激活并将对应 IM 客户端窗口前置",
-          "微信原生态绿色与 QQ 灵动蓝色双色主题"
+          "真实检测 WeChat / QQ / TIM 桌面进程在线状态",
+          "接入 Windows 系统通知流，区分微信绿与 QQ 蓝专属弹窗",
+          "支持点击消息直达窗口、真实免打扰与快捷短语复制跳转"
         ]
       },
       "permissions": [
@@ -1998,8 +2426,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.im-notifications.island-plugin.json",
-      "sha256": "7a1348e7a313ad7fef3be4ddde6aa39ac7f82003509cec72a072c03c2519a441",
-      "packageSize": 52661
+      "sha256": "e8c4572cfba9f1feb0836d7c6b07cacc63e486561f173d495aa508469c1b18ae",
+      "packageSize": 59555
     },
     {
       "id": "com.study.start",

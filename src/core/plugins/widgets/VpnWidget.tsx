@@ -7,16 +7,54 @@ import {
 	ShieldCheckIcon,
 	SlidersIcon,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button, IconButton } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
 import { Segmented, Select } from "../../../components/ui/form";
 import { Toggle } from "../../../settings/components/Toggle";
 import { command } from "../../bridge";
 import { useT } from "../../i18n";
+import { setPluginActivity } from "../activity";
 import { updatePluginSettings } from "../registry";
-import { useVpn } from "../useVpn";
+import { useVpn, useVpnMonitor } from "../useVpn";
 import { fastestNodes, groupNodes, launchVpnApp } from "../vpnClient";
+
+const VPN_PLUGIN_ID = "com.island.vpn";
+
+function latencyTier(delay: number | null | undefined): { accent: string; textClass: string; dotClass: string } {
+	if (delay == null) return { accent: "#F43F5E", textClass: "text-danger", dotClass: "bg-rose-400" };
+	if (delay < 100) return { accent: "#34D399", textClass: "text-emerald-300", dotClass: "bg-emerald-400" };
+	if (delay < 250) return { accent: "#FBBF24", textClass: "text-amber-300", dotClass: "bg-amber-400" };
+	return { accent: "#FB7185", textClass: "text-rose-300", dotClass: "bg-rose-400" };
+}
+
+export function VpnBackground({ settings }: { settings: Record<string, unknown> }) {
+	const value = useVpnMonitor(settings);
+	const t = useT();
+	const current = value.snapshot?.proxies[value.group]?.now;
+	const currentDelay = current ? value.nodes.find((n) => n.name === current)?.delay : undefined;
+	const left = current || "VPN";
+	const right = value.busy
+		? t("marketplace.widgets.vpn.testing")
+		: value.error
+			? t("marketplace.widgets.vpn.statusError")
+			: currentDelay != null
+				? `${currentDelay} ms`
+				: t("marketplace.widgets.vpn.statusMonitoring");
+	const accent = value.error ? "#F43F5E" : currentDelay != null ? latencyTier(currentDelay).accent : "#06B6D4";
+
+	useEffect(() => {
+		setPluginActivity(VPN_PLUGIN_ID, {
+			left,
+			right,
+			accent,
+			icon: "ShieldCheck",
+		});
+	}, [left, right, accent]);
+
+	useEffect(() => () => setPluginActivity(VPN_PLUGIN_ID, null), []);
+	return null;
+}
 
 export function VpnWidget({ settings }: { settings: Record<string, unknown> }) {
 	const vpn = useVpn();
@@ -114,6 +152,16 @@ export function VpnWidget({ settings }: { settings: Record<string, unknown> }) {
 										? t("marketplace.widgets.vpn.testing")
 										: t("marketplace.widgets.vpn.noLatency")}
 							</span>
+						</div>
+						<div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/8">
+							<div
+								className="h-full rounded-full transition-all duration-300"
+								style={{
+									width:
+										currentNode?.delay != null ? `${Math.max(18, 100 - Math.min(82, currentNode.delay / 4))}%` : "15%",
+									backgroundColor: currentNode ? latencyTier(currentNode.delay).accent : "rgba(255,255,255,0.2)",
+								}}
+							/>
 						</div>
 					</div>
 					{vpn.snapshot ? (
@@ -213,8 +261,9 @@ export function VpnWidget({ settings }: { settings: Record<string, unknown> }) {
 											<span className="truncate text-[11.5px]">{node.name}</span>
 										</button>
 										<span
-											className={`shrink-0 font-mono text-[10.5px] tabular-nums ${node.delay === null ? "text-danger" : "text-text-dim"}`}
+											className={`flex shrink-0 items-center gap-1.5 font-mono text-[10.5px] tabular-nums ${latencyTier(node.delay).textClass}`}
 										>
+											<span className={`size-1.5 rounded-full ${latencyTier(node.delay).dotClass}`} />
 											{node.delay === null ? t("marketplace.widgets.vpn.timeout") : `${node.delay} ms`}
 										</span>
 										<IconButton

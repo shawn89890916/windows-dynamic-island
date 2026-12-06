@@ -12,10 +12,16 @@ export interface NotificationItem {
 
 export type NotificationAccess = "noIdentity" | "denied" | "allowed" | "unavailable";
 
+export interface ImRunning {
+	wechat: boolean;
+	qq: boolean;
+}
+
 export interface NotificationsState {
 	access: NotificationAccess;
 	items: NotificationItem[];
 	error: string | null;
+	imRunning?: ImRunning;
 }
 
 export const NOTIFICATIONS_PROVIDER = "notifications";

@@ -491,6 +491,10 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 		compact: {
 			icon: activityIcon,
 			sideLabel: activity?.sideLabel,
+			progress:
+				!sports && typeof activity?.progress === "number" && Number.isFinite(activity.progress)
+					? Math.max(0, Math.min(100, activity.progress))
+					: undefined,
 			secondary: sports ? (
 				<span className="flex min-w-0 flex-col items-center justify-center gap-1 leading-none">
 					<span className="flex min-w-0 items-center justify-center gap-1.5">

@@ -1,7 +1,14 @@
 import { AlertTriangleIcon, ArrowDownRightIcon, ArrowUpRightIcon, RefreshCwIcon, TrendingUpIcon } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../../core/i18n";
+import { pushPluginAlert, setPluginActivity } from "../activity";
 import { NeedsConfigCard } from "./NeedsConfigCard";
+
+const CRYPTO_PLUGIN_ID = "com.island.crypto-ticker";
+const BINANCE_ENDPOINTS = [
+	"https://api.binance.com/api/v3/ticker/24hr",
+	"https://data-api.binance.vision/api/v3/ticker/24hr",
+];
 
 interface LiveCryptoItem {
 	symbol: string;
@@ -31,6 +38,139 @@ const COLOR_MAP: Record<string, { color: string; glyph: string }> = {
 	XRP: { color: "#23292F", glyph: "✕" },
 };
 
+async function fetchBinanceQuotes(symbolsRaw: string, signal?: AbortSignal): Promise<LiveCryptoItem[]> {
+	const symbolList = symbolsRaw
+		.split(/[,，\s]+/)
+		.map((s) => s.trim().toUpperCase())
+		.filter(Boolean);
+	if (!symbolList.length) return [];
+
+	const pairs = symbolList.map((s) => `"${s}USDT"`).join(",");
+	let rawList: BinanceTicker[] | null = null;
+	let lastError: unknown;
+
+	for (const base of BINANCE_ENDPOINTS) {
+		try {
+			const res = await fetch(`${base}?symbols=[${pairs}]`, { signal });
+			if (!res.ok) throw new Error(`HTTP ${res.status}`);
+			const parsed = (await res.json()) as BinanceTicker[];
+			if (!Array.isArray(parsed)) throw new Error("invalid");
+			rawList = parsed;
+			break;
+		} catch (err) {
+			if (signal?.aborted) throw err;
+			lastError = err;
+		}
+	}
+
+	if (!rawList) {
+		throw lastError instanceof Error ? lastError : new Error("unavailable");
+	}
+
+	return rawList.map((item) => {
+		const base = item.symbol.replace("USDT", "");
+		const meta = COLOR_MAP[base] || { color: "#818cf8", glyph: base.slice(0, 2) };
+		const lastPrice = Number.parseFloat(item.lastPrice);
+		const priceChangePercent = Number.parseFloat(item.priceChangePercent);
+		const highPrice = Number.parseFloat(item.highPrice);
+		const lowPrice = Number.parseFloat(item.lowPrice);
+
+		return {
+			symbol: base,
+			pair: `${base} / USDT`,
+			price: `$${lastPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`,
+			change: priceChangePercent,
+			high24h: `$${highPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+			low24h: `$${lowPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+			color: meta.color,
+			glyph: meta.glyph,
+		};
+	});
+}
+
+export function CryptoTickerBackground({ settings }: { settings: Record<string, unknown> }) {
+	const t = useT();
+	const isConfigured = Boolean(settings.configured && settings.symbols);
+	const symbolsRaw = String(settings.symbols || "").trim();
+	const thresholdRaw = Number(settings.alertThresholdPct ?? 5);
+	const thresholdPct = Number.isFinite(thresholdRaw) ? Math.max(0, thresholdRaw) : 5;
+	const showInCompact = settings.showInCompact === true;
+
+	useEffect(() => {
+		if (!isConfigured || !symbolsRaw) {
+			setPluginActivity(CRYPTO_PLUGIN_ID, null);
+			return;
+		}
+		let disposed = false;
+		const controller = new AbortController();
+
+		const poll = async () => {
+			try {
+				const quotes = await fetchBinanceQuotes(symbolsRaw, controller.signal);
+				if (disposed || quotes.length === 0) return;
+
+				if (showInCompact) {
+					const lead = quotes[0];
+					const sign = lead.change >= 0 ? "+" : "";
+					setPluginActivity(CRYPTO_PLUGIN_ID, {
+						active: true,
+						priority: 15,
+						left: `${lead.symbol} ${lead.price}`,
+						right: `${sign}${lead.change.toFixed(2)}%`,
+						accent: lead.change >= 0 ? "#30D158" : "#FF453A",
+						icon: "TrendingUp",
+					});
+				} else {
+					setPluginActivity(CRYPTO_PLUGIN_ID, null);
+				}
+
+				if (thresholdPct > 0) {
+					for (const item of quotes) {
+						if (Math.abs(item.change) >= thresholdPct) {
+							const up = item.change >= 0;
+							const sign = up ? "+" : "";
+							void pushPluginAlert(
+								{
+									id: `plugin.crypto.${item.symbol.toLowerCase()}`,
+									caption: t("marketplace.widgets.pluginExtras.crypto.needsTitle"),
+									title: item.pair,
+									badge: `${sign}${item.change.toFixed(2)}%`,
+									metric: item.price,
+									tag: t("marketplace.widgets.pluginExtras.crypto.alertTag"),
+									subtitle: `${t("marketplace.widgets.pluginExtras.crypto.high")}: ${item.high24h} · ${t("marketplace.widgets.pluginExtras.crypto.low")}: ${item.low24h}`,
+									icon: "info",
+									color: up ? "#30D158" : "#FF453A",
+									expand: true,
+									priority: 62,
+									durationSecs: 7,
+								},
+								{
+									dedupeKey: `crypto:${item.symbol}:${up ? "up" : "down"}`,
+									cooldownMs: 30 * 60_000,
+								},
+							);
+							break;
+						}
+					}
+				}
+			} catch {
+				// Preserve last state if Binance endpoints are unreachable.
+			}
+		};
+
+		void poll();
+		const timer = window.setInterval(() => void poll(), 60_000);
+		return () => {
+			disposed = true;
+			controller.abort();
+			window.clearInterval(timer);
+		};
+	}, [isConfigured, symbolsRaw, thresholdPct, showInCompact, t]);
+
+	useEffect(() => () => setPluginActivity(CRYPTO_PLUGIN_ID, null), []);
+	return null;
+}
+
 export function CryptoTickerWidget({ settings }: { settings: Record<string, unknown> }) {
 	const t = useT();
 	const translate = useRef(t);
@@ -44,52 +184,23 @@ export function CryptoTickerWidget({ settings }: { settings: Record<string, unkn
 	const [error, setError] = useState<string | null>(null);
 
 	const fetchRealQuotes = useCallback(async () => {
-		const symbolList = symbolsRaw
-			.split(/[,，\s]+/)
-			.map((s) => s.trim().toUpperCase())
-			.filter(Boolean);
-
-		if (!symbolList.length) return;
+		if (!symbolsRaw) return;
 		setLoading(true);
 		setError(null);
 
 		try {
-			// Query Binance live 24hr ticker API
-			const pairs = symbolList.map((s) => `"${s}USDT"`).join(",");
-			const res = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbols=[${pairs}]`);
-			if (!res.ok) throw new Error(translate.current("marketplace.widgets.pluginExtras.crypto.unavailable"));
-			const rawList = (await res.json()) as BinanceTicker[];
-
-			if (!Array.isArray(rawList)) {
-				throw new Error(translate.current("marketplace.widgets.pluginExtras.crypto.invalidData"));
-			}
-
-			const parsed: LiveCryptoItem[] = rawList.map((item) => {
-				const base = item.symbol.replace("USDT", "");
-				const meta = COLOR_MAP[base] || { color: "#818cf8", glyph: base.slice(0, 2) };
-				const lastPrice = Number.parseFloat(item.lastPrice);
-				const priceChangePercent = Number.parseFloat(item.priceChangePercent);
-				const highPrice = Number.parseFloat(item.highPrice);
-				const lowPrice = Number.parseFloat(item.lowPrice);
-
-				return {
-					symbol: base,
-					pair: `${base} / USDT`,
-					price: `$${lastPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 4 })}`,
-					change: priceChangePercent,
-					high24h: `$${highPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-					low24h: `$${lowPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-					color: meta.color,
-					glyph: meta.glyph,
-				};
-			});
-
+			const parsed = await fetchBinanceQuotes(symbolsRaw);
 			setItems(parsed);
 			if (parsed.length > 0 && !activeSymbol) {
 				setActiveSymbol(parsed[0].symbol);
 			}
 		} catch (err) {
-			setError(err instanceof Error ? err.message : String(err));
+			const msg = err instanceof Error ? err.message : String(err);
+			setError(
+				msg === "invalid"
+					? translate.current("marketplace.widgets.pluginExtras.crypto.invalidData")
+					: translate.current("marketplace.widgets.pluginExtras.crypto.unavailable"),
+			);
 		} finally {
 			setLoading(false);
 		}

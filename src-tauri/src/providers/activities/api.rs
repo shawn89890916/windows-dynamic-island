@@ -232,7 +232,7 @@ fn to_activity(r: ActivityRequest, notify: bool) -> Option<Activity> {
     })
 }
 
-fn truncate(value: Option<String>, max: usize) -> Option<String> {
+pub(super) fn truncate(value: Option<String>, max: usize) -> Option<String> {
     let value = value?.trim().to_string();
     if value.is_empty() {
         return None;
@@ -240,7 +240,7 @@ fn truncate(value: Option<String>, max: usize) -> Option<String> {
     Some(value.chars().take(max).collect())
 }
 
-fn is_hex_color(c: &str) -> bool {
+pub(super) fn is_hex_color(c: &str) -> bool {
     c.strip_prefix('#')
         .is_some_and(|h| matches!(h.len(), 3 | 6 | 8) && h.chars().all(|ch| ch.is_ascii_hexdigit()))
 }

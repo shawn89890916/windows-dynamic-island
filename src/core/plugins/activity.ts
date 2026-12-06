@@ -1,3 +1,4 @@
+import { isTauri, providerAction } from "../bridge";
 import { createStore } from "../island";
 
 export interface PluginActivity {
@@ -26,6 +27,66 @@ export interface PluginActivity {
 		homeBadge: string;
 		awayBadge: string;
 	};
+}
+
+export interface PluginAlertPayload {
+	id: string;
+	title: string;
+	subtitle?: string;
+	caption?: string;
+	icon?: string;
+	color?: string;
+	badge?: string;
+	metric?: string;
+	tag?: string;
+	progress?: number;
+	durationSecs?: number;
+	priority?: number;
+	expand?: boolean;
+	action?: string;
+}
+
+export interface PluginAlertOptions {
+	dedupeKey?: string;
+	cooldownMs?: number;
+}
+
+const alertCooldowns = new Map<string, number>();
+
+export function normalizePluginAlertId(id: string): string {
+	const trimmed = id.trim();
+	if (!trimmed) return "plugin.alert";
+	const prefixed = trimmed.startsWith("plugin.") ? trimmed : `plugin.${trimmed}`;
+	return prefixed.slice(0, 80);
+}
+
+export function resetPluginAlertCooldowns() {
+	alertCooldowns.clear();
+}
+
+export async function pushPluginAlert(payload: PluginAlertPayload, options?: PluginAlertOptions): Promise<boolean> {
+	const title = payload.title.trim();
+	if (!title) return false;
+	const dedupeKey = options?.dedupeKey?.trim();
+	const cooldownMs = Math.max(0, options?.cooldownMs ?? 0);
+	const now = Date.now();
+	if (dedupeKey && cooldownMs > 0) {
+		const last = alertCooldowns.get(dedupeKey);
+		if (last !== undefined && now - last < cooldownMs) return false;
+	}
+	if (!isTauri) return false;
+	const normalized: PluginAlertPayload = {
+		...payload,
+		id: normalizePluginAlertId(payload.id),
+		title,
+	};
+	try {
+		await providerAction("activities", "upsertPluginAlert", normalized);
+		if (dedupeKey && cooldownMs > 0) alertCooldowns.set(dedupeKey, now);
+		return true;
+	} catch {
+		return false;
+	}
 }
 /** A reset/idle Pomodoro can change its persisted stage key during startup without starting a session. */
 export function pluginAttentionKey(id: string, activity?: PluginActivity): string | undefined {

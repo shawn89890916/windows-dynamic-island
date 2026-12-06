@@ -1,10 +1,112 @@
 import { CoffeeIcon, PartyPopperIcon, SparklesIcon } from "lucide-react";
 import { motion } from "motion/react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useT } from "../../../core/i18n";
 import type { CalendarState } from "../../../modules/clock/types";
 import { useProvider } from "../../bridge";
+import { pushPluginAlert, setPluginActivity } from "../activity";
 import { workSchedule } from "./workSchedule";
+
+const WORK_PLUGIN_ID = "com.island.work-countdown";
+const OFF_WORK_ALERT_DATE_KEY = "island.work_countdown.off_work_alert_date";
+
+function todayDateStamp(date: Date) {
+	return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+export function WorkCountdownBackground({ settings }: { settings: Record<string, unknown> }) {
+	const t = useT();
+	const offTimeStr = String(settings.offWorkTime ?? "18:00");
+	const startTimeStr = String(settings.workStartTime ?? "09:00");
+	const workDays = String(settings.workDays ?? "1,2,3,4,5");
+	const compactMode = String(settings.compactMode ?? "lastHour");
+	const holidayCalendars = String(settings.holidayCalendars ?? "");
+	const calendar = useProvider<CalendarState>("calendar");
+	const prevRemainingRef = useRef<number | null>(null);
+
+	useEffect(() => {
+		let timer: number | undefined;
+		const tick = () => {
+			window.clearTimeout(timer);
+			const now = new Date();
+			const calendars = holidayCalendars
+				.split(",")
+				.map((k) => k.trim().toLowerCase())
+				.filter(Boolean);
+			const isHoliday = (day: Date) =>
+				calendar?.events.some(
+					(event) =>
+						event.allDay &&
+						event.start <= day.getTime() &&
+						day.getTime() < event.end &&
+						calendars.some(
+							(key) =>
+								key === event.calendar.toLowerCase() ||
+								key === calendar.calendars.find((entry) => entry.key === event.calendar)?.name.toLowerCase(),
+						),
+				) ?? false;
+
+			const { shift, remaining, progress } = workSchedule(now, startTimeStr, offTimeStr, workDays, isHoliday);
+			const prevRemaining = prevRemainingRef.current;
+			prevRemainingRef.current = shift ? remaining : null;
+
+			if (shift && prevRemaining !== null && prevRemaining > 0 && remaining <= 0) {
+				const stamp = todayDateStamp(now);
+				let alreadyShown = false;
+				try {
+					alreadyShown = localStorage.getItem(OFF_WORK_ALERT_DATE_KEY) === stamp;
+					if (!alreadyShown) localStorage.setItem(OFF_WORK_ALERT_DATE_KEY, stamp);
+				} catch {
+					// Ignore storage restrictions.
+				}
+				if (!alreadyShown) {
+					void pushPluginAlert({
+						id: "plugin.work.off",
+						caption: t("marketplace.widgets.workCountdown.title"),
+						title: t("marketplace.widgets.workCountdown.achieved"),
+						badge: "100%",
+						metric: "🎉",
+						subtitle: t("marketplace.widgets.workCountdown.offWorkSubtitle"),
+						color: "#34D399",
+						icon: "star",
+						expand: true,
+						priority: 68,
+						durationSecs: 8,
+					});
+				}
+			}
+
+			const inShift = Boolean(shift && now >= shift.startAt && remaining > 0);
+			const showCompact =
+				compactMode === "always" ? inShift : compactMode === "lastHour" ? inShift && remaining <= 3600 : false;
+
+			if (showCompact) {
+				const hrs = Math.floor(remaining / 3600);
+				const mins = Math.floor((remaining % 3600) / 60);
+				const secs = remaining % 60;
+				setPluginActivity(WORK_PLUGIN_ID, {
+					active: true,
+					priority: 40,
+					left: t("marketplace.widgets.workCountdown.compactLeft"),
+					right: `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`,
+					progress,
+					accent: remaining <= 900 ? "#34D399" : "#FFA726",
+					icon: "Coffee",
+				});
+			} else {
+				setPluginActivity(WORK_PLUGIN_ID, null);
+			}
+
+			timer = window.setTimeout(tick, inShift ? 1000 : 30_000);
+		};
+
+		tick();
+		return () => window.clearTimeout(timer);
+	}, [offTimeStr, startTimeStr, workDays, compactMode, holidayCalendars, calendar, t]);
+
+	useEffect(() => () => setPluginActivity(WORK_PLUGIN_ID, null), []);
+	return null;
+}
 
 export function WorkCountdownWidget({ settings }: { settings: Record<string, unknown> }) {
 	const t = useT();
@@ -157,6 +259,20 @@ export function WorkCountdownWidget({ settings }: { settings: Record<string, unk
 					</motion.div>
 				</div>
 			</div>
+			{shift && (
+				<div className="mt-0.5 flex items-center gap-2.5 px-0.5">
+					<div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
+						<div
+							className="h-full rounded-full transition-[width] duration-500"
+							style={{
+								width: `${Math.max(0, Math.min(100, progress))}%`,
+								background: "linear-gradient(90deg, #F59E0B, #34D399)",
+							}}
+						/>
+					</div>
+					<span className="font-mono text-[10px] font-semibold text-text-dim tabular-nums">{progress}%</span>
+				</div>
+			)}
 		</div>
 	);
 }
