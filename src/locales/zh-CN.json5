@@ -1323,6 +1323,7 @@
       // {n}: 其他等待审批的请求数
       more: "+{n} 条等待中",
       hint: "或在 Claude Code 中回答",
+      hintAgent: "或在 {agent} 中回答",
     },
     peekOnWaiting: {
       label: "智能体需要注意时展开",
@@ -1997,6 +1998,10 @@
       connected: "已连接",
       // {n}: 百分比
       connectedBattery: "已连接 · 电量 {n}%",
+      left: "左",
+      right: "右",
+      case: "充电盒",
+      chargingBadge: "充电中",
       disconnected: "已断开连接",
       // {name}: 设备名称
       low: "{name}：电量不足",

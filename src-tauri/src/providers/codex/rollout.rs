@@ -150,7 +150,8 @@ pub fn scan_loop(hub: Arc<Hub>) {
             tokens_today: totals.today_tokens.clone(),
             usage: totals.usage(now),
         };
-        hub.publish(super::ID, &state);
+        let _ = &hub;
+        super::publish_rollout(state);
         std::thread::sleep(SCAN_EVERY);
     }
 }

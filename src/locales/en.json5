@@ -1327,6 +1327,7 @@
       // {n}: other requests waiting
       more: "+{n} waiting",
       hint: "or answer in Claude Code",
+      hintAgent: "or answer in {agent}",
     },
     peekOnWaiting: {
       label: "Expand when an agent needs your attention",
@@ -2001,6 +2002,10 @@
       connected: "Connected",
       // {n}: percent
       connectedBattery: "Connected · battery {n}%",
+      left: "L",
+      right: "R",
+      case: "Case",
+      chargingBadge: "Charging",
       disconnected: "Disconnected",
       // {name}: device name
       low: "{name}: low battery",

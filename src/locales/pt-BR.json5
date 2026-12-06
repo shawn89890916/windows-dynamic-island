@@ -799,6 +799,7 @@
       resuming: "{project} continuando",
       more: "+{n} aguardando",
       hint: "ou responda no Claude Code",
+      hintAgent: "ou responda no {agent}",
     },
     peekOnWaiting: {
       label: "Expandir quando um agente pedir sua atenção",
@@ -1404,6 +1405,10 @@
     bluetooth: {
       connected: "Conectado",
       connectedBattery: "Conectado · bateria {n}%",
+      left: "E",
+      right: "D",
+      case: "Estojo",
+      chargingBadge: "Carregando",
       disconnected: "Desconectado",
       low: "{name}: bateria fraca",
     },

@@ -9,6 +9,7 @@
 
 mod api;
 pub(crate) mod battery;
+mod ble_battery;
 mod bluetooth;
 mod brightness;
 mod volume;

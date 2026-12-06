@@ -1,24 +1,17 @@
-//! OpenAI Codex: live session status, token usage and plan limits.
-//!
-//! Codex (CLI, IDE extension and desktop app) appends everything a thread
-//! does to a JSONL "rollout" under `~/.codex/sessions/YYYY/MM/DD/`. That is
-//! all we read (`rollout.rs`), so there is nothing to install and none of
-//! Codex's config is touched. A rollout carries:
-//! - turn start / end (`task_started`, `task_complete`, `turn_aborted`),
-//! - tool calls (`response_item` function / custom tool calls),
-//! - `token_count` events with token usage *and* the plan's rate limits.
-//!
-//! Not in it: approval prompts, so a Codex session never shows "waiting".
+//! OpenAI Codex: live session status, token usage, plan limits, and island
+//! permission approvals via the local HTTP API (`permissions.rs`).
 
+pub mod permissions;
 mod rollout;
 
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use serde::Serialize;
 use serde_json::Value;
 
 use super::claude::activity::Activity;
+use super::claude::permissions::{Decision, PermissionView};
 use super::claude::{Status, TokenStats, Usage};
 use super::Provider;
 use crate::hub::Hub;
@@ -41,6 +34,7 @@ pub struct Session {
     /// Start of the last reply, once the turn ended.
     pub summary: Option<String>,
     pub prompt: Option<String>,
+    pub permission: Option<PermissionView>,
 }
 
 /// One rate-limit window as Codex reports it.
@@ -75,6 +69,30 @@ pub struct CodexState {
     pub usage: Usage,
 }
 
+static HUB: OnceLock<Arc<Hub>> = OnceLock::new();
+static LAST_STATE: OnceLock<Mutex<CodexState>> = OnceLock::new();
+
+fn last_state() -> &'static Mutex<CodexState> {
+    LAST_STATE.get_or_init(|| Mutex::new(CodexState::default()))
+}
+
+pub(crate) fn publish_rollout(state: CodexState) {
+    *last_state().lock().unwrap() = state.clone();
+    let mut merged = state;
+    permissions::apply(&mut merged);
+    if let Some(hub) = HUB.get() {
+        hub.publish(ID, &merged);
+    }
+}
+
+pub(crate) fn republish() {
+    let mut merged = last_state().lock().unwrap().clone();
+    permissions::apply(&mut merged);
+    if let Some(hub) = HUB.get() {
+        hub.publish(ID, &merged);
+    }
+}
+
 /// `$CODEX_HOME`, or `~/.codex`.
 pub fn codex_home() -> PathBuf {
     if let Some(dir) = std::env::var_os("CODEX_HOME") {
@@ -95,6 +113,8 @@ impl Provider for CodexProvider {
     }
 
     fn start(self: Arc<Self>, hub: Arc<Hub>) {
+        let _ = HUB.set(hub.clone());
+        std::thread::spawn(permissions::watch);
         std::thread::spawn(move || rollout::scan_loop(hub));
     }
 
@@ -106,6 +126,12 @@ impl Provider for CodexProvider {
                 if !cwd.is_empty() {
                     crate::settings::open_url(&super::claude::vscode_url(cwd));
                 }
+                Ok(Value::Null)
+            }
+            "permission" => {
+                let id = payload["id"].as_str().ok_or("missing request id")?;
+                let decision = payload["decision"].as_str().and_then(Decision::parse).ok_or("bad decision")?;
+                permissions::decide(id, decision)?;
                 Ok(Value::Null)
             }
             _ => Err(format!("codex: unknown action '{action}'")),

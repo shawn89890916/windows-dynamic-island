@@ -15,7 +15,7 @@
 pub mod activity;
 mod hooks;
 pub mod integration;
-mod permissions;
+pub mod permissions;
 mod sounds;
 pub mod statusline;
 mod transcripts;

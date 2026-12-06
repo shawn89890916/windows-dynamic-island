@@ -17,6 +17,7 @@ use windows_collections::{IIterable, IMapView};
 use windows::Foundation::IPropertyValue;
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 
+use super::ble_battery::{self, BleBatteryCache, TwsBattery};
 use super::{Activities, Activity, BLUE, GREEN, ORANGE, RED};
 use crate::i18n;
 
@@ -52,6 +53,7 @@ pub fn watch(activities: Activities) {
     unsafe {
         let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
     }
+    let ble = ble_battery::start_watcher();
     let mut devices: HashMap<String, Headset> = HashMap::new();
     // Headphones already connected when the island starts are known but not announced.
     let mut first = true;
@@ -70,7 +72,7 @@ pub fn watch(activities: Activities) {
                     if device.connected != connected {
                         device.connected = connected;
                         if connected {
-                            on_connected(&activities, &id, device);
+                            on_connected(&activities, &id, device, &ble);
                         } else {
                             device.battery = None;
                             on_disconnected(&activities, &id, device);
@@ -156,9 +158,9 @@ fn read_battery(container: Option<GUID>) -> Option<u8> {
     })
 }
 
-fn on_connected(activities: &Activities, id: &str, device: &mut Headset) {
+fn on_connected(activities: &Activities, id: &str, device: &mut Headset, ble: &BleBatteryCache) {
     let started = Instant::now();
-    show_connected(activities, id, device, None, CONNECTED_FOR);
+    show_connected(activities, id, device, None, ble, CONNECTED_FOR);
     for delay in BATTERY_RETRIES {
         std::thread::sleep(delay);
         if let Some(level) = read_battery(device.container) {
@@ -166,7 +168,7 @@ fn on_connected(activities: &Activities, id: &str, device: &mut Headset) {
             device.battery_read_at = Some(Instant::now());
             // Fill in the level while the pill is still up; the clock isn't restarted.
             let left = CONNECTED_FOR.saturating_sub(started.elapsed()).max(Duration::from_secs(1));
-            show_connected(activities, id, device, Some(level), left);
+            show_connected(activities, id, device, Some(level), ble, left);
             return;
         }
         if started.elapsed() > CONNECTED_FOR {
@@ -176,17 +178,41 @@ fn on_connected(activities: &Activities, id: &str, device: &mut Headset) {
     device.battery_read_at = Some(Instant::now());
 }
 
-fn show_connected(activities: &Activities, id: &str, device: &Headset, battery: Option<u8>, duration: Duration) {
+fn show_connected(
+    activities: &Activities,
+    id: &str,
+    device: &Headset,
+    battery: Option<u8>,
+    ble: &BleBatteryCache,
+    duration: Duration,
+) {
     let app = activities.app();
+    let tws: Option<TwsBattery> = ble
+        .latest(Duration::from_secs(60))
+        .filter(|_| ble_battery::looks_like_apple_audio(&device.name) || battery.is_none());
+    let effective_battery = tws.as_ref().and_then(TwsBattery::summary_pct).or(battery);
+    let tws_subtitle = tws.as_ref().and_then(|t| {
+        ble_battery::format_tws_subtitle(
+            t,
+            &i18n::t(app, "system.bluetooth.left"),
+            &i18n::t(app, "system.bluetooth.right"),
+            &i18n::t(app, "system.bluetooth.case"),
+        )
+    });
+
     let mut alert = Activity::alert(alert_id("connected", id), "bluetooth", duration);
     alert.title = device.name.clone();
-    alert.subtitle = Some(match battery {
+    alert.subtitle = Some(tws_subtitle.unwrap_or_else(|| match effective_battery {
         Some(level) => i18n::t(app, "system.bluetooth.connectedBattery").replace("{n}", &level.to_string()),
         None => i18n::t(app, "system.bluetooth.connected"),
-    });
+    }));
     alert.icon = Some("headphones".into());
-    alert.color = Some(battery.map_or(BLUE, level_color).into());
-    alert.progress = battery.map(|b| b as f64 / 100.0);
+    alert.color = Some(effective_battery.map_or(BLUE, level_color).into());
+    alert.progress = effective_battery.map(|b| b as f64 / 100.0);
+    alert.badge = tws
+        .as_ref()
+        .is_some_and(TwsBattery::any_charging)
+        .then(|| i18n::t(app, "system.bluetooth.chargingBadge"));
     alert.priority = 70;
     alert.expand = true;
     activities.upsert(alert);

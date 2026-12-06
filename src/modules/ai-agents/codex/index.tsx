@@ -17,6 +17,8 @@ export const codexAgent: AgentDefinition = {
 	openSession: (session) => {
 		if (session.cwd) providerAction("codex", "openProject", session.cwd);
 	},
+	decide: (session, decision) =>
+		providerAction("codex", "permission", { id: session.permission?.id, decision }).then(() => {}),
 	launchApp: () => {
 		openExternal("https://chatgpt.com/codex");
 	},

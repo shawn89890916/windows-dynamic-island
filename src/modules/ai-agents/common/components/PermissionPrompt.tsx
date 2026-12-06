@@ -157,7 +157,9 @@ export function PermissionPrompt({
 				{error ? (
 					<span className="ml-auto truncate text-[11px] text-[#ff453a]">{error}</span>
 				) : (
-					<span className="ml-auto truncate text-[11px] text-text-faint">{t("agents.permission.hint")}</span>
+					<span className="ml-auto truncate text-[11px] text-text-faint">
+						{t("agents.permission.hintAgent", { agent: agent.name })}
+					</span>
 				)}
 			</div>
 		</div>

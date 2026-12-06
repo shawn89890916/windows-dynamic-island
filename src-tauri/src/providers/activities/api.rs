@@ -44,6 +44,26 @@ pub fn serve(activities: Activities) {
     for mut req in server.incoming_requests() {
         let mut body = String::new();
         let _ = req.as_reader().take(MAX_BODY).read_to_string(&mut body);
+        let path = req.url().split('?').next().unwrap_or("").trim_end_matches('/').to_lowercase();
+        if *req.method() == Method::Post && matches!(path.as_str(), "/agent/permission" | "/codex/permission") {
+            match serde_json::from_str::<Value>(&body) {
+                Ok(v) => match crate::providers::codex::permissions::hold(&activities, &v, req) {
+                    Ok(None) => continue,
+                    Ok(Some(back)) => {
+                        respond(back, 200, Some(json!({ "decision": "disabled" })));
+                        continue;
+                    }
+                    Err((status, payload, back)) => {
+                        respond(back, status, Some(payload));
+                        continue;
+                    }
+                },
+                Err(e) => {
+                    respond(req, 400, Some(json!({ "error": format!("invalid JSON: {e}") })));
+                    continue;
+                }
+            }
+        }
         let (status, payload) = route(&activities, &req, &body);
         respond(req, status, payload);
     }
@@ -92,11 +112,28 @@ fn route(activities: &Activities, req: &Request, body: &str) -> (u16, Option<Val
                 (404, Some(json!({ "error": "activity not found" })))
             }
         }
+        (Method::Delete, p) if p.starts_with("/agent/permission/") || p.starts_with("/codex/permission/") => {
+            let prefix = if p.starts_with("/agent/permission/") { "/agent/permission/" } else { "/codex/permission/" };
+            let raw = &req.url().split('?').next().unwrap_or("").trim_end_matches('/')[prefix.len()..];
+            let id = percent_decode(raw);
+            if crate::providers::codex::permissions::cancel(&id) {
+                (200, Some(json!({ "cancelled": id })))
+            } else {
+                (404, Some(json!({ "error": "permission request not found" })))
+            }
+        }
         _ => (
             404,
             Some(json!({
                 "error": "route not found",
-                "routes": ["GET /status", "POST /notify", "POST /activity", "DELETE /activity/{id}"],
+                "routes": [
+                    "GET /status",
+                    "POST /notify",
+                    "POST /activity",
+                    "DELETE /activity/{id}",
+                    "POST /agent/permission",
+                    "DELETE /agent/permission/{id}"
+                ],
             })),
         ),
     }

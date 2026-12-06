@@ -1,6 +1,6 @@
 import { useProvider } from "../../../core/bridge";
 import { type MessageKey, type Translate, useT } from "../../../core/i18n";
-import type { AgentSnapshot, AgentStatus, UsageLimit } from "../common/types";
+import type { AgentSnapshot, AgentStatus, PendingPermission, UsageLimit } from "../common/types";
 
 interface LimitWindow {
 	usedPct: number;
@@ -24,6 +24,7 @@ export interface CodexState {
 		contextPct: number | null;
 		summary: string | null;
 		prompt: string | null;
+		permission?: PendingPermission | null;
 	}[];
 	limits: { primary: LimitWindow | null; secondary: LimitWindow | null; updatedAt: number } | null;
 	model: string | null;
@@ -72,6 +73,7 @@ export function useCodex(): AgentSnapshot {
 			summary: s.summary,
 			prompt: s.prompt,
 			cwd: s.cwd,
+			permission: s.permission ?? null,
 		})),
 	};
 }
