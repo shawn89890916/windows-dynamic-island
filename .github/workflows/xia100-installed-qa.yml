@@ -1,0 +1,68 @@
+name: XIA-100 Windows installed plugin acceptance
+on:
+  push:
+    branches: ['qa/xia100-installed-v0820']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  installed:
+    runs-on: windows-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Verify standard-user Windows test launcher
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # WebView2 150+ drops debugger environment arguments from elevated hosts.
+          # Test the unmodified installer with a normal desktop user's privileges.
+          $zip = Join-Path $env:RUNNER_TEMP 'island-qa-gsudo.zip'
+          Invoke-WebRequest 'https://github.com/gerardog/gsudo/releases/download/v2.6.1/gsudo.portable.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '21130bf178d7b9891207f00bff56f05b6b363ce9cec7b2d084e45fb12ee51f44') { throw 'gsudo checksum mismatch' }
+          $folder = Join-Path $env:RUNNER_TEMP 'island-qa-gsudo'
+          Expand-Archive -Path $zip -DestinationPath $folder
+          $launchers = @(Get-ChildItem $folder -Recurse -Filter gsudo.exe -File)
+          $launcher = if ($launchers.Count -eq 1) { $launchers[0] } else {
+            $launchers | Where-Object { $_.DirectoryName -match '[\\/]x64($|[\\/])' } | Select-Object -First 1
+          }
+          if (!$launcher) { throw 'gsudo x64 launcher missing from verified archive' }
+          $groups = & $launcher.FullName --integrity Medium --direct whoami.exe /groups
+          if ($LASTEXITCODE -ne 0 -or !($groups -match 'S-1-16-8192(\s|$)')) { throw 'Could not obtain a standard-user integrity token on the test runner' }
+          'Verified Medium integrity (S-1-16-8192)'
+          "ISLAND_QA_GSUDO=$($launcher.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Build exact PR sample and verify public installer checksum
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = New-Item -ItemType Directory -Force island-qa-evidence
+          git rev-parse HEAD | Set-Content (Join-Path $evidence.FullName 'commit.txt')
+          node examples/plugin-ui/lap-timer.mjs plugins/dist
+          if ($LASTEXITCODE -ne 0) { throw 'Sample package build failed' }
+          $installer = Join-Path $env:RUNNER_TEMP 'Island-v0.8.20-setup.exe'
+          Invoke-WebRequest 'https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.8.20/Dynamic.Island_0.8.20_x64-setup.exe' -OutFile $installer
+          $hash = (Get-FileHash $installer -Algorithm SHA256).Hash
+          if ($hash -ne '049273e0559005cce719766572e2ff66a9f7cf48eced22dd33d00ae6a33b79c1') { throw "Installer SHA256 mismatch: $hash" }
+          $hash | Set-Content (Join-Path $evidence.FullName 'installer-sha256.txt')
+          $target = Join-Path $env:RUNNER_TEMP 'IslandPublic0820'
+          $setup = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$target") -Wait -PassThru
+          if ($setup.ExitCode -ne 0) { throw "Installer exit: $($setup.ExitCode)" }
+          $env:ISLAND_QA_EXE = Join-Path $target 'dynamic-island.exe'
+          if (!(Test-Path $env:ISLAND_QA_EXE)) { throw 'Installed executable not found' }
+          $env:ISLAND_QA_PLAYWRIGHT = Join-Path $env:RUNNER_TEMP 'island-playwright'
+          npm install --prefix $env:ISLAND_QA_PLAYWRIGHT playwright-core@1.58.2 --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Playwright CDP client installation failed' }
+          & $env:ISLAND_QA_GSUDO --integrity Medium --direct node.exe .github/qa/xia100-installed.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'One or more installed UI tests did not pass' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: xia100-installed-v0820
+          path: island-qa-evidence/
+          if-no-files-found: warn
+          retention-days: 5
