@@ -39,6 +39,7 @@ function register(id, version) {
 		const [note, setNote] = useState("");
 		const [laps, setLaps] = useState([]);
 		const nextId = useRef(1);
+		const nextNumber = useRef(1);
 
 		useEffect(() => {
 			if (!running) return;
@@ -67,10 +68,8 @@ function register(id, version) {
 			const currentMs = accumulatedMs + (running && startedAt !== null ? Math.max(0, Date.now() - startedAt) : 0);
 			if (currentMs <= 0 && !note.trim()) return;
 			const label = note.trim();
-			setLaps((prev) => [
-				{ key: nextId.current++, number: prev.length + 1, ms: currentMs, label },
-				...prev,
-			]);
+			const lap = { key: nextId.current++, number: nextNumber.current++, ms: currentMs, label };
+			setLaps((prev) => [lap, ...prev]);
 			setNote("");
 		};
 
@@ -78,6 +77,7 @@ function register(id, version) {
 			setRunning(false);
 			setAccumulatedMs(0);
 			setStartedAt(null);
+			nextNumber.current = 1;
 			setLaps([]);
 			setNote("");
 		};

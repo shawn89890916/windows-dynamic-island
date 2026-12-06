@@ -188,8 +188,17 @@ img{display:block}
 		const noteInput = page.getByRole("textbox");
 		await noteInput.fill("VeryLongUnbrokenLapNoteIdentifierWithoutSpacesFor320pxCheck");
 		await noteInput.press("Enter");
-		await page.getByText("#1").waitFor();
+		await page.getByText("#1", { exact: true }).waitFor();
 		assert.ok(await page.locator(".panel").evaluate((el) => el.scrollWidth <= el.clientWidth + 1));
+		await noteInput.fill("Second lap");
+		await noteInput.press("Enter");
+		await page.getByText("#2", { exact: true }).waitFor();
+		await page.getByRole("button", { name: lang === "zh" ? "删除第 1 圈" : "Remove lap 1", exact: true }).click();
+		await page.getByText("#1", { exact: true }).waitFor({ state: "detached" });
+		await noteInput.fill("Third lap");
+		await noteInput.press("Enter");
+		await page.getByText("#3", { exact: true }).waitFor();
+		assert.equal(await page.getByText("#2", { exact: true }).count(), 1);
 	}
 	console.log("Generated Lap Timer verified in zh/en at 320px and 448px with empty, long-text, and keyboard flows.");
 	await page.setViewportSize({ width: 860, height: 760 });
