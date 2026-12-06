@@ -211,7 +211,7 @@ try {
 			const advanced = caption(page, "Advanced settings");
 			await advanced.waitFor({ state: "visible" });
 			assert.equal(await advanced.getAttribute("aria-expanded"), "false");
-			assert.equal(await page.locator("main button[aria-expanded='true']").count(), 4);
+			assert.equal(await page.locator("main button[aria-expanded='true']").count(), 5);
 			assert.equal(await page.getByRole("spinbutton", { name: /Return after/ }).inputValue(), "3");
 			await advanced.press("Enter");
 			const top = page.getByRole("spinbutton", { name: "Top vertical offset", exact: true });
