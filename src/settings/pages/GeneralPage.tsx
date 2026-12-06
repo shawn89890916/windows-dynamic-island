@@ -63,6 +63,27 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 					value={readSetting(values, generalSettings.hideInFullscreen)}
 				/>
 			</Card>
+			<Card heading={t("settings.scanSpeed.title")} collapsible>
+				<Row
+					as="label"
+					label={t(generalSettings.backgroundScanSpeed.label)}
+					desc={t(generalSettings.backgroundScanSpeed.description!)}
+				>
+					<Select
+						value={readSetting(values, generalSettings.backgroundScanSpeed)}
+						onChange={(event) =>
+							setSetting(
+								generalSettings.backgroundScanSpeed,
+								event.target.value as "highEfficiency" | "balanced" | "powerSaving",
+							)
+						}
+					>
+						<option value="highEfficiency">{t("settings.scanSpeed.highEfficiency")}</option>
+						<option value="balanced">{t("settings.scanSpeed.balanced")}</option>
+						<option value="powerSaving">{t("settings.scanSpeed.powerSaving")}</option>
+					</Select>
+				</Row>
+			</Card>
 			<Card heading={t("settings.swipeToHide.interaction")} collapsible>
 				{[generalSettings.expandOnHover, generalSettings.switchPanelsOnHover, generalSettings.swipeToHide].map(
 					(def) => (
