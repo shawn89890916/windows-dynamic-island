@@ -258,6 +258,7 @@ pub fn open_home(app: &AppHandle) -> tauri::Result<()> {
 
 fn open_with_home(app: &AppHandle, reset_to_home: bool) -> tauri::Result<()> {
     SETTINGS_OPEN.store(true, Ordering::Relaxed);
+    let _ = app.emit("settings://opened", ());
     crate::blur::hide(app);
     if let Some(win) = app.get_webview_window(SETTINGS_LABEL) {
         let result = (|| {
@@ -329,6 +330,7 @@ fn set_island_topmost(app: &AppHandle, topmost: bool) -> tauri::Result<()> {
 fn restore_island(app: &AppHandle) {
     SETTINGS_OPEN.store(false, Ordering::Relaxed);
     let _ = set_island_topmost(app, true);
+    let _ = app.emit("settings://closed", ());
 }
 
 const REPO_URL: &str = "https://github.com/shawn89890916/windows-dynamic-island";

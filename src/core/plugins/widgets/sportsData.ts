@@ -5,6 +5,17 @@ export { matchClockLabel, stage } from "./sportsClock";
 type Raw = Record<string, unknown>;
 export type FollowKind = "team" | "league" | "event";
 export type Follow = { id: string; name: string; kind: FollowKind; alerts: boolean };
+export type Standing = {
+	rank: string;
+	name: string;
+	badge: string;
+	played: string;
+	wins: string;
+	draws: string;
+	losses: string;
+	goalDifference: string;
+	points: string;
+};
 export type Match = {
 	id: string;
 	name: string;
@@ -250,11 +261,26 @@ export async function searchSports(kind: FollowKind | "player", value: string) {
 	});
 }
 
+export function parseStandings(value: unknown): Standing[] {
+	return rows(value).flatMap((row) => {
+		const name = text(row, "strTeam");
+		if (!name) return [];
+		return [
+			{
+				rank: text(row, "intRank"),
+				name,
+				badge: safeImage(firstText(row, "strBadge", "strTeamBadge")),
+				played: text(row, "intPlayed"),
+				wins: text(row, "intWin"),
+				draws: text(row, "intDraw"),
+				losses: text(row, "intLoss"),
+				goalDifference: text(row, "intGoalDifference"),
+				points: text(row, "intPoints"),
+			},
+		];
+	});
+}
+
 export async function standings(id: string, season: string) {
-	return (await query("table", id, "table", 300_000, season)).map((row) => ({
-		rank: text(row, "intRank"),
-		name: text(row, "strTeam"),
-		points: text(row, "intPoints"),
-		played: text(row, "intPlayed"),
-	}));
+	return parseStandings(await query("table", id, "table", 300_000, season));
 }

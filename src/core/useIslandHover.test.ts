@@ -23,5 +23,6 @@ describe("persistent hover holds", () => {
 	it("keeps explicit interaction holds intact", () => {
 		expect(shouldRetainOpenHold("typing")).toBe(true);
 		expect(shouldRetainOpenHold("file-drag")).toBe(true);
+		expect(shouldRetainOpenHold("settings-window")).toBe(true);
 	});
 });

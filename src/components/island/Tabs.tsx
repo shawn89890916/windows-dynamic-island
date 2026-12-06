@@ -1,4 +1,4 @@
-import { EyeIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
+import { ChevronUpIcon, EyeIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
 import { LayoutGroup, motion, Reorder, type Transition, useReducedMotion } from "motion/react";
 import { type CSSProperties, type PointerEvent, type ReactNode, useCallback, useEffect, useId, useRef } from "react";
 import { tv } from "tailwind-variants";
@@ -60,6 +60,7 @@ export function Tabs({
 	status,
 	restoreHidden,
 	backdropBlurred,
+	onCollapse,
 }: {
 	entries: ModuleEntry[];
 	current: string | null;
@@ -75,6 +76,7 @@ export function Tabs({
 	status?: ReactNode;
 	restoreHidden?: () => void;
 	backdropBlurred: boolean;
+	onCollapse?: () => void;
 }) {
 	const t = useT();
 	const s = tabs({ iconsOnly, bottom, glass: backdropBlurred && iconsOnly });
@@ -276,6 +278,20 @@ export function Tabs({
 					>
 						<SettingsIcon size={16} />
 					</motion.button>
+					{onCollapse && (
+						<button
+							type="button"
+							className={s.gear()}
+							title={t("settings.collapseIsland")}
+							aria-label={t("settings.collapseIsland")}
+							onClick={(event) => {
+								event.stopPropagation();
+								onCollapse();
+							}}
+						>
+							<ChevronUpIcon size={15} />
+						</button>
+					)}
 				</div>
 			</div>
 		</LayoutGroup>

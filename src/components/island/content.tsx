@@ -40,6 +40,7 @@ export function islandContent(
 	expandedTasks: ModuleEntry[] = [],
 	secondaryScale = 1,
 	secondaryHeightScale = 1,
+	onCollapse?: () => void,
 ): { key: string; node: ReactNode } {
 	const { mode, primary, focused } = ctl;
 	const windows = look.style === "windows";
@@ -150,6 +151,7 @@ export function islandContent(
 				status={status}
 				restoreHidden={ctl.hiddenTaskCount ? ctl.restoreHiddenTasks : undefined}
 				backdropBlurred={look.blurEffect !== "none"}
+				onCollapse={onCollapse}
 			/>
 		);
 		return {

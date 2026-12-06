@@ -71,6 +71,23 @@ export function renderPluginIcon(iconName: string, size = 14, color?: string): R
 			</AnimatePresence>
 		);
 	const props = { size, ...(color ? { color } : {}) };
+	if (iconName === "Scoreboard")
+		return (
+			<svg
+				width={size}
+				height={size}
+				viewBox="0 0 24 24"
+				fill="none"
+				stroke={color ?? "currentColor"}
+				strokeWidth="1.8"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+				aria-hidden="true"
+			>
+				<rect x="3" y="4.5" width="18" height="14" rx="2.5" />
+				<path d="M8 18.5v2M16 18.5v2M9 9.5v4m1.5-4v4m3-4v4m1.5-4v4M12 9v5" />
+			</svg>
+		);
 	const icons = {
 		Activity: ActivityIcon,
 		Camera: CameraIcon,

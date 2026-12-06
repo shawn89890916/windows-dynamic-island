@@ -170,6 +170,8 @@ export function useIslandController(modules: IslandModule[]) {
 
 	// The pinned video went back to the island: show the player for a moment.
 	useTauriEvent("pip://return", () => peek("music"));
+	useTauriEvent("settings://opened", () => hover.keepOpen(true, "settings-window"));
+	useTauriEvent("settings://closed", () => hover.keepOpen(false, "settings-window"));
 	useTauriEvent<{ inside: boolean; cursorMoved: boolean; moduleId?: string | null }>(
 		"island://hover",
 		({ inside, cursorMoved, moduleId }) => {

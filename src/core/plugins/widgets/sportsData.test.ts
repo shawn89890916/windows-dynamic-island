@@ -1,5 +1,13 @@
 import { describe, expect, it } from "bun:test";
-import { compactTeamName, compactTeamPair, matchClockLabel, parseMatch, rows, stage } from "./sportsData";
+import {
+	compactTeamName,
+	compactTeamPair,
+	matchClockLabel,
+	parseMatch,
+	parseStandings,
+	rows,
+	stage,
+} from "./sportsData";
 
 function clockMatch(status: string, progress = "", kickoff = Date.UTC(2026, 0, 1), updatedAt = kickoff) {
 	const match = parseMatch(
@@ -19,6 +27,48 @@ function clockMatch(status: string, progress = "", kickoff = Date.UTC(2026, 0, 1
 }
 
 describe("TheSportsDB event normalization", () => {
+	it("normalizes standings with team crests and aligned stat fields", () => {
+		expect(
+			parseStandings([
+				{
+					intRank: "1",
+					strTeam: "Manchester City",
+					strBadge: "https://r2.thesportsdb.com/city.png/tiny",
+					intPlayed: "38",
+					intWin: "27",
+					intDraw: "5",
+					intLoss: "6",
+					intGoalDifference: "51",
+					intPoints: "86",
+				},
+				{ intRank: "2", strTeam: "Fallback FC", strBadge: "http://insecure.example/logo.png" },
+				{ intRank: "3", strTeam: "", strBadge: "https://example.com/no-team.png" },
+			]),
+		).toEqual([
+			{
+				rank: "1",
+				name: "Manchester City",
+				badge: "https://r2.thesportsdb.com/city.png/tiny",
+				played: "38",
+				wins: "27",
+				draws: "5",
+				losses: "6",
+				goalDifference: "51",
+				points: "86",
+			},
+			{
+				rank: "2",
+				name: "Fallback FC",
+				badge: "",
+				played: "",
+				wins: "",
+				draws: "",
+				losses: "",
+				goalDifference: "",
+				points: "",
+			},
+		]);
+	});
 	it("reads Zhejiang's documented completed result and UTC kickoff", () => {
 		const match = parseMatch({
 			idEvent: "2434534",

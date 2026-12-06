@@ -94,13 +94,13 @@
       "name": "Live Sports",
       "titleKey": "pluginQuality.copy.liveSports",
       "descKey": "pluginQuality.sportsDesc",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Follow teams, leagues and matches using public schedules and scores from TheSportsDB.",
       "author": {
         "name": "Island Community"
       },
       "category": "tools",
-      "icon": "Trophy",
+      "icon": "Scoreboard",
       "accentColor": "#7DD3FC",
       "homepage": "https://www.thesportsdb.com",
       "tags": [
@@ -162,8 +162,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.live-sports.island-plugin.json",
-      "sha256": "f9d9b24ed4708f9d434e65e6d5992cb5082aadd78d09aff3d6144ea563d29629",
-      "packageSize": 63182
+      "sha256": "3875d0cdbb9dac3378380c702180f56db3c8c40b2aba20ad5e33db511df82f4d",
+      "packageSize": 66577
     },
     {
       "id": "com.island.uniscout",

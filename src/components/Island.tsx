@@ -205,6 +205,7 @@ export function Island() {
 		expandedTaskEntries,
 		taskBubbleSize.widthScale,
 		taskBubbleSize.heightScale,
+		attachedNotch ? ctl.collapse : undefined,
 	);
 	useEffect(() => {
 		if (!macCompact || mode !== "compact") return;

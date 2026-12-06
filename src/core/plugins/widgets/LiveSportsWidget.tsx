@@ -119,21 +119,33 @@ function clockTone(match: Match) {
 }
 
 function TeamBadge({ name, image, large = false }: { name: string; image: string; large?: boolean }) {
+	const [loaded, setLoaded] = useState(false);
+	const [failed, setFailed] = useState(!image);
+	useEffect(() => {
+		setLoaded(false);
+		setFailed(!image);
+	}, [image]);
 	return (
 		<span
-			className={`grid shrink-0 place-items-center overflow-hidden rounded-full bg-white/8 font-semibold text-white/70 ${large ? "size-12 text-sm" : "size-7 text-[10px]"}`}
+			title={name}
+			className={`relative grid shrink-0 place-items-center overflow-hidden rounded-full bg-white/8 font-semibold text-white/70 ${large ? "size-12 text-sm" : "size-7 text-[10px]"}`}
 		>
-			{image ? (
-				<img
-					src={image}
-					alt=""
-					className="size-full object-contain"
-					onError={(event) => {
-						event.currentTarget.style.display = "none";
-					}}
-				/>
+			{!image || failed ? (
+				<span aria-hidden="true">{name.trim().slice(0, 1).toUpperCase()}</span>
 			) : (
-				name.trim().slice(0, 1).toUpperCase()
+				<>
+					{!loaded && <span aria-hidden="true" className="absolute inset-1 rounded-full bg-white/10" />}
+					<img
+						src={image}
+						alt=""
+						loading="lazy"
+						decoding="async"
+						referrerPolicy="no-referrer"
+						className={`absolute inset-0 size-full object-contain transition-opacity duration-200 ${loaded ? "opacity-100" : "opacity-0"}`}
+						onLoad={() => setLoaded(true)}
+						onError={() => setFailed(true)}
+					/>
+				</>
 			)}
 		</span>
 	);
@@ -746,14 +758,61 @@ export function LiveSportsWidget() {
 							</Button>
 						</div>
 						<p className="text-text-dim">{t("pluginQuality.copy.freeAPIResultsMayIncludeOnlyPartOfTheStandings")}</p>
-						{table.map((row) => (
-							<div key={`${row.rank}:${row.name}`} className="flex justify-between rounded-lg bg-white/6 p-2">
-								<span>
-									{row.rank} · {row.name}
-								</span>
-								<span>{t("pluginQuality.copy.standingsRow", { played: row.played, points: row.points })}</span>
+						<div className="space-y-1.5">
+							<div className="grid grid-cols-[1.5rem_1.5rem_minmax(7rem,1fr)_repeat(5,2rem)_2.5rem] items-center gap-x-1 px-2 text-[9px] font-semibold uppercase tracking-wide text-text-dim">
+								<span aria-hidden="true">#</span>
+								<span aria-hidden="true" />
+								<span className="min-w-0 truncate">{t("pluginQuality.copy.teams")}</span>
+								{[
+									["P", "Played"],
+									["W", "Won"],
+									["D", "Drawn"],
+									["L", "Lost"],
+									["GD", "Goal difference"],
+									["Pts", "Points"],
+								].map(([label, title]) => (
+									<span key={label} title={title} className="text-center">
+										{label}
+									</span>
+								))}
 							</div>
-						))}
+							{table.map((row) => (
+								<div
+									key={`${row.rank}:${row.name}`}
+									className="grid grid-cols-[1.5rem_1.5rem_minmax(7rem,1fr)_repeat(5,2rem)_2.5rem] items-center gap-x-1 rounded-xl bg-white/[0.025] px-2 py-1.5 transition-colors hover:bg-white/[0.06]"
+								>
+									<span
+										className={`text-right font-mono text-[10px] tabular-nums ${Number(row.rank) <= 3 ? "font-semibold text-accent" : "text-text-dim"}`}
+									>
+										{row.rank || "–"}
+									</span>
+									<span className="grid place-items-center">
+										<TeamBadge name={row.name} image={row.badge} />
+									</span>
+									<span title={row.name} className="min-w-0 truncate text-[11px] font-medium text-text">
+										{row.name}
+									</span>
+									{[
+										["P", row.played, "Played"],
+										["W", row.wins, "Won"],
+										["D", row.draws, "Drawn"],
+										["L", row.losses, "Lost"],
+										["GD", row.goalDifference, "Goal difference"],
+									].map(([label, value, title]) => (
+										<span
+											key={label}
+											title={title}
+											className="text-center font-mono text-[9px] tabular-nums text-text-dim"
+										>
+											{value || "–"}
+										</span>
+									))}
+									<span className="rounded-md bg-accent/10 px-1 text-right font-mono text-[10px] font-bold tabular-nums text-accent">
+										{row.points || "–"}
+									</span>
+								</div>
+							))}
+						</div>
 					</>
 				)}
 			</div>
