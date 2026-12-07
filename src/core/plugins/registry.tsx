@@ -659,7 +659,8 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 				: 280,
 		},
 		expanded: <ExternalPluginPanel plugin={plugin} />,
-		expandedSize: manifest.expandedSize || { width: 580, height: 210 },
+		expandedSize: activity?.panelSize ?? manifest.expandedSize ?? { width: 580, height: 210 },
+		standalonePanel: activity?.standalonePanel,
 	};
 	const module: IslandModule = {
 		id: manifest.id,

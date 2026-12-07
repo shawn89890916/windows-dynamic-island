@@ -1,6 +1,5 @@
 import {
 	AlarmClockIcon,
-	BellRingIcon,
 	CheckIcon,
 	ClockIcon,
 	PauseIcon,
@@ -11,6 +10,7 @@ import {
 	XIcon,
 } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { HydrationReadout } from "../../../modules/hydration/components/HydrationReadout";
 import { languageSetting, resolveLocale, translator, useT } from "../../i18n";
 import { getSetting } from "../../settings";
 import { timerClockTarget } from "./timerClock";
@@ -28,6 +28,9 @@ import {
 const STORAGE_KEY = "island_timer_state";
 const DEFAULT_DURATION = 10 * 60;
 const TIMER_ID = "com.island.timer";
+const IDLE_PANEL = { width: 540, height: 186 };
+const RUNNING_PANEL = { width: 500, height: 132 };
+const COMPLETION_PANEL = { width: 440, height: 162 };
 
 const createTimer = (name = "", durationSeconds = DEFAULT_DURATION, mode: TimerMode = "countdown"): TimerEntry => ({
 	id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -516,7 +519,10 @@ export function TimerBackground({ settings = {} }: { settings?: Record<string, u
 	}, []);
 	useEffect(() => {
 		const reminder = snapshot.reminderQueue.map((id) => snapshot.timers.find((timer) => timer.id === id)).find(Boolean);
-		const selected = snapshot.timers.find((item) => item.id === snapshot.selectedId);
+		const selected = snapshot.timers.find((item) => item.id === snapshot.selectedId) ?? snapshot.timers[0];
+		const selectedInSession =
+			selected?.running || (selected?.hasStarted && !selected.completed) || selected?.snoozeEndAt != null;
+		const panelSize = reminder ? COMPLETION_PANEL : selectedInSession ? RUNNING_PANEL : IDLE_PANEL;
 		const running = selected?.running ? selected : snapshot.timers.find((item) => item.running);
 		const paused = snapshot.timers.find((item) => item.hasStarted && !item.completed && !item.running);
 		const snoozed = snapshot.timers
@@ -524,7 +530,7 @@ export function TimerBackground({ settings = {} }: { settings?: Record<string, u
 			.sort((a, b) => (a.snoozeEndAt ?? 0) - (b.snoozeEndAt ?? 0))[0];
 		const timer = reminder ?? snoozed ?? running ?? paused;
 		if (!timer) {
-			pluginSdk?.setPluginActivity(TIMER_ID, null);
+			pluginSdk?.setPluginActivity(TIMER_ID, { active: false, panelSize });
 			return;
 		}
 		const isSnoozed = timer.snoozeEndAt != null;
@@ -540,6 +546,8 @@ export function TimerBackground({ settings = {} }: { settings?: Record<string, u
 			);
 		pluginSdk?.setPluginActivity(TIMER_ID, {
 			active: true,
+			panelSize,
+			standalonePanel: Boolean(reminder),
 			ambient: timer.running || isSnoozed,
 			swipeActivityKey: timer.id,
 			priority: 86,
@@ -592,40 +600,39 @@ function TimerCompletionView({
 	useEffect(() => setDelay(defaultSnoozeMinutes), [defaultSnoozeMinutes]);
 	const options = [...new Set([1, 3, 5, 10, defaultSnoozeMinutes, customSnoozeMinutes])];
 	return (
-		<div className="flex h-full min-h-0 flex-col gap-3 rounded-[28px] bg-black px-5 py-4 text-white" data-no-drag>
-			<div className="flex min-w-0 items-center gap-2 text-[12px] font-medium text-white/65">
-				<BellRingIcon size={15} className="shrink-0 text-violet-300" aria-hidden="true" />
-				<span className="shrink-0">{t("pluginQuality.timerUi.completion")}</span>
-				{timer.name && <span className="min-w-0 truncate text-white/45">· {timer.name}</span>}
-			</div>
-			<div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-4">
+		<div
+			className="flex h-full min-h-[148px] flex-col gap-2.5 bg-black px-5 py-3.5 text-white @max-[360px]:px-3.5"
+			data-no-drag
+		>
+			<div className="grid min-h-13 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,26%)] items-center gap-3">
 				<div className="min-w-0">
-					<h1 className="truncate text-[clamp(38px,9cqw,60px)] font-bold leading-[1.04] tracking-[-0.045em] text-white">
+					<h1 className="text-[clamp(21px,10cqw,60px)] font-bold leading-none tracking-[-0.045em] text-white">
 						{t("pluginQuality.timerUi.timeUp")}
 					</h1>
-					<p className="mt-1 truncate text-[13px] text-white/55">
-						{t("pluginQuality.timerUi.countdownEnded", {
-							name: timer.name || t("marketplace.widgets.timer.countdownMode"),
-						})}
+					<p className="mt-1.5 truncate text-[12px] text-white/65">
+						{timer.name ? t("pluginQuality.timerDoneBody", { name: timer.name }) : t("pluginQuality.timerDone")}
 					</p>
 				</div>
-				<div className="font-mono text-[clamp(24px,6cqw,34px)] font-semibold leading-none tabular-nums text-violet-300">
-					00:00
+				<div className="flex h-12 min-w-0 items-center justify-end text-violet-300">
+					<HydrationReadout layout="stacked" value="00:00" hint="" />
 				</div>
 			</div>
 			<div className="h-px shrink-0 bg-white/10" />
-			<div className="flex flex-wrap items-center justify-between gap-2">
-				{snoozeEnabled ? (
-					<div className="flex items-center gap-2">
-						<label htmlFor="timer-snooze-delay" className="text-[11px] text-white/45">
-							{t("pluginQuality.timerUi.snoozeDelay")}
-						</label>
+			<div className="flex flex-wrap items-center justify-end gap-2 @max-[360px]:gap-1">
+				{snoozeEnabled && (
+					<div className="flex min-w-0 items-center gap-0.5 rounded-full bg-white/8 p-0.5">
+						<button
+							type="button"
+							onClick={() => onSnooze(delay)}
+							className="h-8 shrink-0 rounded-full px-3 text-xs font-semibold text-violet-100 hover:bg-violet-300/16"
+						>
+							{t("pluginQuality.timerUi.snooze")}
+						</button>
 						<select
-							id="timer-snooze-delay"
 							aria-label={t("pluginQuality.timerUi.snoozeDelay")}
 							value={delay}
 							onChange={(event) => setDelay(Number(event.target.value))}
-							className="h-8 rounded-xl border border-white/10 bg-white/8 px-2 text-xs text-white outline-none focus-visible:border-violet-300/60"
+							className="h-8 min-w-0 max-w-29 rounded-full bg-white/6 px-2 text-xs text-white [color-scheme:dark] @max-[360px]:max-w-23"
 						>
 							{options.map((minutes) => (
 								<option key={minutes} value={minutes} className="bg-neutral-900 text-white">
@@ -636,36 +643,17 @@ function TimerCompletionView({
 							))}
 						</select>
 					</div>
-				) : (
-					<span className="text-[11px] text-white/45" />
 				)}
-				<div className="flex items-center gap-2">
-					{snoozeEnabled && (
-						<button
-							type="button"
-							onClick={() => onSnooze(delay)}
-							className="h-9 rounded-2xl bg-white/9 px-3 text-[12px] font-semibold text-white/80 transition-colors hover:bg-white/14"
-						>
-							{t("pluginQuality.timerUi.snooze")}
-						</button>
-					)}
-					<button
-						type="button"
-						onClick={onRestart}
-						className="h-9 rounded-2xl bg-violet-300/16 px-3 text-[12px] font-semibold text-violet-100 transition-colors hover:bg-violet-300/24"
-					>
-						{t("pluginQuality.timerUi.restart")}
-					</button>
-					<button
-						type="button"
-						onClick={onDone}
-						className="grid size-9 place-items-center rounded-full bg-white/9 text-white/70 transition-colors hover:bg-white/14 hover:text-white"
-						aria-label={t("pluginQuality.timerUi.done")}
-						title={t("pluginQuality.timerUi.done")}
-					>
-						<CheckIcon size={16} aria-hidden="true" />
-					</button>
-				</div>
+				<IconButton label={t("pluginQuality.timerUi.restart")} className={smallButton} onClick={onRestart}>
+					<RotateCcwIcon size={15} aria-hidden="true" />
+				</IconButton>
+				<IconButton
+					label={t("pluginQuality.timerUi.done")}
+					className={`${smallButton} bg-violet-300/18 text-violet-100`}
+					onClick={onDone}
+				>
+					<CheckIcon size={16} aria-hidden="true" />
+				</IconButton>
 			</div>
 		</div>
 	);
@@ -673,7 +661,9 @@ function TimerCompletionView({
 
 const roundButton = "grid size-10 shrink-0 place-items-center rounded-full transition-colors disabled:opacity-35";
 const primaryButton = `${roundButton} bg-violet-300/18 text-violet-100 hover:bg-violet-300/28`;
-const secondaryButton = `${roundButton} bg-white/8 text-white/70 hover:bg-white/13 hover:text-white`;
+const centeredLayout = "grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,3fr)_minmax(0,1fr)] items-center";
+const smallButton =
+	"grid size-9 shrink-0 place-items-center rounded-full bg-white/8 text-white/80 transition-colors hover:bg-white/14";
 
 function IconButton({
 	label,
@@ -754,6 +744,7 @@ export function TimerWidget({ settings = {} }: { settings?: Record<string, unkno
 			pauseTimer(current);
 			return;
 		}
+		setEditing(false);
 		if (current.completed) {
 			restartTimer(current);
 			return;
@@ -777,45 +768,41 @@ export function TimerWidget({ settings = {} }: { settings?: Record<string, unkno
 		startTimer(current);
 	}
 
-	const activeHeader = (
-		<div className="flex h-8 min-w-0 shrink-0 items-center gap-2">
-			<TimerIcon size={15} className="shrink-0 text-violet-300" aria-hidden="true" />
-			<input
-				aria-label={t("marketplace.widgets.timer.name")}
-				value={current.name}
-				disabled={editingLocked || snoozed}
-				onChange={(event) => patchTimer(current.id, { name: event.target.value })}
-				placeholder={t("pluginQuality.timerUi.timerName")}
-				className="h-7 min-w-0 w-28 rounded-lg border border-transparent bg-transparent px-1 text-[12px] font-semibold text-white outline-none placeholder:text-white/35 focus:border-white/10 focus:bg-white/5 disabled:opacity-60"
-			/>
-			<div className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
-				{snapshot.timers.map((timer, index) => (
-					<button
-						key={timer.id}
-						type="button"
-						aria-pressed={current.id === timer.id}
-						onClick={() => selectTimer(timer.id)}
-						className={`shrink-0 rounded-full px-2 py-1 text-[10px] transition-colors ${current.id === timer.id ? "bg-violet-300/18 text-violet-100" : "bg-white/6 text-white/45 hover:text-white/75"}`}
-					>
-						{timer.name || t("pluginQuality.timerNumber", { n: index + 1 })}
-						{timer.running ? ` · ${formatTimerTime(timer.remainingSeconds)}` : ""}
-					</button>
-				))}
-			</div>
-			<IconButton
-				label={t("marketplace.widgets.timer.add")}
-				className="grid size-7 shrink-0 place-items-center rounded-full bg-white/8 text-white/70 transition-colors hover:bg-white/14 hover:text-white"
-				onClick={addNewTimer}
-			>
-				<PlusIcon size={14} aria-hidden="true" />
-			</IconButton>
+	const addButton = (
+		<IconButton
+			label={t("marketplace.widgets.timer.add")}
+			className="grid size-6 shrink-0 place-items-center rounded-full text-white/60 transition-colors hover:bg-white/10 hover:text-white"
+			onClick={addNewTimer}
+		>
+			<PlusIcon size={14} aria-hidden="true" />
+		</IconButton>
+	);
+	const timerSwitcher = snapshot.timers.length > 1 && (
+		<div className="flex min-w-0 shrink-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
+			{snapshot.timers.map((timer, index) => (
+				<button
+					key={timer.id}
+					type="button"
+					aria-pressed={current.id === timer.id}
+					onClick={() => selectTimer(timer.id)}
+					className={
+						current.id === timer.id
+							? "max-w-40 shrink-0 truncate rounded-full bg-violet-300/18 px-2 py-0.5 text-[10px] text-violet-100"
+							: "max-w-40 shrink-0 truncate rounded-full bg-white/6 px-2 py-0.5 text-[10px] text-white/65 hover:text-white"
+					}
+				>
+					{timer.name || t("pluginQuality.timerNumber", { n: index + 1 })}
+					{timer.running ? ` · ${formatTimerTime(timer.remainingSeconds)}` : ""}
+				</button>
+			))}
 		</div>
 	);
 
 	if (currentReminder) {
 		return (
-			<div className="@container h-full min-h-0 bg-black p-1" data-no-drag onClick={(event) => event.stopPropagation()}>
+			<div className="@container h-full min-h-0 bg-black" data-no-drag onClick={(event) => event.stopPropagation()}>
 				<TimerCompletionView
+					key={currentReminder.id}
 					timer={currentReminder}
 					defaultSnoozeMinutes={defaultSnoozeMinutes}
 					customSnoozeMinutes={customSnoozeMinutes}
@@ -824,48 +811,6 @@ export function TimerWidget({ settings = {} }: { settings?: Record<string, unkno
 					onRestart={() => restartTimer(currentReminder)}
 					onDone={() => finishTimer(currentReminder)}
 				/>
-			</div>
-		);
-	}
-
-	if (snoozed) {
-		return (
-			<div
-				className="@container flex h-full min-h-0 flex-col gap-3 rounded-[28px] bg-black px-4 py-3 text-white"
-				data-no-drag
-				onClick={(event) => event.stopPropagation()}
-			>
-				{activeHeader}
-				<div className="grid min-h-0 flex-1 grid-cols-[minmax(74px,.8fr)_minmax(0,1fr)_auto] items-center gap-3">
-					<div className="min-w-0">
-						<AlarmClockIcon size={24} className="mb-1 text-violet-300" aria-hidden="true" />
-						<div className="truncate text-[11px] font-semibold text-white/70">{t("pluginQuality.timerUi.snooze")}</div>
-					</div>
-					<div className="min-w-0 text-center">
-						<div className="whitespace-nowrap font-mono text-[clamp(36px,11cqw,60px)] font-bold leading-none tracking-[-0.04em] tabular-nums text-white">
-							{formatTimerTime(snoozeRemaining)}
-						</div>
-						<div className="mt-1 text-[11px] text-white/45">
-							{current.name || t("pluginQuality.timerUi.snoozeWaiting")}
-						</div>
-					</div>
-					<div className="flex flex-col gap-2">
-						<IconButton
-							label={t("pluginQuality.timerUi.restart")}
-							className={primaryButton}
-							onClick={() => restartTimer(current)}
-						>
-							<PlayIcon size={16} aria-hidden="true" />
-						</IconButton>
-						<IconButton
-							label={t("pluginQuality.timerUi.done")}
-							className={secondaryButton}
-							onClick={() => finishTimer(current)}
-						>
-							<CheckIcon size={15} aria-hidden="true" />
-						</IconButton>
-					</div>
-				</div>
 			</div>
 		);
 	}
@@ -882,258 +827,271 @@ export function TimerWidget({ settings = {} }: { settings?: Record<string, unkno
 		: current.mode === "clock"
 			? clockTime
 			: formatTimerTime(current.mode === "stopwatch" ? remaining : savedDuration);
-	const hint =
-		current.mode === "stopwatch"
-			? t("pluginQuality.timerUi.elapsed")
-			: current.mode === "clock"
-				? t("pluginQuality.timerUi.clockTarget")
-				: t("pluginQuality.timerUi.remaining");
+	const hint = current.mode === "stopwatch" ? t("pluginQuality.timerUi.elapsed") : t("pluginQuality.timerUi.remaining");
 	const showProgress = running && current.mode === "countdown";
 	const progress = showProgress
 		? Math.min(100, Math.max(0, 100 * (1 - remaining / Math.max(1, current.durationSeconds))))
 		: 0;
-	const modeOptions = [
+	const adjustButtons = (
+		<div className="flex items-center justify-center">
+			{[-60, 60].map((delta) => (
+				<button
+					key={delta}
+					type="button"
+					disabled={current.completed}
+					onClick={() => adjustTimer(current, delta)}
+					className="rounded-lg px-2 py-0.5 text-[10px] text-white/65 hover:bg-white/8 hover:text-white disabled:opacity-35"
+				>
+					{delta < 0 ? "−" : "+"}1m
+				</button>
+			))}
+		</div>
+	);
+
+	if (editingLocked || snoozed) {
+		return (
+			<div
+				className="flex h-full min-h-27 flex-col gap-1 rounded-[28px] bg-black px-3 py-1 text-white"
+				data-no-drag
+				data-timer-panel={snoozed ? "snoozed" : running ? "running" : "paused"}
+				onClick={(event) => event.stopPropagation()}
+			>
+				{timerSwitcher}
+				<div className={centeredLayout}>
+					<div className="min-w-0">
+						{snoozed ? (
+							<AlarmClockIcon size={22} className="text-violet-300" aria-hidden="true" />
+						) : (
+							<TimerIcon size={23} className="text-violet-300" aria-hidden="true" />
+						)}
+						{current.name && (
+							<div className="mt-1 truncate text-[11px] text-white/70" title={current.name}>
+								{current.name}
+							</div>
+						)}
+						{addButton}
+					</div>
+					<div className="flex min-w-0 flex-col items-center text-center">
+						<div className="flex h-15 w-full justify-center">
+							<HydrationReadout
+								layout="stacked"
+								value={snoozed ? formatTimerTime(snoozeRemaining) : displayedTime}
+								hint=""
+							/>
+						</div>
+						<div className="text-xs text-white/65">{snoozed ? t("pluginQuality.timerUi.snoozeWaiting") : hint}</div>
+						{!snoozed && adjustButtons}
+					</div>
+					<div className="flex flex-col items-end gap-1">
+						<IconButton
+							label={
+								snoozed
+									? t("pluginQuality.timerUi.restart")
+									: running
+										? t("marketplace.widgets.timer.pause")
+										: t("pluginQuality.timerUi.resume")
+							}
+							className={primaryButton}
+							onClick={snoozed ? () => restartTimer(current) : toggleTimer}
+						>
+							{running ? <PauseIcon size={16} aria-hidden="true" /> : <PlayIcon size={16} aria-hidden="true" />}
+						</IconButton>
+						<IconButton
+							label={snoozed ? t("pluginQuality.timerUi.done") : t("marketplace.widgets.timer.reset")}
+							className={smallButton}
+							onClick={snoozed ? () => finishTimer(current) : () => resetTimer(current)}
+						>
+							{snoozed ? <CheckIcon size={15} aria-hidden="true" /> : <RotateCcwIcon size={15} aria-hidden="true" />}
+						</IconButton>
+					</div>
+				</div>
+				{showProgress && (
+					<div className="h-0.5 w-full shrink-0 overflow-hidden rounded-full bg-white/10" aria-hidden="true">
+						<div
+							className="h-full rounded-full bg-violet-300 transition-[width] duration-300"
+							style={{ width: `${progress}%` }}
+						/>
+					</div>
+				)}
+			</div>
+		);
+	}
+
+	const modes = [
 		{ value: "countdown" as const, label: t("marketplace.widgets.timer.countdownMode"), Icon: TimerIcon },
 		{ value: "stopwatch" as const, label: t("marketplace.widgets.timer.stopwatch"), Icon: ClockIcon },
 		{ value: "clock" as const, label: t("marketplace.widgets.timer.clock"), Icon: AlarmClockIcon },
 	];
-
+	const timeFields = [
+		{ field: "hours" as const, value: hours, max: 99, label: t("marketplace.widgets.timer.hours") },
+		{ field: "minutes" as const, value: minutes, max: 59, label: t("marketplace.widgets.timer.minutes") },
+		{ field: "seconds" as const, value: seconds, max: 59, label: t("marketplace.widgets.timer.seconds") },
+	];
 	return (
 		<div
-			className="@container flex h-full min-h-0 flex-col gap-2 rounded-[28px] bg-black px-4 py-3 text-white"
+			className="@container flex h-full min-h-36 flex-col gap-1 rounded-[28px] bg-black px-3 py-1 text-white"
 			data-no-drag
+			data-timer-panel="idle"
 			onClick={(event) => event.stopPropagation()}
 		>
-			{activeHeader}
-			{editingLocked ? (
-				<div className="flex min-h-0 flex-1 flex-col justify-center gap-2">
-					<div className="grid min-h-0 flex-1 grid-cols-[minmax(72px,.8fr)_minmax(0,1fr)_auto] items-center gap-3">
-						<div className="min-w-0">
-							<TimerIcon size={24} className="mb-1 text-violet-300" aria-hidden="true" />
-							<div className="truncate text-[11px] font-semibold text-white/70">
-								{current.name ||
-									t(
-										`marketplace.widgets.timer.${current.mode === "stopwatch" ? "stopwatch" : current.mode === "clock" ? "clock" : "countdownMode"}`,
-									)}
-							</div>
-						</div>
-						<div className="min-w-0 text-center">
-							<div className="whitespace-nowrap font-mono text-[clamp(36px,11cqw,64px)] font-bold leading-none tracking-[-0.045em] tabular-nums text-white">
-								{displayedTime}
-							</div>
-							<div className="mt-1 text-[11px] text-white/45">{hint}</div>
-							<div className="mt-1 flex items-center justify-center gap-1">
-								<button
-									type="button"
-									onClick={() => adjustTimer(current, -60)}
-									className="rounded-lg px-2 py-0.5 text-[10px] text-white/45 hover:bg-white/8 hover:text-white/75"
-								>
-									−1m
-								</button>
-								<button
-									type="button"
-									onClick={() => adjustTimer(current, 60)}
-									className="rounded-lg px-2 py-0.5 text-[10px] text-white/45 hover:bg-white/8 hover:text-white/75"
-								>
-									+1m
-								</button>
-							</div>
-						</div>
-						<div className="flex flex-col gap-2">
-							<IconButton
-								label={running ? t("marketplace.widgets.timer.pause") : t("pluginQuality.timerUi.resume")}
-								className={primaryButton}
-								onClick={toggleTimer}
-							>
-								{running ? <PauseIcon size={16} aria-hidden="true" /> : <PlayIcon size={16} aria-hidden="true" />}
-							</IconButton>
-							<IconButton
-								label={t("marketplace.widgets.timer.reset")}
-								className={secondaryButton}
-								onClick={() => resetTimer(current)}
-							>
-								<RotateCcwIcon size={15} aria-hidden="true" />
-							</IconButton>
-						</div>
-					</div>
-					{showProgress && (
-						<div className="h-[3px] w-full overflow-hidden rounded-full bg-white/10">
-							<div
-								className="h-full rounded-full bg-violet-300 transition-[width] duration-300"
-								style={{ width: `${progress}%` }}
-							/>
-						</div>
-					)}
+			<div className="flex min-w-0 shrink-0 items-center justify-between gap-2">
+				<div className="flex min-w-0 items-center gap-0.5 overflow-x-auto rounded-full bg-white/6 p-0.5 [scrollbar-width:none]">
+					{modes.map(({ value, label, Icon }) => (
+						<button
+							key={value}
+							type="button"
+							aria-pressed={current.mode === value}
+							onClick={() => {
+								setEditing(false);
+								changeMode(current, value, defaultDuration);
+							}}
+							className={
+								current.mode === value
+									? "flex h-6 shrink-0 items-center gap-1.5 rounded-full bg-violet-300/18 px-2.5 text-[11px] font-semibold text-violet-100"
+									: "flex h-6 shrink-0 items-center gap-1.5 rounded-full px-2.5 text-[11px] text-white/70 hover:bg-white/8 hover:text-white"
+							}
+						>
+							<Icon size={12} aria-hidden="true" />
+							{label}
+						</button>
+					))}
 				</div>
-			) : (
-				<>
-					<div className="grid min-h-0 flex-1 grid-cols-[minmax(75px,.78fr)_minmax(0,1fr)_44px] items-center gap-2">
-						<div className="flex flex-col gap-1">
-							{modeOptions.map(({ value, label, Icon }) => (
-								<button
-									key={value}
-									type="button"
-									disabled={editingLocked || snoozed}
-									aria-pressed={current.mode === value}
-									onClick={() => changeMode(current, value, defaultDuration)}
-									className={`flex h-8 min-w-0 items-center gap-2 rounded-xl px-2 text-left text-[10px] transition-colors disabled:opacity-40 ${current.mode === value ? "bg-violet-300/16 text-violet-100" : "text-white/48 hover:bg-white/6 hover:text-white/75"}`}
-								>
-									<Icon size={14} className="shrink-0" aria-hidden="true" />
-									<span className="truncate">{label}</span>
-								</button>
-							))}
+				{addButton}
+			</div>
+			{timerSwitcher}
+			<div className={centeredLayout}>
+				<div className="flex min-w-0 flex-col items-start gap-0.5">
+					<TimerIcon size={23} className="ml-0.5 text-violet-300" aria-hidden="true" />
+					<input
+						aria-label={t("marketplace.widgets.timer.name")}
+						value={current.name}
+						onChange={(event) => patchTimer(current.id, { name: event.target.value })}
+						placeholder={t("pluginQuality.timerUi.timerName")}
+						className="min-w-0 w-full rounded-md border border-transparent bg-transparent px-0.5 py-1 text-[11px] text-white outline-none placeholder:text-white/45 focus:border-white/15 focus:bg-white/5"
+					/>
+				</div>
+				<div className="flex min-w-0 flex-col items-center text-center">
+					{editing && current.mode === "clock" ? (
+						<div className="flex min-w-0 flex-wrap items-center justify-center gap-1">
+							<input
+								aria-label={t("marketplace.widgets.timer.endAt")}
+								type="time"
+								value={clockDraft}
+								onChange={(event) => setClockDraft(event.target.value)}
+								className="min-w-0 max-w-full rounded-lg border border-white/10 bg-white/8 px-1.5 py-1.5 text-base tabular-nums text-white [color-scheme:dark]"
+							/>
+							<IconButton label={t("marketplace.widgets.timer.set")} className={smallButton} onClick={applyClockEdit}>
+								<CheckIcon size={14} aria-hidden="true" />
+							</IconButton>
 						</div>
-						<div className="flex min-w-0 flex-col items-center justify-center gap-1">
-							{editing ? (
-								current.mode === "clock" ? (
-									<div className="flex min-w-0 flex-col items-center gap-2">
-										<input
-											aria-label={t("marketplace.widgets.timer.endAt")}
-											type="time"
-											value={clockDraft}
-											onChange={(event) => setClockDraft(event.target.value)}
-											className="h-12 rounded-xl border border-white/10 bg-white/8 px-3 font-mono text-2xl text-white [color-scheme:dark]"
-										/>
-										<button
-											type="button"
-											onClick={applyClockEdit}
-											className="rounded-full bg-violet-300/18 px-3 py-1 text-[11px] font-semibold text-violet-100"
-										>
-											{t("marketplace.widgets.timer.set")}
-										</button>
-									</div>
-								) : (
-									<div className="flex min-w-0 items-end gap-1">
-										{[
-											{ field: "hours" as const, value: hours, max: 99, label: t("marketplace.widgets.timer.hours") },
-											{
-												field: "minutes" as const,
-												value: minutes,
-												max: 59,
-												label: t("marketplace.widgets.timer.minutes"),
-											},
-											{
-												field: "seconds" as const,
-												value: seconds,
-												max: 59,
-												label: t("marketplace.widgets.timer.seconds"),
-											},
-										].map(({ field, value, max, label }) => (
-											<label key={field} className="flex min-w-0 flex-col items-center gap-1 text-[9px] text-white/45">
-												{label}
-												<input
-													aria-label={String(label)}
-													type="number"
-													min="0"
-													max={max}
-													value={value}
-													onChange={(event) =>
-														patchTimer(current.id, {
-															durationDraft: { ...current.durationDraft, [field]: event.target.value },
-														})
-													}
-													className="w-12 rounded-lg border border-white/10 bg-white/8 px-1 py-2 text-center font-mono text-sm text-white"
-												/>
-											</label>
-										))}
-										<button
-											type="button"
-											onClick={applyCountdownEdit}
-											className="mb-0.5 grid size-8 shrink-0 place-items-center rounded-full bg-violet-300/18 text-violet-100"
-											aria-label={t("marketplace.widgets.timer.set")}
-											title={t("marketplace.widgets.timer.set")}
-										>
-											<CheckIcon size={15} />
-										</button>
-									</div>
-								)
-							) : (
-								<button
-									type="button"
-									disabled={current.mode === "stopwatch" || editingLocked || snoozed}
-									aria-label={t("pluginQuality.timerUi.editTime")}
-									title={t("pluginQuality.timerUi.editTime")}
-									onClick={current.mode === "clock" ? beginClockEdit : () => setEditing(true)}
-									className="max-w-full whitespace-nowrap font-mono text-[clamp(34px,11cqw,62px)] font-bold leading-none tracking-[-0.05em] tabular-nums text-white transition-colors hover:text-violet-100 disabled:cursor-default disabled:hover:text-white"
+					) : editing ? (
+						<div className="flex min-w-0 items-end justify-center gap-1">
+							{timeFields.map(({ field, value, max, label }) => (
+								<label
+									key={field}
+									className="flex min-w-0 max-w-12 flex-col items-center gap-1 text-[9px] text-white/65"
 								>
-									{displayedTime}
-								</button>
-							)}
-							<div className="text-[10px] text-white/42">
+									{label}
+									<input
+										aria-label={label}
+										type="number"
+										min="0"
+										max={max}
+										value={value}
+										onChange={(event) =>
+											patchTimer(current.id, {
+												durationDraft: { ...current.durationDraft, [field]: event.target.value },
+											})
+										}
+										className="w-full min-w-0 rounded-lg border border-white/10 bg-white/8 px-1 py-1.5 text-center text-sm tabular-nums text-white"
+									/>
+								</label>
+							))}
+							<IconButton
+								label={t("marketplace.widgets.timer.set")}
+								className={smallButton}
+								onClick={applyCountdownEdit}
+							>
+								<CheckIcon size={14} aria-hidden="true" />
+							</IconButton>
+						</div>
+					) : (
+						<button
+							type="button"
+							disabled={current.mode === "stopwatch"}
+							aria-label={t("pluginQuality.timerUi.editTime")}
+							title={t("pluginQuality.timerUi.editTime")}
+							onClick={current.mode === "clock" ? beginClockEdit : () => setEditing(true)}
+							className="flex h-17 w-full min-w-0 justify-center rounded-xl transition-colors hover:text-violet-100 disabled:hover:text-white"
+						>
+							<HydrationReadout layout="stacked" value={displayedTime} hint="" />
+						</button>
+					)}
+					{!editing && (
+						<>
+							<div className="text-[11px] text-white/65">
 								{current.mode === "stopwatch"
-									? t("pluginQuality.timerUi.elapsed")
+									? hint
 									: current.mode === "clock"
 										? t("pluginQuality.timerUi.clockTarget")
 										: t("pluginQuality.timerUi.tapToEdit")}
 							</div>
-							{current.mode !== "stopwatch" && !editing && (
-								<div className="flex items-center gap-1">
-									<button
-										type="button"
-										disabled={editingLocked || current.completed}
-										onClick={() => adjustTimer(current, -60)}
-										className="rounded-lg px-2 py-0.5 text-[10px] text-white/45 transition-colors hover:bg-white/8 hover:text-white/75 disabled:opacity-35"
-									>
-										−1m
-									</button>
-									<button
-										type="button"
-										disabled={editingLocked || current.completed}
-										onClick={() => adjustTimer(current, 60)}
-										className="rounded-lg px-2 py-0.5 text-[10px] text-white/45 transition-colors hover:bg-white/8 hover:text-white/75 disabled:opacity-35"
-									>
-										+1m
-									</button>
-								</div>
-							)}
-						</div>
-						<div className="flex flex-col gap-2">
-							<IconButton
-								label={current.completed ? t("pluginQuality.timerUi.restart") : t("marketplace.widgets.timer.start")}
-								className={primaryButton}
-								onClick={toggleTimer}
-								disabled={!canStart || snoozed}
+							{current.mode !== "stopwatch" && adjustButtons}
+						</>
+					)}
+				</div>
+				<div className="flex min-w-0 flex-wrap items-center justify-end gap-1">
+					<IconButton
+						label={current.completed ? t("pluginQuality.timerUi.restart") : t("marketplace.widgets.timer.start")}
+						className={primaryButton}
+						onClick={toggleTimer}
+						disabled={!canStart}
+					>
+						{current.completed ? (
+							<RotateCcwIcon size={16} aria-hidden="true" />
+						) : (
+							<PlayIcon size={16} aria-hidden="true" />
+						)}
+					</IconButton>
+					<IconButton
+						label={t("marketplace.widgets.timer.reset")}
+						className={smallButton}
+						onClick={() => {
+							setEditing(false);
+							resetTimer(current);
+						}}
+					>
+						<RotateCcwIcon size={15} aria-hidden="true" />
+					</IconButton>
+					{snapshot.timers.length > 1 && (
+						<IconButton
+							label={t("marketplace.widgets.timer.remove")}
+							className={smallButton}
+							onClick={() => removeTimer(current)}
+						>
+							<XIcon size={14} aria-hidden="true" />
+						</IconButton>
+					)}
+				</div>
+			</div>
+			{current.mode === "countdown" && (
+				<div className="flex min-w-0 shrink-0 items-center justify-center">
+					<div className="flex min-w-0 gap-1 overflow-x-auto [scrollbar-width:none]">
+						{[15, 30, 60, 5 * 60, 10 * 60, 25 * 60].map((preset) => (
+							<button
+								key={preset}
+								type="button"
+								onClick={() => {
+									setEditing(false);
+									setDuration(current.id, preset);
+								}}
+								className="shrink-0 rounded-full bg-white/6 px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-white/75 hover:bg-violet-300/15 hover:text-violet-100 @max-[300px]:px-1.25"
 							>
-								{current.completed ? (
-									<RotateCcwIcon size={16} aria-hidden="true" />
-								) : (
-									<PlayIcon size={16} aria-hidden="true" />
-								)}
-							</IconButton>
-							<IconButton
-								label={t("marketplace.widgets.timer.reset")}
-								className={secondaryButton}
-								onClick={() => resetTimer(current)}
-								disabled={snoozed}
-							>
-								<RotateCcwIcon size={15} aria-hidden="true" />
-							</IconButton>
-							{snapshot.timers.length > 1 && (
-								<IconButton
-									label={t("marketplace.widgets.timer.remove")}
-									className="grid size-8 shrink-0 place-items-center rounded-full bg-white/6 text-white/45 hover:bg-white/10 hover:text-white/75"
-									onClick={() => removeTimer(current)}
-								>
-									<XIcon size={14} aria-hidden="true" />
-								</IconButton>
-							)}
-						</div>
+								{formatTimerTime(preset)}
+							</button>
+						))}
 					</div>
-					<div className="flex h-7 shrink-0 items-center gap-1 overflow-x-auto [scrollbar-width:none]">
-						{current.mode === "countdown" &&
-							[15, 30, 60, 5 * 60, 10 * 60, 25 * 60].map((preset) => (
-								<button
-									key={preset}
-									type="button"
-									disabled={editingLocked || snoozed}
-									onClick={() => setDuration(current.id, preset)}
-									className="shrink-0 rounded-full bg-white/6 px-2.5 py-1 text-[10px] font-medium text-white/48 transition-colors hover:bg-violet-300/15 hover:text-violet-100 disabled:opacity-35"
-								>
-									{formatTimerTime(preset)}
-								</button>
-							))}
-					</div>
-				</>
+				</div>
 			)}
 		</div>
 	);

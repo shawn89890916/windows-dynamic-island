@@ -1053,7 +1053,7 @@
       "name": "计时器",
       "titleKey": "marketplace.plugins.timer.name",
       "descKey": "marketplace.plugins.timer.desc",
-      "version": "1.1.5",
+      "version": "1.1.6",
       "description": "使用大号数字显示倒计时、正向计时及目标时刻，到期可重新计时或稍后提醒。",
       "author": {
         "name": "Shawn Chen",
@@ -1161,8 +1161,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.timer.island-plugin.json",
-      "sha256": "00aa90cf5f0482eadd88fbc6ca74774fdea161e7e5cf8c5aea29464e36b1a7cb",
-      "packageSize": 72596
+      "sha256": "917134b25acaf0cf9124cb71da484cbbc31e0776850bb6f35947daa586e02a71",
+      "packageSize": 69971
     },
     {
       "id": "com.island.pomodoro",

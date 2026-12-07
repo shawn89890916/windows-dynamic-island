@@ -124,6 +124,16 @@ export function islandContent(
 	}
 
 	if ((mode === "expanded" || mode === "peek") && (focused || ctl.launcher)) {
+		if (!ctl.launcher && focused?.view.standalonePanel) {
+			return {
+				key: `reminder:${focused.module.id}`,
+				node: (
+					<div className="flex h-full min-h-0 flex-col overflow-hidden" data-island-standalone-panel>
+						<Panel duration={navigation?.fadeDurationMs ?? 0}>{focused.view.expanded}</Panel>
+					</div>
+				),
+			};
+		}
 		const taskRow = expandedTasks.length > 1 && !ctl.launcher && (
 			<section
 				aria-label={t("settings.mainTaskCount.label")}

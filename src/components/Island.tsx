@@ -189,8 +189,9 @@ export function Island() {
 		(entry) => entry.view.sideEligible !== false,
 	);
 	const secondaryTask = mode === "compact" ? layout.main[1] : undefined;
+	const standalonePanel = big && !ctl.launcher && focused?.view.standalonePanel === true;
 	const expandedTaskEntries =
-		layout.labeled && big && !ctl.launcher
+		layout.labeled && big && !ctl.launcher && !standalonePanel
 			? ctl.activeTasks
 					.filter((entry) => entry.module.id === focused?.module.id || entry.view.sideEligible !== false)
 					.slice(0, taskCount)
@@ -215,7 +216,7 @@ export function Island() {
 		expandedTaskEntries.length > 1 ? { ...basePanelSize, height: basePanelSize.height + 44 } : basePanelSize;
 	// A shared width keeps the top bar in place as the body changes height and content.
 	const bigSize =
-		big && !v.tabsAtBottom
+		big && !v.tabsAtBottom && !standalonePanel
 			? {
 					height: panelSize.height,
 					width: ctl.entries.reduce((widest, { view }) => {
@@ -260,7 +261,7 @@ export function Island() {
 			mutations.disconnect();
 		};
 	}, [macCompact, mode]);
-	const baseGeometry = geometry(v, look, mode, bigSize, primary, macCompact, macCompactWidth);
+	const baseGeometry = geometry(v, look, mode, bigSize, primary, macCompact, macCompactWidth, standalonePanel);
 	const visibleAmbientEntries = resting
 		? ctl.entries.filter(
 				(entry) =>
