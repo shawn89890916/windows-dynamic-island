@@ -381,7 +381,7 @@ pub fn spawn_hit_test(app: AppHandle) {
                     || (down && pressed_inside)
                     || manually_hidden
                     || !island_interactive;
-                if !avoidance.hidden() && (cursor_moved || poll_window_state || saved_bounds.is_empty())
+                if !avoidance.is_hidden() && (cursor_moved || poll_window_state || saved_bounds.is_empty())
                     && let Some((origin, scale)) = avoidance_viewport.as_ref()
                 {
                     let hits = app.state::<HitState>();

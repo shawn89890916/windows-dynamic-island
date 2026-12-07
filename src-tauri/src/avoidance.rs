@@ -90,6 +90,10 @@ pub struct Input {
 }
 
 impl Avoidance {
+    pub fn is_hidden(&self) -> bool {
+        self.hidden
+    }
+
     fn update(&mut self, input: Input) -> bool {
         let Input {
             now, cursor, over_group, in_top_region, direction_aware, auto, held, mouse_down, blocked, reveal, restore_delay,
