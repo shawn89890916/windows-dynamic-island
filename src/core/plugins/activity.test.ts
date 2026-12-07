@@ -24,6 +24,30 @@ test("repeated VPN background reports do not invalidate the island snapshot", ()
 	expect(pluginActivities.get()).toBe(removed);
 });
 
+test("plugin expansion requests participate in activity equality", () => {
+	const id = "timer-force-expanded-regression";
+	setPluginActivity(id, { active: true, forceExpanded: false });
+	const before = pluginActivities.get();
+	setPluginActivity(id, { active: true, forceExpanded: false });
+	expect(pluginActivities.get()).toBe(before);
+	setPluginActivity(id, { active: true, forceExpanded: true });
+	expect(pluginActivities.get()).not.toBe(before);
+	setPluginActivity(id, null);
+});
+
+test("panel geometry updates independently of the countdown text", () => {
+	const id = "timer-panel-layout";
+	const activity = { active: true, right: "00:00", panelSize: { width: 500, height: 132 } };
+	setPluginActivity(id, activity);
+	const expanded = pluginActivities.get();
+	setPluginActivity(id, { ...activity, panelSize: { ...activity.panelSize } });
+	expect(pluginActivities.get()).toBe(expanded);
+	setPluginActivity(id, { ...activity, panelSize: { width: 440, height: 162 }, standalonePanel: true });
+	expect(pluginActivities.get()[id]).toMatchObject({ panelSize: { width: 440, height: 162 }, standalonePanel: true });
+	expect(pluginActivities.get()).not.toBe(expanded);
+	setPluginActivity(id, null);
+});
+
 test("an idle Pomodoro hydration or reset does not request an automatic peek", () => {
 	const pomodoro = "com.island.pomodoro";
 	expect(pluginAttentionKey(pomodoro, { active: false, activityKey: "initial" })).toBeUndefined();

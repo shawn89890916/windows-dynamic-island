@@ -162,11 +162,12 @@ export function Island() {
 			<StatusRing reading={statusReading} size={24} onClick={() => ctl.expand(STATUS_RING_PLUGIN)} />
 		) : null;
 	const layout = splitIslandTasks(ctl.activeTasks, taskCount, (entry) => entry.view.sideEligible !== false);
+	const standalonePanel = big && !ctl.launcher && focused?.view.standalonePanel === true;
 	const sideStatus = windows && resting && !(macCompact && macCompactHidden) ? status : null;
 	const panelSize = (ctl.launcher ? launcherSize(ctl.entries.length) : focused?.view.expandedSize) ?? v.expanded;
 	// A shared width keeps the top bar in place as the body changes height and content.
 	const bigSize =
-		big && !v.tabsAtBottom
+		big && !v.tabsAtBottom && !standalonePanel
 			? {
 					height: panelSize.height,
 					width: ctl.entries.reduce((widest, { view }) => {
@@ -199,7 +200,7 @@ export function Island() {
 			mutations.disconnect();
 		};
 	}, [macCompact, mode]);
-	const baseGeometry = geometry(v, look, mode, bigSize, primary, macCompact, macCompactWidth);
+	const baseGeometry = geometry(v, look, mode, bigSize, primary, macCompact, macCompactWidth, standalonePanel);
 	const visibleAmbientEntries = resting
 		? ctl.entries.filter(
 				(entry) =>

@@ -14,6 +14,9 @@ export interface PluginActivity {
 	sub?: string;
 	activityKey?: string;
 	peekDuration?: number;
+	forceExpanded?: boolean;
+	panelSize?: { width: number; height: number };
+	standalonePanel?: boolean;
 	swipeActivityKey?: string;
 	progress?: number;
 	accent?: string;
@@ -119,6 +122,8 @@ export function setPluginActivity(id: string, value: PluginActivity | null) {
 				"sub",
 				"activityKey",
 				"peekDuration",
+				"forceExpanded",
+				"standalonePanel",
 				"swipeActivityKey",
 				"progress",
 				"accent",
@@ -128,6 +133,8 @@ export function setPluginActivity(id: string, value: PluginActivity | null) {
 				"pulse",
 			] as const
 		).every((key) => Object.is(previous[key], value[key])) &&
+		previous.panelSize?.width === value.panelSize?.width &&
+		previous.panelSize?.height === value.panelSize?.height &&
 		JSON.stringify(previous.sports) === JSON.stringify(value.sports)
 	)
 		return;

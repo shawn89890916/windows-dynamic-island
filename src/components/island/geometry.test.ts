@@ -5,12 +5,24 @@ import {
 	fitSeparatedCapsuleSize,
 	fitSeparatedCapsules,
 	fitSideIslandIcon,
+	geometry,
 	SEPARATED_NOTCH_WIDTH,
 	SEPARATED_OVERFLOW_WIDTH,
 	sideIslandLayout,
 	splitIslandTasks,
 	uniformSidePillWidth,
+	variantOf,
 } from "./geometry";
+
+it("standalone reminders use their own height without reserving the module bar", () => {
+	for (const style of ["windows", "dynamic"] as const) {
+		const look = { style, tabsPosition: "bottom", idleClock: true } as const;
+		const variant = variantOf(look);
+		const size = { width: 440, height: 162 };
+		expect(geometry(variant, look, "expanded", size, undefined).height).toBe(size.height + variant.tabBar);
+		expect(geometry(variant, look, "expanded", size, undefined, false, undefined, true)).toMatchObject(size);
+	}
+});
 
 describe("separated capsule layout", () => {
 	it("keeps two tasks and a status ring within the available row", () => {

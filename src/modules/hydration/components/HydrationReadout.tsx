@@ -1,15 +1,27 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 
-const INK_STYLE = "700 70px";
+const INK_SIZE = 70;
+const INK_WEIGHT = 700;
 const INK_FAMILY = '"Cascadia Mono", Consolas, ui-monospace, monospace';
+const ROUND_DIGIT_FAMILY = '"Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif';
 const HINT_STYLE = "550 12px";
 const INK_TRACKING = "-1.4px";
 const BASELINE = 71;
 const HINT_BASELINE = 70;
 
 /** Cut the lower-right ink out of the countdown, keeping the hint inside its original right edge. */
-export function HydrationReadout({ value, hint }: { value: string; hint: string }) {
+export function HydrationReadout({
+	value,
+	hint,
+	layout = "inset",
+}: {
+	value: string;
+	hint: string;
+	layout?: "inset" | "stacked";
+}) {
 	const id = useId();
+	const stacked = layout === "stacked";
+	const inkFamily = stacked ? ROUND_DIGIT_FAMILY : INK_FAMILY;
 	// Same-shaped times must not change the SVG, cutout or hint position.
 	const template = value.replace(/\d/g, "8");
 	const svg = useRef<SVGSVGElement>(null);
@@ -23,7 +35,7 @@ export function HydrationReadout({ value, hint }: { value: string; hint: string 
 		const measure = () => {
 			if (!active) return;
 			const family = getComputedStyle(el).fontFamily;
-			canvas.font = `${INK_STYLE} ${INK_FAMILY}`;
+			canvas.font = `${INK_WEIGHT} ${INK_SIZE}px ${inkFamily}`;
 			canvas.letterSpacing = INK_TRACKING;
 			canvas.textAlign = "left";
 			const digits = canvas.measureText(template);
@@ -35,27 +47,29 @@ export function HydrationReadout({ value, hint }: { value: string; hint: string 
 			const right = digits.actualBoundingBoxRight - label.actualBoundingBoxRight;
 			const left = right - label.actualBoundingBoxLeft - 2;
 			const top = HINT_BASELINE - label.actualBoundingBoxAscent - 1.5;
-			setShape(left > 0 && top >= 52 ? { width, right, left, top } : null);
+			setShape(stacked || (left > 0 && top >= 52) ? { width, right, left, top } : null);
 		};
 		measure();
 		void document.fonts.ready.then(measure);
 		return () => {
 			active = false;
 		};
-	}, [template, hint]);
+	}, [template, hint, inkFamily, stacked]);
 
 	const width = shape?.width ?? value.length * 39;
 	return (
 		<svg
 			ref={svg}
-			className="hydration-readout"
+			className={stacked ? undefined : "hydration-readout"}
 			viewBox={`0 0 ${width} 86`}
 			role="img"
-			aria-label={`${hint}: ${value}`}
-			data-hydration-countdown={value}
-			style={{ width }}
+			aria-label={hint ? `${hint}: ${value}` : value}
+			data-hydration-countdown={stacked ? undefined : value}
+			style={
+				stacked ? { width, maxWidth: "100%", maxHeight: "100%", display: "block", fill: "currentColor" } : { width }
+			}
 		>
-			{shape && (
+			{shape && !stacked && (
 				<defs>
 					<clipPath id={id}>
 						<path d={`M0 0H${width}V${shape.top}H${shape.left}V86H0Z`} />
@@ -63,20 +77,21 @@ export function HydrationReadout({ value, hint }: { value: string; hint: string 
 				</defs>
 			)}
 			<text
-				x="0"
-				y={BASELINE}
-				clipPath={shape ? `url(#${id})` : undefined}
+				x={stacked ? "50%" : "0"}
+				y={stacked ? 64 : BASELINE}
+				textAnchor={stacked ? "middle" : undefined}
+				clipPath={shape && !stacked ? `url(#${id})` : undefined}
 				style={{
-					fontFamily: INK_FAMILY,
-					fontSize: 70,
-					fontWeight: 700,
+					fontFamily: inkFamily,
+					fontSize: INK_SIZE,
+					fontWeight: INK_WEIGHT,
 					letterSpacing: INK_TRACKING,
 					fontVariantNumeric: "tabular-nums",
 				}}
 			>
 				{value}
 			</text>
-			{shape && (
+			{shape && !stacked && (
 				<text className="hydration-hint" x={shape.right} y={HINT_BASELINE} textAnchor="end">
 					{hint}
 				</text>

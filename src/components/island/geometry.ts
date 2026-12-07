@@ -108,19 +108,20 @@ export function uniformSidePillWidth(mainHeight: number): number {
 /** Gap between ambient bubbles (px). */
 const AMBIENT_GAP = 8;
 
-export function variantOf(look: Appearance): Variant {
+export function variantOf(look: Pick<Appearance, "style" | "tabsPosition">): Variant {
 	return look.style === "windows" ? { ...WINDOWS, tabsAtBottom: look.tabsPosition === "bottom" } : DYNAMIC;
 }
 
 /** The island's size and shape in a given mode. */
 export function geometry(
 	v: Variant,
-	look: Appearance,
+	look: Pick<Appearance, "style" | "idleClock">,
 	mode: IslandMode,
 	bigSize: { width: number; height: number } | undefined,
 	primary: ModuleEntry | undefined,
 	macCompact = false,
 	macCompactWidth = MAC_COMPACT_WIDTH,
+	standalonePanel = false,
 ): Geo {
 	switch (mode) {
 		case "hidden":
@@ -138,7 +139,7 @@ export function geometry(
 		case "peek":
 		case "expanded": {
 			const size = bigSize ?? v.expanded;
-			const extra = mode === "expanded" || mode === "peek" ? v.tabBar : 0;
+			const extra = standalonePanel ? 0 : v.tabBar;
 			return { ...v.expanded, width: size.width, height: size.height + extra + (macCompact ? MAC_CAMERA_BAND : 0) };
 		}
 	}

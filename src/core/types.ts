@@ -59,6 +59,8 @@ export interface ModuleView {
 	expanded: ReactNode;
 	/** Panel size in px (default 560×190). */
 	expandedSize?: { width: number; height: number };
+	/** Render this reminder without the standard module bars. */
+	standalonePanel?: boolean;
 	/** Small controls in the tab bar, next to the gear, while this tab is open (e.g. volume). */
 	tabBarExtra?: ReactNode;
 	/**
