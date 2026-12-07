@@ -56,11 +56,11 @@ export function Surface({
 				"absolute inset-0 overflow-hidden",
 				attachedNotch
 					? expandedShadow
-						? "shadow-[0_28px_80px_-12px_rgba(0,0,0,0.95),0_10px_32px_-4px_rgba(0,0,0,0.6)]"
-						: "shadow-[0_16px_40px_-10px_rgba(0,0,0,0.85)]"
+						? "shadow-[0_18px_44px_-14px_rgba(0,0,0,0.58),0_6px_18px_-6px_rgba(0,0,0,0.32)]"
+						: "shadow-[0_12px_30px_-10px_rgba(0,0,0,0.68)]"
 					: expandedShadow
-						? "shadow-[0_28px_80px_-12px_rgba(0,0,0,0.95),0_10px_32px_-4px_rgba(0,0,0,0.6),inset_0_1px_1px_0_rgba(255,255,255,0.14),0_0_0_1px_rgba(255,255,255,0.1)]"
-						: "shadow-[0_16px_40px_-10px_rgba(0,0,0,0.85),0_0_0_1px_rgba(255,255,255,0.08)]",
+						? "shadow-[0_18px_44px_-14px_rgba(0,0,0,0.58),0_6px_18px_-6px_rgba(0,0,0,0.32),inset_0_1px_1px_0_rgba(255,255,255,0.14),0_0_0_1px_rgba(255,255,255,0.1)]"
+						: "shadow-[0_12px_30px_-10px_rgba(0,0,0,0.68),0_0_0_1px_rgba(255,255,255,0.08)]",
 			)}
 			style={{ backgroundColor: surfaceTint(look.blurEffect) }}
 			initial={false}

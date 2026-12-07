@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "motion/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppearance } from "../core/appearance";
 import { command, isTauri, useTauriEvent } from "../core/bridge";
 import { cn } from "../core/cn";
@@ -28,6 +28,7 @@ import {
 	ambientWidth,
 	balanceSideTasks,
 	fitGeometry,
+	fitMeasuredHeight,
 	fitTaskBubbleSize,
 	geometry,
 	MAC_CAMERA_BAND,
@@ -165,20 +166,26 @@ export function Island() {
 		) : null;
 	const layout = splitIslandTasks(ctl.activeTasks, taskCount, (entry) => entry.view.sideEligible !== false);
 	const standalonePanel = big && !ctl.launcher && focused?.view.standalonePanel === true;
+	const activePanelKey = !big ? null : ctl.launcher ? "launcher" : (focused?.module.id ?? null);
+	const [measuredHeight, setMeasuredHeight] = useState<{ key: string; height: number | null } | null>(null);
+	const handlePanelMeasure = useCallback((key: string, height: number | null) => {
+		setMeasuredHeight((prev) => (prev?.key === key && prev?.height === height ? prev : { key, height }));
+	}, []);
 	const sideStatus = windows && resting && !(macCompact && macCompactHidden) ? status : null;
 	const panelSize = (ctl.launcher ? launcherSize(ctl.entries.length) : focused?.view.expandedSize) ?? v.expanded;
-	// A shared width keeps the top bar in place as the body changes height and content.
+	// A shared width keeps the top bar steady for ordinary modules without stretching narrow panels to 640px plugins.
+	const sharedTopWidth = ctl.entries.reduce((widest, { view }) => {
+		const width = view.expandedSize?.width ?? 0;
+		return Number.isFinite(width) ? Math.max(widest, Math.min(580, width)) : widest;
+	}, v.expanded.width);
 	const bigSize =
 		big && !v.tabsAtBottom && !standalonePanel
 			? {
 					height: panelSize.height,
-					width: ctl.entries.reduce((widest, { view }) => {
-						const width = view.expandedSize?.width ?? 0;
-						return Number.isFinite(width) ? Math.max(widest, width) : widest;
-					}, v.expanded.width),
+					width: Math.max(panelSize.width, sharedTopWidth),
 				}
 			: panelSize;
-	const content = islandContent(ctl, look, v, macCompact, navigation, toolbarStatus);
+	const content = islandContent(ctl, look, v, macCompact, navigation, toolbarStatus, handlePanelMeasure);
 	useEffect(() => {
 		if (!macCompact || mode !== "compact") return;
 		let element: HTMLElement | null = null;
@@ -257,10 +264,20 @@ export function Island() {
 	const ambientLeftExtra = ambientWidth(ambientCount, main.height / 38, main.height);
 	const viewportWidth = Math.max(1, viewport.width - 24 - ambientLeftExtra);
 	const mainReserve = Math.min(desiredRight.rightExtra + (desiredLeft?.rightExtra ?? 0), viewportWidth * 0.58);
-	const g = fitGeometry(baseGeometry, {
+	const fitted = fitGeometry(baseGeometry, {
 		...fitOptions,
 		maxWidth: viewportWidth - (attachedNotch ? main.ear : 0) - mainReserve,
 	});
+	const fluidPanel = !ctl.launcher && (resting ? primary : focused)?.module.id === "music";
+	const g =
+		big && !fluidPanel && activePanelKey && measuredHeight?.key === activePanelKey && measuredHeight.height !== null
+			? fitMeasuredHeight(
+					fitted,
+					measuredHeight.height + (macCompact ? MAC_CAMERA_BAND : 0),
+					attachedNotch,
+					standalonePanel ? 88 : 112,
+				)
+			: fitted;
 	const leftSpace = Math.max(0, (viewport.width - 24 - g.width) / 2 - ambientLeftExtra);
 	const leftSide = leftSideTasks.length
 		? sideIslandLayout({
@@ -507,7 +524,7 @@ export function Island() {
 								transition={transition}
 								contentKey={content.key}
 								contentTop={contentTop}
-								fluidContent={(resting ? primary : focused)?.module.id === "music"}
+								fluidContent={fluidPanel}
 								macCompact={macCompact}
 								macCompactInline={macCompact && mode === "compact"}
 								rim={rim}

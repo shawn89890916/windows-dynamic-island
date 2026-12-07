@@ -301,7 +301,7 @@ export function MiniGamesWidget() {
 		child.postMessage({ islandGame: "play", restart: isNewRun, muted: !sound, wallWrap, twoPlayer, keyMap }, "*");
 	};
 	return (
-		<section className="flex h-full min-h-0 flex-col gap-2.5 text-xs" data-no-drag>
+		<section className="flex h-full min-h-0 flex-col gap-2.5 text-xs" data-no-drag data-panel-fill>
 			<header className="flex items-center justify-between gap-3">
 				<div className="min-w-0">
 					<div className="font-semibold">

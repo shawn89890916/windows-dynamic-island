@@ -24,8 +24,10 @@ export function GithubPanel({ state }: { state: GithubState | undefined }) {
 	} else if (state?.loading) meta = t("github.loading");
 	else if (state?.updatedAt) meta = t("github.updated", { time: formatAgo(t, state.updatedAt, now) });
 
+	const overflow = repos.length > 5;
+
 	return (
-		<div className="flex h-full flex-col gap-2">
+		<div className={cn("flex flex-col gap-2", overflow && "h-full")} data-panel-fill={overflow || undefined}>
 			<div className="flex h-5.5 flex-none items-center gap-2.5">
 				<SectionLabel>{t("github.openIssues")}</SectionLabel>
 				<span className="flex-1 text-[11.5px] text-text-faint">{meta}</span>
@@ -41,12 +43,12 @@ export function GithubPanel({ state }: { state: GithubState | undefined }) {
 			</div>
 
 			{repos.length === 0 ? (
-				<div className="flex flex-1 flex-col items-center justify-center gap-1.5 text-[13px] text-text-dim">
+				<div className="flex flex-col items-center justify-center gap-1.5 py-2 text-[13px] text-text-dim">
 					<span>{t("github.empty")}</span>
 					<LinkButton onClick={() => command("open_settings")}>{t("github.addInSettings")}</LinkButton>
 				</div>
 			) : (
-				<div className="flex min-h-0 flex-col gap-0.5 overflow-y-auto [scrollbar-width:none]">
+				<div className="flex min-h-0 flex-col gap-0.5 overflow-y-auto [scrollbar-width:none]" data-scroll>
 					{repos.map((repo) => (
 						<RepoRow
 							key={repo.name}

@@ -8,7 +8,7 @@
       "name": "Island Intelligence",
       "titleKey": "pluginQuality.islandIntelligence.title",
       "descKey": "pluginQuality.islandIntelligence.description",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "A powerful AI assistant for your Island, featuring immersive visual effects, voice interaction, and customizable AI providers.",
       "author": {
         "name": "Island Community",
@@ -372,8 +372,8 @@
       },
       "sdkVersion": 1,
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.island-intelligence.island-plugin.json",
-      "sha256": "d22ec44e894b8a527a8aebdfbc4df83ad413ed2d99e5da9b2c9ee5e5a9650736",
-      "packageSize": 79899
+      "sha256": "3ca79944082eb9e7d40e86e005e9689273da545993d1d092702c6e35fddcba04",
+      "packageSize": 81269
     },
     {
       "id": "com.island.schedule-assistant",
@@ -405,15 +405,15 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.schedule-assistant.island-plugin.json",
-      "sha256": "6e7c058f31ccb4cf8e36b6684073217b946afada740453af4b86046d13b21dcd",
-      "packageSize": 205455
+      "sha256": "2fffbd8c1740d44847fcb96fe18b627bae7c7a80af71d9af2d3d8e37d542bfa1",
+      "packageSize": 206249
     },
     {
       "id": "com.island.mini-games",
       "name": "Mini Games",
       "titleKey": "games.title",
       "descKey": "pluginQuality.miniGamesDesc",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "description": "Play six open-source arcade games offline inside Dynamic Island. Manage access in Mini Games settings.",
       "author": {
         "name": "Island Community"
@@ -458,15 +458,15 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.mini-games.island-plugin.json",
-      "sha256": "e00f3a5d5fc4446d79c6ec94aba04f41b1b6ff6d3eb09217d06a355004a07260",
-      "packageSize": 206273
+      "sha256": "89a3c212a390e85b95581406e1c0b4773d504008b153b51df73e82121e055e99",
+      "packageSize": 206954
     },
     {
       "id": "com.island.live-sports",
       "name": "Live Sports",
       "titleKey": "pluginQuality.copy.liveSports",
       "descKey": "pluginQuality.sportsDesc",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "Follow teams, leagues and matches using public schedules and scores from TheSportsDB.",
       "author": {
         "name": "Island Community"
@@ -534,14 +534,14 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.live-sports.island-plugin.json",
-      "sha256": "127c27b30ad18e3f3eac15c87d2e024a7715219a96be09154c6458f76d6017a9",
-      "packageSize": 64457
+      "sha256": "453896035c5fce39613eb4a899af4f295b6f44a4407c6044637112f3ad8795f3",
+      "packageSize": 65117
     },
     {
       "id": "com.island.uniscout",
       "name": "UniScout",
       "descKey": "pluginQuality.uniScoutDesc",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "description": "Browse public UK university courses, save a local watchlist, and open the official UniScout Offer Tracker.",
       "author": {
         "name": "Island Community"
@@ -593,8 +593,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.uniscout.island-plugin.json",
-      "sha256": "0a7586bc386bd696c5faba6e02339f9a4affd4996edf880d76b7323e8eb521d4",
-      "packageSize": 49196
+      "sha256": "af94fb2fc3b955bbc8013a150930744d25e4e0c495c864f49afdcb46f9231c94",
+      "packageSize": 49856
     },
     {
       "id": "com.island.status-ring",
@@ -602,7 +602,7 @@
       "name": "环形状态栏",
       "titleKey": "statusRing.name",
       "descKey": "pluginQuality.copy.ringDesc",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "description": "以 iPhone Duo 风格的组合圆环同时显示电量、Wi-Fi 与蜂窝信号，可放在灵动岛或任务栏。需要支持环形状态栏的主程序版本。",
       "author": {
         "name": "Island Community"
@@ -639,7 +639,7 @@
       ],
       "expandedSize": {
         "width": 420,
-        "height": 170
+        "height": 148
       },
       "guide": {
         "summary": "在黑色圆环中心显示状态图标，彩色刻度随 Wi-Fi 信号或电池电量更新。",
@@ -666,8 +666,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.status-ring.island-plugin.json",
-      "sha256": "674cb1f3ea05b5dc2c18718238e5b82077a7f25c8a4e7da059eb0af15a1c1f7b",
-      "packageSize": 41529
+      "sha256": "c4f2239e8811019dbcda9201b1451ea564ca5a67458f35b8eff2d00b21809b23",
+      "packageSize": 42161
     },
     {
       "id": "com.island.smooth-tabs",
@@ -675,7 +675,7 @@
       "name": "丝滑切换",
       "titleKey": "pluginQuality.copy.smoothTabs",
       "descKey": "pluginQuality.copy.smoothDesc",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "description": "悬停图标即可切换面板，选中框连续滑动，支持拖动排序与可调动画时长。需要灵动岛 v0.5.42 或更新版本。",
       "author": {
         "name": "Island Community"
@@ -713,8 +713,8 @@
         }
       ],
       "expandedSize": {
-        "width": 580,
-        "height": 200
+        "width": 540,
+        "height": 152
       },
       "sdkVersion": 1,
       "guide": {
@@ -752,9 +752,9 @@
         "在灵动岛窗口执行代码",
         "使用宿主提供的界面与系统接口"
       ],
-      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.smooth-tabs-1.0.2.island-plugin.json",
-      "sha256": "91b5d1fe5e40b3542cd96477d82717f54ae26d14789068c2d6503da2ec123b17",
-      "packageSize": 31786
+      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.smooth-tabs-1.0.3.island-plugin.json",
+      "sha256": "6c77c9d494d76d6aacdbd91c888dccdf14a0075bcf68b3616353943da52cc16b",
+      "packageSize": 32468
     },
     {
       "id": "com.island.mac-compact",
@@ -792,15 +792,15 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.mac-compact.island-plugin.json",
-      "sha256": "75ee67f89f4a33229e2cb4753af6cab41e2cbf4d73ca44a9ced47ededa9b77b1",
-      "packageSize": 31763
+      "sha256": "3bf0d06ae5cf8e6d6cb470c32935160a7d45da20b20e877f3d3f63bc3639abbb",
+      "packageSize": 32400
     },
     {
       "id": "com.island.desktop-glass",
       "name": "桌面毛玻璃",
       "titleKey": "marketplace.plugins.desktopGlass.name",
       "descKey": "marketplace.plugins.desktopGlass.desc",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "为灵动岛启用可选的桌面背景模糊效果，可独立安装、更新或卸载。",
       "author": {
         "name": "Shawn Chen",
@@ -815,8 +815,8 @@
         "外观"
       ],
       "expandedSize": {
-        "width": 580,
-        "height": 185
+        "width": 540,
+        "height": 132
       },
       "sdkVersion": 1,
       "permissions": [
@@ -824,15 +824,15 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.desktop-glass.island-plugin.json",
-      "sha256": "12a7fd78c9ef7535e8374c80d931320c97d6723cbf23e339a689ee07bbb70177",
-      "packageSize": 37562
+      "sha256": "30dbe7dbc7b629043e03f99512d86852509dd8cce428808b8bffe05b48e54454",
+      "packageSize": 38348
     },
     {
       "id": "com.island.festive-island",
       "name": "Festive Island",
       "titleKey": "marketplace.plugins.festiveIsland.name",
       "descKey": "marketplace.plugins.festiveIsland.desc",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "description": "以轻量 SVG 与克制动画为灵动岛添加圣诞、春节、元旦、中秋和万圣节主题。",
       "author": {
         "name": "Shawn Chen",
@@ -1014,8 +1014,8 @@
         }
       ],
       "expandedSize": {
-        "width": 620,
-        "height": 340
+        "width": 520,
+        "height": 185
       },
       "sdkVersion": 1,
       "guide": {
@@ -1045,15 +1045,15 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.festive-island.island-plugin.json",
-      "sha256": "dbc6f663a024a775b07dc1df50a9df216962321a8166d906cfc5ce17810b99ac",
-      "packageSize": 54262
+      "sha256": "0a11814dd87464b6728f354a902cf3b94b7ad2c7ab02b0109d93b720f7e073de",
+      "packageSize": 54942
     },
     {
       "id": "com.island.timer",
       "name": "计时器",
       "titleKey": "marketplace.plugins.timer.name",
       "descKey": "marketplace.plugins.timer.desc",
-      "version": "1.1.8",
+      "version": "1.1.9",
       "description": "使用大号数字显示倒计时、正向计时及目标时刻，到期可重新计时或稍后提醒。",
       "author": {
         "name": "Shawn Chen",
@@ -1153,7 +1153,7 @@
       ],
       "expandedSize": {
         "width": 540,
-        "height": 240
+        "height": 170
       },
       "sdkVersion": 1,
       "permissions": [
@@ -1161,15 +1161,15 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.timer.island-plugin.json",
-      "sha256": "6b2cbc95a0c59986efe2817c88c17950d21674283a9dd0c33de6bb8dbf6a42ec",
-      "packageSize": 76500
+      "sha256": "5bbbe4e2ec72b6ac697a440db1e00ba5e97756f8478532314e078dc172a6002a",
+      "packageSize": 80779
     },
     {
       "id": "com.island.pomodoro",
       "name": "番茄钟",
       "titleKey": "marketplace.plugins.pomodoro.name",
       "descKey": "marketplace.plugins.pomodoro.desc",
-      "version": "1.1.9",
+      "version": "1.1.10",
       "description": "科学高效的番茄工作法计时器，胶囊栏常驻倒计时进度，并在休息时智能提醒。",
       "author": {
         "name": "Island Team",
@@ -1267,8 +1267,8 @@
         }
       ],
       "expandedSize": {
-        "width": 580,
-        "height": 204
+        "width": 520,
+        "height": 156
       },
       "sdkVersion": 1,
       "guide": {
@@ -1298,15 +1298,15 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.pomodoro.island-plugin.json",
-      "sha256": "6d459328b6d5fc1ae997612e4620815b46d13bbc0828112632b5352659c865e5",
-      "packageSize": 59226
+      "sha256": "9c8ff164be1e9f09326ad16c3d1c34c7dc3818ae33f51e8e6c251fa535244b8b",
+      "packageSize": 59894
     },
     {
       "id": "com.island.weather",
       "name": "实时天气",
       "titleKey": "marketplace.plugins.weather.name",
       "descKey": "marketplace.plugins.weather.desc",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "description": "实时获取当前城市天气、温度与体感，暴雨/暴雪/雷暴/大风自动在灵动岛展开预警。",
       "author": {
         "name": "MeteoLab",
@@ -1365,8 +1365,8 @@
         }
       ],
       "expandedSize": {
-        "width": 580,
-        "height": 185
+        "width": 560,
+        "height": 168
       },
       "sdkVersion": 1,
       "guide": {
@@ -1395,15 +1395,15 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.weather.island-plugin.json",
-      "sha256": "c85caf5eea3ae436878970821a2e584b74f276563a7c1e8e89c5d9256b02c17c",
-      "packageSize": 58444
+      "sha256": "2b09bda2656aac4040d871e3eda6f7abe5842f971911d32d652847e2f269e390",
+      "packageSize": 59512
     },
     {
       "id": "com.island.work-countdown",
       "name": "下班倒计时",
       "titleKey": "marketplace.plugins.workCountdown.name",
       "descKey": "marketplace.plugins.workCountdown.desc",
-      "version": "1.1.4",
+      "version": "1.1.5",
       "description": "打工人专属计时器：支持下班前顶栏胶囊常驻、到点庆祝弹窗、今日工时进度与周末倒计时。",
       "author": {
         "name": "FishMaster",
@@ -1484,7 +1484,7 @@
       ],
       "expandedSize": {
         "width": 580,
-        "height": 196
+        "height": 176
       },
       "sdkVersion": 1,
       "guide": {
@@ -1510,15 +1510,15 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.work-countdown.island-plugin.json",
-      "sha256": "2190506ea1958df103405ffbe8d88be69faeae8c63cd0bfcce5f169aec08645d",
-      "packageSize": 49196
+      "sha256": "a2ced33113782a1fc32b2a1215cf5dcd1bddfc33e55df398559a22468103defe",
+      "packageSize": 49897
     },
     {
       "id": "com.island.quick-memo",
       "name": "灵动速记",
       "titleKey": "marketplace.plugins.memo.name",
       "descKey": "marketplace.plugins.memo.desc",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "description": "轻量本地便签与待办清单，支持 Markdown 行内渲染、标签高亮与一键导出 .md 文件。",
       "author": {
         "name": "NoteStudio",
@@ -1562,8 +1562,8 @@
         }
       ],
       "expandedSize": {
-        "width": 580,
-        "height": 185
+        "width": 560,
+        "height": 176
       },
       "sdkVersion": 1,
       "guide": {
@@ -1589,15 +1589,15 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.quick-memo.island-plugin.json",
-      "sha256": "d1439dc4b50cbafaaa02da3ebb7544dcc3236b92748046472344600adb31f005",
-      "packageSize": 45137
+      "sha256": "0d17381fbe3bb5a849f538e2ec80fbea2d0a2d0b5c3a4600a1251ab9d30b89ba",
+      "packageSize": 45833
     },
     {
       "id": "com.island.crypto-ticker",
       "name": "行情监控",
       "titleKey": "marketplace.plugins.crypto.name",
       "descKey": "marketplace.plugins.crypto.desc",
-      "version": "1.3.3",
+      "version": "1.3.4",
       "description": "加密货币（USDT 交易对）实时行情看板，支持 24h 涨跌幅阈值波动弹窗提醒。",
       "author": {
         "name": "QuantLab",
@@ -1645,8 +1645,8 @@
         }
       ],
       "expandedSize": {
-        "width": 580,
-        "height": 175
+        "width": 560,
+        "height": 132
       },
       "sdkVersion": 1,
       "guide": {
@@ -1676,15 +1676,15 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.crypto-ticker.island-plugin.json",
-      "sha256": "6c7446bb4d6800030170e8a01d961954585051b7c27992eff72f375595c5d3f3",
-      "packageSize": 55943
+      "sha256": "4ddd34392ef475170a4a227d4ee2187baf319b047394deb6aa91ef5e10edef4d",
+      "packageSize": 56813
     },
     {
       "id": "com.island.steam-friends",
       "name": "Steam 动态",
       "titleKey": "marketplace.plugins.steam.name",
       "descKey": "marketplace.plugins.steam.desc",
-      "version": "1.1.3",
+      "version": "1.1.4",
       "description": "查看正在线上的游戏好友及当前游玩状态，好友新启动游戏时在灵动岛弹出提醒。",
       "author": {
         "name": "ValveFan",
@@ -1725,8 +1725,8 @@
         }
       ],
       "expandedSize": {
-        "width": 580,
-        "height": 205
+        "width": 560,
+        "height": 184
       },
       "sdkVersion": 1,
       "guide": {
@@ -1768,15 +1768,15 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.steam-friends.island-plugin.json",
-      "sha256": "381e76228bb560243171ff34405a1efa92703562301489589cbdddff27dac163",
-      "packageSize": 55250
+      "sha256": "6afc550e2cbb068d8be496aa600f8d6332702e6beacfa40045c2d8f095c80fa9",
+      "packageSize": 56149
     },
     {
       "id": "com.island.music-story",
       "name": "音乐背后的故事",
       "titleKey": "marketplace.plugins.musicStory.name",
       "descKey": "marketplace.plugins.musicStory.desc",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "description": "跟随当前播放，阅读歌曲、专辑与创作者的有据故事；支持追问、续读与来源核对。",
       "author": {
         "name": "Shawn Chen",
@@ -1823,8 +1823,8 @@
         }
       ],
       "expandedSize": {
-        "width": 640,
-        "height": 550
+        "width": 620,
+        "height": 480
       },
       "sdkVersion": 1,
       "guide": {
@@ -1887,15 +1887,15 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.music-story.island-plugin.json",
-      "sha256": "e7c73261f87640f70ba757c39416b7afc77fa34ba95332d53b4bc03179c6784e",
-      "packageSize": 86621
+      "sha256": "b533ecbf5d9695cf408b7f40f4e105928025094a5500536a271e1a228a237064",
+      "packageSize": 87702
     },
     {
       "id": "com.island.navopath",
       "name": "NavoPath 规划器",
       "titleKey": "marketplace.plugins.navopath.name",
       "descKey": "marketplace.plugins.navopath.desc",
-      "version": "2.1.1",
+      "version": "2.1.2",
       "description": "个人 AI 任务与时间线日程规划，直连 NavoPath 生产环境 MCP 接口，实时同步与一键打卡。",
       "author": {
         "name": "Shawn Chen",
@@ -1973,15 +1973,15 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.navopath.island-plugin.json",
-      "sha256": "a2213004a805265cfc3418f5e15b961c71c62dc10c27776d5ff1b31c66a00326",
-      "packageSize": 57170
+      "sha256": "16d5c95f066612267a629c1fdce996490351ee8cb669500e632983ea662d85f4",
+      "packageSize": 58049
     },
     {
       "id": "com.island.everything",
       "name": "Everything 极速搜索",
       "titleKey": "marketplace.plugins.everything.name",
       "descKey": "marketplace.plugins.everything.desc",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "description": "毫秒级全盘文件极速索引与搜索，支持键盘上下导航、一键打开与在资源管理器中定位。",
       "author": {
         "name": "Voidtools",
@@ -2060,15 +2060,15 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.everything.island-plugin.json",
-      "sha256": "e2d0748da5a4a739cef52f2bc238ebc81de02f1c0214b3bda655a7280d6ca08b",
-      "packageSize": 61981
+      "sha256": "8bb4e46c7f7176e722d3dc22b114625273e55b74c9ee5addd9fd76a7250b9593",
+      "packageSize": 62662
     },
     {
       "id": "com.island.obsidian",
       "name": "Obsidian 知识库",
       "titleKey": "marketplace.plugins.obsidian.name",
       "descKey": "marketplace.plugins.obsidian.desc",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "description": "沉浸式个人知识库直连，支持自动识别本地仓库、每日日记打卡、灵动闪念速记与检索。",
       "author": {
         "name": "Obsidian",
@@ -2136,7 +2136,7 @@
       ],
       "expandedSize": {
         "width": 580,
-        "height": 220
+        "height": 188
       },
       "sdkVersion": 1,
       "guide": {
@@ -2176,16 +2176,16 @@
         "在灵动岛窗口执行代码",
         "使用宿主提供的界面与系统接口"
       ],
-      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.obsidian-1.0.6.island-plugin.json",
-      "sha256": "5b48911416bd6bbd98b6dd03072f75ceac5dd786d8ce4087a0ce242462940469",
-      "packageSize": 71447
+      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.obsidian-1.0.7.island-plugin.json",
+      "sha256": "e8073403c82debf89c89c92eb4addd94e53d2c962eae097f7ba32a22fa37f0b0",
+      "packageSize": 72889
     },
     {
       "id": "com.island.ai-hub",
       "name": "AI 智能中枢",
       "titleKey": "marketplace.plugins.aiHub.name",
       "descKey": "marketplace.plugins.aiHub.desc",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "description": "聚合监控 Antigravity、Claude Code、Codex 与 ChatGPT 会话状态与 Token 消耗，支持岛内直达及复制提示词并唤起客户端。",
       "author": {
         "name": "Antigravity",
@@ -2231,7 +2231,7 @@
       ],
       "expandedSize": {
         "width": 580,
-        "height": 196
+        "height": 172
       },
       "sdkVersion": 1,
       "guide": {
@@ -2257,15 +2257,15 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.ai-hub.island-plugin.json",
-      "sha256": "d3b80109762bd0b2953ba2fd702d8c8fa105208ca36c3dc3f07d1e0bf69ae3da",
-      "packageSize": 51020
+      "sha256": "a7cf7715e1d5d7a07308d5f63433dab0919a6fc0de0e7d79cf2ae2cf6565f1b4",
+      "packageSize": 51656
     },
     {
       "id": "com.island.vpn",
       "name": "VPN 代理监控",
       "titleKey": "marketplace.plugins.vpn.name",
       "descKey": "marketplace.plugins.vpn.desc",
-      "version": "1.0.8",
+      "version": "1.0.9",
       "description": "支持一键探测本机 Clash/Mihomo 控制器，实时显示延迟色阶、按延迟切换节点与自动容灾弹窗。",
       "author": {
         "name": "UniClash",
@@ -2397,16 +2397,16 @@
         "在灵动岛窗口执行代码",
         "使用宿主提供的界面与系统接口"
       ],
-      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.vpn-1.0.8.island-plugin.json",
-      "sha256": "2c269a0069e2080b24439b6b8b4918ae9bd0ce673ac3bc763ca642d5e7856f66",
-      "packageSize": 62936
+      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.vpn-1.0.9.island-plugin.json",
+      "sha256": "7be5aa078ace4580426b5e38a3659ab2e672d9cc9efe4eccdb5f9dd2fcc7cdd5",
+      "packageSize": 63854
     },
     {
       "id": "com.island.im-notifications",
       "name": "微信 · QQ 消息中枢",
       "titleKey": "marketplace.plugins.im.name",
       "descKey": "marketplace.plugins.im.desc",
-      "version": "1.1.3",
+      "version": "1.1.4",
       "description": "接入 Windows 系统通知与桌面进程检测，实时聚合微信 4.0+/QQNT 通知并弹窗，支持真免打扰与复制跳转回复。",
       "author": {
         "name": "Island Community",
@@ -2446,7 +2446,7 @@
       ],
       "expandedSize": {
         "width": 580,
-        "height": 215
+        "height": 196
       },
       "sdkVersion": 1,
       "guide": {
@@ -2476,8 +2476,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.im-notifications.island-plugin.json",
-      "sha256": "f7e4b42110dd6c86387652f77d35bcdd04ce29ca63c49b6a4cb604e048d5afce",
-      "packageSize": 61036
+      "sha256": "d4639124690684136fa7b5ddf6c238d71133c04c1002bc0e13b475dfc0562d1b",
+      "packageSize": 62022
     },
     {
       "id": "com.study.start",

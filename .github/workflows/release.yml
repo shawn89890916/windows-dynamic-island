@@ -83,6 +83,7 @@ jobs:
           bun run plugins:build --only=com.island.crypto-ticker
           bun run plugins:build --only=com.island.ai-hub
           bun run plugins:build --only=com.island.im-notifications
+          bun run plugins:build --only=com.island.music-story
 
       # Release notes: commits pushed straight to main since the previous tag,
       # plus GitHub's generated list of merged pull requests (whose own commits

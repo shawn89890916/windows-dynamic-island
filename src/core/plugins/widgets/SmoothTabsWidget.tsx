@@ -4,7 +4,7 @@ import { configureTabNavigation } from "../../island";
 export function SmoothTabsWidget() {
 	const supported = typeof configureTabNavigation === "function";
 	return (
-		<div className="flex h-full flex-col justify-center gap-3 px-5 text-text">
+		<div className="flex flex-col justify-center gap-2.5 px-5 py-2 text-text">
 			<div className="text-sm font-semibold">丝滑切换</div>
 			<p className="text-xs leading-relaxed text-text-dim">
 				{supported

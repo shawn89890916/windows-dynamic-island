@@ -195,9 +195,12 @@ export function ImNotificationWidget({ settings }: { settings: Record<string, un
 	];
 
 	return (
-		<div className="flex h-full min-h-0 items-stretch gap-3.5 px-2 py-1 select-none">
+		<div
+			className={`@container flex items-stretch gap-3.5 px-2 py-1 select-none ${filteredMessages.length > 1 ? "h-full min-h-0" : ""}`}
+			data-panel-fill={filteredMessages.length > 1 ? "" : undefined}
+		>
 			{/* Left Column: Real Process Presence + Quick Launch */}
-			<div className="flex w-[188px] shrink-0 flex-col justify-between border-r border-white/8 pr-3">
+			<div className="flex w-[168px] shrink-0 flex-col justify-between border-r border-white/8 pr-3 @max-[470px]:w-[140px]">
 				<div className="flex items-center gap-2.5">
 					<div className="flex -space-x-2 shrink-0">
 						<motion.div
@@ -469,8 +472,16 @@ export function ImNotificationWidget({ settings }: { settings: Record<string, un
 						type="text"
 						value={replyText}
 						onChange={(e) => setReplyText(e.target.value)}
-						onFocus={() => island.keepOpen(true, "im-notifications")}
+						onFocus={() => {
+							island.keepOpen(true, "im-notifications");
+							void command("focus_island");
+						}}
 						onBlur={() => island.keepOpen(false, "im-notifications")}
+						onKeyDown={(e) => {
+							if (e.key !== "Escape") return;
+							e.stopPropagation();
+							e.currentTarget.blur();
+						}}
 						onMouseDown={() => {
 							island.keepOpen(true, "im-notifications");
 							void command("focus_island");

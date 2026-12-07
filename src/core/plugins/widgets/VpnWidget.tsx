@@ -90,8 +90,9 @@ export function VpnWidget({ settings }: { settings: Record<string, unknown> }) {
 	};
 	return (
 		<section
-			className="flex h-full flex-col gap-2.5 px-1 text-[12px] leading-[1.4]"
+			className="@container flex h-full flex-col gap-2.5 px-1 text-[12px] leading-[1.4]"
 			aria-label={t("marketplace.widgets.vpn.title")}
+			data-panel-fill
 		>
 			<header className="flex shrink-0 items-center justify-between gap-3">
 				<div className="flex min-w-0 items-center gap-2">
@@ -145,7 +146,7 @@ export function VpnWidget({ settings }: { settings: Record<string, unknown> }) {
 					{noticeText}
 				</p>
 			)}
-			<div className="grid min-h-0 flex-1 grid-cols-[180px_minmax(0,1fr)] gap-2.5">
+			<div className="grid min-h-0 flex-1 grid-cols-[164px_minmax(0,1fr)] gap-2.5 @max-[460px]:grid-cols-[136px_minmax(0,1fr)]">
 				<Card
 					className="flex min-h-0 flex-col justify-between gap-2 px-3 py-2.5"
 					aria-label={t("marketplace.widgets.vpn.currentConnection")}

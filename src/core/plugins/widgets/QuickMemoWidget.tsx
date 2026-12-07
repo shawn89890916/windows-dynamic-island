@@ -145,7 +145,11 @@ export function QuickMemoWidget({ settings }: { settings: Record<string, unknown
 		onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => event.stopPropagation(),
 	};
 	return (
-		<section className="flex h-full min-h-0 flex-col gap-2 text-xs" data-no-drag>
+		<section
+			className={`flex flex-col gap-2 text-xs ${visible.length > 3 ? "h-full min-h-0" : ""}`}
+			data-no-drag
+			data-panel-fill={visible.length > 3 ? "" : undefined}
+		>
 			<header className="flex flex-wrap items-center justify-between gap-2">
 				<strong>{t("marketplace.widgets.memo.title")}</strong>
 				<div className="flex items-center gap-1.5">

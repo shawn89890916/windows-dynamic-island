@@ -154,7 +154,7 @@ export function AiHubWidget({ settings }: { settings: Record<string, unknown> })
 	};
 
 	return (
-		<div className="flex h-full flex-col justify-between select-none px-1 py-0.5">
+		<div className="flex flex-col justify-between gap-2 select-none px-1 py-0.5">
 			{/* Top Bar: Multi-Agent Switcher Tabs & Launch Action */}
 			<div className="flex items-center justify-between gap-2 border-b border-white/8 pb-1.5">
 				<div

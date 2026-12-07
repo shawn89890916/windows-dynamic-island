@@ -16,8 +16,9 @@ import {
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button, IconButton } from "../../../components/ui/button";
 import { Card } from "../../../components/ui/card";
-import { openExternal, providerAction, useProvider } from "../../../core/bridge";
+import { command, openExternal, providerAction, useProvider } from "../../../core/bridge";
 import { useLocale, useT } from "../../../core/i18n";
+import { useIsland } from "../../../core/island";
 import type { Focus, Story, Track } from "./musicStory";
 import { generateStory, legacyStoryCacheKey, storyCacheKey, storySourceKey } from "./musicStory";
 
@@ -165,6 +166,7 @@ function readableError(error: unknown, t: ReturnType<typeof useT>) {
 export function MusicStoryWidget({ settings }: { settings: Record<string, unknown> }) {
 	const t = useT();
 	const locale = useLocale();
+	const { keepOpen } = useIsland();
 	const music = useProvider<MusicState>("music");
 	const available = music?.available;
 	const title = music?.title;
@@ -191,6 +193,7 @@ export function MusicStoryWidget({ settings }: { settings: Record<string, unknow
 	const [now, setNow] = useState(Date.now());
 	const autoAttempt = useRef("");
 	const questionRef = useRef<HTMLInputElement>(null);
+	useEffect(() => () => keepOpen(false, "music-story"), [keepOpen]);
 
 	const baseUrl = String(settings.baseUrl ?? "https://api.deepseek.com");
 	const model = String(settings.model ?? "deepseek-flash");
@@ -354,7 +357,11 @@ export function MusicStoryWidget({ settings }: { settings: Record<string, unknow
 	const changeTrack = (action: "previous" | "next") => void providerAction("music", action);
 
 	return (
-		<div className="flex h-full min-h-0 flex-col gap-2.5 px-1 text-text" data-no-drag>
+		<div
+			className={`flex flex-col gap-2.5 px-1 text-text ${story ? "h-full min-h-0" : ""}`}
+			data-no-drag
+			data-panel-fill={story ? "" : undefined}
+		>
 			<Card className="shrink-0 overflow-hidden px-3.5 py-2.5">
 				<div className="flex items-center gap-3">
 					{!collapsed && (
@@ -458,7 +465,7 @@ export function MusicStoryWidget({ settings }: { settings: Record<string, unknow
 				</Button>
 			</div>
 
-			<Card className="flex min-h-0 flex-1 flex-col overflow-hidden px-4 py-3">
+			<Card className={`flex flex-col overflow-hidden px-4 py-3 ${story ? "min-h-0 flex-1" : ""}`}>
 				<div className="mb-2 flex shrink-0 items-center justify-between gap-2">
 					<div className="flex min-w-0 items-center gap-2">
 						<SparklesIcon size={14} className="shrink-0 text-text-dim" />
@@ -491,12 +498,12 @@ export function MusicStoryWidget({ settings }: { settings: Record<string, unknow
 							))}
 						</article>
 					) : loading ? (
-						<div className="flex h-full min-h-28 items-center justify-center gap-2 text-[12px] text-text-dim">
+						<div className="flex min-h-20 items-center justify-center gap-2 text-[12px] text-text-dim">
 							<span className="size-1.5 animate-pulse rounded-full bg-text-dim" />
 							{phase}
 						</div>
 					) : (
-						<div className="flex h-full min-h-28 flex-col items-center justify-center gap-2 text-center">
+						<div className="flex min-h-20 flex-col items-center justify-center gap-1.5 py-2 text-center">
 							<BookOpenTextIcon size={22} className="text-text-faint" />
 							<p className="max-w-[340px] text-[12px]/[1.65] text-text-faint">
 								{track
@@ -551,6 +558,16 @@ export function MusicStoryWidget({ settings }: { settings: Record<string, unknow
 					<input
 						ref={questionRef}
 						value={question}
+						onFocus={() => {
+							keepOpen(true, "music-story");
+							void command("focus_island");
+						}}
+						onBlur={() => keepOpen(false, "music-story")}
+						onKeyDown={(event) => {
+							if (event.key !== "Escape") return;
+							event.stopPropagation();
+							event.currentTarget.blur();
+						}}
 						onChange={(event) => setQuestion(event.target.value)}
 						placeholder={t("marketplace.widgets.pluginExtras.musicStory.questionPlaceholder")}
 						className="h-full min-w-0 flex-1 bg-transparent text-[12px] text-text outline-none placeholder:text-text-faint"

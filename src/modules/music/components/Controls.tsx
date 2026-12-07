@@ -6,7 +6,7 @@ import { type MusicState, musicAction } from "../hooks/useMusic";
 
 export function Controls({ music }: { music: MusicState }) {
 	return (
-		<div className="flex items-center gap-3.5">
+		<div className="flex shrink-0 items-center gap-2">
 			<CtrlButton disabled={!music.canPrevious} onClick={() => musicAction("previous")}>
 				<SkipBackIcon size={20} fill="currentColor" />
 			</CtrlButton>

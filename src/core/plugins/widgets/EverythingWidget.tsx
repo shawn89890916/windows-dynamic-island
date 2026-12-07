@@ -263,7 +263,7 @@ export function EverythingWidget({ settings }: { settings: Record<string, unknow
 	};
 
 	return (
-		<div className="flex h-full flex-col justify-between gap-1.5 px-1 select-none text-text">
+		<div className="flex h-full flex-col justify-between gap-1.5 px-1 select-none text-text" data-panel-fill>
 			{/* Top Bar: Search Bar with Input Protection & Connection Badge */}
 			<div className="flex items-center gap-2 border-b border-white/8 pb-1.5">
 				<form

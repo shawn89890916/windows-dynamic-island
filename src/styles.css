@@ -133,11 +133,17 @@
 	}
 }
 
-/* Short panels scroll at their shared viewport instead of squeezing the
-   module's header, controls and text to fit a fixed height. Inner lists keep
-   their own min-height: 0 and scrolling behavior. */
+/* Short panels shrink-wrap to their natural content height; panels with
+   `data-panel-fill` keep full flex height for their internal scroll lists. */
 .island-panel > * {
 	min-height: min-content;
+}
+.island-panel-measure {
+	width: 100%;
+	min-height: min-content;
+}
+.island-panel-measure:has(> [data-panel-fill]) {
+	height: 100%;
 }
 
 /* Keep the music viewport tied to the actual shell. The ordinary module bars

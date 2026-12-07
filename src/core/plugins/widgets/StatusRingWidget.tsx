@@ -100,7 +100,7 @@ export function StatusRingWidget(_props: { settings: Record<string, unknown> }) 
 	const t = useT();
 	const reading = useReading();
 	return (
-		<div className="flex h-full items-center justify-center px-5 py-3 text-[var(--text)]">
+		<div className="flex items-center justify-center px-5 py-2.5 text-[var(--text)]">
 			{reading ? (
 				<RingDetails reading={reading} />
 			) : (

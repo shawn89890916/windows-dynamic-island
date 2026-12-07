@@ -51,7 +51,7 @@ export function NavoPathWidget({ settings }: { settings: Record<string, unknown>
 		);
 	}
 	return (
-		<section className="navopath-widget" aria-label="NavoPath" aria-busy={loading}>
+		<section className="navopath-widget" aria-label="NavoPath" aria-busy={loading} data-panel-fill>
 			<header className="navopath-header">
 				<img src={navopathLogo} alt="" className="navopath-logo" />
 				<div className="navopath-heading">

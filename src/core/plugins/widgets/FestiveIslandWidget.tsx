@@ -257,7 +257,7 @@ export function FestiveIslandWidget({ settings }: { settings: Record<string, unk
 	const t = useT();
 	const theme = resolveFestiveTheme(settings, new Date());
 	return (
-		<div className="flex h-full flex-col items-center justify-center gap-2 text-center">
+		<div className="flex flex-col items-center justify-center gap-2 py-2 text-center">
 			{theme ? (
 				<div className="relative h-[58px] w-[360px] max-w-full">
 					<div className="absolute left-0 top-1 h-[46px] w-[230px] rounded-full bg-black" />

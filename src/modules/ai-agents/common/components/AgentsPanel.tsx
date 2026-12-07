@@ -60,7 +60,7 @@ export function AgentsPanel({
 	// Something to answer: just that, and the sessions.
 	if (asking.length) {
 		return (
-			<div className="flex h-full flex-col gap-3">
+			<div className="flex flex-col gap-3">
 				<PermissionPrompt
 					key={asking[0].session.permission?.id}
 					item={asking[0]}
@@ -77,7 +77,7 @@ export function AgentsPanel({
 	}
 
 	return (
-		<div className="flex h-full flex-col gap-2.5">
+		<div className="flex flex-col gap-2.5">
 			{/* Top Bar: Agents Tab List & Status/App Launch Action */}
 			<div className="flex items-center justify-between gap-2">
 				{agents.length > 1 && (

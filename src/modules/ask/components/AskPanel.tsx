@@ -120,7 +120,7 @@ export function AskPanel({ state }: { state: AskState | undefined }) {
 
 	if (state && !state.available) {
 		return (
-			<div className="flex h-full flex-col gap-2">
+			<div className="flex flex-col gap-2 py-2">
 				<div className="m-auto max-w-105 text-center text-[12.5px]/[1.45] text-text-dim">{t("ask.notFound")}</div>
 			</div>
 		);
@@ -129,7 +129,11 @@ export function AskPanel({ state }: { state: AskState | undefined }) {
 	const lastAnswer = !running && last && !last.fromUser && !last.error && last.text ? last.text : null;
 
 	return (
-		<div className="flex h-full flex-col gap-2" onClick={(e) => e.stopPropagation()}>
+		<div
+			className={cn("flex flex-col gap-2", messages.length > 0 && "h-full")}
+			data-panel-fill={messages.length > 0 || undefined}
+			onClick={(e) => e.stopPropagation()}
+		>
 			<div className="flex items-center gap-2">
 				<motion.span
 					className="grid text-[#d97757]"

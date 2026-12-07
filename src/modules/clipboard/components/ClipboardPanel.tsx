@@ -35,9 +35,14 @@ export function ClipboardPanel({ state, hero }: { state: ClipboardState | undefi
 	const t = useT();
 	const items = state?.items ?? [];
 	const [first, ...rest] = items;
+	const needsScroll = hero ? rest.length > 1 : items.length > 4;
 
 	return (
-		<div className="flex h-full flex-col gap-1.5" onClick={(e) => e.stopPropagation()}>
+		<div
+			className={cn("flex flex-col gap-1.5", needsScroll && "h-full")}
+			data-panel-fill={needsScroll || undefined}
+			onClick={(e) => e.stopPropagation()}
+		>
 			<div className="flex items-center justify-between gap-3">
 				<span className="text-[12px] text-text-dim">{items.length ? t("clipboard.hint") : t("clipboard.empty")}</span>
 				{items.length > 0 && (
@@ -47,11 +52,13 @@ export function ClipboardPanel({ state, hero }: { state: ClipboardState | undefi
 			{hero && first ? (
 				<>
 					<Hero item={first} />
-					<ul className="min-h-0 flex-1 list-none overflow-y-auto [scrollbar-width:none]" data-scroll>
-						{rest.map((item) => (
-							<Row key={item.id} item={item} />
-						))}
-					</ul>
+					{rest.length > 0 && (
+						<ul className="min-h-0 flex-1 list-none overflow-y-auto [scrollbar-width:none]" data-scroll>
+							{rest.map((item) => (
+								<Row key={item.id} item={item} />
+							))}
+						</ul>
+					)}
 				</>
 			) : (
 				<ul className="min-h-0 flex-1 list-none overflow-y-auto [scrollbar-width:none]" data-scroll>
@@ -59,7 +66,7 @@ export function ClipboardPanel({ state, hero }: { state: ClipboardState | undefi
 						<Row key={item.id} item={item} />
 					))}
 					{!items.length && (
-						<li className="grid h-full place-items-center text-text-faint">
+						<li className="grid py-5 place-items-center text-text-faint">
 							<ClipboardIcon size={22} />
 						</li>
 					)}

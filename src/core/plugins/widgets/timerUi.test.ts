@@ -1,0 +1,20 @@
+import { describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+
+const source = readFileSync(join(import.meta.dir, "TimerWidget.tsx"), "utf8");
+
+describe("TimerWidget UI invariants", () => {
+	it("omits hardcoded opaque bg-black and inner rounded-[28px] frames", () => {
+		expect(source).not.toContain("bg-black");
+		expect(source).not.toContain("rounded-[28px]");
+	});
+
+	it("keeps the island focused and open during input/select/menu interactions", () => {
+		expect(source).toContain('command("focus_island")');
+		expect(source).toContain('keepOpen(true, "timer-edit")');
+		expect(source).toContain('keepOpen(true, "timer-menu")');
+		expect(source).toContain('keepOpen(true, "timer-snooze")');
+		expect(source).not.toContain("<details");
+	});
+});

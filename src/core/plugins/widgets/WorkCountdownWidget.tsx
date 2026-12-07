@@ -164,7 +164,7 @@ export function WorkCountdownWidget({ settings }: { settings: Record<string, unk
 	const accentColor = !shift ? "#94A3B8" : isOffWork || remaining <= 900 ? "#34D399" : "#F59E0B";
 
 	return (
-		<div className="flex h-full min-h-0 flex-col justify-between gap-2.5 px-2 py-1 select-none">
+		<div className="@container flex flex-col justify-between gap-2.5 px-2 py-1 select-none">
 			{/* Top Bar: Schedule & Status Summary */}
 			<div className="flex items-center justify-between gap-2 border-b border-white/8 pb-2">
 				<div className="flex min-w-0 items-center gap-2.5">
@@ -213,7 +213,7 @@ export function WorkCountdownWidget({ settings }: { settings: Record<string, unk
 			</div>
 
 			{/* Center 3-Zone Hero Row (Pomodoro-style ring + tabular countdown + 3 metric pills) */}
-			<div className="flex flex-1 min-h-0 items-center justify-between gap-4">
+			<div className="flex flex-wrap items-center justify-between gap-3 @max-[460px]:flex-col @max-[460px]:items-stretch">
 				<div className="flex min-w-0 items-center gap-3.5">
 					<div className="relative flex size-14 shrink-0 items-center justify-center">
 						<svg className="size-14 -rotate-90" viewBox="0 0 56 56" aria-hidden="true">
@@ -259,7 +259,7 @@ export function WorkCountdownWidget({ settings }: { settings: Record<string, unk
 					<motion.div
 						whileHover={{ scale: 1.04 }}
 						transition={{ type: "spring", stiffness: 450, damping: 25 }}
-						className="flex min-w-[70px] flex-col items-center rounded-2xl border border-white/8 bg-white/[0.04] px-3 py-2"
+						className="flex min-w-0 flex-col items-center rounded-2xl border border-white/8 bg-white/[0.04] px-2 py-1.5"
 					>
 						<span className="text-[10px] text-text-faint">{t("marketplace.widgets.workCountdown.progress")}</span>
 						<span className="mt-0.5 font-mono text-xs font-bold text-amber-300 tabular-nums">{progress}%</span>
@@ -267,7 +267,7 @@ export function WorkCountdownWidget({ settings }: { settings: Record<string, unk
 					<motion.div
 						whileHover={{ scale: 1.04 }}
 						transition={{ type: "spring", stiffness: 450, damping: 25 }}
-						className="flex min-w-[78px] flex-col items-center rounded-2xl border border-white/8 bg-white/[0.04] px-3 py-2"
+						className="flex min-w-0 flex-col items-center rounded-2xl border border-white/8 bg-white/[0.04] px-2 py-1.5"
 					>
 						<span className="text-[10px] text-text-faint">{t("marketplace.widgets.workCountdown.worked")}</span>
 						<span className="mt-0.5 font-mono text-xs font-bold text-text tabular-nums">
@@ -277,7 +277,7 @@ export function WorkCountdownWidget({ settings }: { settings: Record<string, unk
 					<motion.div
 						whileHover={{ scale: 1.04 }}
 						transition={{ type: "spring", stiffness: 450, damping: 25 }}
-						className="flex min-w-[76px] flex-col items-center rounded-2xl border border-white/8 bg-white/[0.04] px-3 py-2"
+						className="flex min-w-0 flex-col items-center rounded-2xl border border-white/8 bg-white/[0.04] px-2 py-1.5"
 					>
 						<span className="text-[10px] text-text-faint">{t("marketplace.widgets.workCountdown.status")}</span>
 						<span className="mt-0.5 truncate text-xs font-semibold text-emerald-400">

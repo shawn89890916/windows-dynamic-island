@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { resolveActivityTag, shouldRenderBatteryRing } from "./components/ActivityCard";
+import { resolveActivityTag, shouldRenderBatteryRing } from "./activityHelpers";
 
 describe("activity card rich layout helpers", () => {
 	test("enables battery ring for bluetooth, headphones, and battery with progress", () => {

@@ -199,7 +199,10 @@ export function SteamFriendsWidget({ settings }: { settings: Record<string, unkn
 	const playingFriends = friends.filter((f) => f.status === "inGame");
 
 	return (
-		<div className="flex h-full flex-col justify-center gap-2 px-1 select-none">
+		<div
+			className={`flex flex-col justify-center gap-2 px-1 select-none ${friends.length > 2 ? "h-full" : ""}`}
+			data-panel-fill={friends.length > 2 ? "" : undefined}
+		>
 			{/* Top Bar: Header Summary & Quick Action */}
 			<div className="flex items-center justify-between border-b border-white/8 pb-1.5">
 				<div className="flex items-center gap-3 min-w-0">

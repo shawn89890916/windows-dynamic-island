@@ -246,7 +246,7 @@ export function CryptoTickerWidget({ settings }: { settings: Record<string, unkn
 
 	if (loading && items.length === 0) {
 		return (
-			<div className="flex h-full items-center justify-center gap-2 text-xs text-text-faint">
+			<div className="flex items-center justify-center gap-2 py-4 text-xs text-text-faint">
 				<RefreshCwIcon size={14} className="animate-spin text-emerald-400" />
 				<span>{t("marketplace.widgets.pluginExtras.crypto.loading", { symbols: symbolsRaw })}</span>
 			</div>
@@ -255,7 +255,7 @@ export function CryptoTickerWidget({ settings }: { settings: Record<string, unkn
 
 	if (error && items.length === 0) {
 		return (
-			<div className="flex h-full items-center justify-between px-4 text-xs">
+			<div className="flex items-center justify-between px-4 py-4 text-xs">
 				<div className="flex items-center gap-2 text-rose-400">
 					<AlertTriangleIcon size={16} />
 					<span>{error}</span>
@@ -281,7 +281,7 @@ export function CryptoTickerWidget({ settings }: { settings: Record<string, unkn
 		rangeSpan > 0 ? Math.max(4, Math.min(96, ((current.rawPrice - current.rawLow24h) / rangeSpan) * 100)) : 50;
 
 	return (
-		<div className="flex h-full items-center justify-between gap-4 px-3 py-1.5 select-none">
+		<div className="flex items-center justify-between gap-4 px-3 py-1.5 select-none">
 			{/* Leading Column: Icon, Pair Name, 24h Metrics & Range Bar */}
 			<div className="flex min-w-0 flex-1 items-center gap-3">
 				<div

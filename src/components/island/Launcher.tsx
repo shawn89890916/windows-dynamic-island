@@ -10,7 +10,7 @@ const TILE_GAP = 8;
 
 export function launcherSize(count: number) {
 	const rows = Math.max(1, Math.ceil(count / LAUNCHER_COLS));
-	return { width: 560, height: 32 + rows * TILE_H + (rows - 1) * TILE_GAP };
+	return { width: 560, height: 18 + rows * TILE_H + (rows - 1) * TILE_GAP };
 }
 
 /** Every enabled module as a grid of tiles, in the chosen order. */
@@ -18,7 +18,7 @@ export function Launcher({ entries, onSelect }: { entries: ModuleEntry[]; onSele
 	const t = useT();
 	return (
 		<div
-			className="grid h-full"
+			className="grid"
 			style={{ gridTemplateColumns: `repeat(${LAUNCHER_COLS}, 1fr)`, gridAutoRows: TILE_H, gap: TILE_GAP }}
 		>
 			{entries.map(({ module, view }, i) => (

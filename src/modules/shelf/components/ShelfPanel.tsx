@@ -15,9 +15,14 @@ export function ShelfPanel({ state }: { state: ShelfState | undefined }) {
 	const t = useT();
 	const dragging = draggingFiles.use();
 	const items = state?.items ?? [];
+	const overflow = items.length > 10;
 
 	return (
-		<div className="flex h-full flex-col gap-1.5" onClick={(e) => e.stopPropagation()}>
+		<div
+			className={cn("flex flex-col gap-1.5", overflow && "h-full")}
+			data-panel-fill={overflow || undefined}
+			onClick={(e) => e.stopPropagation()}
+		>
 			<div className="flex items-center justify-between gap-3">
 				<span className="text-[12px] text-text-dim">{items.length ? t("shelf.hint") : t("shelf.empty")}</span>
 				{items.length > 0 && (
@@ -35,7 +40,7 @@ export function ShelfPanel({ state }: { state: ShelfState | undefined }) {
 					<Tile key={item.path} item={item} />
 				))}
 				{!items.length && (
-					<div className="m-auto flex flex-col items-center gap-1.5 text-[12.5px] text-text-dim">
+					<div className="m-auto flex flex-col items-center gap-1.5 py-4 text-[12.5px] text-text-dim">
 						<DownloadIcon size={22} />
 						<span>{t("shelf.drop")}</span>
 					</div>

@@ -17,6 +17,7 @@ import { type FormEvent, useCallback, useEffect, useRef, useState } from "react"
 import { Button, IconButton } from "../../../components/ui/button";
 import { command, isTauri } from "../../../core/bridge";
 import { useT } from "../../../core/i18n";
+import { useIsland } from "../../../core/island";
 import type { MessageKey } from "../../../locales/keys.gen";
 
 type Role = "user" | "assistant";
@@ -45,7 +46,9 @@ const on = (settings: Record<string, unknown>, key: string, fallback = false) =>
 
 export function IslandIntelligenceWidget({ settings }: { settings: Record<string, unknown> }) {
 	const t = useT();
+	const { keepOpen } = useIsland();
 	const scrollRef = useRef<HTMLDivElement>(null);
+	useEffect(() => () => keepOpen(false, "island-intelligence"), [keepOpen]);
 	const [messages, setMessages] = useState<ChatMessage[]>(() => {
 		if (!on(settings, "conversationHistory")) return [];
 		try {
@@ -473,7 +476,11 @@ export function IslandIntelligenceWidget({ settings }: { settings: Record<string
 	}
 
 	return (
-		<section className="flex h-full min-h-0 flex-col gap-3 overflow-hidden text-text" data-no-drag>
+		<section
+			className={`flex flex-col gap-3 overflow-hidden text-text ${messages.length > 0 ? "h-full min-h-0" : ""}`}
+			data-no-drag
+			data-panel-fill={messages.length > 0 ? "" : undefined}
+		>
 			<header className="flex shrink-0 items-center gap-2 border-b border-white/8 pb-2">
 				<div className="grid size-8 place-items-center rounded-xl bg-accent/15 text-accent">
 					<SparklesIcon size={17} />
@@ -499,7 +506,7 @@ export function IslandIntelligenceWidget({ settings }: { settings: Record<string
 				</IconButton>
 			</header>
 			{messages.length === 0 ? (
-				<div className="relative flex min-h-0 flex-1 flex-col items-center justify-center overflow-hidden rounded-2xl bg-[#101116] px-5 text-center">
+				<div className="relative flex flex-col items-center justify-center overflow-hidden rounded-2xl bg-white/[0.04] px-5 py-4 text-center">
 					<div
 						className={`pointer-events-none absolute inset-0 opacity-60 ${style === "edgeGlow" ? "bg-[radial-gradient(ellipse_at_50%_120%,rgba(144,126,255,.24),transparent_65%)]" : "bg-[radial-gradient(circle_at_50%_48%,rgba(142,160,255,.24),transparent_32%)]"}`}
 					/>
@@ -599,7 +606,18 @@ export function IslandIntelligenceWidget({ settings }: { settings: Record<string
 					ref={inputRef}
 					value={draft}
 					onChange={(event) => setDraft(event.target.value)}
+					onMouseDown={() => void command("focus_island")}
+					onFocus={() => {
+						keepOpen(true, "island-intelligence");
+						void command("focus_island");
+					}}
+					onBlur={() => keepOpen(false, "island-intelligence")}
 					onKeyDown={(event) => {
+						if (event.key === "Escape") {
+							event.stopPropagation();
+							event.currentTarget.blur();
+							return;
+						}
 						if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
 							event.preventDefault();
 							void send();

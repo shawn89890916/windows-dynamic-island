@@ -181,7 +181,7 @@ export function MusicPanel({
 								</span>
 							</div>
 
-							<div className="-ml-1.5 flex items-center justify-between gap-3">
+							<div className="-ml-1 flex items-center justify-between gap-2">
 								<Controls music={music} />
 								{/* Dragging a slider must not drag the island. */}
 								<div className="flex min-w-0 flex-1 justify-end gap-1.5" data-no-drag>

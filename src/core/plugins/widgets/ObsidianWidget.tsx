@@ -177,9 +177,9 @@ export function ObsidianWidget({ settings }: { settings: Record<string, unknown>
 	).sort((a, b) => a.localeCompare(b, locale));
 
 	return (
-		<div className="flex h-full items-stretch gap-3 select-none px-1 py-0.5">
+		<div className="@container flex items-stretch gap-3 select-none px-1 py-0.5">
 			{/* Left Column: Brand Hero + Fast App Links */}
-			<div className="flex w-[190px] shrink-0 flex-col justify-between border-r border-white/8 pr-3">
+			<div className="flex w-[172px] shrink-0 flex-col justify-between border-r border-white/8 pr-3 @max-[470px]:w-[144px]">
 				{/* Header: Obsidian Icon & Vault Title */}
 				<div className="flex items-center gap-2.5">
 					<motion.div
@@ -326,6 +326,11 @@ export function ObsidianWidget({ settings }: { settings: Record<string, unknown>
 										onChange={(e) => setCaptureText(e.target.value)}
 										onFocus={() => island.keepOpen(true, "obsidian")}
 										onBlur={() => island.keepOpen(false, "obsidian")}
+										onKeyDown={(e) => {
+											if (e.key !== "Escape") return;
+											e.stopPropagation();
+											e.currentTarget.blur();
+										}}
 										onMouseDown={() => {
 											island.keepOpen(true, "obsidian");
 											command("focus_island");
@@ -345,11 +350,21 @@ export function ObsidianWidget({ settings }: { settings: Record<string, unknown>
 									</motion.button>
 								</div>
 
-								<div className="flex items-center justify-between gap-2 px-1 text-[10.5px]">
+								<div className="flex flex-wrap items-center justify-between gap-2 gap-y-1.5 px-1 text-[10.5px]">
 									<label className="flex min-w-0 items-center gap-2 text-text-faint">
 										<span className="shrink-0">{t("marketplace.widgets.obsidian.saveTo")}</span>
 										<select
 											value={captureFolder}
+											onFocus={() => {
+												island.keepOpen(true, "obsidian");
+												void command("focus_island");
+											}}
+											onBlur={() => island.keepOpen(false, "obsidian")}
+											onKeyDown={(event) => {
+												if (event.key !== "Escape") return;
+												event.stopPropagation();
+												event.currentTarget.blur();
+											}}
 											onChange={(event) => {
 												const value = event.target.value;
 												updatePluginSettings("com.island.obsidian", { captureFolder: value });
@@ -461,6 +476,11 @@ export function ObsidianWidget({ settings }: { settings: Record<string, unknown>
 										onChange={(e) => setSearchQuery(e.target.value)}
 										onFocus={() => island.keepOpen(true, "obsidian")}
 										onBlur={() => island.keepOpen(false, "obsidian")}
+										onKeyDown={(e) => {
+											if (e.key !== "Escape") return;
+											e.stopPropagation();
+											e.currentTarget.blur();
+										}}
 										onMouseDown={() => {
 											island.keepOpen(true, "obsidian");
 											command("focus_island");

@@ -145,6 +145,28 @@ export function geometry(
 	}
 }
 
+export function fitMeasuredHeight(
+	geo: FittedGeo,
+	measuredHeight: number,
+	attachedNotch: boolean,
+	minHeight = 96,
+): FittedGeo {
+	if (!Number.isFinite(measuredHeight) || measuredHeight <= 0) return geo;
+	const height = Math.min(geo.height, Math.max(Math.min(geo.height, minHeight), Math.ceil(measuredHeight)));
+	if (height === geo.height) return geo;
+	const ear = Math.min(geo.ear, height);
+	const earHeight = attachedNotch ? Math.min(ear, height / 2) : 0;
+	const radiusY = Math.min(geo.radiusY, geo.width / 2, height - earHeight);
+	return {
+		...geo,
+		height,
+		ear,
+		earHeight,
+		radius: geo.ear > 0 ? Math.min(geo.radius, geo.width / 2) : radiusY,
+		radiusY,
+	};
+}
+
 /** Apply user proportions while keeping the island inside the available screen area. */
 export function fitGeometry(
 	geo: Geo,

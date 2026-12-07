@@ -198,9 +198,12 @@ export function ClockPanel({
 		);
 	};
 
+	const navopathView = activeTab === "navopath" && navopathEnabled;
+
 	return (
 		<div
-			className="navopath-calendar flex h-full items-stretch justify-between gap-5 px-1"
+			className={cn("navopath-calendar flex items-stretch justify-between gap-5 px-1", navopathView && "h-full")}
+			data-panel-fill={navopathView || undefined}
 			onClick={(e) => e.stopPropagation()}
 		>
 			{/* Left Column: Clock Header, Segment Tabs & Task/Event Stream */}

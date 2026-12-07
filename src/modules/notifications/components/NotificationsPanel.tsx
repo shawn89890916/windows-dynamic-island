@@ -22,7 +22,7 @@ export function NotificationsPanel({ state }: { state: NotificationsState | unde
 	}, [unread]);
 
 	return (
-		<div className="flex h-full flex-col">
+		<div className="flex flex-col">
 			<div className="mb-1 flex items-center justify-between">
 				<SectionLabel>{t("notifications.title")}</SectionLabel>
 				{items.length > 0 && (
@@ -37,9 +37,9 @@ export function NotificationsPanel({ state }: { state: NotificationsState | unde
 				)}
 			</div>
 			{items.length === 0 ? (
-				<Empty>{t("notifications.empty")}</Empty>
+				<Empty className="py-4">{t("notifications.empty")}</Empty>
 			) : (
-				<ul className="flex-1 list-none overflow-y-auto [scrollbar-width:none]" data-scroll>
+				<ul className="min-h-0 flex-1 list-none overflow-y-auto [scrollbar-width:none]" data-scroll>
 					{items.map((item) => (
 						<li
 							key={item.id}

@@ -9,7 +9,9 @@ import {
 	SunIcon,
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
+import { command } from "../../bridge";
 import { useLocale, useT } from "../../i18n";
+import { useIsland } from "../../island";
 import { pushPluginAlert, setPluginActivity } from "../activity";
 import { updatePluginSettings } from "../registry";
 import {
@@ -144,6 +146,7 @@ export function WeatherBackground({ settings }: { settings: Record<string, unkno
 
 export function WeatherWidget({ settings }: { settings: Record<string, unknown> }) {
 	const t = useT();
+	const { keepOpen } = useIsland();
 	const [saveFailed, setSaveFailed] = useState(false);
 	const locale = useLocale();
 	const city = String(settings.city ?? "").trim();
@@ -160,6 +163,7 @@ export function WeatherWidget({ settings }: { settings: Record<string, unknown> 
 		Boolean(city),
 		true,
 	);
+	useEffect(() => () => keepOpen(false, "weather-city"), [keepOpen]);
 
 	if (!city)
 		return (
@@ -188,13 +192,23 @@ export function WeatherWidget({ settings }: { settings: Record<string, unknown> 
 	const temperature = fahrenheit ? "°F" : "°C";
 
 	return (
-		<section className="flex h-full min-h-0 flex-col gap-2 overflow-y-auto px-1 text-xs" data-no-drag>
+		<section className="flex min-h-0 flex-col gap-2 overflow-y-auto px-1 text-xs" data-no-drag>
 			<header className="flex flex-wrap items-center gap-2">
 				{data && data.cities.length > 1 ? (
 					<select
 						className="min-w-0 max-w-full rounded-lg bg-[#25252b] p-1"
 						aria-label={t("pluginQuality.weatherCity")}
 						value={data.location?.id ?? ""}
+						onFocus={() => {
+							keepOpen(true, "weather-city");
+							void command("focus_island");
+						}}
+						onBlur={() => keepOpen(false, "weather-city")}
+						onKeyDown={(event) => {
+							if (event.key !== "Escape") return;
+							event.stopPropagation();
+							event.currentTarget.blur();
+						}}
 						onChange={(event) => {
 							setSaveFailed(false);
 							void updatePluginSettings(pluginId, { locationId: Number(event.target.value) }).catch(() =>

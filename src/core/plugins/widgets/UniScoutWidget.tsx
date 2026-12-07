@@ -197,7 +197,7 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 	const searchSaved = savedSearches.some((entry) => sameSearch(entry, searchCriteria));
 
 	return (
-		<section data-no-drag className="flex h-full min-h-0 flex-col gap-2.5 text-text">
+		<section data-no-drag data-panel-fill className="flex h-full min-h-0 flex-col gap-2.5 text-text">
 			<header className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2">
 				<div className="flex items-center gap-2 text-sm font-semibold">
 					<GraduationCapIcon size={18} className="text-sky-400" /> UniScout

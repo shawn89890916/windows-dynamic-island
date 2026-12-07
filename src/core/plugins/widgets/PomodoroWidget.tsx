@@ -114,7 +114,7 @@ export function PomodoroWidget({ settings }: { settings: Record<string, unknown>
 
 	return (
 		<div
-			className="@container relative mx-auto grid h-full min-w-0 w-full max-w-[500px] grid-rows-[auto_1fr] select-none"
+			className={`@container relative mx-auto grid min-w-0 w-full max-w-[500px] grid-rows-[auto_auto] select-none ${showOptions ? "min-h-34" : ""}`}
 			data-no-drag
 			data-pomodoro-panel
 		>

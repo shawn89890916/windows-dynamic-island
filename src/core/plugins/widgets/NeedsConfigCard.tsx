@@ -93,7 +93,7 @@ export function NeedsConfigCard({
 	};
 
 	return (
-		<div className="flex h-full flex-col justify-center px-4 py-3 select-none" onClick={(e) => e.stopPropagation()}>
+		<div className="flex flex-col justify-center px-4 py-3 select-none" onClick={(e) => e.stopPropagation()}>
 			{failed && (
 				<p role="alert" className="text-xs text-rose-300">
 					{t("pluginQuality.settingsFailed")}
@@ -157,8 +157,16 @@ export function NeedsConfigCard({
 									<select
 										value={String(formValues[def.key] ?? def.default ?? "")}
 										onChange={(e) => setFormValues((prev) => ({ ...prev, [def.key]: e.target.value }))}
-										onFocus={() => island.keepOpen(true, "needs-config")}
+										onFocus={() => {
+											void command("focus_island");
+											island.keepOpen(true, "needs-config");
+										}}
 										onBlur={() => island.keepOpen(false, "needs-config")}
+										onKeyDown={(e) => {
+											if (e.key !== "Escape") return;
+											e.stopPropagation();
+											e.currentTarget.blur();
+										}}
 										className="h-7 rounded-xl border border-white/10 bg-white/[0.06] px-2.5 text-[11.5px] text-text focus:border-white/30 focus:outline-none"
 									>
 										{def.options?.map((opt: { label: string; value: string | number | boolean }) => (
@@ -182,12 +190,17 @@ export function NeedsConfigCard({
 										type={def.type === "password" ? "password" : "text"}
 										value={String(formValues[def.key] ?? def.default ?? "")}
 										onChange={(e) => setFormValues((prev) => ({ ...prev, [def.key]: e.target.value }))}
-										onMouseDown={() => command("focus_island")}
+										onMouseDown={() => void command("focus_island")}
 										onFocus={() => {
-											command("focus_island");
+											void command("focus_island");
 											island.keepOpen(true, "needs-config");
 										}}
 										onBlur={() => island.keepOpen(false, "needs-config")}
+										onKeyDown={(e) => {
+											if (e.key !== "Escape") return;
+											e.stopPropagation();
+											e.currentTarget.blur();
+										}}
 										placeholder={
 											def.type === "password" && currentSettings?.[def.key]
 												? "••••••••"
