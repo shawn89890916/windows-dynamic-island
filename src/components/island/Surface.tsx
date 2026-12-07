@@ -26,6 +26,7 @@ export function Surface({
 	transition,
 	contentKey,
 	contentTop = 0,
+	fluidContent = false,
 	macCompact = false,
 	macCompactInline = false,
 	rim,
@@ -39,6 +40,7 @@ export function Surface({
 	transition: Transition;
 	contentKey: string;
 	contentTop?: number;
+	fluidContent?: boolean;
 	macCompact?: boolean;
 	macCompactInline?: boolean;
 	rim: ReactNode;
@@ -69,11 +71,12 @@ export function Surface({
 				<motion.div
 					key={activeKey}
 					data-mac-compact-content={macCompactInline || undefined}
+					data-fluid-island-content={fluidContent || undefined}
 					className={cn("absolute top-0 origin-top", macCompactInline ? "left-1/2 ml-1" : "left-1/2 -translate-x-1/2")}
 					style={{
 						top: contentTop,
-						width: macCompactInline ? Math.max(0, g.width / 2 - 4) : g.width,
-						height: g.height - contentTop,
+						width: macCompactInline ? Math.max(0, g.width / 2 - 4) : fluidContent ? "100%" : g.width,
+						height: fluidContent ? `max(0px, calc(100% - ${contentTop}px))` : g.height - contentTop,
 					}}
 					initial={
 						retracting ? { opacity: 0 } : big ? { opacity: 0, scale: 0.94, y: -5 } : { opacity: 0, scale: 0.94, y: 0 }

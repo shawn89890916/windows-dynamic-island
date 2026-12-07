@@ -10,6 +10,7 @@ import { pluginText, renderPluginIcon, useAvailableCommunityPlugins } from "../.
 import { getPluginSetupStatus } from "../../core/plugins/setupStatus";
 import {
 	appearanceSettings,
+	avoidanceSettings,
 	displayIslandSizePercent,
 	generalSettings,
 	islandSizeSettings,
@@ -26,9 +27,11 @@ import {
 	taskCountSetting,
 	topMarginSetting,
 } from "../../core/settings";
+import { AVOIDANCE_SHORTCUTS } from "../../core/shortcuts";
 import { NOTIFICATIONS_PROVIDER, type NotificationsState } from "../../modules/notifications/types";
 import { Title } from "../components/Heading";
 import { useSettingsToast } from "../components/SettingsToast";
+import { ShortcutRow } from "../components/ShortcutRow";
 import { Toggle, ToggleRow } from "../components/Toggle";
 
 const sizeStyles = ["windows", "dynamic"] as const;
@@ -98,6 +101,21 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 					generalSettings.soundEffects,
 				].map((def) => (
 					<ToggleRow key={def.key} def={def} value={readSetting(values, def)} />
+				))}
+			</Card>
+			<Card heading={t("settings.avoidance.title")} collapsible defaultOpen={false}>
+				<ToggleRow def={avoidanceSettings.enabled} value={readSetting(values, avoidanceSettings.enabled)} />
+				<ToggleRow
+					def={avoidanceSettings.directionAware}
+					value={readSetting(values, avoidanceSettings.directionAware)}
+				/>
+				<NumberSettingRow
+					def={avoidanceSettings.restoreDelay}
+					value={readNumberSetting(values, avoidanceSettings.restoreDelay)}
+					unit="ms"
+				/>
+				{AVOIDANCE_SHORTCUTS.map((id) => (
+					<ShortcutRow key={id} id={id} values={values} />
 				))}
 			</Card>
 			<Card heading={t("settings.monitor.label")} collapsible>

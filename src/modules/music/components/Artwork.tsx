@@ -9,12 +9,14 @@ export function Artwork({
 	radius,
 	trackKey,
 	glow,
+	zoom = true,
 }: {
 	src: string | null | undefined;
 	size: number;
 	radius: number;
 	trackKey?: string;
 	glow?: string;
+	zoom?: boolean;
 }) {
 	return (
 		<div
@@ -30,7 +32,7 @@ export function Artwork({
 				<motion.div
 					key={trackKey ?? src ?? "none"}
 					className="absolute inset-0 grid place-items-center text-text-dim"
-					initial={{ opacity: 0, scale: 1.25, filter: "blur(6px)" }}
+					initial={{ opacity: 0, scale: zoom ? 1.25 : 1, filter: zoom ? "blur(6px)" : "none" }}
 					animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
 					exit={{ opacity: 0 }}
 					transition={{ duration: 0.45, ease: [0.2, 0.9, 0.3, 1] }}

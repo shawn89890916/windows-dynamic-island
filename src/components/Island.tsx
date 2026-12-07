@@ -69,6 +69,8 @@ export function Island() {
 	const macCameraVisible = macCompactPlugin?.customSettings.showCamera !== false;
 	const [macCompactWidth, setMacCompactWidth] = useState(128);
 	const [macCompactHidden, setMacCompactHidden] = useState(false);
+	const [avoiding, setAvoiding] = useState(false);
+	useTauriEvent<boolean>("island://avoidance", setAvoiding);
 	const [taskbarCenter, setTaskbarCenter] = useState<number | null>(null);
 	useTauriEvent<number | null>("island://taskbar-center", setTaskbarCenter);
 	useEffect(() => {
@@ -321,10 +323,21 @@ export function Island() {
 		},
 		side: separatedRects,
 	};
-	useHitRects(islandLook.blurEffect, !attachedNotch);
+	const hideMacCompact = macCompact && macCompactHidden;
+	const avoidanceProtected =
+		mode === "peek" || focused?.view.forceExpanded === true || focused?.view.attention === true;
+	const avoidanceHidden = avoiding && !avoidanceProtected;
+	const avoidanceDepth = Math.max(g.height, ...side.rects.map((rect) => rect.y + rect.height));
+	useEffect(() => {
+		if (!isTauri) return;
+		void command("set_avoidance_context", {
+			resting,
+			protected: avoidanceProtected || mode === "hidden" || mode === "swallowed" || hideMacCompact,
+		});
+	}, [resting, mode, avoidanceProtected, hideMacCompact]);
+	useHitRects(islandLook.blurEffect, !attachedNotch, avoidanceHidden);
 	const hidden = !macCompact && mode === "hidden";
 	const swallowed = !macCompact && mode === "swallowed";
-	const hideMacCompact = macCompact && macCompactHidden;
 	const anchorOnly = macCompact && (mode === "hidden" || mode === "swallowed");
 	const macMusic = macCompact && mode === "compact" && primary?.module.id === "music";
 	const contentTop = macCompact && big ? MAC_CAMERA_BAND : 0;
@@ -359,6 +372,11 @@ export function Island() {
 	useTauriEvent("island://toggle-mac-compact-visibility", () => {
 		if (macCompact) setMacCompactHidden((hidden) => !hidden);
 	});
+	useTauriEvent("island://reveal", () => {
+		if (mode === "hidden" || mode === "swallowed" || hideMacCompact) return;
+		setAvoiding(false);
+		ctl.expand();
+	});
 
 	const api: IslandApi = useMemo(
 		() => ({ mode, tab: ctl.tab, expand: ctl.expand, collapse: ctl.collapse, keepOpen: ctl.keepOpen }),
@@ -384,7 +402,8 @@ export function Island() {
 					className="pointer-events-none relative flex origin-center justify-center"
 					style={taskbarAligned ? { top: taskbarCenter, translate: `0 max(-50%, ${-taskbarCenter}px)` } : undefined}
 					initial={false}
-					aria-hidden={hideMacCompact || undefined}
+					aria-hidden={hideMacCompact || avoidanceHidden || undefined}
+					inert={avoidanceHidden}
 					animate={
 						swallowed || hideMacCompact
 							? {
@@ -393,7 +412,12 @@ export function Island() {
 									y: reducedMotion ? 0 : -14,
 									filter: reducedMotion ? "none" : "blur(6px)",
 								}
-							: { scale: 1, opacity: 1, y: 0, filter: "blur(0px)" }
+							: {
+									scale: 1,
+									opacity: avoidanceHidden ? 0 : 1,
+									y: avoidanceHidden && !reducedMotion ? -avoidanceDepth - effectiveTop - 20 : 0,
+									filter: "blur(0px)",
+								}
 					}
 					transition={{ type: "spring", stiffness: 420, damping: 28, mass: 0.85 }}
 				>
@@ -483,6 +507,7 @@ export function Island() {
 								transition={transition}
 								contentKey={content.key}
 								contentTop={contentTop}
+								fluidContent={(resting ? primary : focused)?.module.id === "music"}
 								macCompact={macCompact}
 								macCompactInline={macCompact && mode === "compact"}
 								rim={rim}

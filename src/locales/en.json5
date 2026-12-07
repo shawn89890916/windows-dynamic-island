@@ -608,6 +608,13 @@
       label: "Expand on hover",
       desc: "When off, the island only expands on click.",
     },
+    avoidance: {
+      title: "Smart Avoidance",
+      enabled: "Enable Smart Avoidance",
+      description: "Temporarily move the island out of the way of window controls. The two shortcuts are active when this is on.",
+      directionAware: "Direction-aware Avoidance",
+      restoreDelay: "Auto Restore Delay",
+    },
     swipeToHide: {
       label: "Swipe to Hide",
       desc: "Swipe sideways to hide an activity, or swipe back to restore it. Click to open. Hold Shift and drag to move the island.",
@@ -1256,6 +1263,8 @@
   music: {
     title: "Music",
     nothingPlaying: "Nothing playing",
+    play: "Play",
+    pause: "Pause",
     autoExpand: {
       label: "Expand on track change",
       desc: "Shows the artwork and title for a few seconds when a new track starts.",
@@ -1717,6 +1726,8 @@
     ask: "Open Ask Claude",
     find: "Open Find on screen",
     visibilityToggle: "Show/hide Dynamic Island",
+    avoidanceHold: "Hold to Hide",
+    revealIsland: "Reveal Island",
     macCompactToggle: "Quickly hide/show Mac Island",
     desc: "Works from anywhere. Click and press the new keys; Esc cancels.",
     press: "Press the keys…",

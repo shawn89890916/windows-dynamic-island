@@ -9,13 +9,7 @@ import { useAvailableCommunityPlugins } from "../../core/plugins/registry";
 import { useSetting } from "../../core/settings";
 import type { IslandModule, ModuleView } from "../../core/types";
 import { Artwork } from "./components/Artwork";
-import {
-	MusicCompactArtwork,
-	MusicCompactLeft,
-	MusicCompactRight,
-	MusicCover,
-	MusicWaveform,
-} from "./components/MusicCompact";
+import { MusicCompact, MusicCompactArtwork, MusicCover, MusicWaveform } from "./components/MusicCompact";
 import { MusicPanel } from "./components/MusicPanel";
 import { SpotifySettings } from "./components/SpotifySettings";
 import { useAccentColor } from "./hooks/useAccentColor";
@@ -47,17 +41,17 @@ export const musicModule: IslandModule = {
 						value: music.title || music.appName,
 						accent,
 						pulse: music.playing,
+						marquee: true,
 					}
 				: undefined,
 			compact: music && {
 				icon: <MusicCompactArtwork music={music} size={22} />,
 				sideLabel: music.title.trim() || undefined,
-				left: macCompact ? <MusicCover music={music} /> : <MusicCompactLeft music={music} />,
-				right: macCompact ? (
-					<MusicWaveform music={music} accent={accent} showVisualizer={showVisualizer} />
-				) : (
-					<MusicCompactRight music={music} accent={accent} showVisualizer={showVisualizer} />
+				content: macCompact ? undefined : (
+					<MusicCompact music={music} accent={accent} showVisualizer={showVisualizer} />
 				),
+				left: macCompact ? <MusicCover music={music} /> : undefined,
+				right: macCompact ? <MusicWaveform music={music} accent={accent} showVisualizer={showVisualizer} /> : undefined,
 				width: 320,
 			},
 			expanded: <MusicPanel music={music} accent={accent} showVisualizer={showVisualizer} />,

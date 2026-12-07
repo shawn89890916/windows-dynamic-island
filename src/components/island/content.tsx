@@ -46,19 +46,22 @@ export function islandContent(
 			key: `compact:${primary.module.id}`,
 			node: (
 				<div
+					data-music-compact-shell={primary.view.compact.content !== undefined || undefined}
 					className={cn(
 						"relative flex h-full items-center justify-between",
 						macCompact ? "gap-1 px-0" : "gap-1 pr-2 pl-2",
 					)}
 				>
-					<div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-						<div className={cn("flex min-w-0 flex-1 items-center", macCompact ? "gap-1" : "gap-2")}>
-							{primary.view.compact.left}
+					{primary.view.compact.content ?? (
+						<div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+							<div className={cn("flex min-w-0 flex-1 items-center", macCompact ? "gap-1" : "gap-2")}>
+								{primary.view.compact.left}
+							</div>
+							<div className={cn("flex shrink-0 items-center justify-end", macCompact ? "gap-1" : "gap-2")}>
+								{primary.view.compact.right}
+							</div>
 						</div>
-						<div className={cn("flex shrink-0 items-center justify-end", macCompact ? "gap-1" : "gap-2")}>
-							{primary.view.compact.right}
-						</div>
-					</div>
+					)}
 					{compactProgress !== null && (
 						<div
 							aria-hidden
@@ -112,12 +115,23 @@ export function islandContent(
 			// Keep the toolbar mounted while the panel content changes underneath it.
 			key: "big",
 			node: (
-				<div className={cn("flex h-full flex-col px-5 pt-3.5 pb-4.5 overflow-hidden", v.tabsAtBottom && "pb-2")}>
-					{!v.tabsAtBottom && tabs}
+				<div
+					className={cn("flex h-full flex-col px-5 pt-3.5 pb-4.5 overflow-hidden", v.tabsAtBottom && "pb-2")}
+					data-music-panel-shell={!ctl.launcher && focused?.module.id === "music" ? true : undefined}
+				>
+					{!v.tabsAtBottom && (
+						<div className="contents" data-music-panel-nav>
+							{tabs}
+						</div>
+					)}
 					<Panel key={ctl.launcher ? "launcher" : focused?.module.id} duration={navigation?.fadeDurationMs ?? 0}>
 						{ctl.launcher ? <Launcher entries={ctl.entries} onSelect={ctl.setTab} /> : focused?.view.expanded}
 					</Panel>
-					{v.tabsAtBottom && tabs}
+					{v.tabsAtBottom && (
+						<div className="contents" data-music-panel-nav>
+							{tabs}
+						</div>
+					)}
 				</div>
 			),
 		};

@@ -13,6 +13,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
 use std::time::Duration;
 
+use crate::avoidance::{self, Bounds};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
@@ -281,6 +282,14 @@ pub fn spawn_hit_test(app: AppHandle) {
         let mut button_down = false;
         let mut pressed_inside = false;
         let mut file_drag = false;
+        let mut avoidance = avoidance::Avoidance::default();
+        let mut avoidance_enabled = false;
+        let mut direction_aware = true;
+        let mut restore_delay = 500;
+        let mut manually_hidden = false;
+        let mut top_band = None;
+        let mut saved_bounds = Vec::new();
+        let mut avoidance_viewport = None;
         loop {
             std::thread::sleep(HIT_TEST_INTERVAL);
             if crate::file_drop::outgoing_active() {
@@ -294,11 +303,24 @@ pub fn spawn_hit_test(app: AppHandle) {
             let mut fullscreen_left = false;
             let poll_window_state = tick.is_multiple_of(12);
             if poll_window_state {
-                hide_in_fullscreen = app
-                    .state::<crate::settings::Settings>()
+                let settings = app.state::<crate::settings::Settings>();
+                hide_in_fullscreen = settings
                     .get("island.hideInFullscreen")
                     .and_then(|value| value.as_bool())
                     .unwrap_or(true);
+                let enabled = settings.get("island.avoidance.enabled").and_then(|v| v.as_bool()).unwrap_or(false);
+                if avoidance_enabled && !enabled {
+                    avoidance.reset(&app);
+                    saved_bounds.clear();
+                    top_band = None;
+                    avoidance_viewport = None;
+                }
+                avoidance_enabled = enabled;
+                if avoidance_enabled {
+                    direction_aware = settings.get("island.avoidance.directionAware").and_then(|v| v.as_bool()).unwrap_or(true);
+                    restore_delay = settings.get("island.avoidance.restoreDelay").and_then(|v| v.as_u64()).unwrap_or(500).clamp(200, 1500);
+                    manually_hidden = settings.get(crate::tray::HIDDEN_KEY).and_then(|v| v.as_bool()).unwrap_or(false);
+                }
                 let fs = fullscreen_app_active(&win);
                 mac_camera_visible = fs
                     && hide_in_fullscreen
@@ -343,21 +365,67 @@ pub fn spawn_hit_test(app: AppHandle) {
             last_cursor = cursor;
             let first_pointer_move = cursor_moved && !pointer_moved;
             pointer_moved |= cursor_moved;
-            let over_island = cursor_inside(&app, &win, cursor, 0.0);
-            let over_module = hit_module_at(&app, &win, cursor);
-            let inside = island_interactive && (dragging || over_island);
+            let down = left_button_down();
+            let mut avoided = false;
+            if avoidance_enabled {
+                if fg_changed || poll_window_state {
+                    avoidance_viewport = win.inner_position().ok().zip(win.scale_factor().ok());
+                }
+                if (fg_changed || (poll_window_state && (cursor_moved || top_band.is_none())))
+                    && let Some((_, scale)) = avoidance_viewport.as_ref()
+                {
+                    top_band = avoidance::foreground_top_band(fg, &win, *scale);
+                }
+                let blocked = dragging
+                    || file_drag
+                    || (down && pressed_inside)
+                    || manually_hidden
+                    || !island_interactive;
+                if !avoidance.hidden() && (cursor_moved || poll_window_state || saved_bounds.is_empty())
+                    && let Some((origin, scale)) = avoidance_viewport.as_ref()
+                {
+                    let hits = app.state::<HitState>();
+                    let rects = hits.0.lock().unwrap();
+                    saved_bounds.clear();
+                    saved_bounds.extend(rects.iter().map(|r| Bounds {
+                        left: f64::from(origin.x) + r.x * scale,
+                        top: f64::from(origin.y) + r.y * scale,
+                        right: f64::from(origin.x) + (r.x + r.width) * scale,
+                        bottom: f64::from(origin.y) + (r.y + r.height) * scale,
+                    }));
+                }
+                let scale = avoidance_viewport.as_ref().map_or(1.0, |(_, scale)| scale.max(0.1));
+                let over_group = saved_bounds.iter().any(|bounds| avoidance::cursor_in_band(Some(*bounds), cursor));
+                let in_top_region = avoidance::cursor_in_band(top_band, cursor);
+                let overlap = top_band.is_some_and(|band| saved_bounds.iter().any(|bounds| bounds.intersects(band)));
+                avoided = avoidance.evaluate(&app, avoidance::Input {
+                    now: tick_ms(),
+                    cursor: cursor.map(|(x, y)| (x / scale, y / scale)),
+                    over_group,
+                    in_top_region,
+                    direction_aware,
+                    auto: overlap && !down,
+                    held: false,
+                    mouse_down: down,
+                    blocked,
+                    reveal: false,
+                    restore_delay,
+                });
+            }
+            let over_island = !avoided && cursor_inside(&app, &win, cursor, 0.0);
+            let over_module = if avoided { None } else { hit_module_at(&app, &win, cursor) };
+            let inside = !avoided && island_interactive && (dragging || over_island);
 
             // A drag that started in another app (files from Explorer…). The
             // island is a thin target and the drop target must be under the
             // cursor the moment OLE looks for it, so a wider zone around the
             // island takes the cursor while the button is held. The other app
             // keeps the mouse capture, so nothing is stolen if it isn't a file.
-            let down = left_button_down();
             if down && !button_down {
                 pressed_inside = over_island;
             }
             button_down = down;
-            let drop_zone = island_interactive
+            let drop_zone = !avoided && island_interactive
                 && down
                 && !pressed_inside
                 && cursor_inside(&app, &win, cursor, DROP_MARGIN);
@@ -370,6 +438,10 @@ pub fn spawn_hit_test(app: AppHandle) {
             let ignore = !inside && !drop_zone;
             if ignoring != Some(ignore) && win.set_ignore_cursor_events(ignore).is_ok() {
                 ignoring = Some(ignore);
+            }
+            if avoided && !app.state::<avoidance::AvoidanceState>().is_resting() {
+                HOVERING.store(false, Ordering::Relaxed);
+                continue;
             }
             // Movement after a stationary exit ends any resize grace period.
             let module_changed = inside && over_module != hovered_module;

@@ -140,6 +140,36 @@
 	min-height: min-content;
 }
 
+/* Keep the music viewport tied to the actual shell. The ordinary module bars
+   remain in place until they would leave too little room for playback. */
+[data-fluid-island-content] {
+	container: music-surface / size;
+}
+@container music-surface (max-height: 164px) {
+	[data-music-panel-shell] {
+		padding-block: min(7px, 5cqh);
+	}
+}
+@container music-surface (max-height: 88px) {
+	[data-music-panel-shell] [data-music-panel-nav] {
+		display: none;
+	}
+}
+@container music-surface (max-width: 360px) {
+	[data-music-panel-shell] {
+		padding-inline: min(10px, 4cqw);
+	}
+}
+@container music-surface (max-width: 120px) {
+	[data-music-compact-shell] {
+		gap: min(4px, 3cqw);
+		padding-inline: min(8px, 6cqw);
+	}
+}
+.island-panel > [data-music-panel] {
+	min-height: 0;
+}
+
 /* The PiP and settings windows are opaque. */
 html:has([data-pip]),
 body:has([data-pip]) {

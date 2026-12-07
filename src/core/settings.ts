@@ -239,6 +239,27 @@ export const updateSettings = {
 	} satisfies SettingDef,
 };
 
+export const avoidanceSettings = {
+	enabled: {
+		key: "island.avoidance.enabled",
+		label: "settings.avoidance.enabled",
+		description: "settings.avoidance.description",
+		default: false,
+	} satisfies SettingDef,
+	directionAware: {
+		key: "island.avoidance.directionAware",
+		label: "settings.avoidance.directionAware",
+		default: true,
+	} satisfies SettingDef,
+	restoreDelay: {
+		key: "island.avoidance.restoreDelay",
+		label: "settings.avoidance.restoreDelay",
+		default: 500,
+		min: 200,
+		max: 1500,
+	} satisfies NumberSettingDef,
+};
+
 /**
  * Tabs of the open island: their order, and which ones sit in the tab bar.
  * Every enabled module is also in the launcher (the grid button), so the bar

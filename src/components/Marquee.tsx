@@ -3,7 +3,7 @@ import { cn } from "../core/cn";
 
 /** Single-line text that scrolls back and forth when it doesn't fit. */
 export function Marquee({ text, className }: { text: string; className?: string }) {
-	const outer = useRef<HTMLDivElement>(null);
+	const outer = useRef<HTMLSpanElement>(null);
 	const inner = useRef<HTMLSpanElement>(null);
 	const [overflow, setOverflow] = useState(0);
 
@@ -11,19 +11,22 @@ export function Marquee({ text, className }: { text: string; className?: string 
 	useLayoutEffect(() => {
 		const measure = () => {
 			if (!outer.current || !inner.current) return;
-			setOverflow(Math.max(0, inner.current.scrollWidth - outer.current.clientWidth));
+			const style = getComputedStyle(inner.current);
+			const padding = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight);
+			setOverflow(Math.max(0, Math.ceil(inner.current.scrollWidth - padding - outer.current.clientWidth)));
 		};
 		measure();
 		const ro = new ResizeObserver(measure);
 		if (outer.current) ro.observe(outer.current);
+		if (inner.current) ro.observe(inner.current);
 		return () => ro.disconnect();
 	}, [text]);
 
 	return (
-		<div
+		<span
 			ref={outer}
 			className={cn(
-				"overflow-hidden whitespace-nowrap",
+				"block overflow-hidden whitespace-nowrap",
 				overflow && "[mask-image:linear-gradient(90deg,transparent_0,#000_12px,#000_calc(100%-16px),transparent)]",
 				className,
 			)}
@@ -42,6 +45,6 @@ export function Marquee({ text, className }: { text: string; className?: string 
 			>
 				{text}
 			</span>
-		</div>
+		</span>
 	);
 }

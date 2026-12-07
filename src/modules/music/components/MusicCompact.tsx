@@ -3,19 +3,31 @@ import { AnimatePresence, motion } from "motion/react";
 import { Marquee } from "../../../components/Marquee";
 import { cn } from "../../../core/cn";
 import { useSetting } from "../../../core/settings";
+import { useLayoutBox } from "../../../core/useLayoutBox";
 import { formatTime, type MusicState, useLivePosition } from "../hooks/useMusic";
+import { fitCompactMusic } from "../layout";
 import { musicSettings } from "../settings";
 import { Artwork } from "./Artwork";
 import { Visualizer } from "./Visualizer";
 
-export function MusicCompactArtwork({ music, size }: { music: MusicState; size: number }) {
-	const rotateArtwork = useSetting(musicSettings.rotateArtwork);
+export function MusicCompactArtwork({
+	music,
+	size,
+	zoom = true,
+	rotation = true,
+}: {
+	music: MusicState;
+	size: number;
+	zoom?: boolean;
+	rotation?: boolean;
+}) {
+	const rotateArtwork = useSetting(musicSettings.rotateArtwork) && rotation;
 	return (
 		<span
 			className={cn("inline-flex shrink-0", rotateArtwork && "motion-safe:animate-[spin_18s_linear_infinite]")}
 			style={rotateArtwork ? { animationPlayState: music.playing ? "running" : "paused" } : undefined}
 		>
-			<Artwork src={music.thumbnail} size={size} radius={size / 2} trackKey={music.title} />
+			<Artwork src={music.thumbnail} size={size} radius={size / 2} trackKey={music.title} zoom={zoom} />
 		</span>
 	);
 }
@@ -45,45 +57,71 @@ export function MusicWaveform({
 	);
 }
 
-/** Left slot of the compact pill: artwork + title over a dimmed artist line. */
-export function MusicCompactLeft({ music }: { music: MusicState }) {
-	return (
-		<>
-			<MusicCompactArtwork music={music} size={24} />
-			<AnimatePresence mode="popLayout" initial={false}>
-				<motion.div
-					key={`${music.title}|${music.artist}`}
-					className="flex max-w-47.5 min-w-0 flex-col"
-					initial={{ opacity: 0, y: 8, filter: "blur(4px)" }}
-					animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-					exit={{ opacity: 0, y: -8, filter: "blur(4px)" }}
-					transition={{ duration: 0.25 }}
-				>
-					<Marquee text={music.title} className="text-[12.5px]/[1.25] font-semibold text-text" />
-					{music.artist && <Marquee text={music.artist} className="text-[10.5px]/[1.25] font-medium text-text-dim" />}
-				</motion.div>
-			</AnimatePresence>
-		</>
-	);
-}
-
-/** Right slot: live playback position + optional visualizer. */
-export function MusicCompactRight({
+/** Fit artwork, both text lines, playback time and waveform to the same visible slot. */
+export function MusicCompact({
 	music,
 	accent,
 	showVisualizer,
+	rotation = true,
 }: {
 	music: MusicState;
 	accent: string;
 	showVisualizer: boolean;
+	rotation?: boolean;
 }) {
 	const position = useLivePosition(music);
+	const { ref, width, height } = useLayoutBox<HTMLDivElement>();
+	const layout = fitCompactMusic(width, height, Boolean(music.artist), showVisualizer);
+	const fullSize = layout.artwork === 24 && layout.title === 12.5;
 	return (
-		<>
-			<span className={cn("text-[12px] font-semibold text-text-dim tabular-nums", !music.playing && "text-text-faint")}>
-				{formatTime(position)}
-			</span>
-			{showVisualizer && <Visualizer playing={music.playing} color={accent} />}
-		</>
+		<div
+			ref={ref}
+			className="flex h-full min-h-0 min-w-0 flex-1 items-center justify-between"
+			style={{ gap: layout.gap }}
+			data-music-compact
+		>
+			{width > 0 && height > 0 && (
+				<>
+					<div className="relative flex min-w-0 flex-1 items-center" style={{ gap: layout.gap }}>
+						<MusicCompactArtwork music={music} size={layout.artwork} zoom={fullSize} rotation={rotation} />
+						<AnimatePresence mode="popLayout" initial={false}>
+							<motion.div
+								key={`${music.title}|${music.artist}`}
+								className="flex max-w-47.5 min-w-0 flex-col"
+								initial={{ opacity: 0, y: fullSize ? 8 : 0, filter: fullSize ? "blur(4px)" : "none" }}
+								animate={{ opacity: 1, y: 0, filter: "none" }}
+								exit={{ opacity: 0, y: fullSize ? -8 : 0, filter: fullSize ? "blur(4px)" : "none" }}
+								transition={{ duration: 0.25 }}
+								style={{ lineHeight: layout.lineHeight }}
+							>
+								<span className="block font-semibold text-text" style={{ fontSize: layout.title }}>
+									<Marquee text={music.title} />
+								</span>
+								{layout.showArtist && (
+									<span
+										className="block font-medium text-text-dim"
+										style={{ fontSize: layout.artist }}
+										data-music-artist
+									>
+										<Marquee text={music.artist} />
+									</span>
+								)}
+							</motion.div>
+						</AnimatePresence>
+					</div>
+					<div className="flex shrink-0 items-center" style={{ gap: layout.gap }}>
+						<span
+							className={cn("font-semibold text-text-dim tabular-nums", !music.playing && "text-text-faint")}
+							style={{ fontSize: layout.time, lineHeight: 1.5 }}
+						>
+							{formatTime(position)}
+						</span>
+						{layout.wave > 0 && (
+							<Visualizer playing={music.playing} color={accent} height={layout.wave} barWidth={layout.bar} />
+						)}
+					</div>
+				</>
+			)}
+		</div>
 	);
 }

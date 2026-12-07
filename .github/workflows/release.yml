@@ -55,12 +55,12 @@ jobs:
           cargo test --locked --lib
 
       - name: Build Timer marketplace package
-        if: github.event_name != 'workflow_dispatch' || inputs.publish_marketplace
+        if: github.ref_name != 'v0.9.8' && (github.event_name != 'workflow_dispatch' || inputs.publish_marketplace)
         run: bun run plugins:build --only=com.island.timer
 
       - name: Build other marketplace packages
         # v0.9.6 ships a Timer update against the current published catalog.
-        if: github.ref_name != 'v0.9.6' && (github.event_name != 'workflow_dispatch' || inputs.publish_marketplace)
+        if: github.ref_name != 'v0.9.6' && github.ref_name != 'v0.9.8' && (github.event_name != 'workflow_dispatch' || inputs.publish_marketplace)
         run: |
           bun run plugins:build --only=com.island.schedule-assistant
           bun run plugins:build --only=com.island.pomodoro
@@ -230,7 +230,7 @@ jobs:
           gh release upload "v$version" $zip --clobber
 
       - name: Publish marketplace packages
-        if: github.event_name != 'workflow_dispatch' || inputs.publish_marketplace
+        if: github.ref_name != 'v0.9.8' && (github.event_name != 'workflow_dispatch' || inputs.publish_marketplace)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh

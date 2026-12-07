@@ -26,7 +26,7 @@ struct Action {
 	fallback: Option<&'static str>,
 }
 
-const BUILTIN_ACTIONS: [Action; 4] = [
+const BUILTIN_ACTIONS: [Action; 6] = [
 	Action {
 		id: "ask",
 		default: "Ctrl+Alt+Space",
@@ -47,6 +47,16 @@ const BUILTIN_ACTIONS: [Action; 4] = [
 		default: "Ctrl+Alt+M",
 		fallback: None,
 	},
+	Action {
+		id: "avoidanceHold",
+		default: "Ctrl+Alt+Shift+J",
+		fallback: None,
+	},
+	Action {
+		id: "revealIsland",
+		default: "Ctrl+Alt+Shift+K",
+		fallback: None,
+	},
 ];
 
 #[derive(Clone)]
@@ -62,6 +72,8 @@ pub enum ShortcutTarget {
 	Module(String),
 	VisibilityToggle,
 	MacCompactToggle,
+	AvoidanceHold,
+	RevealIsland,
 }
 
 pub fn event_for(shortcut: &Shortcut) -> Option<ShortcutTarget> {
@@ -71,6 +83,8 @@ pub fn event_for(shortcut: &Shortcut) -> Option<ShortcutTarget> {
 		"ask" | "find" => Some(ShortcutTarget::Module(id.clone())),
 		"visibilityToggle" => Some(ShortcutTarget::VisibilityToggle),
 		"macCompactToggle" => Some(ShortcutTarget::MacCompactToggle),
+		"avoidanceHold" => Some(ShortcutTarget::AvoidanceHold),
+		"revealIsland" => Some(ShortcutTarget::RevealIsland),
 		_ => id.strip_prefix("module:").map(|module_id| ShortcutTarget::Module(module_id.to_string())),
 	}
 }
@@ -167,6 +181,7 @@ fn sync(hub: &Hub, paused: bool) {
 	let app = hub.app();
 	let settings = app.state::<Settings>();
 	let global = app.global_shortcut();
+	let avoidance_enabled = settings.get("island.avoidance.enabled").and_then(|v| v.as_bool()).unwrap_or(false);
 	let previous = REGISTERED.lock().unwrap().clone();
 	let mut registered = Vec::new();
 	let mut state = Map::new();
@@ -182,7 +197,7 @@ fn sync(hub: &Hub, paused: bool) {
 				.collect::<Vec<_>>(),
 		};
 		candidates.retain(|keys| !keys.trim().is_empty());
-		if paused {
+		if paused || (!avoidance_enabled && matches!(action.id.as_str(), "avoidanceHold" | "revealIsland")) {
 			candidates.clear();
 		}
 
@@ -192,6 +207,9 @@ fn sync(hub: &Hub, paused: bool) {
 			status.keys = Some(entry.keys.clone());
 			registered.push(entry.clone());
 		} else {
+			if action.id == "avoidanceHold" {
+				crate::avoidance::hold(app, false);
+			}
 			if let Some(entry) = existing {
 				let _ = global.unregister(entry.shortcut);
 			}

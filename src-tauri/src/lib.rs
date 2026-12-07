@@ -1,4 +1,5 @@
 mod autostart;
+mod avoidance;
 mod blur;
 mod capture_privacy;
 mod display;
@@ -49,15 +50,18 @@ pub fn run() {
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(|app, shortcut, event| {
                     // See `providers/shortcuts.rs`.
-                    if event.state() == ShortcutState::Pressed
-                        && let Some(target) = providers::shortcuts::event_for(shortcut)
-                    {
+                    if let Some(target) = providers::shortcuts::event_for(shortcut) {
                         match target {
+                            providers::shortcuts::ShortcutTarget::AvoidanceHold => {
+                                avoidance::hold(app, event.state() == ShortcutState::Pressed);
+                            }
+                            _ if event.state() != ShortcutState::Pressed => {}
                             providers::shortcuts::ShortcutTarget::Module(id) => open_module(app, &id),
                             providers::shortcuts::ShortcutTarget::VisibilityToggle => tray::toggle_hidden(app),
                             providers::shortcuts::ShortcutTarget::MacCompactToggle => {
                                 let _ = app.emit("island://toggle-mac-compact-visibility", ());
                             }
+                            providers::shortcuts::ShortcutTarget::RevealIsland => avoidance::reveal(app),
                         }
                     }
                 })
@@ -68,6 +72,7 @@ pub fn run() {
         .manage(island_intelligence::EffectWindows::default())
         .manage(window::HitState::default())
         .manage(window::DragState::default())
+        .manage(avoidance::AvoidanceState::default())
         .manage(i18n::Locale::default())
         .setup(|app| {
             let handle = app.handle().clone();
@@ -141,6 +146,7 @@ pub fn run() {
             status_ring::status_ring_open_island,
             providers::provider_action,
             window::set_hit_rects,
+            avoidance::set_avoidance_context,
             window::set_dragging,
             window::is_fullscreen_active,
             window::focus_island,

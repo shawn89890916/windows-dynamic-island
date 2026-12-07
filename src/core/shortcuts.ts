@@ -37,7 +37,21 @@ const BUILTIN_SHORTCUTS: Record<string, SettingDef<string | null> & { fallback: 
 		default: null,
 		fallback: "Ctrl+Alt+M",
 	},
+	avoidanceHold: {
+		key: "shortcut.avoidanceHold",
+		label: "shortcuts.avoidanceHold",
+		default: null,
+		fallback: "Ctrl+Alt+Shift+J",
+	},
+	revealIsland: {
+		key: "shortcut.revealIsland",
+		label: "shortcuts.revealIsland",
+		default: null,
+		fallback: "Ctrl+Alt+Shift+K",
+	},
 };
+
+export const AVOIDANCE_SHORTCUTS = ["avoidanceHold", "revealIsland"] as const;
 
 export function shortcutSetting(id: ShortcutId): SettingDef<string | null> & { fallback: string } {
 	return (
@@ -56,6 +70,7 @@ export function shortcutStateIds(values: Record<string, unknown>): string[] {
 		"find",
 		"visibilityToggle",
 		"macCompactToggle",
+		...AVOIDANCE_SHORTCUTS,
 		...Object.keys(values)
 			.filter((key) => key.startsWith("shortcut.module."))
 			.map((key) => `module:${key.slice(16)}`),

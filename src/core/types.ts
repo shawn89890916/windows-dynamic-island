@@ -7,6 +7,7 @@ import type { ShortcutId } from "./shortcuts";
 export interface SplitDetail {
 	icon?: ReactNode;
 	value: ReactNode;
+	marquee?: boolean;
 	/** 0..100 progress rendered as a clean circular ring on the leading side. */
 	progress?: number;
 	accent?: string;
@@ -30,8 +31,10 @@ export interface ModuleView {
 	icon: ReactNode;
 	/** Compact pill content. Required when `active`. */
 	compact?: {
-		left: ReactNode;
-		right: ReactNode;
+		left?: ReactNode;
+		right?: ReactNode;
+		/** A module that needs to fit all of its contents together can own the whole slot. */
+		content?: ReactNode;
 		/** Optional icon when the activity is shown without its compact text. */
 		icon?: ReactNode;
 		/** Optional compact scoreboard/content when this module is a secondary task. */

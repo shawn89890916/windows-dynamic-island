@@ -604,6 +604,13 @@
       label: "悬停时展开",
       desc: "关闭后，灵动岛仅在点击时展开。",
     },
+    avoidance: {
+      title: "智能避让",
+      enabled: "启用智能避让",
+      description: "临时让出窗口顶部的操作区域。开启后也可使用下方两组快捷键。",
+      directionAware: "按鼠标移动方向避让",
+      restoreDelay: "自动恢复延迟",
+    },
     swipeToHide: {
       label: "滑动隐藏",
       desc: "横向滑动可隐藏任务，反向滑动可恢复。点击展开灵动岛，按住 Shift 拖动可移动位置。",
@@ -1253,6 +1260,8 @@
   music: {
     title: "音乐",
     nothingPlaying: "暂无播放内容",
+    play: "播放",
+    pause: "暂停",
     autoExpand: {
       label: "切歌时自动展开",
       desc: "新曲目开始播放时，在灵动岛展开显示封面和曲名数秒。",
@@ -1713,6 +1722,8 @@
     ask: "打开 Ask Claude",
     find: "打开 屏幕查找",
     visibilityToggle: "显示/隐藏灵动岛",
+    avoidanceHold: "按住隐藏",
+    revealIsland: "唤醒灵动岛",
     macCompactToggle: "Mac 灵动岛快速隐藏/显示",
     desc: "在任何界面随时生效。点击并按下新快捷键；按 Esc 取消。",
     press: "请按下快捷键组合…",

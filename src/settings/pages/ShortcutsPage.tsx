@@ -2,6 +2,7 @@ import { Card } from "../../components/ui/card";
 import { useT } from "../../core/i18n";
 import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
 import { useAvailableCommunityPlugins } from "../../core/plugins/registry";
+import { AVOIDANCE_SHORTCUTS } from "../../core/shortcuts";
 import { useAllModules } from "../../modules";
 import { Title } from "../components/Heading";
 import { ShortcutRow } from "../components/ShortcutRow";
@@ -26,6 +27,9 @@ export function ShortcutsPage({ values }: { values: Record<string, unknown> }) {
 					actionLabel={t("shortcuts.visibilityToggle")}
 					actionNames={actionNames}
 				/>
+				{AVOIDANCE_SHORTCUTS.map((id) => (
+					<ShortcutRow key={id} id={id} values={values} actionNames={actionNames} />
+				))}
 				{modules.map((module) => (
 					<ShortcutRow
 						key={module.id}

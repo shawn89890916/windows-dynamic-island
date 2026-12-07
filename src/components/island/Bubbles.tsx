@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import type { Appearance } from "../../core/appearance";
 import { useT } from "../../core/i18n";
 import type { ModuleEntry, SplitDetail } from "../../core/types";
+import { Marquee } from "../Marquee";
 import { cornerRadius, fitSideIslandIcon, SIDE_ICON_BASE_SIZE, type sideIslandLayout } from "./geometry";
 import { NotchEars } from "./NotchEars";
 import { AttachedNotchRim, Rim } from "./Rim";
@@ -43,7 +44,7 @@ function SidePill({
 
 	return (
 		<span
-			className="relative flex h-full w-full min-w-0 items-center overflow-hidden rounded-[inherit]"
+			className="absolute inset-0 flex min-w-0 items-center overflow-hidden rounded-[inherit]"
 			style={{
 				paddingLeft: 9 * compactScale,
 				paddingRight: (detail.pulse ? 11 : 13) * compactScale,
@@ -73,8 +74,8 @@ function SidePill({
 						</svg>
 						{detail.icon && (
 							<span
-								className="relative grid place-items-center opacity-85"
-								style={{ transform: `scale(${0.72 * compactScale})` }}
+								className="absolute top-1/2 left-1/2 grid size-max place-items-center opacity-85"
+								style={{ transform: `translate(-50%, -50%) scale(${0.72 * compactScale})` }}
 							>
 								{detail.icon}
 							</span>
@@ -82,8 +83,8 @@ function SidePill({
 					</>
 				) : (
 					<span
-						className="grid place-items-center [&_svg]:size-4"
-						style={{ transform: compactScale !== 1 ? `scale(${compactScale})` : undefined }}
+						className="absolute top-1/2 left-1/2 grid size-max place-items-center [&_svg]:size-4"
+						style={{ transform: `translate(-50%, -50%) scale(${compactScale})` }}
 					>
 						{detail.icon ?? fallbackIcon}
 					</span>
@@ -92,9 +93,9 @@ function SidePill({
 
 			<span
 				className="min-w-0 flex-1 truncate text-left font-semibold tracking-[-0.01em] text-white tabular-nums"
-				style={{ fontSize: Math.max(11, 13.5 * compactScale), lineHeight: 1 }}
+				style={{ fontSize: 13.5 * compactScale, lineHeight: 1 }}
 			>
-				{detail.value}
+				{detail.marquee && typeof detail.value === "string" ? <Marquee text={detail.value} /> : detail.value}
 			</span>
 
 			{detail.pulse && (
@@ -331,7 +332,7 @@ export function SideBubbles({
 									detail={splitDetail}
 									fallbackIcon={item?.view.compact?.icon ?? item?.view.icon}
 									fallbackAccent={item?.view.accent}
-									compactScale={scale}
+									compactScale={Math.min(scale, width / 52)}
 								/>
 							) : secondaryContent ? (
 								<span
