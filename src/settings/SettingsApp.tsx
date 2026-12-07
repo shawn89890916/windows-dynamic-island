@@ -40,12 +40,12 @@ import { ShortcutsPage } from "./pages/ShortcutsPage";
  * each opening its own settings) — plus about. Pages are routes in a
  * `MemoryRouter`, since the window has no URL.
  */
-export function SettingsApp() {
+export function SettingsApp({ initialRoute = "/" }: { initialRoute?: string } = {}) {
 	const values = useSettings();
 	useSyncLocale();
 
 	return (
-		<MemoryRouter>
+		<MemoryRouter initialEntries={[initialRoute]}>
 			<SettingsContent values={values} />
 		</MemoryRouter>
 	);
@@ -95,6 +95,7 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 		isCommunityOrder ||
 		pathname === "/community-plugins" ||
 		pathname === "/marketplace" ||
+		pathname.startsWith("/marketplace/") ||
 		(pathname.startsWith("/plugins/") && !activePluginSettingsPath);
 
 	return (
@@ -144,7 +145,7 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 							<Route path="modules/:id" element={<ModulePage values={values} />} />
 							<Route path="plugins/:id" element={<PluginPage values={values} />} />
 							<Route path="community-plugins" element={<MarketplacePage manage />} />
-							<Route path="marketplace" element={<MarketplacePage />} />
+							<Route path="marketplace/:detailId?" element={<MarketplacePage />} />
 							<Route path="modules/order" element={<PluginOrderPage values={values} />} />
 							<Route path="shortcuts" element={<ShortcutsPage values={values} />} />
 							<Route path="diagnostics" element={<DiagnosticsPage values={values} />} />
@@ -159,11 +160,16 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 
 /** Fades each page in when the route changes. */
 function Page({ children }: { children: ReactNode }) {
-	const { pathname } = useLocation();
+	const { pathname, search } = useLocation();
+	const modernMarket = pathname.startsWith("/marketplace") && new URLSearchParams(search).get("layout") !== "classic";
 	return (
 		<motion.div
 			key={pathname}
-			className="mx-auto flex min-h-full w-full min-w-0 max-w-170 flex-col gap-3.5 px-9 pt-7 pb-10 select-text"
+			className={
+				modernMarket
+					? "mx-auto flex min-h-full w-full min-w-0 max-w-240 flex-col gap-3.5 px-5 pt-7 pb-10 sm:px-9 select-text"
+					: "mx-auto flex min-h-full w-full min-w-0 max-w-170 flex-col gap-3.5 px-9 pt-7 pb-10 select-text"
+			}
 			initial={{ opacity: 0, y: 6 }}
 			animate={{ opacity: 1, y: 0 }}
 			transition={{ duration: 0.18, ease: "easeOut" }}

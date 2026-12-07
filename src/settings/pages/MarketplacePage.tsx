@@ -10,8 +10,8 @@ import {
 	SparklesIcon,
 	Trash2Icon,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import { Button, IconButton } from "../../components/ui/button";
 import { Card, Row } from "../../components/ui/card";
 import { command, isTauri, openExternal, useProvider } from "../../core/bridge";
@@ -48,6 +48,8 @@ import { PluginListRow, PluginOrderLink, PluginSearch } from "../components/Plug
 import { useSettingsToast } from "../components/SettingsToast";
 import { Toggle } from "../components/Toggle";
 
+import { ModernMarketplace } from "./ModernMarketplace";
+
 const CATEGORIES: {
 	id: PluginCategory | "all";
 	label:
@@ -61,11 +63,14 @@ const CATEGORIES: {
 	{ id: "tools", label: "marketplace.ui.categoryTools" },
 	{ id: "media", label: "marketplace.ui.categoryMedia" },
 ];
+const MAX_PLUGIN_PACKAGE_BYTES = 8 * 1024 * 1024;
 
 export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 	const locale = useLocale();
 	const t = useMemo(() => translator(locale), [locale]);
 	const navigate = useNavigate();
+	const { detailId } = useParams();
+	const [params] = useSearchParams();
 	const notify = useSettingsToast();
 	const [browseTab, setBrowseTab] = useState<"explore" | "sideload">("explore");
 	const tab = manage ? "installed" : browseTab;
@@ -79,6 +84,8 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 	// Direct sideload & install state
 	const [importLoading, setImportLoading] = useState(false);
 	const [updatingAll, setUpdatingAll] = useState(false);
+	const [pendingImportName, setPendingImportName] = useState<string | null>(null);
+	const resolveImportConfirmation = useRef<((approved: boolean) => void) | null>(null);
 
 	const installed = useInstalledPlugins();
 	const notifState = useProvider<NotificationsState>(NOTIFICATIONS_PROVIDER);
@@ -201,31 +208,51 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 		}
 	};
 
-	const handleFileImport = (e: React.ChangeEvent<HTMLInputElement>) => {
+	const confirmLocalImport = (manifest: PluginManifest) =>
+		new Promise<boolean>((resolve) => {
+			resolveImportConfirmation.current = resolve;
+			setPendingImportName(pluginText(t, manifest.titleKey, manifest.name));
+		});
+
+	const finishImportConfirmation = (approved: boolean) => {
+		const resolve = resolveImportConfirmation.current;
+		resolveImportConfirmation.current = null;
+		setPendingImportName(null);
+		resolve?.(approved);
+	};
+
+	useEffect(
+		() => () => {
+			resolveImportConfirmation.current?.(false);
+			resolveImportConfirmation.current = null;
+		},
+		[],
+	);
+
+	const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+		const input = e.currentTarget;
 		const file = e.target.files?.[0];
 		if (!file) return;
-		const reader = new FileReader();
-		reader.onload = (event) => {
-			try {
-				const content = event.target?.result as string;
-				setImportLoading(true);
-				void installLocalPlugin(content)
-					.then((plugin) => {
-						notify({ message: t("marketplace.ui.successImported", { name: plugin.manifest.name }) });
-					})
-					.catch((err: unknown) => {
-						if (err instanceof Error && err.message !== "pluginInstallCancelled")
-							notify({ message: t("marketplace.ui.importFailed", { error: err.message }), error: true });
-					})
-					.finally(() => setImportLoading(false));
-			} catch (err) {
+		input.value = "";
+		setImportLoading(true);
+		try {
+			if (file.size > MAX_PLUGIN_PACKAGE_BYTES) throw Error(t("marketplace.ui.importTooLarge"));
+			const content = await file.text();
+			const plugin = await installLocalPlugin(content, confirmLocalImport);
+			notify({
+				message: t("marketplace.ui.successImported", {
+					name: pluginText(t, plugin.manifest.titleKey, plugin.manifest.name),
+				}),
+			});
+		} catch (err) {
+			if (!(err instanceof Error) || err.message !== "pluginInstallCancelled")
 				notify({
-					message: t("marketplace.ui.parseFailed", { error: err instanceof Error ? err.message : String(err) }),
+					message: t("marketplace.ui.importFailed", { error: err instanceof Error ? err.message : String(err) }),
 					error: true,
 				});
-			}
-		};
-		reader.readAsText(file);
+		} finally {
+			setImportLoading(false);
+		}
 	};
 
 	// Filter explore catalog
@@ -241,6 +268,24 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 		return matchCategory && matchSearch;
 	});
 
+	if (!manage && params.get("layout") !== "classic" && (browseTab === "explore" || detailId)) {
+		return (
+			<ModernMarketplace
+				key={detailId ?? "catalog"}
+				catalog={catalog}
+				installed={installed}
+				updates={updatesAvailable.map(({ manifest }) => manifest)}
+				detailId={detailId}
+				disabled={restricted || importLoading}
+				checking={checking || catalogLoading}
+				busy={importLoading}
+				onRefresh={checkUpdates}
+				onImport={() => setBrowseTab("sideload")}
+				onInstall={installFromCatalog}
+				onUpdate={updateFromCatalog}
+			/>
+		);
+	}
 	return (
 		<div className="flex flex-col gap-5">
 			{manage ? (
@@ -310,6 +355,9 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 					<BackLink to="/community-plugins">{t("pluginSettings.community")}</BackLink>
 					<div>
 						<Title>{t("marketplace.title")}</Title>
+						{params.get("layout") === "classic" && (
+							<BackLink to="/marketplace">{t("marketplace.modern.modernView")}</BackLink>
+						)}
 						<div className="mt-2 flex items-start justify-between gap-3 rounded-lg border border-amber-400/15 bg-amber-400/5 px-3 py-2 text-[11px] leading-relaxed text-text-faint">
 							<p>{t("marketplace.ui.safety")}</p>
 							<div className="flex shrink-0 items-center gap-3">
@@ -590,6 +638,28 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 							</div>
 						</div>
 					</Card>
+				</div>
+			)}
+			{pendingImportName && (
+				<div className="fixed inset-0 z-[1000] grid place-items-center bg-black/70 p-5" role="presentation">
+					<section
+						className="w-full max-w-md rounded-2xl border border-white/10 bg-[#1e1f24] p-6 text-white shadow-2xl"
+						role="alertdialog"
+						aria-modal="true"
+						aria-labelledby="plugin-import-confirm-title"
+						aria-describedby="plugin-import-confirm-description"
+					>
+						<h2 id="plugin-import-confirm-title" className="text-lg font-semibold">
+							{t("marketplace.ui.importTitle")}
+						</h2>
+						<p id="plugin-import-confirm-description" className="mt-3 text-sm leading-6 text-white/70">
+							{t("pluginQuality.importConfirm", { name: pendingImportName })}
+						</p>
+						<div className="mt-6 flex justify-end gap-2">
+							<Button onClick={() => finishImportConfirmation(false)}>{t("marketplace.ui.cancelImport")}</Button>
+							<Button onClick={() => finishImportConfirmation(true)}>{t("marketplace.ui.confirmImport")}</Button>
+						</div>
+					</section>
 				</div>
 			)}
 		</div>

@@ -15,7 +15,18 @@ export interface PluginSettingField {
 	default: unknown;
 }
 
+export interface PluginScreenshot {
+	image: string;
+	thumbnail?: string;
+	caption?: string;
+}
+
 export interface PluginManifest {
+	cover?: PluginScreenshot;
+	screenshots?: PluginScreenshot[];
+	license?: string;
+	compatibility?: string;
+	changelog?: { version: string; date?: string; notes: string[] }[];
 	sdkVersion?: number;
 	packageUrl?: string;
 	sha256?: string;

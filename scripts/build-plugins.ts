@@ -9,6 +9,7 @@ import * as JSX from "react/jsx-runtime";
 import { MARKETPLACE_CATALOG } from "../plugins/catalog.source";
 import { PLUGIN_GUIDES } from "../plugins/guides";
 import release from "../plugins/release.json";
+import { widgetEntries } from "../plugins/widget-entries";
 import type { PluginManifest } from "../src/core/plugins/types";
 
 const root = resolve(import.meta.dir, "..");
@@ -115,32 +116,6 @@ const sdkPlugin: BunPlugin = {
 		}));
 	},
 };
-const entries: Record<string, string> = {
-	"com.island.island-intelligence": "IslandIntelligenceWidget",
-	"com.island.live-sports": "LiveSportsWidget",
-	"com.island.uniscout": "UniScoutWidget",
-	"com.island.status-ring": "StatusRingWidget",
-	"com.island.smooth-tabs": "SmoothTabsWidget",
-	"com.island.pomodoro": "PomodoroWidget",
-	"com.island.timer": "TimerWidget",
-	"com.island.schedule-assistant": "ScheduleAssistantWidget",
-	"com.island.crypto-ticker": "CryptoTickerWidget",
-	"com.island.work-countdown": "WorkCountdownWidget",
-	"com.island.weather": "WeatherWidget",
-	"com.island.quick-memo": "QuickMemoWidget",
-	"com.island.steam-friends": "SteamFriendsWidget",
-	"com.island.music-story": "MusicStoryWidget",
-	"com.island.navopath": "NavoPathWidget",
-	"com.island.everything": "EverythingWidget",
-	"com.island.obsidian": "ObsidianWidget",
-	"com.island.ai-hub": "AiHubWidget",
-	"com.island.vpn": "VpnWidget",
-	"com.island.im-notifications": "ImNotificationWidget",
-	"com.island.desktop-glass": "DesktopGlassWidget",
-	"com.island.mac-compact": "MacCompactWidget",
-	"com.island.festive-island": "FestiveIslandWidget",
-	"com.island.mini-games": "MiniGamesWidget",
-};
 const diagnosticNames: Record<string, string> = {
 	"com.island.navopath": "diagnoseNavoPath",
 	"com.island.vpn": "diagnoseVpn",
@@ -148,6 +123,12 @@ const diagnosticNames: Record<string, string> = {
 	"com.island.everything": "diagnoseEverything",
 };
 const community = JSON.parse(await readFile(join(root, "plugins/community.json"), "utf8")) as PluginManifest[];
+const previewIndex = JSON.parse(await readFile(join(root, "plugins/previews/index.json"), "utf8")) as Record<
+	string,
+	{ image: string; thumbnail?: string; caption?: string }[]
+>;
+const previewUrl =
+	"https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/main/plugins/previews/assets/";
 const communityIds = new Set(community.map((plugin) => plugin.id));
 const selectedId = Bun.argv.find((arg) => arg.startsWith("--only="))?.slice("--only=".length);
 if (selectedId && !MARKETPLACE_CATALOG.some((plugin) => plugin.id === selectedId))
@@ -160,7 +141,7 @@ if (selectedId) {
 		if (communityIds.has(descriptors[index].id)) descriptors.splice(index, 1);
 }
 for (const source of MARKETPLACE_CATALOG.filter((plugin) => !selectedId || plugin.id === selectedId)) {
-	const widget = entries[source.id];
+	const widget = widgetEntries[source.id];
 	if (!widget) throw Error(`Missing entry ${source.id}`);
 	const css = await buildPluginCss(widget);
 	const manifest = {
@@ -261,6 +242,20 @@ for (const plugin of community) {
 	if (publishedIds.has(plugin.id)) throw Error(`Duplicate marketplace plugin id: ${plugin.id}`);
 	publishedIds.add(plugin.id);
 	descriptors.push(plugin);
+}
+for (const descriptor of descriptors) {
+	const screenshots = previewIndex[descriptor.id]
+		?.filter((shot) => typeof shot.image === "string" && /^[\w.-]+\.webp$/.test(shot.image))
+		.slice(0, 16)
+		.map((shot) => ({
+			image: previewUrl + shot.image,
+			...(shot.thumbnail && /^[\w.-]+\.webp$/.test(shot.thumbnail) ? { thumbnail: previewUrl + shot.thumbnail } : {}),
+			...(shot.caption ? { caption: shot.caption.slice(0, 120) } : {}),
+		}));
+	if (screenshots?.length) {
+		descriptor.screenshots = screenshots;
+		descriptor.cover = screenshots[0];
+	}
 }
 const index = `${JSON.stringify({ formatVersion: 1, sdkVersion: 1, version: release.version, plugins: descriptors }, null, 2)}\n`;
 await writeFile(join(root, "plugins/catalog.json"), index);

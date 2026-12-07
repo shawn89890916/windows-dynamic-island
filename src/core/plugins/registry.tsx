@@ -35,6 +35,7 @@ import { communityPluginsCanRun, getSetting, useCommunityPluginsCanRun } from ".
 import type { IslandModule, ModuleEntry } from "../types";
 import { pluginActivities, pluginAttentionKey } from "./activity";
 import { isModulePlugin } from "./appearancePlugin";
+import { parsePluginPackage } from "./packageInspection";
 import { ExternalPluginPanel, loadPlugin, unloadPlugin } from "./runtime";
 import type { InstalledPlugin, LoadedPluginPackage, PluginManifest, PluginPackage } from "./types";
 import { compactTeamPair } from "./widgets/sportsData";
@@ -322,17 +323,36 @@ async function hash(content: string) {
 		.join("");
 }
 export function inspectPluginPackage(content: string): PluginPackage {
-	if (content.length > 8 * 1024 * 1024) throw Error("插件包超过大小限制");
-	const pkg = JSON.parse(content) as PluginPackage;
-	if (
-		pkg.formatVersion !== 1 ||
-		(pkg.manifest?.sdkVersion !== 1 && pkg.manifest?.sdkVersion !== 2) ||
-		!pkg.manifest?.id ||
-		!pkg.manifest?.version ||
-		!pkg.code
-	)
-		throw Error("需要包含可执行代码的 .island-plugin.json 插件包，仅有清单不能安装");
-	return pkg;
+	return parsePluginPackage(content);
+}
+async function inspectPluginPackageInWorker(content: string, includePackage: boolean) {
+	if (typeof Worker === "undefined") throw Error("当前环境不支持安全的后台插件包检查");
+	return await new Promise<{ manifest: PluginManifest; pluginPackage?: PluginPackage }>((resolve, reject) => {
+		const worker = new Worker(new URL("./packageInspector.worker.ts", import.meta.url), { type: "module" });
+		const timeout = window.setTimeout(() => {
+			worker.terminate();
+			reject(Error("插件包检查超时，请重新选择文件"));
+		}, 30_000);
+		const finish = () => {
+			window.clearTimeout(timeout);
+			worker.terminate();
+		};
+		worker.onerror = () => {
+			finish();
+			reject(Error("无法检查插件文件，请确认文件格式后重试"));
+		};
+		worker.onmessage = (
+			event: MessageEvent<{ manifest?: PluginManifest; pluginPackage?: PluginPackage; error?: string }>,
+		) => {
+			finish();
+			if (event.data.error || !event.data.manifest) {
+				reject(Error(event.data.error || "插件文件格式无效"));
+				return;
+			}
+			resolve({ manifest: event.data.manifest, pluginPackage: event.data.pluginPackage });
+		};
+		worker.postMessage({ content, includePackage });
+	});
 }
 async function retainSettings(loaded: LoadedPluginPackage, source: InstalledPlugin["source"]) {
 	return mutate((plugins) => {
@@ -423,22 +443,29 @@ export async function updatePlugin(manifest: PluginManifest) {
 		updatingPlugins.delete(id);
 	}
 }
-export async function installLocalPlugin(content: string) {
+export async function installLocalPlugin(
+	content: string,
+	confirmImport?: (manifest: PluginManifest) => Promise<boolean>,
+) {
 	if (!communityPluginsCanRun()) throw Error("communityPluginsRestricted");
-	const pkg = inspectPluginPackage(content);
-	if (updatingPlugins.has(pkg.manifest.id)) throw Error("pluginUpdateFailed");
-	if (
-		!window.confirm(
-			translate()("pluginQuality.importConfirm", {
-				name: pluginText(translate(), pkg.manifest.titleKey, pkg.manifest.name),
-			}),
-		)
-	)
-		throw Error("pluginInstallCancelled");
-	const loaded = isTauri
-		? await command<LoadedPluginPackage>("plugin_import", { content })
-		: { ...pkg, sha256: await hash(content) };
-	if (!isTauri) localStorage.setItem(`island_plugin_package_${pkg.manifest.id}`, JSON.stringify(loaded));
+	const inspected = await inspectPluginPackageInWorker(content, !isTauri);
+	const manifest = inspected.manifest;
+	if (updatingPlugins.has(manifest.id)) throw Error("pluginUpdateFailed");
+	const confirmed = confirmImport
+		? await confirmImport(manifest)
+		: window.confirm(
+				translate()("pluginQuality.importConfirm", {
+					name: pluginText(translate(), manifest.titleKey, manifest.name),
+				}),
+			);
+	if (!confirmed) throw Error("pluginInstallCancelled");
+	let loaded: LoadedPluginPackage;
+	if (isTauri) loaded = await command<LoadedPluginPackage>("plugin_import", { content });
+	else {
+		if (!inspected.pluginPackage) throw Error("插件文件格式无效");
+		loaded = { ...inspected.pluginPackage, sha256: await hash(content) };
+	}
+	if (!isTauri) localStorage.setItem(`island_plugin_package_${manifest.id}`, JSON.stringify(loaded));
 	return retainSettings(loaded, "local");
 }
 export async function uninstallPlugin(id: string) {

@@ -1,0 +1,150 @@
+{
+  "com.island.schedule-assistant": [
+    {
+      "image": "com.island.schedule-assistant-default.webp",
+      "thumbnail": "com.island.schedule-assistant-default-thumb.webp"
+    }
+  ],
+  "com.island.mini-games": [
+    {
+      "image": "com.island.mini-games-default.webp",
+      "thumbnail": "com.island.mini-games-default-thumb.webp"
+    }
+  ],
+  "com.island.live-sports": [
+    {
+      "image": "com.island.live-sports-default.webp",
+      "thumbnail": "com.island.live-sports-default-thumb.webp"
+    }
+  ],
+  "com.island.uniscout": [
+    {
+      "image": "com.island.uniscout-default.webp",
+      "thumbnail": "com.island.uniscout-default-thumb.webp"
+    }
+  ],
+  "com.island.status-ring": [
+    {
+      "image": "com.island.status-ring-default.webp",
+      "thumbnail": "com.island.status-ring-default-thumb.webp"
+    }
+  ],
+  "com.island.smooth-tabs": [
+    {
+      "image": "com.island.smooth-tabs-default.webp",
+      "thumbnail": "com.island.smooth-tabs-default-thumb.webp"
+    }
+  ],
+  "com.island.mac-compact": [
+    {
+      "image": "com.island.mac-compact-default.webp",
+      "thumbnail": "com.island.mac-compact-default-thumb.webp"
+    }
+  ],
+  "com.island.desktop-glass": [
+    {
+      "image": "com.island.desktop-glass-default.webp",
+      "thumbnail": "com.island.desktop-glass-default-thumb.webp"
+    }
+  ],
+  "com.island.festive-island": [
+    {
+      "image": "com.island.festive-island-default.webp",
+      "thumbnail": "com.island.festive-island-default-thumb.webp"
+    }
+  ],
+  "com.island.timer": [
+    {
+      "image": "com.island.timer-default.webp",
+      "thumbnail": "com.island.timer-default-thumb.webp"
+    },
+    {
+      "image": "com.island.timer-running.webp",
+      "thumbnail": "com.island.timer-running-thumb.webp",
+      "caption": "Countdown in progress"
+    },
+    {
+      "image": "com.island.timer-completion.webp",
+      "thumbnail": "com.island.timer-completion-thumb.webp",
+      "caption": "Countdown complete"
+    }
+  ],
+  "com.island.pomodoro": [
+    {
+      "image": "com.island.pomodoro-default.webp",
+      "thumbnail": "com.island.pomodoro-default-thumb.webp"
+    }
+  ],
+  "com.island.weather": [
+    {
+      "image": "com.island.weather-default.webp",
+      "thumbnail": "com.island.weather-default-thumb.webp"
+    }
+  ],
+  "com.island.work-countdown": [
+    {
+      "image": "com.island.work-countdown-default.webp",
+      "thumbnail": "com.island.work-countdown-default-thumb.webp"
+    }
+  ],
+  "com.island.quick-memo": [
+    {
+      "image": "com.island.quick-memo-default.webp",
+      "thumbnail": "com.island.quick-memo-default-thumb.webp"
+    }
+  ],
+  "com.island.crypto-ticker": [
+    {
+      "image": "com.island.crypto-ticker-default.webp",
+      "thumbnail": "com.island.crypto-ticker-default-thumb.webp"
+    }
+  ],
+  "com.island.steam-friends": [
+    {
+      "image": "com.island.steam-friends-default.webp",
+      "thumbnail": "com.island.steam-friends-default-thumb.webp"
+    }
+  ],
+  "com.island.music-story": [
+    {
+      "image": "com.island.music-story-default.webp",
+      "thumbnail": "com.island.music-story-default-thumb.webp"
+    }
+  ],
+  "com.island.navopath": [
+    {
+      "image": "com.island.navopath-default.webp",
+      "thumbnail": "com.island.navopath-default-thumb.webp"
+    }
+  ],
+  "com.island.everything": [
+    {
+      "image": "com.island.everything-default.webp",
+      "thumbnail": "com.island.everything-default-thumb.webp"
+    }
+  ],
+  "com.island.obsidian": [
+    {
+      "image": "com.island.obsidian-default.webp",
+      "thumbnail": "com.island.obsidian-default-thumb.webp"
+    }
+  ],
+  "com.island.ai-hub": [
+    {
+      "image": "com.island.ai-hub-default.webp",
+      "thumbnail": "com.island.ai-hub-default-thumb.webp"
+    }
+  ],
+  "com.island.vpn": [
+    {
+      "image": "com.island.vpn-default.webp",
+      "thumbnail": "com.island.vpn-default-thumb.webp"
+    }
+  ],
+  "com.island.im-notifications": [
+    {
+      "image": "com.island.im-notifications-default.webp",
+      "thumbnail": "com.island.im-notifications-default-thumb.webp"
+    }
+  ]
+}
