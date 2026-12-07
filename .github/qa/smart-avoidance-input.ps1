@@ -57,6 +57,11 @@ while ($true) {
                 $null = [IslandTestInput]::SetForegroundWindow($form.Handle)
                 $result = [IslandTestInput]::GetForegroundWindow() -eq $form.Handle
             }
+            fullscreen {
+                $display = [System.Windows.Forms.Screen]::PrimaryScreen
+                $form.Bounds = if ($command.active) { $display.Bounds } else { $display.WorkingArea }
+                $form.Activate()
+            }
             clicks { $result = $script:clicks }
             screen {
                 $result = @{ x=$form.Left; y=$form.Top; width=$form.Width; height=$form.Height }

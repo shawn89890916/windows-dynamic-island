@@ -107,7 +107,7 @@ async function start(name, exe) {
 	await mkdir(config, { recursive: true });
 	await writeFile(path.join(config, "settings.json"), JSON.stringify({
 		"app.language": "en",
-		"settings.update.automatic": false,
+		"app.automaticUpdates": false,
 		"appearance.style": "dynamic",
 		"island.hideInFullscreen": false,
 		"island.expandOnHover": false,
@@ -183,7 +183,13 @@ try {
 		results.performance[name].enabledIdle = await performanceSample(6000, false);
 		results.performance[name].enabledMoving = await performanceSample(6000, true);
 		await save();
-		if (name === "baseline") await stop();
+		if (name === "baseline") {
+			const b = await anchors();
+			await approach(b, 1, true);
+			const hiddenBeforeContact = await page.locator("[data-island-surface]").evaluate((element) => Boolean(element.closest("[inert]")));
+			results.baselineDiagonal = { hiddenBeforeContact };
+			await stop();
+		}
 	}
 	for (const style of ["dynamic", "windows"]) {
 		for (const [name, sign, diagonal, slow] of [["left", 1, false, false], ["right", -1, false, true], ["lower-left", 1, true, false], ["lower-right", -1, true, false]]) {
@@ -256,6 +262,84 @@ try {
 		await key(chord, true);
 		await sleep(350);
 		assert.equal((await snapshot()).avoidance.hidden, "visible");
+	});
+	await check("multi-island bottom click and shared avoidance", async () => {
+		await set("appearance.style", "dynamic");
+		await set("island.avoidance.enabled", true);
+		await mode("idle", "compact");
+		const publish = (id, value) => invoke("plugin:event|emit", { event: "provider://update", payload: { id, value } });
+		// Give each native island a deterministic activity without an outside service.
+		const positionAt = Date.now();
+		await publish("music", { available: true, playing: true, title: "Fixture Track", artist: "Island QA", appId: "qa", appName: "QA", durationMs: 240000, positionAt, positionMs: 1000 });
+		await publish("activities", { items: [{ id: "qa-test", title: "Fixture Activity", priority: 80, source: "api", updatedAt: positionAt }] });
+		await page.locator("[data-island-secondary-bubble]").first().waitFor({ state: "visible", timeout: 5000 });
+		await focus();
+		const side = await anchors("[data-island-secondary-bubble]");
+		const main = await anchors();
+		const sign = side.center < main.center ? 1 : -1;
+		await approach(side, sign, false);
+		await state("automatic");
+		assert.ok(await page.locator("[data-island-secondary-bubble]").first().evaluate((element) => element.closest("[inert]") !== null));
+		await move([side.center + 5 * side.d, side.bottom + 91 * side.d, 650]);
+		await until(async () => (await snapshot()).avoidance.hidden === "visible", "Side island did not restore");
+		await move([side.center + 10 * side.d, side.bottom + 18 * side.d], [side.center, side.middle]);
+		await click();
+		await mode("expanded");
+		await publish("activities", { items: [] });
+		await publish("music", { available: false, playing: false });
+	});
+	await check("fullscreen and tray visibility keep priority over reveal", async () => {
+		await set("island.avoidance.holdEnabled", true);
+		await set("island.hideInFullscreen", true);
+		try {
+			await win("fullscreen", { active: true });
+			await mode("hidden");
+			await key(reveal, true);
+			await key([...reveal].reverse(), false);
+			await mode("hidden");
+		} finally {
+			await win("fullscreen", { active: false });
+			await set("island.hideInFullscreen", false);
+		}
+		await set("island.hidden", true);
+		try {
+			await mode("swallowed");
+			await key(reveal, true);
+			await key([...reveal].reverse(), false);
+			await mode("swallowed");
+		} finally {
+			await set("island.hidden", false);
+		}
+	});
+	await check("Edge tab clicks pass through the hidden island", async () => {
+		await set("appearance.style", "windows");
+		await set("island.avoidance.enabled", true);
+		await mode("idle", "compact");
+		const edge = await chromium.launch({ channel: "msedge", headless: false, ignoreDefaultArgs: ["--enable-automation"], args: ["--start-maximized", "--no-first-run"] });
+		try {
+			const context = await edge.newContext({ viewport: null });
+			const tabs = [];
+			for (let i = 0; i < 11; i++) {
+				const tab = await context.newPage();
+				await tab.setContent("<title>Island QA tab " + i + "</title>");
+				tabs.push(tab);
+			}
+			const first = tabs[0];
+			await first.bringToFront();
+			const session = await context.newCDPSession(first);
+			const { windowId } = await session.send("Browser.getWindowForTarget");
+			await session.send("Browser.setWindowBounds", { windowId, bounds: { windowState: "maximized" } });
+			await sleep(300);
+			const b = await anchors();
+			const tabY = Math.max(screen.y + 16 * b.d, b.top + 5 * b.d);
+			await approach({ ...b, middle: tabY }, 1, false);
+			await state("automatic");
+			await move([b.center, tabY]);
+			await click();
+			await until(async () => (await first.evaluate(() => document.visibilityState)) === "hidden", "Native Edge tab click did not switch tabs");
+		} finally {
+			await edge.close();
+		}
 	});
 	await check("steady-state-handles", async () => {
 		await set("island.avoidance.enabled", true);

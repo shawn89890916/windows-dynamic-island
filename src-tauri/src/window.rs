@@ -300,7 +300,9 @@ pub fn spawn_hit_test(app: AppHandle) {
         let mut next_band_check = 0;
         let mut regions: Vec<Region> = Vec::new();
         let mut last_region_update = 0;
-        let mut region_scale = 1.0;
+        let avoidance_state = app.state::<avoidance::AvoidanceState>();
+        let mut region_viewport = (0.0, 0.0, 1.0);
+        let mut client_regions: Vec<Region> = Vec::new();
         loop {
             std::thread::sleep(HIT_TEST_INTERVAL);
             if crate::file_drop::outgoing_active() {
@@ -366,41 +368,57 @@ pub fn spawn_hit_test(app: AppHandle) {
             pointer_moved |= cursor_moved;
             let down = left_button_down();
             let now = tick_ms();
-            let needs_geometry = avoidance.wants_geometry(&app, avoidance_settings);
+            let held = avoidance_settings.manual && avoidance::Avoidance::held_pending(&avoidance_state);
+            let needs_geometry = avoidance_settings.automatic || held || avoidance.is_hidden();
             // Foreground and geometry checks run on movement, at state boundaries, or when the
             // ordinary host geometry changes. The existing cursor sampler works without focus.
             if needs_geometry && (fg_changed || ((cursor_moved || avoidance.is_hidden() || next_band_check == 0) && now >= next_band_check)) {
                 top_band = avoidance::foreground_top_band(fg, &win);
                 next_band_check = now + if avoidance.is_hidden() { 120 } else { 75 };
             }
-            if needs_geometry && !avoidance.is_hidden() {
-                let hit = app.state::<HitState>();
-                let snapshot = hit.0.lock().unwrap();
-                if (last_region_update != snapshot.revision || poll_window_state || regions.is_empty())
+            if needs_geometry {
+                let mut changed = false;
+                if !avoidance.is_hidden() {
+                    let hit = app.state::<HitState>();
+                    let snapshot = hit.0.lock().unwrap();
+                    if last_region_update != snapshot.revision || client_regions.is_empty() {
+                        last_region_update = snapshot.revision;
+                        client_regions.clear();
+                        client_regions.extend(snapshot.rects.iter().filter_map(|rect| rect.avoidance.clone()));
+                        changed = true;
+                    }
+                }
+                if (changed || poll_window_state || fg_changed)
                     && let (Ok(origin), Ok(dpi)) = (win.inner_position(), win.scale_factor())
                 {
-                    last_region_update = snapshot.revision;
-                    region_scale = dpi;
+                    let viewport = (f64::from(origin.x), f64::from(origin.y), dpi);
+                    changed |= viewport != region_viewport;
+                    region_viewport = viewport;
+                }
+                if changed {
+                    let (x, y, scale) = region_viewport;
                     regions.clear();
-                    regions.extend(snapshot.rects.iter().filter_map(|rect| rect.avoidance.as_ref()).map(|region| Region {
+                    regions.extend(client_regions.iter().map(|region| Region {
                         target: region.target.clone(),
-                        bounds: region.bounds.screen(f64::from(origin.x), f64::from(origin.y), dpi),
+                        bounds: region.bounds.screen(x, y, scale),
                     }));
                 }
-            } else if !needs_geometry {
+            } else {
+                client_regions.clear();
                 regions.clear();
                 top_band = None;
                 next_band_check = 0;
             }
             let down_any = down || ((cursor_moved && needs_geometry || avoidance.is_hidden()) && other_mouse_button_down());
             let avoiding_before = avoidance.is_hidden();
-            let avoided = avoidance.evaluate(&app, avoidance_settings, avoidance::Input {
+            let avoided = (needs_geometry || poll_window_state || avoidance::Avoidance::reveal_pending(&avoidance_state))
+                && avoidance.evaluate(&app, avoidance_settings, avoidance::Input {
                 now,
                 cursor,
                 moved: cursor_moved,
                 regions: &regions,
                 band: top_band,
-                scale: region_scale,
+                scale: region_viewport.2,
                 mouse_down: down_any,
                 interacting: dragging || file_drag || (down && button_down && pressed_inside),
                 unavailable: manually_hidden || !island_interactive,

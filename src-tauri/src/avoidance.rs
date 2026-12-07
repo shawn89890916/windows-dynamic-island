@@ -19,6 +19,7 @@ const GAP_GRACE: u64 = 260;
 pub struct AvoidanceState {
     context: AtomicU8,
     hold: Mutex<Option<HoldKeys>>,
+    hold_pending: AtomicBool,
     reveal: AtomicBool,
     report: Mutex<Report>,
 }
@@ -35,15 +36,18 @@ pub fn set_avoidance_context(
     unavailable: bool,
 ) {
     state.context.store(
-        u8::from(resting) * RESTING
-            | u8::from(protected) * PROTECTED
-            | u8::from(unavailable) * UNAVAILABLE,
+        (u8::from(resting) * RESTING)
+            | (u8::from(protected) * PROTECTED)
+            | (u8::from(unavailable) * UNAVAILABLE),
         Ordering::Relaxed,
     );
 }
 
 pub fn hold(app: &AppHandle, shortcut: Option<&Shortcut>) {
-    *app.state::<AvoidanceState>().hold.lock().unwrap() = shortcut.map(HoldKeys::new);
+    let state = app.state::<AvoidanceState>();
+    let mut held = state.hold.lock().unwrap();
+    *held = shortcut.map(HoldKeys::new);
+    state.hold_pending.store(held.is_some(), Ordering::Release);
 }
 
 pub fn reveal(app: &AppHandle) {
@@ -213,6 +217,7 @@ pub struct Avoidance {
     hold_hidden: bool,
     auto_deadline: Option<u64>,
     hold_deadline: Option<u64>,
+    interacting_with_row: bool,
     intent_until: u64,
     reveal_until: u64,
     hide_band: Option<Bounds>,
@@ -242,10 +247,12 @@ impl Avoidance {
         self.hold_hidden
     }
 
-    pub fn wants_geometry(&self, app: &AppHandle, options: Preferences) -> bool {
-        options.automatic
-            || self.is_hidden()
-            || (options.manual && app.state::<AvoidanceState>().hold.lock().unwrap().is_some())
+    pub fn held_pending(state: &AvoidanceState) -> bool {
+        state.hold_pending.load(Ordering::Acquire)
+    }
+
+    pub fn reveal_pending(state: &AvoidanceState) -> bool {
+        state.reveal.load(Ordering::Acquire)
     }
 
     pub fn evaluate(
@@ -263,12 +270,17 @@ impl Avoidance {
                 .last_tick
                 .is_some_and(|last| input.now.saturating_sub(last) > 1500);
         self.last_tick = Some(input.now);
-        let mut chord = state.hold.lock().unwrap();
-        if interrupted || !options.manual || chord.as_ref().is_some_and(|keys| !keys.pressed()) {
-            *chord = None;
-        }
-        let held = chord.is_some();
-        drop(chord);
+        let held = if Self::held_pending(&state) {
+            let mut chord = state.hold.lock().unwrap();
+            if interrupted || !options.manual || chord.as_ref().is_some_and(|keys| !keys.pressed())
+            {
+                *chord = None;
+                state.hold_pending.store(false, Ordering::Release);
+            }
+            chord.is_some()
+        } else {
+            false
+        };
         let reveal = state.reveal.swap(false, Ordering::Acquire) && !input.unavailable;
         let old = self.report.hidden;
         self.update(options, input, held, reveal);
@@ -343,6 +355,7 @@ impl Avoidance {
             self.auto_deadline = None;
             self.hold_deadline = None;
             self.hide_band = None;
+            self.interacting_with_row = false;
             self.intent_until = 0;
             self.trail.clear();
             if reveal {
@@ -363,22 +376,36 @@ impl Avoidance {
 
         let was_hidden = self.is_hidden();
         if was_hidden {
-            let unsafe_position = cursor.is_none_or(|point| {
-                [band, self.hide_band]
+            let over_island = cursor.is_none_or(|point| {
+                regions
+                    .iter()
+                    .any(|region| region.bounds.grow(5.0 * scale, 5.0 * scale).contains(point))
+            });
+            let bands = [band, self.hide_band];
+            let in_top_band = cursor.is_some_and(|point| {
+                bands
                     .into_iter()
                     .flatten()
                     .any(|area| area.grow(0.0, 5.0 * scale).contains(point))
-                    || regions
-                        .iter()
-                        .any(|region| region.bounds.grow(5.0 * scale, 5.0 * scale).contains(point))
             });
-            let unsafe_to_restore = mouse_down || unsafe_position;
+            let in_group_span = cursor.is_some_and(|(x, _)| {
+                let left = regions
+                    .iter()
+                    .map(|region| region.bounds.left)
+                    .fold(f64::INFINITY, f64::min);
+                let right = regions
+                    .iter()
+                    .map(|region| region.bounds.right)
+                    .fold(f64::NEG_INFINITY, f64::max);
+                (left - 5.0 * scale..=right + 5.0 * scale).contains(&x)
+            });
+            let unsafe_to_restore = mouse_down || over_island;
             if self.auto_hidden
                 && restoration_due(
                     &mut self.auto_deadline,
                     now,
                     options.restore_delay,
-                    unsafe_to_restore,
+                    unsafe_to_restore || in_top_band,
                 )
             {
                 self.auto_hidden = false;
@@ -388,7 +415,7 @@ impl Avoidance {
                     &mut self.hold_deadline,
                     now,
                     options.restore_delay,
-                    held || unsafe_to_restore,
+                    held || unsafe_to_restore || (in_group_span && in_top_band),
                 )
             {
                 self.hold_hidden = false;
@@ -496,8 +523,8 @@ impl Avoidance {
                 .grow(24.0 * scale, 20.0 * scale)
                 .contains(point)
         });
-        if underneath.is_some() || (near_row && now < self.intent_until) {
-            self.intent_until = now + GAP_GRACE;
+        if underneath.is_some() || (near_row && self.interacting_with_row) {
+            self.interacting_with_row = true;
             self.report.region = "bottom";
             if let Some(region) =
                 underneath.or_else(|| regions.iter().find(|r| r.bounds.contains(point)))
@@ -506,6 +533,10 @@ impl Avoidance {
             }
             self.report.reason = "islandIntent";
             return;
+        }
+        if self.interacting_with_row {
+            self.interacting_with_row = false;
+            self.intent_until = now + GAP_GRACE;
         }
         if now < self.intent_until {
             self.report.reason = "islandIntent";
@@ -693,13 +724,16 @@ pub fn foreground_top_band(raw: isize, island: &tauri::WebviewWindow) -> Option<
         }
         let mut class = [0u16; 64];
         let len = GetClassNameW(hwnd, &mut class).max(0) as usize;
-        let shell_classes: &[&[u16]] = &[
-            windows::core::w!("Progman").as_wide(),
-            windows::core::w!("WorkerW").as_wide(),
-            windows::core::w!("Shell_TrayWnd").as_wide(),
-            windows::core::w!("Shell_SecondaryTrayWnd").as_wide(),
+        let shell_classes = [
+            "Progman",
+            "WorkerW",
+            "Shell_TrayWnd",
+            "Shell_SecondaryTrayWnd",
         ];
-        if shell_classes.contains(&&class[..len]) {
+        if shell_classes
+            .iter()
+            .any(|name| name.encode_utf16().eq(class[..len].iter().copied()))
+        {
             return None;
         }
 
@@ -715,11 +749,7 @@ pub fn foreground_top_band(raw: isize, island: &tauri::WebviewWindow) -> Option<
             GetWindowRect(hwnd, &mut rect).ok()?;
         }
         let dpi = GetDpiForWindow(hwnd);
-        let scale = if dpi == 0 {
-            monitor.scale_factor()
-        } else {
-            f64::from(dpi) / 96.0
-        };
+        let scale = monitor.scale_factor().max(f64::from(dpi) / 96.0);
         let top = f64::from(rect.top.max(position.y));
         let left = f64::from(rect.left.max(position.x));
         let right = f64::from(rect.right).min(f64::from(position.x) + f64::from(size.width));
