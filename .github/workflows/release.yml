@@ -59,8 +59,8 @@ jobs:
         run: bun run plugins:build --only=com.island.timer
 
       - name: Build other marketplace packages
-        # v0.9.5 ships a Timer update against the current published catalog.
-        if: github.ref_name != 'v0.9.5' && (github.event_name != 'workflow_dispatch' || inputs.publish_marketplace)
+        # v0.9.6 ships a Timer update against the current published catalog.
+        if: github.ref_name != 'v0.9.6' && (github.event_name != 'workflow_dispatch' || inputs.publish_marketplace)
         run: |
           bun run plugins:build --only=com.island.schedule-assistant
           bun run plugins:build --only=com.island.pomodoro

@@ -268,7 +268,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "计时器",
 		titleKey: "marketplace.plugins.timer.name",
 		descKey: "marketplace.plugins.timer.desc",
-		version: "1.1.6",
+		version: "1.1.7",
 		description: "使用大号数字显示倒计时、正向计时及目标时刻，到期可重新计时或稍后提醒。",
 		author: { name: "Shawn Chen", url: "https://github.com/shawn89890916" },
 		category: "productivity",
