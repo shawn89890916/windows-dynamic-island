@@ -40,6 +40,7 @@ export function MusicPanel({
 				ref={ref}
 				className="flex h-full min-h-0 min-w-0 items-center justify-center gap-2.5 font-semibold text-text-faint"
 				data-music-panel
+				data-panel-fill
 			>
 				<MusicIcon size={Math.min(26, height * 0.72)} className="shrink-0" />
 				<span className="truncate" style={{ fontSize: Math.min(14, height * 0.55) }}>
@@ -57,7 +58,7 @@ export function MusicPanel({
 	};
 
 	return (
-		<div ref={ref} className="flex h-full min-h-0 min-w-0 items-center" data-music-panel>
+		<div ref={ref} className="flex h-full min-h-0 min-w-0 items-center" data-music-panel data-panel-fill>
 			{width > 0 &&
 				height > 0 &&
 				(layout.compact ? (

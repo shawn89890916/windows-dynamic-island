@@ -4,7 +4,8 @@
 //! frontend (each module declares its own settings). Every change is broadcast
 //! as `settings://changed` so all windows stay in sync.
 
-use std::path::PathBuf;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -33,11 +34,7 @@ impl Settings {
             .app_config_dir()
             .unwrap_or_else(|_| std::env::temp_dir())
             .join("settings.json");
-        let saved = std::fs::read_to_string(&path)
-            .ok()
-            .and_then(|t| serde_json::from_str::<Map<String, Value>>(&t).ok());
-        let had_saved_settings = saved.is_some();
-        let mut data = saved.unwrap_or_default();
+        let (mut data, had_saved_settings, recovered) = load_or_recover_map(&path);
         let original = data.clone();
         migrate_notch_margin(&mut data);
         if let Some(plugins) = data.get_mut("plugins.installed") {
@@ -60,8 +57,19 @@ impl Settings {
             path,
             data: Mutex::new(data),
         };
-        if changed {
+        if recovered || changed {
             let _ = settings.save_atomically(&settings.data.lock().unwrap());
+        } else if had_saved_settings && !backup_path(&settings.path).exists() {
+            let snapshot = settings.data.lock().unwrap();
+            if !snapshot.is_empty()
+                && let Ok(bytes) = serde_json::to_vec_pretty(&*snapshot)
+            {
+                let _ = persist_file(
+                    &backup_path(&settings.path),
+                    &backup_tmp_path(&settings.path),
+                    &bytes,
+                );
+            }
         }
         settings
     }
@@ -82,23 +90,97 @@ impl Settings {
     }
 
     fn save_atomically(&self, data: &Map<String, Value>) -> Result<(), String> {
-        if let Some(dir) = self.path.parent() {
-            std::fs::create_dir_all(dir).map_err(|_| "Could not create settings directory")?;
-        }
         let bytes = serde_json::to_vec_pretty(data).map_err(|_| "Could not encode settings")?;
-        let tmp = self.path.with_extension("tmp");
-        std::fs::write(&tmp, bytes).map_err(|_| "Could not write settings")?;
-        std::fs::rename(&tmp, &self.path).map_err(|_| "Could not replace settings".into())
+        persist_file(&self.path, &tmp_path(&self.path), &bytes)?;
+        if !data.is_empty() {
+            let _ = persist_file(
+                &backup_path(&self.path),
+                &backup_tmp_path(&self.path),
+                &bytes,
+            );
+        }
+        Ok(())
     }
 
     fn save(&self, data: &Map<String, Value>) {
-        if let Some(dir) = self.path.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        if let Ok(text) = serde_json::to_string_pretty(data) {
-            let _ = std::fs::write(&self.path, text);
+        let _ = self.save_atomically(data);
+    }
+}
+
+fn append_suffix(path: &Path, suffix: &str) -> PathBuf {
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "settings.json".into());
+    path.with_file_name(format!("{name}{suffix}"))
+}
+
+fn backup_path(path: &Path) -> PathBuf {
+    append_suffix(path, ".bak")
+}
+
+fn tmp_path(path: &Path) -> PathBuf {
+    append_suffix(path, ".tmp")
+}
+
+fn legacy_tmp_path(path: &Path) -> PathBuf {
+    path.with_extension("tmp")
+}
+
+fn corrupt_path(path: &Path) -> PathBuf {
+    append_suffix(path, ".corrupt")
+}
+
+fn backup_tmp_path(path: &Path) -> PathBuf {
+    append_suffix(path, ".bak.tmp")
+}
+
+fn write_synced(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    let mut file = std::fs::File::create(path)?;
+    file.write_all(bytes)?;
+    file.sync_all()
+}
+
+fn replace_file(src: &Path, dst: &Path) -> std::io::Result<()> {
+    for attempt in 0..5 {
+        match std::fs::rename(src, dst) {
+            Ok(()) => return Ok(()),
+            Err(err) if err.kind() == std::io::ErrorKind::PermissionDenied && attempt < 4 => {
+                std::thread::sleep(Duration::from_millis(15 * (attempt as u64 + 1)));
+            }
+            Err(err) => return Err(err),
         }
     }
+    unreachable!()
+}
+
+fn persist_file(path: &Path, tmp: &Path, bytes: &[u8]) -> Result<(), String> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir).map_err(|_| "Could not create settings directory")?;
+    }
+    write_synced(tmp, bytes).map_err(|_| "Could not write settings")?;
+    replace_file(tmp, path).map_err(|_| "Could not replace settings".to_string())
+}
+
+fn read_settings_map(path: &Path) -> Option<Map<String, Value>> {
+    std::fs::read_to_string(path)
+        .ok()
+        .and_then(|t| serde_json::from_str::<Map<String, Value>>(&t).ok())
+}
+
+fn load_or_recover_map(path: &Path) -> (Map<String, Value>, bool, bool) {
+    if let Some(map) = read_settings_map(path) {
+        return (map, true, false);
+    }
+    if path.exists() {
+        let _ = std::fs::copy(path, corrupt_path(path));
+    }
+    for candidate in [backup_path(path), tmp_path(path), legacy_tmp_path(path)] {
+        if let Some(map) = read_settings_map(&candidate) {
+            return (map, true, true);
+        }
+    }
+    (Map::new(), false, false)
 }
 
 /// Keep an existing notch position when upgrading from the shared offset.
@@ -462,6 +544,21 @@ pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<bool, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::AtomicU64;
+
+    static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+    fn temp_settings_path(name: &str) -> (PathBuf, PathBuf) {
+        let id = TEST_COUNTER.fetch_add(1, Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!(
+            "dynamic-island-settings-{name}-{}-{id}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("settings.json");
+        (dir, path)
+    }
 
     #[test]
     fn notch_offset_migrates_once_without_reusing_the_windows_offset() {
@@ -483,5 +580,89 @@ mod tests {
         notch.insert("island.notchTopMargin".into(), 0.into());
         migrate_notch_margin(&mut notch);
         assert_eq!(notch["island.notchTopMargin"], 0);
+    }
+
+    #[test]
+    fn save_atomically_writes_primary_and_backup_and_cleans_temp() {
+        let (dir, path) = temp_settings_path("atomic");
+        let data = serde_json::json!({
+            "appearance.style": "windows",
+            "island.widthPercent": 120
+        })
+        .as_object()
+        .unwrap()
+        .clone();
+        let settings = Settings {
+            path: path.clone(),
+            data: Mutex::new(data.clone()),
+        };
+
+        settings.save_atomically(&data).unwrap();
+
+        let primary_text = std::fs::read_to_string(&path).unwrap();
+        let backup_text = std::fs::read_to_string(backup_path(&path)).unwrap();
+        assert_eq!(primary_text, backup_text);
+        assert_eq!(read_settings_map(&path), Some(data));
+        assert!(!tmp_path(&path).exists());
+        assert!(!backup_tmp_path(&path).exists());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn load_recovers_from_backup_when_primary_is_corrupt_or_truncated() {
+        let (dir, path) = temp_settings_path("recover-bak");
+        let data = serde_json::json!({
+            "appearance.style": "windows",
+            "music.visualizer": false
+        })
+        .as_object()
+        .unwrap()
+        .clone();
+        let settings = Settings {
+            path: path.clone(),
+            data: Mutex::new(data.clone()),
+        };
+        settings.save_atomically(&data).unwrap();
+
+        for bad in [b"\0\0\0\0".as_slice(), b"".as_slice(), br#"{"appearance.style":"#.as_slice()] {
+            std::fs::write(&path, bad).unwrap();
+            let (recovered_map, had_saved, recovered) = load_or_recover_map(&path);
+            assert!(had_saved);
+            assert!(recovered);
+            assert_eq!(recovered_map, data);
+            assert_eq!(std::fs::read(corrupt_path(&path)).unwrap(), bad);
+        }
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn load_recovers_from_tmp_when_primary_and_backup_are_missing_or_corrupt() {
+        let (dir, path) = temp_settings_path("recover-tmp");
+        let data = serde_json::json!({
+            "island.taskCount": 6,
+            "appearance.idleClock": true
+        })
+        .as_object()
+        .unwrap()
+        .clone();
+        let bytes = serde_json::to_vec_pretty(&data).unwrap();
+
+        std::fs::write(&path, b"\0\0\0").unwrap();
+        std::fs::write(tmp_path(&path), &bytes).unwrap();
+        let (recovered_map, had_saved, recovered) = load_or_recover_map(&path);
+        assert!(had_saved);
+        assert!(recovered);
+        assert_eq!(recovered_map, data);
+
+        let _ = std::fs::remove_file(tmp_path(&path));
+        std::fs::write(legacy_tmp_path(&path), &bytes).unwrap();
+        let (legacy_map, legacy_had_saved, legacy_recovered) = load_or_recover_map(&path);
+        assert!(legacy_had_saved);
+        assert!(legacy_recovered);
+        assert_eq!(legacy_map, data);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

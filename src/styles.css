@@ -142,7 +142,8 @@
 	width: 100%;
 	min-height: min-content;
 }
-.island-panel-measure:has(> [data-panel-fill]) {
+.island-panel-measure:has(> [data-panel-fill]),
+.island-panel-measure:has(> [data-music-panel]) {
 	height: 100%;
 }
 
@@ -172,7 +173,8 @@
 		padding-inline: min(8px, 6cqw);
 	}
 }
-.island-panel > [data-music-panel] {
+.island-panel-measure:has(> [data-music-panel]),
+.island-panel-measure > [data-music-panel] {
 	min-height: 0;
 }
 

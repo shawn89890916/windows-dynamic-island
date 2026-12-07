@@ -1,4 +1,6 @@
 import { describe, expect, it } from "bun:test";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fitCompactMusic, fitExpandedMusic } from "./layout";
 
 describe("music layout within the measured island viewport", () => {
@@ -33,5 +35,17 @@ describe("music layout within the measured island viewport", () => {
 		expect(fitExpandedMusic(408, 144)).toEqual({ scale: 1, compact: false });
 		expect(fitExpandedMusic(200, 144)).toEqual({ scale: 0.5, compact: true });
 		expect(fitExpandedMusic(520, 52).compact).toBe(true);
+	});
+
+	it("keeps the expanded music panel stretched to the island viewport height", () => {
+		const panelSource = readFileSync(join(import.meta.dir, "components", "MusicPanel.tsx"), "utf8");
+		const stylesSource = readFileSync(join(import.meta.dir, "..", "..", "styles.css"), "utf8");
+		const panelRoots = panelSource.match(/data-music-panel\b[^>]*>/g) ?? [];
+		expect(panelRoots.length).toBe(2);
+		for (const rootTag of panelRoots) {
+			expect(rootTag).toContain("data-panel-fill");
+		}
+		expect(stylesSource).toMatch(/\.island-panel-measure:has\(>\s*\[data-music-panel\]\)[^}]*height:\s*100%/s);
+		expect(stylesSource).toMatch(/\.island-panel-measure\s*>\s*\[data-music-panel\][^}]*min-height:\s*0/s);
 	});
 });
