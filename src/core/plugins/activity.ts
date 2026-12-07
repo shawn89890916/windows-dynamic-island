@@ -14,6 +14,7 @@ export interface PluginActivity {
 	sub?: string;
 	activityKey?: string;
 	peekDuration?: number;
+	forceExpanded?: boolean;
 	swipeActivityKey?: string;
 	progress?: number;
 	accent?: string;
@@ -119,6 +120,7 @@ export function setPluginActivity(id: string, value: PluginActivity | null) {
 				"sub",
 				"activityKey",
 				"peekDuration",
+				"forceExpanded",
 				"swipeActivityKey",
 				"progress",
 				"accent",

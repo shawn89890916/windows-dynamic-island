@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import {
 	ActivityIcon,
+	AlarmClockIcon,
 	BookOpenIcon,
 	CameraIcon,
 	ClipboardCheckIcon,
@@ -72,6 +73,7 @@ export function renderPluginIcon(iconName: string, size = 14, color?: string): R
 	const props = { size, ...(color ? { color } : {}) };
 	const icons = {
 		Activity: ActivityIcon,
+		AlarmClock: AlarmClockIcon,
 		Camera: CameraIcon,
 		Timer: TimerIcon,
 		CloudSun: CloudSunIcon,
@@ -546,6 +548,7 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 		priority: Math.max(0, Math.min(100, activity?.priority ?? 10)),
 		activityKey: pluginAttentionKey(manifest.id, activity),
 		peekDuration: activity?.peekDuration,
+		forceExpanded: activity?.forceExpanded,
 		swipeActivityKey: activity?.swipeActivityKey,
 		icon: dynamicScheduleIcon ?? staticIcon,
 		accent,

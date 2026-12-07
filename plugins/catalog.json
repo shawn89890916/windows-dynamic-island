@@ -1053,8 +1053,8 @@
       "name": "计时器",
       "titleKey": "marketplace.plugins.timer.name",
       "descKey": "marketplace.plugins.timer.desc",
-      "version": "1.1.4",
-      "description": "在灵动岛中设置倒计时或结束时刻；运行中显示为多任务时钟，到时通过提示音与系统通知提醒。",
+      "version": "1.1.5",
+      "description": "使用大号数字显示倒计时、正向计时及目标时刻，到期可重新计时或稍后提醒。",
       "author": {
         "name": "Shawn Chen",
         "url": "https://github.com/shawn89890916"
@@ -1077,9 +1077,16 @@
           "default": 10
         },
         {
+          "key": "completionAlertEnabled",
+          "label": "启用完成提醒",
+          "labelKey": "pluginQuality.timerUi.enableCompletionAlert",
+          "type": "boolean",
+          "default": true
+        },
+        {
           "key": "soundEnabled",
-          "label": "结束时播放提示音",
-          "labelKey": "pluginQuality.copy.playASoundAtTimerEnd",
+          "label": "启用完成提示音",
+          "labelKey": "pluginQuality.timerUi.enableCompletionSound",
           "type": "boolean",
           "default": true
         },
@@ -1089,6 +1096,28 @@
           "labelKey": "pluginQuality.copy.notifyAtTimerEnd",
           "type": "boolean",
           "default": true
+        },
+        {
+          "key": "snoozeEnabled",
+          "label": "启用稍后提醒",
+          "labelKey": "pluginQuality.timerUi.enableSnooze",
+          "type": "boolean",
+          "default": true
+        },
+        {
+          "key": "defaultSnoozeMinutes",
+          "label": "默认稍后提醒时长（分钟）",
+          "labelKey": "pluginQuality.timerUi.defaultSnoozeDuration",
+          "type": "number",
+          "default": 5
+        },
+        {
+          "key": "customSnoozeMinutes",
+          "label": "自定义稍后提醒时长（分钟）",
+          "labelKey": "pluginQuality.timerUi.customSnoozeDuration",
+          "type": "number",
+          "default": 15,
+          "descriptionKey": "pluginQuality.timerUi.snoozeRange"
         },
         {
           "key": "volume",
@@ -1124,7 +1153,7 @@
       ],
       "expandedSize": {
         "width": 540,
-        "height": 230
+        "height": 240
       },
       "sdkVersion": 1,
       "permissions": [
@@ -1132,8 +1161,8 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.timer.island-plugin.json",
-      "sha256": "daeb839e343ed538d59b52f81b9579dc0dcb60e3cb4695a8b502a53bd4c48825",
-      "packageSize": 46524
+      "sha256": "00aa90cf5f0482eadd88fbc6ca74774fdea161e7e5cf8c5aea29464e36b1a7cb",
+      "packageSize": 72596
     },
     {
       "id": "com.island.pomodoro",
@@ -1944,7 +1973,7 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.navopath.island-plugin.json",
-      "sha256": "84b54db146351b32a5c3db0bf0d2cc012145c30b18fde01404c070d265f704c2",
+      "sha256": "c90ae4cf63bf31495d592fc2345e3d5fc095a5ea5a6c4aca9059c091fe38302b",
       "packageSize": 57194
     },
     {

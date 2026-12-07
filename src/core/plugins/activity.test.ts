@@ -24,6 +24,17 @@ test("repeated VPN background reports do not invalidate the island snapshot", ()
 	expect(pluginActivities.get()).toBe(removed);
 });
 
+test("plugin expansion requests participate in activity equality", () => {
+	const id = "timer-force-expanded-regression";
+	setPluginActivity(id, { active: true, forceExpanded: false });
+	const before = pluginActivities.get();
+	setPluginActivity(id, { active: true, forceExpanded: false });
+	expect(pluginActivities.get()).toBe(before);
+	setPluginActivity(id, { active: true, forceExpanded: true });
+	expect(pluginActivities.get()).not.toBe(before);
+	setPluginActivity(id, null);
+});
+
 test("an idle Pomodoro hydration or reset does not request an automatic peek", () => {
 	const pomodoro = "com.island.pomodoro";
 	expect(pluginAttentionKey(pomodoro, { active: false, activityKey: "initial" })).toBeUndefined();
