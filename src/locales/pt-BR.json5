@@ -110,14 +110,6 @@
     taskCount: {
       label: "Quantidade de atividades visíveis",
       desc: "Defina o número máximo de atividades ativas exibidas.",
-    },
-    mainTaskCount: {
-      label: "Atividades na ilha principal",
-      desc: "Escolha quantas atividades dividem a ilha principal antes de usar ilhas laterais.",
-      optionSingle: "Uma junta; depois, ilhas laterais",
-      optionPair: "Duas juntas; depois, ilhas laterais",
-      optionSeparated: "Cápsulas separadas",
-      optionSymmetric: "Simétrico (esquerda e direita)",
       overflow: "Mais {count} tarefas",
     },
     expandOnHover: {
@@ -1079,12 +1071,6 @@
       desc: "Exibe os ícones dos módulos acima ou abaixo da ilha expandida.",
       top: "Acima",
       bottom: "Abaixo",
-    },
-    splitStyle: {
-      label: "Estilo da ilha dividida",
-      desc: "Escolha entre uma cápsula com detalhes ao vivo ou o orb minimalista da Apple quando houver várias atividades.",
-      detail: "Cápsula detalhada",
-      minimal: "Orb minimalista",
     },
     blur: {
       label: "Desfoque do fundo",

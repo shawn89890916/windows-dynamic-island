@@ -3,11 +3,9 @@ import { motion } from "motion/react";
 import { useCallback, useEffect, useRef } from "react";
 import { command, isTauri, openExternal } from "../../../core/bridge";
 import { useT } from "../../../core/i18n";
-import { pushPluginAlert, setPluginActivity } from "../activity";
+import { pushPluginAlert } from "../activity";
 import { NeedsConfigCard } from "./NeedsConfigCard";
 import { usePluginRefresh } from "./usePluginRefresh";
-
-const STEAM_PLUGIN_ID = "com.island.steam-friends";
 
 interface SteamFriend {
 	id: string;
@@ -90,10 +88,7 @@ export function SteamFriendsBackground({ settings }: { settings: Record<string, 
 	useEffect(() => {
 		initializedRef.current = false;
 		previousGamesRef.current.clear();
-		if (!isConfigured) {
-			setPluginActivity(STEAM_PLUGIN_ID, null);
-			return;
-		}
+		if (!isConfigured || !notifyOnGameStart) return;
 
 		let disposed = false;
 		const controller = new AbortController();
@@ -103,56 +98,33 @@ export function SteamFriendsBackground({ settings }: { settings: Record<string, 
 				const list = await fetchSteamPlayersList(apiKey, steamId, controller.signal);
 				if (disposed) return;
 
-				const playing = list.filter((f) => f.status === "inGame");
-				if (playing.length > 0) {
-					const lead = playing[0];
-					setPluginActivity(STEAM_PLUGIN_ID, {
-						active: false,
-						ambient: true,
-						priority: 26,
-						left: lead.name || "Steam",
-						right:
-							playing.length > 1
-								? `${lead.game ?? "Steam"} +${playing.length - 1}`
-								: (lead.game ?? t("marketplace.widgets.pluginExtras.steam.inGameBadge")),
-						shortValue: String(playing.length),
-						sub: lead.game ?? undefined,
-						accent: "#AB47BC",
-						icon: "Gamepad2",
-					});
-				} else {
-					setPluginActivity(STEAM_PLUGIN_ID, null);
-				}
-
 				if (!initializedRef.current) {
 					initializedRef.current = true;
 					for (const f of list) previousGamesRef.current.set(f.id, f.status === "inGame" ? f.game : undefined);
 					return;
 				}
 
-				if (notifyOnGameStart) {
-					for (const f of list) {
-						const prevGame = previousGamesRef.current.get(f.id);
-						const nextGame = f.status === "inGame" ? f.game || "Steam" : undefined;
-						previousGamesRef.current.set(f.id, nextGame);
-						if (nextGame && nextGame !== prevGame) {
-							void pushPluginAlert(
-								{
-									id: `plugin.steam.${f.id}`,
-									caption: "Steam",
-									title: f.name || t("marketplace.widgets.pluginExtras.steam.friendFallback"),
-									badge: t("marketplace.widgets.pluginExtras.steam.inGameBadge"),
-									subtitle: t("marketplace.widgets.pluginExtras.steam.playing", { game: nextGame }),
-									icon: "star",
-									color: "#AB47BC",
-									expand: true,
-									priority: 58,
-									durationSecs: 6,
-								},
-								{ dedupeKey: `steam:${f.id}:${nextGame}`, cooldownMs: 10 * 60_000 },
-							);
-							break;
-						}
+				for (const f of list) {
+					const prevGame = previousGamesRef.current.get(f.id);
+					const nextGame = f.status === "inGame" ? f.game || "Steam" : undefined;
+					previousGamesRef.current.set(f.id, nextGame);
+					if (nextGame && nextGame !== prevGame) {
+						void pushPluginAlert(
+							{
+								id: `plugin.steam.${f.id}`,
+								caption: "Steam",
+								title: f.name || t("marketplace.widgets.pluginExtras.steam.friendFallback"),
+								badge: t("marketplace.widgets.pluginExtras.steam.inGameBadge"),
+								subtitle: t("marketplace.widgets.pluginExtras.steam.playing", { game: nextGame }),
+								icon: "star",
+								color: "#AB47BC",
+								expand: true,
+								priority: 58,
+								durationSecs: 6,
+							},
+							{ dedupeKey: `steam:${f.id}:${nextGame}`, cooldownMs: 10 * 60_000 },
+						);
+						break;
 					}
 				}
 			} catch {
@@ -168,8 +140,6 @@ export function SteamFriendsBackground({ settings }: { settings: Record<string, 
 			window.clearInterval(timer);
 		};
 	}, [apiKey, steamId, isConfigured, notifyOnGameStart, t]);
-
-	useEffect(() => () => setPluginActivity(STEAM_PLUGIN_ID, null), []);
 
 	return null;
 }

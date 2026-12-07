@@ -73,7 +73,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "Schedule Assistant",
 		titleKey: "scheduleAssistant.title",
 		descKey: "scheduleAssistant.description",
-		version: "1.1.1",
+		version: "1.1.2",
 		description: "Follow your local timetable with live class and break countdowns.",
 		author: { name: "Island Community" },
 		category: "productivity",
@@ -268,7 +268,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "计时器",
 		titleKey: "marketplace.plugins.timer.name",
 		descKey: "marketplace.plugins.timer.desc",
-		version: "1.1.4",
+		version: "1.1.5",
 		description: "在灵动岛中设置倒计时或结束时刻；运行中显示为多任务时钟，到时通过提示音与系统通知提醒。",
 		author: { name: "Shawn Chen", url: "https://github.com/shawn89890916" },
 		category: "productivity",
@@ -289,7 +289,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "番茄钟",
 		titleKey: "marketplace.plugins.pomodoro.name",
 		descKey: "marketplace.plugins.pomodoro.desc",
-		version: "1.1.8",
+		version: "1.1.9",
 		description: "科学高效的番茄工作法计时器，胶囊栏常驻倒计时进度，并在休息时智能提醒。",
 		author: {
 			name: "Island Team",
@@ -345,7 +345,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "实时天气",
 		titleKey: "marketplace.plugins.weather.name",
 		descKey: "marketplace.plugins.weather.desc",
-		version: "1.2.2",
+		version: "1.2.4",
 		description: "实时获取当前城市天气、温度与体感，暴雨/暴雪/雷暴/大风自动在灵动岛展开预警。",
 		author: {
 			name: "MeteoLab",
@@ -387,7 +387,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 				label: "在收起态胶囊显示城市与实时气温",
 				labelKey: "marketplace.pluginSettings.weather.showInCompact",
 				type: "boolean",
-				default: true,
+				default: false,
 			},
 		],
 		expandedSize: { width: 580, height: 185 },
@@ -397,7 +397,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "下班倒计时",
 		titleKey: "marketplace.plugins.workCountdown.name",
 		descKey: "marketplace.plugins.workCountdown.desc",
-		version: "1.1.2",
+		version: "1.1.4",
 		description: "打工人专属计时器：支持下班前顶栏胶囊常驻、到点庆祝弹窗、今日工时进度与周末倒计时。",
 		author: {
 			name: "FishMaster",
@@ -437,7 +437,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 					{ label: "工作时段常驻", labelKey: "marketplace.pluginSettings.workCountdown.compactAlways", value: "always" },
 					{ label: "关闭胶囊常驻", labelKey: "marketplace.pluginSettings.workCountdown.compactOff", value: "off" },
 				],
-				default: "lastHour",
+				default: "off",
 			}, {
  key: "weekendCountdown",
 				label: "周五下午展示周末倒计时",
@@ -490,7 +490,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "行情监控",
 		titleKey: "marketplace.plugins.crypto.name",
 		descKey: "marketplace.plugins.crypto.desc",
-		version: "1.3.2",
+		version: "1.3.3",
 		description: "加密货币（USDT 交易对）实时行情看板，支持 24h 涨跌幅阈值波动弹窗提醒。",
 		author: {
 			name: "QuantLab",
@@ -539,7 +539,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "Steam 动态",
 		titleKey: "marketplace.plugins.steam.name",
 		descKey: "marketplace.plugins.steam.desc",
-		version: "1.1.2",
+		version: "1.1.3",
 		description: "查看正在线上的游戏好友及当前游玩状态，好友新启动游戏时在灵动岛弹出提醒。",
 		author: {
 			name: "ValveFan",
@@ -760,7 +760,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "VPN 代理监控",
 		titleKey: "marketplace.plugins.vpn.name",
 		descKey: "marketplace.plugins.vpn.desc",
-		version: "1.0.7",
+		version: "1.0.8",
 		description: "支持一键探测本机 Clash/Mihomo 控制器，实时显示延迟色阶、按延迟切换节点与自动容灾弹窗。",
 		author: {
 			name: "UniClash",
@@ -810,7 +810,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "微信 · QQ 消息中枢",
 		titleKey: "marketplace.plugins.im.name",
 		descKey: "marketplace.plugins.im.desc",
-		version: "1.1.2",
+		version: "1.1.3",
 		description: "接入 Windows 系统通知与桌面进程检测，实时聚合微信 4.0+/QQNT 通知并弹窗，支持真免打扰与复制跳转回复。",
 		author: {
 			name: "Island Community",

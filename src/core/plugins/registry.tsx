@@ -466,54 +466,6 @@ export async function updatePluginSettings(id: string, settings: Record<string, 
 	);
 }
 
-const PLUGIN_ORB_R = 15;
-const PLUGIN_ORB_C = 2 * Math.PI * PLUGIN_ORB_R;
-
-function PluginMinimalBubble({
-	icon,
-	shortValue,
-	progress,
-	accent,
-	pulse,
-}: {
-	icon: ReactNode;
-	shortValue?: string;
-	progress?: number;
-	accent: string;
-	pulse?: boolean;
-}) {
-	const pct = typeof progress === "number" && Number.isFinite(progress) ? Math.min(100, Math.max(0, progress)) : null;
-	const compactText = shortValue && shortValue.trim().length <= 5 ? shortValue.trim() : null;
-	return (
-		<span className="relative grid size-8.5 place-items-center" style={{ color: accent }}>
-			{pct !== null && (
-				<svg className="pointer-events-none absolute inset-0 -rotate-90" viewBox="0 0 36 36" aria-hidden>
-					<circle cx="18" cy="18" r={PLUGIN_ORB_R} className="fill-none stroke-[2.5] stroke-white/12" />
-					<circle
-						cx="18"
-						cy="18"
-						r={PLUGIN_ORB_R}
-						className="fill-none stroke-[2.5] [stroke-linecap:round] transition-[stroke-dasharray] duration-500 ease-[ease]"
-						stroke={accent}
-						strokeDasharray={`${(pct / 100) * PLUGIN_ORB_C} ${PLUGIN_ORB_C}`}
-					/>
-				</svg>
-			)}
-			{compactText ? (
-				<span className="text-[10px] font-[750] tracking-[-0.03em] tabular-nums">{compactText}</span>
-			) : (
-				<span className="grid place-items-center">{icon}</span>
-			)}
-			{pulse && (
-				<span
-					className="absolute right-0.5 bottom-0.5 size-1.75 rounded-full animate-pulse shadow-[0_0_0_2px_var(--island)]"
-					style={{ backgroundColor: accent }}
-				/>
-			)}
-		</span>
-	);
-}
-
 export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): ModuleEntry {
 	const { manifest } = plugin;
 	const activity = pluginActivities.get()[manifest.id];
@@ -529,17 +481,8 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 		sports?.state === "live" || sports?.state === "penalties" ? "text-emerald-400" : "text-white/55";
 	const accent = activity?.accent || manifest.accentColor || "#a9a49b";
 	const hasLive = Boolean(
-		plugin.packageSha256 && !sports && activity && (activity.right || activity.left || activity.shortValue),
+		plugin.packageSha256 && !sports && activity && (activity.shortValue || activity.right || activity.left),
 	);
-	const minimalOrb = hasLive ? (
-		<PluginMinimalBubble
-			icon={activityIcon ?? renderPluginIcon(manifest.icon, 14, accent)}
-			shortValue={activity?.shortValue}
-			progress={activity?.progress}
-			accent={accent}
-			pulse={activity?.pulse}
-		/>
-	) : undefined;
 	const view = {
 		active: Boolean(plugin.packageSha256 && activity?.active),
 		defaultTab: manifest.id !== "com.island.pomodoro",
@@ -549,19 +492,14 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 		swipeActivityKey: activity?.swipeActivityKey,
 		icon: dynamicScheduleIcon ?? staticIcon,
 		accent,
-		ambient: plugin.packageSha256 && activity?.ambient ? minimalOrb : undefined,
+		ambient: undefined,
 		split: hasLive
 			? {
-					minimal: minimalOrb,
-					detail: {
-						icon: activityIcon ?? renderPluginIcon(manifest.icon, 13, accent),
-						label: activity?.left || title,
-						value: activity?.right || activity?.shortValue || title,
-						sub: activity?.sub,
-						progress: activity?.progress,
-						accent,
-						pulse: activity?.pulse,
-					},
+					icon: activityIcon ?? renderPluginIcon(manifest.icon, 14, accent),
+					value: activity?.shortValue || activity?.right || activity?.left || title,
+					progress: activity?.progress,
+					accent,
+					pulse: activity?.pulse,
 				}
 			: undefined,
 		compact: {
@@ -653,7 +591,7 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 			),
 			width: sports
 				? Math.max(270, Math.min(310, 258 + (shortTeams?.home.length ?? 0) + (shortTeams?.away.length ?? 0)))
-				: 280,
+				: 300,
 		},
 		expanded: <ExternalPluginPanel plugin={plugin} />,
 		expandedSize: manifest.expandedSize || { width: 580, height: 210 },

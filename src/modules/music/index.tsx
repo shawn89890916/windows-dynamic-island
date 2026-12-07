@@ -43,24 +43,10 @@ export const musicModule: IslandModule = {
 			icon: <Artwork src={music?.thumbnail} size={22} radius={11} />,
 			split: music
 				? {
-						minimal: (
-							<span className="relative grid size-8.5 place-items-center">
-								<Artwork src={music.thumbnail} size={24} radius={12} />
-								{music.playing && (
-									<span
-										className="absolute right-0.5 bottom-0.5 size-2 rounded-full animate-pulse shadow-[0_0_0_2px_var(--island)]"
-										style={{ backgroundColor: accent }}
-									/>
-								)}
-							</span>
-						),
-						detail: {
-							icon: <Artwork src={music.thumbnail} size={22} radius={11} />,
-							value: music.title || music.appName,
-							sub: music.artist || music.appName,
-							accent,
-							pulse: music.playing,
-						},
+						icon: <Artwork src={music.thumbnail} size={20} radius={10} />,
+						value: music.title || music.appName,
+						accent,
+						pulse: music.playing,
 					}
 				: undefined,
 			compact: music && {
@@ -72,7 +58,7 @@ export const musicModule: IslandModule = {
 				) : (
 					<MusicCompactRight music={music} accent={accent} showVisualizer={showVisualizer} />
 				),
-				width: 340,
+				width: 320,
 			},
 			expanded: <MusicPanel music={music} accent={accent} showVisualizer={showVisualizer} />,
 			expandedSize: { width: 560, height: 176 },

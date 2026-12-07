@@ -51,7 +51,7 @@ export function Surface({
 		<motion.div
 			data-island-surface
 			className={cn(
-				"absolute inset-0 overflow-hidden transition-shadow duration-400 ease-[ease]",
+				"absolute inset-0 overflow-hidden",
 				attachedNotch
 					? expandedShadow
 						? "shadow-[0_28px_80px_-12px_rgba(0,0,0,0.95),0_10px_32px_-4px_rgba(0,0,0,0.6)]"
@@ -76,11 +76,7 @@ export function Surface({
 						height: g.height - contentTop,
 					}}
 					initial={
-						retracting
-							? { opacity: 0 }
-							: big
-								? { opacity: 0, scale: 0.91, y: -6, filter: "blur(10px)" }
-								: { opacity: 0, scale: 0.92, y: 0, filter: "blur(8px)" }
+						retracting ? { opacity: 0 } : big ? { opacity: 0, scale: 0.94, y: -5 } : { opacity: 0, scale: 0.94, y: 0 }
 					}
 					animate={
 						retracting
@@ -89,17 +85,15 @@ export function Surface({
 									opacity: 1,
 									scale: 1,
 									y: 0,
-									filter: "blur(0px)",
 									transition: big
-										? { duration: 0.3, delay: 0.06, ease: [0.2, 0.9, 0.3, 1] }
-										: { duration: 0.24, delay: 0.04, ease: [0.2, 0.9, 0.3, 1] },
+										? { duration: 0.22, delay: 0.05, ease: [0.2, 0.9, 0.3, 1] }
+										: { duration: 0.16, delay: 0.08, ease: [0.2, 0.9, 0.3, 1] },
 								}
 					}
 					exit={{
 						opacity: 0,
-						scale: 0.86,
-						filter: "blur(8px)",
-						transition: { duration: 0.085, ease: "easeIn" },
+						scale: 0.92,
+						transition: { duration: 0.075, ease: "easeIn" },
 					}}
 				>
 					{retracting ? null : children}

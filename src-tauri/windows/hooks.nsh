@@ -6,7 +6,7 @@
 ; app registers it again when notifications are turned back on.
 !macro DI_REMOVE_BROKEN_PACKAGE
   Push $0
-  nsExec::Exec `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$p = Get-AppxPackage -Name DynamicIsland; if ($$p -and (-not $$p.InstallLocation -or -not (Test-Path (Join-Path $$p.InstallLocation 'AppxManifest.xml')))) { $$p | Remove-AppxPackage }"`
+  nsExec::Exec `powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$$p = Get-AppxPackage -Name DynamicIsland; if ($$p) { $$m = if ($$p.InstallLocation) { Join-Path $$p.InstallLocation 'AppxManifest.xml' }; $$broken = (-not $$m) -or (-not (Test-Path $$m)) -or ($$p.Status -ne 'Ok'); if (-not $$broken) { try { [xml]$$x = Get-Content -LiteralPath $$m -Raw; if ($$x.Package.Identity.Version -ne $$p.Version) { $$broken = $$true } } catch { $$broken = $$true } }; if ($$broken) { $$p | Remove-AppxPackage } }"`
   Pop $0
   Pop $0
 !macroend

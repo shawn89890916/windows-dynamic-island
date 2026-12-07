@@ -142,14 +142,10 @@ export const hydrationModule: IslandModule = {
 			split:
 				timer.deadline || timer.due
 					? {
-							detail: {
-								icon: <DropletIcon size={13} />,
-								label: t("hydration.title"),
-								value: <HydrationCountdownText deadline={timer.deadline} due={timer.due} />,
-								sub: timer.due ? t("hydration.titleDue") : t("hydration.next"),
-								accent: "#45c4e6",
-								pulse: timer.due,
-							},
+							icon: <DropletIcon size={14} />,
+							value: <HydrationCountdownText deadline={timer.deadline} due={timer.due} />,
+							accent: "#45c4e6",
+							pulse: timer.due,
 						}
 					: undefined,
 			compact: timer.due
@@ -161,7 +157,7 @@ export const hydrationModule: IslandModule = {
 							</span>
 						),
 						right: null,
-						width: 265,
+						width: 280,
 					}
 				: undefined,
 			expanded: (

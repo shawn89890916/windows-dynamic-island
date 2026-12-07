@@ -573,14 +573,6 @@
     taskCount: {
       label: "Visible activity count",
       desc: "Set the maximum number of active tasks to show.",
-    },
-    mainTaskCount: {
-      label: "Tasks inside the main island",
-      desc: "Choose how many activities share the main island before side islands are used.",
-      optionSingle: "One together, then side islands",
-      optionPair: "Two together, then side islands",
-      optionSeparated: "Separate capsules",
-      optionSymmetric: "Symmetric (split left & right)",
       overflow: "{count} more tasks",
     },
     expandOnHover: {
@@ -1620,12 +1612,6 @@
       desc: "Place the module icons above or below the expanded island.",
       top: "Top",
       bottom: "Bottom",
-    },
-    splitStyle: {
-      label: "Split island style",
-      desc: "Choose between a detailed live-info capsule or Apple's minimal circular orb when multiple activities appear.",
-      detail: "Detailed capsule",
-      minimal: "Apple minimal orb",
     },
     blur: {
       label: "Background blur",

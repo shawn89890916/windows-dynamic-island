@@ -66,7 +66,7 @@ export const clipboardModule: IslandModule = {
 			compact: latest && {
 				left: <ClipboardCompactLeft item={latest} />,
 				right: <ClipboardCompactRight />,
-				width: 340,
+				width: 320,
 			},
 			expanded: <ClipboardPanel state={state} hero={hero} />,
 			expandedSize: { width: 560, height: 46 + (hero ? 124 : 0) + rows * ROW },

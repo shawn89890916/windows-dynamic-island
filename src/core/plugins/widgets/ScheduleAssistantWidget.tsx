@@ -190,7 +190,7 @@ export function ScheduleAssistantBackground({ settings }: { settings: Record<str
 							left,
 							right,
 							shortValue: right || undefined,
-							sub: right ? left : undefined,
+							pulse: status.state === "running",
 							accent,
 							icon,
 							useActivityIconInTabs: useTeacherIcon,

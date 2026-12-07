@@ -48,7 +48,7 @@ export const notificationsModule: IslandModule = {
 					unread.length > 1 ? (
 						<span className="text-[12px] font-[650] text-[#0a84ff]">+{unread.length - 1}</span>
 					) : null,
-				width: 340,
+				width: 320,
 			},
 			expanded: <NotificationsPanel state={state} />,
 			expandedSize: { width: 560, height: 66 + Math.min(Math.max(items.length, 1), 4) * ROW },

@@ -229,16 +229,6 @@ export const taskCountSetting = {
 	max: 8,
 } satisfies NumberSettingDef;
 
-/** Number of active tasks shown together in the main island before side bubbles begin. */
-export const mainTaskCountSetting = {
-	key: "island.mainTaskCount",
-	label: "settings.mainTaskCount.label",
-	description: "settings.mainTaskCount.desc",
-	default: 2,
-	min: 1,
-	max: 4,
-} satisfies NumberSettingDef;
-
 /** Whether installed builds automatically check for and install updates. */
 export const updateSettings = {
 	automatic: {
@@ -451,7 +441,6 @@ export const ISLAND_HIDDEN_KEY = "island.hidden";
  *   a clock at rest and an optional gradient rim (Windows Island's look).
  */
 export type IslandStyle = "dynamic" | "windows";
-export type SplitIslandStyle = "detail" | "minimal";
 
 export const appearanceSettings = {
 	style: {
@@ -460,12 +449,6 @@ export const appearanceSettings = {
 		description: "appearance.style.desc",
 		default: "dynamic",
 	} as SettingDef<IslandStyle>,
-	splitStyle: {
-		key: "appearance.splitStyle",
-		label: "appearance.splitStyle.label",
-		description: "appearance.splitStyle.desc",
-		default: "detail",
-	} as SettingDef<SplitIslandStyle>,
 	/** A preset id from `core/appearance.ts`, "none" (classic hairline) or "custom". */
 	border: {
 		key: "appearance.border",

@@ -4,7 +4,7 @@
  */
 
 import type { MessageKey } from "./i18n";
-import { appearanceSettings, type IslandStyle, readSetting, type SplitIslandStyle, useSettings } from "./settings";
+import { appearanceSettings, type IslandStyle, readSetting, useSettings } from "./settings";
 
 export interface BorderPreset {
 	id: string;
@@ -58,7 +58,6 @@ export type BlurEffect = "none" | "subtle" | "moderate" | "ambient";
 
 export interface Appearance {
 	style: IslandStyle;
-	splitStyle: SplitIslandStyle;
 	tabsPosition: "top" | "bottom";
 	/** Gradient stops; empty = classic hairline. */
 	rim: string[];
@@ -78,14 +77,12 @@ export function borderColors(border: string, custom: string[]): string[] {
 export function useAppearance(): Appearance {
 	const s = useSettings();
 	const style = readSetting(s, appearanceSettings.style) === "windows" ? "windows" : "dynamic";
-	const splitStyle = readSetting(s, appearanceSettings.splitStyle) === "minimal" ? "minimal" : "detail";
 	const tabsPosition = readSetting(s, appearanceSettings.tabsPosition) === "top" ? "top" : "bottom";
 	const rawBlur = readSetting(s, appearanceSettings.blurEffect);
 	const blurEffect: BlurEffect =
 		rawBlur === "subtle" || rawBlur === "moderate" || rawBlur === "ambient" ? rawBlur : "none";
 	return {
 		style,
-		splitStyle,
 		tabsPosition,
 		rim: borderColors(readSetting(s, appearanceSettings.border), readSetting(s, appearanceSettings.customColors)),
 		thickness: Math.min(3, Math.max(1, Number(readSetting(s, appearanceSettings.thickness)) || 2)),

@@ -30,35 +30,12 @@ function latencyTier(delay: number | null | undefined): { accent: string; textCl
 }
 
 export function VpnBackground({ settings }: { settings: Record<string, unknown> }) {
-	const value = useVpnMonitor(settings);
-	const t = useT();
-	const current = value.snapshot?.proxies[value.group]?.now;
-	const currentDelay = current ? value.nodes.find((n) => n.name === current)?.delay : undefined;
-	const left = current || "VPN";
-	const right = value.busy
-		? t("marketplace.widgets.vpn.testing")
-		: value.error
-			? t("marketplace.widgets.vpn.statusError")
-			: currentDelay != null
-				? `${currentDelay} ms`
-				: t("marketplace.widgets.vpn.statusMonitoring");
-	const accent = value.error ? "#F43F5E" : currentDelay != null ? latencyTier(currentDelay).accent : "#06B6D4";
+	useVpnMonitor(settings);
 
 	useEffect(() => {
-		setPluginActivity(VPN_PLUGIN_ID, {
-			ambient: Boolean(value.snapshot),
-			priority: 30,
-			left,
-			right,
-			shortValue: currentDelay != null ? String(currentDelay) : "VPN",
-			sub: value.snapshot?.mode?.toUpperCase(),
-			pulse: value.busy,
-			accent,
-			icon: "ShieldCheck",
-		});
-	}, [left, right, accent, value.snapshot, currentDelay, value.busy]);
-
-	useEffect(() => () => setPluginActivity(VPN_PLUGIN_ID, null), []);
+		setPluginActivity(VPN_PLUGIN_ID, null);
+		return () => setPluginActivity(VPN_PLUGIN_ID, null);
+	}, []);
 	return null;
 }
 

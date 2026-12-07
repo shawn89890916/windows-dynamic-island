@@ -121,12 +121,10 @@ export function CryptoTickerBackground({ settings }: { settings: Record<string, 
 					const sign = lead.change >= 0 ? "+" : "";
 					setPluginActivity(CRYPTO_PLUGIN_ID, {
 						active: true,
-						ambient: true,
 						priority: 15,
 						left: `${lead.symbol} ${lead.price}`,
 						right: `${sign}${lead.change.toFixed(2)}%`,
 						shortValue: `${sign}${lead.change.toFixed(1)}%`,
-						sub: `${sign}${lead.change.toFixed(2)}%`,
 						pulse: thresholdPct > 0 && Math.abs(lead.change) >= thresholdPct,
 						accent: lead.change >= 0 ? "#30D158" : "#FF453A",
 						icon: "TrendingUp",

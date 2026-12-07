@@ -75,19 +75,16 @@ export const activitiesModule: IslandModule = {
 			),
 			split: top
 				? {
-						detail: {
-							icon: <Badge icon={top.icon} image={top.image} color={top.color ?? "#fff"} size={20} glyphSize={10} />,
-							value: top.title,
-							sub: top.subtitle ?? (top.progress != null ? `${Math.round(top.progress * 100)}%` : undefined),
-							progress: top.progress != null ? Math.round(top.progress * 100) : undefined,
-							accent: top.color ?? undefined,
-						},
+						icon: <Badge icon={top.icon} image={top.image} color={top.color ?? "#fff"} size={20} glyphSize={10} />,
+						value: top.progress != null ? `${Math.round(top.progress * 100)}%` : top.title,
+						progress: top.progress != null ? Math.round(top.progress * 100) : undefined,
+						accent: top.color ?? undefined,
 					}
 				: undefined,
 			compact: top && {
 				left: <ActivityCompactLeft activity={top} />,
 				right: <ActivityCompactRight activity={top} />,
-				width: top.style === "level" ? 336 : 340,
+				width: 320,
 			},
 			expanded: alert ? (
 				<div className="flex h-full flex-col gap-1 overflow-y-auto [scrollbar-width:none]">

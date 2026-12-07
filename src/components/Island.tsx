@@ -11,17 +11,10 @@ import { useAvailableCommunityPlugins, useInstalledPlugins } from "../core/plugi
 import { ExternalPluginAppearance, PluginBackgrounds } from "../core/plugins/runtime";
 import { islandStatusRing, STATUS_RING_PLUGIN } from "../core/plugins/statusRing";
 import type { IslandOverlayLayout, IslandOverlayRect } from "../core/plugins/types";
-import {
-	mainTaskCountSetting,
-	readIslandSize,
-	readNumberSetting,
-	taskCountSetting,
-	topMarginSetting,
-	useSettings,
-} from "../core/settings";
+import { readIslandSize, readNumberSetting, taskCountSetting, topMarginSetting, useSettings } from "../core/settings";
 import { moduleShortcutFocus } from "../core/shortcuts";
 import { playIslandSound, resolveTransitionSound } from "../core/sound";
-import type { IslandMode, SplitDetail } from "../core/types";
+import type { IslandMode } from "../core/types";
 import { useActivitySwipe } from "../core/useActivitySwipe";
 import { useHitRects } from "../core/useHitRects";
 import { useIslandController } from "../core/useIslandController";
@@ -33,14 +26,14 @@ import { AmbientBubbles, SideBubbles } from "./island/Bubbles";
 import { islandContent } from "./island/content";
 import {
 	ambientWidth,
+	balanceSideTasks,
 	fitGeometry,
 	fitTaskBubbleSize,
 	geometry,
 	MAC_CAMERA_BAND,
-	partitionSymmetricTasks,
-	SECONDARY_TASK_WIDTH,
 	sideIslandLayout,
 	splitIslandTasks,
+	uniformSidePillWidth,
 	variantOf,
 } from "./island/geometry";
 import { launcherSize } from "./island/Launcher";
@@ -51,13 +44,6 @@ import { StatusRing } from "./island/StatusRing";
 import { Surface, surfaceTint } from "./island/Surface";
 import { useIslandFileDrop } from "./island/useIslandFileDrop";
 import { useIslandTransition } from "./island/useIslandTransition";
-
-function estimateSplitDetailWidth(detail: SplitDetail): number {
-	const valueLen = typeof detail.value === "string" ? detail.value.length : 5;
-	const subText = typeof detail.sub === "string" ? detail.sub : typeof detail.label === "string" ? detail.label : "";
-	const chars = Math.max(valueLen, Math.min(subText.length, 14));
-	return Math.max(108, Math.min(168, Math.round(56 + chars * 7.5)));
-}
 
 export function Island() {
 	const plugins = useAvailableCommunityPlugins();
@@ -83,8 +69,6 @@ export function Island() {
 	const macCameraVisible = macCompactPlugin?.customSettings.showCamera !== false;
 	const [macCompactWidth, setMacCompactWidth] = useState(128);
 	const [macCompactHidden, setMacCompactHidden] = useState(false);
-	const [ambientMeasuredWidth, setAmbientMeasuredWidth] = useState(0);
-	const [islandAnimating, setIslandAnimating] = useState(false);
 	const [taskbarCenter, setTaskbarCenter] = useState<number | null>(null);
 	useTauriEvent<number | null>("island://taskbar-center", setTaskbarCenter);
 	useEffect(() => {
@@ -116,28 +100,23 @@ export function Island() {
 		mode === "expanded" || mode === "peek" ? "expanded" : mode === "compact" ? "collapsed" : "idle",
 	);
 	const taskCount = readNumberSetting(s, taskCountSetting);
-	const taskArrangement = readNumberSetting(s, mainTaskCountSetting);
 	useEffect(() => {
 		if (!isTauri) return;
-		void command("diagnostics_island_state", {
-			mode,
-			style: look.style,
-			layout:
-				taskArrangement === 1
-					? "single"
-					: taskArrangement === 2
-						? "pair"
-						: taskArrangement === 4
-							? "symmetric"
-							: "separated",
-			maxTasks: taskCount,
-			animation: islandAnimating ? "animating" : "idle",
-			activeTasks: ctl.activeTasks.length,
-			widthPercent: size.width,
-			heightPercent: size.height,
-			regions: collectIslandRegions(),
-		});
-	}, [mode, look.style, taskArrangement, taskCount, islandAnimating, ctl.activeTasks.length, size.width, size.height]);
+		const timer = window.setTimeout(() => {
+			void command("diagnostics_island_state", {
+				mode,
+				style: look.style,
+				layout: "single",
+				maxTasks: taskCount,
+				animation: "idle",
+				activeTasks: ctl.activeTasks.length,
+				widthPercent: size.width,
+				heightPercent: size.height,
+				regions: collectIslandRegions(),
+			});
+		}, 250);
+		return () => window.clearTimeout(timer);
+	}, [mode, look.style, taskCount, ctl.activeTasks.length, size.width, size.height]);
 	useEffect(() => {
 		if (!isTauri) return;
 		const report = (error: unknown, source = "") => {
@@ -182,37 +161,9 @@ export function Island() {
 		big && statusPlugin && statusPlugin.customSettings.placement !== "taskbar" && statusReading ? (
 			<StatusRing reading={statusReading} size={24} onClick={() => ctl.expand(STATUS_RING_PLUGIN)} />
 		) : null;
-	const layout = splitIslandTasks(
-		ctl.activeTasks,
-		taskArrangement,
-		taskCount,
-		(entry) => entry.view.sideEligible !== false,
-	);
-	const secondaryTask = mode === "compact" ? layout.main[1] : undefined;
-	const expandedTaskEntries =
-		layout.labeled && big && !ctl.launcher
-			? ctl.activeTasks
-					.filter((entry) => entry.module.id === focused?.module.id || entry.view.sideEligible !== false)
-					.slice(0, taskCount)
-			: [];
-	const sideTasks =
-		mode === "compact"
-			? layout.side.map((item) => {
-					const hasDetail = look.splitStyle === "detail" && !item.view.compact?.secondary && item.view.split?.detail;
-					return {
-						item,
-						label: item.view.compact?.sideLabel?.trim() || t(item.module.title),
-						width:
-							item.view.compact?.secondaryWidth ??
-							(hasDetail && item.view.split?.detail ? estimateSplitDetailWidth(item.view.split.detail) : undefined),
-						shape: item.view.compact?.secondaryShape ?? (hasDetail ? ("pill" as const) : undefined),
-					};
-				})
-			: [];
+	const layout = splitIslandTasks(ctl.activeTasks, taskCount, (entry) => entry.view.sideEligible !== false);
 	const sideStatus = windows && resting && !(macCompact && macCompactHidden) ? status : null;
-	const basePanelSize = (ctl.launcher ? launcherSize(ctl.entries.length) : focused?.view.expandedSize) ?? v.expanded;
-	const panelSize =
-		expandedTaskEntries.length > 1 ? { ...basePanelSize, height: basePanelSize.height + 44 } : basePanelSize;
+	const panelSize = (ctl.launcher ? launcherSize(ctl.entries.length) : focused?.view.expandedSize) ?? v.expanded;
 	// A shared width keeps the top bar in place as the body changes height and content.
 	const bigSize =
 		big && !v.tabsAtBottom
@@ -224,19 +175,7 @@ export function Island() {
 					}, v.expanded.width),
 				}
 			: panelSize;
-	const content = islandContent(
-		ctl,
-		look,
-		v,
-		t,
-		macCompact,
-		navigation,
-		toolbarStatus,
-		secondaryTask,
-		expandedTaskEntries,
-		taskBubbleSize.widthScale,
-		taskBubbleSize.heightScale,
-	);
+	const content = islandContent(ctl, look, v, macCompact, navigation, toolbarStatus);
 	useEffect(() => {
 		if (!macCompact || mode !== "compact") return;
 		let element: HTMLElement | null = null;
@@ -267,34 +206,36 @@ export function Island() {
 					entry.view.ambient &&
 					!(
 						mode === "compact" &&
-						(entry.module.id === primary?.module.id ||
-							entry.module.id === secondaryTask?.module.id ||
-							sideTasks.some((st) => st.item.module.id === entry.module.id))
+						(entry.module.id === primary?.module.id || layout.side.some((st) => st.module.id === entry.module.id))
 					),
 			)
 		: [];
-	const ambientCount = Math.min(3, visibleAmbientEntries.length);
-	const ambientLeftExtra =
-		ambientCount > 0 && ambientMeasuredWidth > 0
-			? taskBubbleSize.offset + ambientMeasuredWidth
-			: ambientWidth(ambientCount, taskBubbleSize.scale);
-	const viewportWidth = Math.max(1, viewport.width - 24 - ambientLeftExtra);
+	const ambientCount = Math.min(2, visibleAmbientEntries.length);
 	const fitOptions = {
 		widthPercent: size.width,
 		heightPercent: size.height,
 		maxHeight: viewport.height - (taskbarAligned ? 0 : effectiveTop),
 		attachedNotch,
-		extraWidth:
-			secondaryTask && !macCompact
-				? (secondaryTask.view.compact?.secondaryWidth ?? SECONDARY_TASK_WIDTH) * taskBubbleSize.widthScale
-				: 0,
+		extraWidth: 0,
 	};
-	const { left: leftSideTasks, right: rightSideTasks } =
-		layout.symmetric && mode === "compact" ? partitionSymmetricTasks(sideTasks) : { left: [], right: sideTasks };
-	const main = fitGeometry(baseGeometry, { ...fitOptions, maxWidth: viewportWidth });
+	const main = fitGeometry(baseGeometry, { ...fitOptions, maxWidth: Math.max(1, viewport.width - 24) });
+	const pillWidth = uniformSidePillWidth(main.height);
+	const sideTasks =
+		mode === "compact"
+			? layout.side.map((item) => {
+					const split = !item.view.compact?.secondary ? item.view.split : undefined;
+					return {
+						item,
+						label: item.view.compact?.sideLabel?.trim() || t(item.module.title),
+						fixedWidth: item.view.compact?.secondary || split ? pillWidth : undefined,
+						shape: item.view.compact?.secondaryShape ?? (split ? ("pill" as const) : undefined),
+					};
+				})
+			: [];
+	const { left: leftSideTasks, right: rightSideTasks } = balanceSideTasks(sideTasks, ambientCount, sideStatus ? 1 : 0);
 	const layoutOptions = {
 		tasks: rightSideTasks,
-		labeled: layout.labeled,
+		labeled: false,
 		notch: attachedNotch,
 		widthPercent: size.width,
 		heightPercent: size.height,
@@ -305,12 +246,13 @@ export function Island() {
 		? sideIslandLayout({
 				...layoutOptions,
 				tasks: leftSideTasks,
-				labeled: false,
 				status: false,
 				main,
 				space: Infinity,
 			})
 		: null;
+	const ambientLeftExtra = ambientWidth(ambientCount, main.height / 38, main.height);
+	const viewportWidth = Math.max(1, viewport.width - 24 - ambientLeftExtra);
 	const mainReserve = Math.min(desiredRight.rightExtra + (desiredLeft?.rightExtra ?? 0), viewportWidth * 0.58);
 	const g = fitGeometry(baseGeometry, {
 		...fitOptions,
@@ -321,7 +263,6 @@ export function Island() {
 		? sideIslandLayout({
 				...layoutOptions,
 				tasks: leftSideTasks,
-				labeled: false,
 				status: false,
 				main: g,
 				space: leftSpace,
@@ -344,17 +285,15 @@ export function Island() {
 			x: leftExtra - rect.x - rect.width,
 		})),
 	];
+	const ambientScale = g.height / 38;
+	const ambientGap = 8 * ambientScale;
+	const ambientOffset = 10 * ambientScale;
 	for (let index = 0; index < ambientCount; index++) {
 		separatedRects.push({
-			x:
-				leftExtra -
-				leftTaskExtra -
-				taskBubbleSize.offset -
-				taskBubbleSize.diameter -
-				index * (taskBubbleSize.gap + taskBubbleSize.diameter),
+			x: leftExtra - leftTaskExtra - ambientOffset - g.height - index * (ambientGap + g.height),
 			y: 0,
-			width: taskBubbleSize.diameter,
-			height: taskBubbleSize.diameter,
+			width: g.height,
+			height: g.height,
 			shape: "circle",
 			role: "task",
 		});
@@ -365,9 +304,7 @@ export function Island() {
 		style: windows ? "windows" : "dynamic",
 		attachedNotch,
 		macCompact,
-		separated:
-			layout.labeled &&
-			(side.rects.some((rect) => rect.role === "task") || leftSide.rects.some((rect) => rect.role === "task")),
+		separated: side.rects.some((rect) => rect.role === "task") || leftSide.rects.some((rect) => rect.role === "task"),
 		groupWidth,
 		groupHeight: Math.max(g.height, ...separatedRects.map((rect) => rect.y + rect.height)),
 		notch: attachedNotch ? { ear: g.ear, earHeight: g.earHeight, radius: g.radius, radiusY: g.radiusY } : undefined,
@@ -432,7 +369,7 @@ export function Island() {
 		!macCompact && !attachedNotch && (big || showCompactRim) ? (
 			<Rim look={look} openTop={!windows} thicknessScale={big ? 1 : 0.75} />
 		) : null;
-	const bubble = { transition: v.shellSpring, rim, splitStyle: look.splitStyle, onOpen: ctl.expand };
+	const bubble = { transition: v.shellSpring, rim, onOpen: ctl.expand };
 
 	return (
 		<IslandContext.Provider value={api}>
@@ -497,8 +434,6 @@ export function Island() {
 							y: hidden ? -displayGeo.height - 12 - effectiveTop : 0,
 						}}
 						transition={transition}
-						onAnimationStart={() => setIslandAnimating(true)}
-						onAnimationComplete={() => setIslandAnimating(false)}
 						onClick={() => {
 							if (resting || mode === "peek") ctl.expand(macMusic ? "music" : undefined);
 						}}
@@ -570,34 +505,28 @@ export function Island() {
 						<AmbientBubbles
 							entries={ctl.entries}
 							excludeIds={
-								mode === "compact"
-									? [primary?.module.id, secondaryTask?.module.id, ...sideTasks.map((st) => st.item.module.id)]
-									: undefined
+								mode === "compact" ? [primary?.module.id, ...sideTasks.map((st) => st.item.module.id)] : undefined
 							}
 							visible={resting && !anim.isRetracting}
 							shrunk={mode === "idle" && !windows}
-							size={taskBubbleSize.scale}
+							height={g.height}
 							offsetExtra={leftTaskExtra}
 							hoverEnabled={!isTauri || ctl.pointerHoverArmed}
-							onWidthChange={setAmbientMeasuredWidth}
 							{...bubble}
 						/>
 						<SideBubbles
 							row={anim.isRetracting ? { ...leftSide, rects: [] } : leftSide}
 							side="left"
-							labeled={false}
 							look={look}
 							tint={islandLook.blurEffect === "none" ? tint : "rgb(0 0 0 / 80%)"}
 							swipeEnabled={ctl.swipeEnabled}
 							hoverEnabled={!isTauri || ctl.pointerHoverArmed}
-							splitStyle={look.splitStyle}
 							transition={v.shellSpring}
 							onOpen={ctl.expand}
 						/>
 						<SideBubbles
 							row={anim.isRetracting ? { ...side, rects: [] } : side}
 							side="right"
-							labeled={layout.labeled}
 							look={look}
 							tint={islandLook.blurEffect === "none" ? tint : "rgb(0 0 0 / 80%)"}
 							status={sideStatus}
@@ -605,7 +534,6 @@ export function Island() {
 							statusLabel={t("statusRing.name")}
 							swipeEnabled={ctl.swipeEnabled}
 							hoverEnabled={!isTauri || ctl.pointerHoverArmed}
-							splitStyle={look.splitStyle}
 							transition={v.shellSpring}
 							onOpen={ctl.expand}
 						/>

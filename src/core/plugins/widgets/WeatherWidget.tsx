@@ -66,7 +66,7 @@ export function WeatherBackground({ settings }: { settings: Record<string, unkno
 	const city = String(settings.city ?? "").trim();
 	const selected = Number(settings.locationId);
 	const fahrenheit = settings.unit === "fahrenheit";
-	const showInCompact = settings.showInCompact !== false;
+	const showInCompact = settings.showInCompact === true;
 	const severeAlertEnabled = settings.severeAlert !== false && settings.alertRain !== false;
 
 	useEffect(() => {
@@ -89,24 +89,15 @@ export function WeatherBackground({ settings }: { settings: Record<string, unkno
 				const cityName = result.location?.name || city;
 				const severe = detectSevereWeather(forecast);
 
-				const condition = classifyWeatherCode(forecast.current.weather_code);
-				const conditionText = t(
-					condition === "fog" || condition === "unknown"
-						? `pluginQuality.${condition}`
-						: `marketplace.widgets.pluginExtras.weather.${condition}`,
-				);
-
-				if (showInCompact) {
+				if (showInCompact && severe) {
 					setPluginActivity(pluginId, {
-						active: Boolean(severe),
-						ambient: !severe,
-						priority: severe ? 72 : 18,
-						left: severe ? `${cityName} · ${t(SEVERE_TITLE_KEYS[severe.kind])}` : cityName,
+						active: true,
+						priority: 72,
+						left: `${cityName} · ${t(SEVERE_TITLE_KEYS[severe.kind])}`,
 						right: temp,
 						shortValue: temp,
-						sub: severe ? t(SEVERE_TITLE_KEYS[severe.kind]) : conditionText,
-						pulse: Boolean(severe),
-						accent: severe?.color ?? "#38BDF8",
+						pulse: true,
+						accent: severe.color,
 						icon: "CloudSun",
 					});
 				} else {

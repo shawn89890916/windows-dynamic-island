@@ -19,7 +19,7 @@ export function WorkCountdownBackground({ settings }: { settings: Record<string,
 	const offTimeStr = String(settings.offWorkTime ?? "18:00");
 	const startTimeStr = String(settings.workStartTime ?? "09:00");
 	const workDays = String(settings.workDays ?? "1,2,3,4,5");
-	const compactMode = String(settings.compactMode ?? "lastHour");
+	const compactMode = String(settings.compactMode ?? "off");
 	const holidayCalendars = String(settings.holidayCalendars ?? "");
 	const calendar = useProvider<CalendarState>("calendar");
 	const prevRemainingRef = useRef<number | null>(null);
@@ -79,22 +79,22 @@ export function WorkCountdownBackground({ settings }: { settings: Record<string,
 			const inShift = Boolean(shift && now >= shift.startAt && remaining > 0);
 			const showCompact =
 				compactMode === "always" ? inShift : compactMode === "lastHour" ? inShift && remaining <= 3600 : false;
-			const showAmbient = inShift && compactMode !== "never";
 
-			if (showCompact || showAmbient) {
+			if (showCompact) {
 				const hrs = Math.floor(remaining / 3600);
 				const mins = Math.floor((remaining % 3600) / 60);
 				const secs = remaining % 60;
-				const shortValue = hrs > 0 ? `${hrs}h${String(mins).padStart(2, "0")}` : `${mins}m`;
+				const shortValue =
+					hrs > 0
+						? `${hrs}h${String(mins).padStart(2, "0")}`
+						: `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 				setPluginActivity(WORK_PLUGIN_ID, {
-					active: showCompact,
-					ambient: showAmbient,
+					active: true,
 					priority: 40,
 					left: t("marketplace.widgets.workCountdown.compactLeft"),
 					right: `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`,
 					shortValue,
-					sub: `${progress}%`,
-					pulse: inShift && remaining <= 900,
+					pulse: remaining <= 900,
 					progress,
 					accent: remaining <= 900 ? "#34D399" : "#FFA726",
 					icon: "Coffee",

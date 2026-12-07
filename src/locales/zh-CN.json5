@@ -569,14 +569,6 @@
     taskCount: {
       label: "同时显示的任务数",
       desc: "设置最多同时显示多少个活动任务。",
-    },
-    mainTaskCount: {
-      label: "主岛内并排的任务数",
-      desc: "选择主岛内并排显示的任务数，其余任务可在分岛显示。",
-      optionSingle: "1 个在主岛，其余分岛",
-      optionPair: "2 个在主岛，第三个起分岛",
-      optionSeparated: "任务分离显示",
-      optionSymmetric: "对称分列（左右双侧副岛）",
       overflow: "另有 {count} 个任务",
     },
     expandOnHover: {
@@ -1616,12 +1608,6 @@
       desc: "设置展开后的模块切换图标显示在灵动岛上方或下方。",
       top: "上方",
       bottom: "下方",
-    },
-    splitStyle: {
-      label: "分岛显示风格",
-      desc: "设置多活动或常驻分岛出现时的外观：详细信息胶囊（实时读数）或苹果极简圆岛。",
-      detail: "详细信息胶囊",
-      minimal: "苹果极简圆岛",
     },
     blur: {
       label: "背景高斯模糊",

@@ -1,14 +1,15 @@
 import { describe, expect, it } from "bun:test";
 import {
+	balanceSideTasks,
 	fitGeometry,
 	fitSeparatedCapsuleSize,
 	fitSeparatedCapsules,
 	fitSideIslandIcon,
-	partitionSymmetricTasks,
 	SEPARATED_NOTCH_WIDTH,
 	SEPARATED_OVERFLOW_WIDTH,
 	sideIslandLayout,
 	splitIslandTasks,
+	uniformSidePillWidth,
 } from "./geometry";
 
 describe("separated capsule layout", () => {
@@ -47,37 +48,38 @@ describe("separated capsule layout", () => {
 describe("shared side-island layout", () => {
 	const main = { width: 265, height: 38, radius: 19, radiusY: 19, ear: 10, earHeight: 10 };
 	for (const notch of [false, true]) {
-		for (const arrangement of [1, 2, 3]) {
-			it(`fits 1–8 tasks for layout ${arrangement}, notch=${notch}`, () => {
-				for (let count = 1; count <= 8; count++) {
-					const tasks = Array.from({ length: count }, (_, i) => ({ item: i, label: `Task ${i}` }));
-					const { main: inside, side, labeled } = splitIslandTasks(tasks, arrangement, 8, () => true);
-					expect(inside.length).toBe(Math.min(count, arrangement === 2 ? 2 : 1));
-					const result = sideIslandLayout({
-						tasks: side,
-						labeled,
-						notch,
-						widthPercent: 100,
-						heightPercent: 100,
-						main,
-						space: 1600,
-						status: false,
-					});
-					expect(result.rects.length).toBe(count - inside.length);
-					for (const [i, rect] of result.rects.entries()) {
-						expect(rect.item).toBe(inside.length + i);
-						expect(rect.shape).toBe(notch ? "notch" : labeled ? "pill" : "circle");
-						expect(rect.height).toBe(38);
-						if (notch) expect(rect.y).toBe(0);
-						if (!labeled && !notch) expect(rect.width).toBe(rect.height);
-						if (i)
-							expect(rect.x - rect.ear).toBeGreaterThan(
-								result.rects[i - 1].x + result.rects[i - 1].width + result.rects[i - 1].ear,
-							);
-					}
+		it(`fits 1–8 tasks for notch=${notch}`, () => {
+			for (let count = 1; count <= 8; count++) {
+				const tasks = Array.from({ length: count }, (_, i) => ({
+					item: i,
+					label: `Task ${i}`,
+					shape: "pill" as const,
+				}));
+				const { main: inside, side } = splitIslandTasks(tasks, 8, () => true);
+				expect(inside.length).toBe(1);
+				const result = sideIslandLayout({
+					tasks: side,
+					labeled: false,
+					notch,
+					widthPercent: 100,
+					heightPercent: 100,
+					main,
+					space: 1600,
+					status: false,
+				});
+				expect(result.rects.length).toBe(count - inside.length);
+				for (const [i, rect] of result.rects.entries()) {
+					expect(rect.item).toBe(inside.length + i);
+					expect(rect.shape).toBe(notch ? "notch" : "pill");
+					expect(rect.height).toBe(38);
+					if (notch) expect(rect.y).toBe(0);
+					if (i)
+						expect(rect.x - rect.ear).toBeGreaterThan(
+							result.rects[i - 1].x + result.rects[i - 1].width + result.rects[i - 1].ear,
+						);
 				}
-			});
-		}
+			}
+		});
 	}
 
 	it("keeps icon-only capsule height aligned while scaling gaps and uses a compact overflow", () => {
@@ -169,33 +171,22 @@ describe("scaled side-island icon fitting", () => {
 	});
 });
 
-describe("symmetric dual-side multitask layout", () => {
-	it("enables symmetric labeled mode when arrangement is 4", () => {
-		const split = splitIslandTasks(["music", "agents", "pomodoro"], 4, 4, () => true);
+describe("single-mode uniform side pill sizing and symmetric balance", () => {
+	it("splits 1 task in the main island and remaining eligible tasks to side pills", () => {
+		const split = splitIslandTasks(["music", "pomodoro", "timer"], 3, () => true);
 		expect(split.main).toEqual(["music"]);
-		expect(split.side).toEqual(["agents", "pomodoro"]);
-		expect(split.labeled).toBe(true);
-		expect(split.symmetric).toBe(true);
+		expect(split.side).toEqual(["pomodoro", "timer"]);
 	});
 
-	it("keeps a single secondary task on the right", () => {
-		const onlyOne = [{ id: "agents" }];
-		expect(partitionSymmetricTasks(onlyOne)).toEqual({ left: [], right: onlyOne });
+	it("locks side pill width proportionally to main island height", () => {
+		expect(uniformSidePillWidth(34)).toBe(95);
+		expect(uniformSidePillWidth(38)).toBe(106);
 	});
 
-	it("places icon-only tasks on the left and pill/custom-width tasks on the right", () => {
-		const agent = { id: "agents" };
-		const pomo = { id: "pomodoro", width: 92, shape: "pill" as const };
-		const clock = { id: "timer", shape: "pill" as const };
-		expect(partitionSymmetricTasks([pomo, agent])).toEqual({ left: [agent], right: [pomo] });
-		expect(partitionSymmetricTasks([agent, pomo, clock])).toEqual({ left: [agent], right: [pomo, clock] });
-	});
-
-	it("balances homogeneous tasks evenly across both sides", () => {
-		const a = { id: "a" };
-		const b = { id: "b" };
-		const c = { id: "c" };
-		expect(partitionSymmetricTasks([a, b])).toEqual({ left: [a], right: [b] });
-		expect(partitionSymmetricTasks([a, b, c])).toEqual({ left: [a], right: [b, c] });
+	it("balances side tasks evenly across left and right edges", () => {
+		expect(balanceSideTasks(["a", "b"], 0, 0)).toEqual({ left: ["b"], right: ["a"] });
+		expect(balanceSideTasks(["a", "b", "c"], 0, 0)).toEqual({ left: ["b"], right: ["a", "c"] });
+		expect(balanceSideTasks(["a", "b", "c", "d"], 0, 0)).toEqual({ left: ["b", "d"], right: ["a", "c"] });
+		expect(balanceSideTasks(["a"], 1, 0)).toEqual({ left: [], right: ["a"] });
 	});
 });

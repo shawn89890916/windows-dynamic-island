@@ -68,22 +68,20 @@ export function ImNotificationBackground() {
 		const messages = mapNotificationsToImMessages(notifState?.items ?? []);
 		const unread = messages.filter((m) => m.unread);
 		const latest = unread[0] ?? messages[0];
-		if (!latest || unread.length === 0) {
+		if (!latest || unread.length === 0 || imDnd) {
 			setPluginActivity(IM_PLUGIN_ID, null);
 			return;
 		}
 		setPluginActivity(IM_PLUGIN_ID, {
 			active: true,
-			ambient: !imDnd,
-			priority: imDnd ? 22 : 58,
+			priority: 58,
 			left: latest.sender,
 			right: unread.length > 1 ? `+${unread.length}` : latest.app === "wechat" ? "微信" : "QQ",
-			shortValue: unread.length > 1 ? `+${unread.length}` : String(unread.length),
-			sub: latest.content,
-			pulse: !imDnd,
+			shortValue: unread.length > 1 ? `+${unread.length}` : latest.sender,
+			pulse: true,
 			accent: latest.app === "wechat" ? "#07C160" : "#12B7F5",
 			icon: "MessageSquare",
-			activityKey: imDnd ? undefined : String(latest.notificationId),
+			activityKey: String(latest.notificationId),
 			peekDuration: 4500,
 		});
 	}, [notifState, imDnd]);

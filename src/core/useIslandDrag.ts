@@ -71,9 +71,13 @@ export function useIslandDrag({
 	const stageWidth = useMotionValue(typeof window === "undefined" ? 0 : window.innerWidth);
 	const left = useMotionValue(leftExtra);
 	const right = useMotionValue(rightExtra);
-	left.set(leftExtra);
-	right.set(rightExtra);
-	const centerShift = useTransform(() => (centerSideBubbles ? (left.get() - right.get()) / 2 : 0));
+	const centerShiftTarget = useMotionValue(centerSideBubbles ? (leftExtra - rightExtra) / 2 : 0);
+	useEffect(() => {
+		left.set(leftExtra);
+		right.set(rightExtra);
+		centerShiftTarget.set(centerSideBubbles ? (leftExtra - rightExtra) / 2 : 0);
+	}, [left, right, leftExtra, rightExtra, centerSideBubbles, centerShiftTarget]);
+	const centerShift = useSpring(centerShiftTarget, { stiffness: 420, damping: 33, mass: 0.84 });
 	// 1 while dragging / gliding (deforms and allows rubber-banding), 0 at rest.
 	const moving = useMotionValue(0);
 

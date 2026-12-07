@@ -118,22 +118,16 @@ export const clockModule: IslandModule = {
 			split:
 				timer !== null
 					? {
-							detail: {
-								icon: <TimerIcon size={14} className="text-warn" />,
-								label: t("clock.timer"),
-								value: timer,
-								accent: "#ffbd2e",
-								pulse: true,
-							},
+							icon: <TimerIcon size={14} className="text-warn" />,
+							value: timer,
+							accent: "#ffbd2e",
+							pulse: true,
 						}
 					: due
 						? {
-								detail: {
-									icon: <CalendarIcon size={13} />,
-									value: <ReminderRight event={due} now={now} color={color} />,
-									sub: due.title || t("calendar.untitled"),
-									accent: color,
-								},
+								icon: <CalendarIcon size={14} />,
+								value: <ReminderRight event={due} now={now} color={color} />,
+								accent: color,
 							}
 						: undefined,
 			compact:
@@ -155,7 +149,7 @@ export const clockModule: IslandModule = {
 								</span>
 							),
 							icon: <TimerIcon size={16} className="text-warn" />,
-							width: 200,
+							width: 280,
 						}
 					: due && {
 							left: <ReminderLeft event={due} color={color} />,

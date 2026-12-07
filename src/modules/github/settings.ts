@@ -5,7 +5,7 @@ export const githubSettings = {
 		key: "github.showBubble",
 		label: "github.showBubble.label",
 		description: "github.showBubble.desc",
-		default: true,
+		default: false,
 	},
 	peekOnNew: {
 		key: "github.peekOnNew",

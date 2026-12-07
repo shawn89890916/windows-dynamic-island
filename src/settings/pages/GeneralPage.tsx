@@ -13,7 +13,6 @@ import {
 	displayIslandSizePercent,
 	generalSettings,
 	islandSizeSettings,
-	mainTaskCountSetting,
 	monitorSettings,
 	type NumberSettingDef,
 	positionSettings,
@@ -86,7 +85,6 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 						})}
 					</Select>
 				</Row>
-				<TaskArrangementSetting value={readNumberSetting(values, mainTaskCountSetting)} />
 				<ToggleRow
 					def={generalSettings.hideInFullscreen}
 					value={readSetting(values, generalSettings.hideInFullscreen)}
@@ -185,20 +183,6 @@ function SizeRow({ def, stored }: { def: NumberSettingDef; stored: number }) {
 			unit="%"
 			onCommit={(percent) => setSetting(def, storeIslandSizePercent(def, percent))}
 		/>
-	);
-}
-
-function TaskArrangementSetting({ value }: { value: number }) {
-	const t = useT();
-	return (
-		<Row as="label" label={t(mainTaskCountSetting.label)}>
-			<Select value={value} onChange={(event) => setSetting(mainTaskCountSetting, Number(event.target.value))}>
-				<option value={1}>{t("settings.mainTaskCount.optionSingle")}</option>
-				<option value={2}>{t("settings.mainTaskCount.optionPair")}</option>
-				<option value={3}>{t("settings.mainTaskCount.optionSeparated")}</option>
-				<option value={4}>{t("settings.mainTaskCount.optionSymmetric")}</option>
-			</Select>
-		</Row>
 	);
 }
 

@@ -55,7 +55,7 @@ const DYNAMIC: Variant = {
 		y: { type: "spring", stiffness: 420, damping: 32, mass: 0.85 },
 		opacity: { duration: 0.18 },
 	},
-	collapseSpring: { type: "spring", stiffness: 440, damping: 29, mass: 0.82 },
+	collapseSpring: { type: "spring", stiffness: 420, damping: 33, mass: 0.84 },
 };
 
 /** Windows Island: a floating pill with a livelier bounce, tabs at the bottom. */
@@ -79,7 +79,7 @@ const WINDOWS: Variant = {
 		y: { type: "spring", stiffness: 400, damping: 28, mass: 0.85 },
 		opacity: { duration: 0.18 },
 	},
-	collapseSpring: { type: "spring", stiffness: 410, damping: 26, mass: 0.84 },
+	collapseSpring: { type: "spring", stiffness: 410, damping: 31, mass: 0.84 },
 };
 /** Windows Island at rest without the clock: a small, empty pill. */
 const WINDOWS_BARE_IDLE: Geo = { width: 110, height: 30, radius: 15, ear: 0 };
@@ -97,10 +97,14 @@ export const SEPARATED_PILL_WIDTH = 136;
 export const SEPARATED_NOTCH_WIDTH = 124;
 export const SEPARATED_OVERFLOW_WIDTH = 38;
 export const SEPARATED_STATUS_WIDTH = 32;
-/** 32 px for the second task icon and its divider, plus the 4 px row gap. */
-export const SECONDARY_TASK_WIDTH = 36;
 /** Compact task icons use this intrinsic size and are scaled into their fitted viewport. */
 export const SIDE_ICON_BASE_SIZE = 22;
+export const SIDE_PILL_WIDTH = 106;
+
+/** Uniform height-locked width for every side pill (`95×34` or `106×38`). */
+export function uniformSidePillWidth(mainHeight: number): number {
+	return Math.max(mainHeight, Math.round(SIDE_PILL_WIDTH * (mainHeight / 38)));
+}
 /** Gap between ambient bubbles (px). */
 const AMBIENT_GAP = 8;
 
@@ -177,8 +181,8 @@ export function fitGeometry(
 }
 
 /** Width taken by the ambient bubbles left of the island. */
-export function ambientWidth(count: number, scale = 1) {
-	return count ? BUBBLE_GAP * scale + count * BUBBLE * scale + (count - 1) * AMBIENT_GAP * scale : 0;
+export function ambientWidth(count: number, scale = 1, diameter = BUBBLE * scale) {
+	return count ? BUBBLE_GAP * scale + count * diameter + (count - 1) * AMBIENT_GAP * scale : 0;
 }
 
 /** Fit side capsules and reserve a compact overflow affordance when needed. */
@@ -231,59 +235,40 @@ export function fitSideIslandIcon(
 	return { viewportSize: size, baseSize, scale: size / baseSize };
 }
 
-export function splitIslandTasks<T>(
-	tasks: T[],
-	arrangement: number,
-	limit: number,
-	sideEligible: (task: T) => boolean,
-) {
-	const capacity = arrangement === 2 && limit >= 2 ? 2 : 1;
+export function splitIslandTasks<T>(tasks: T[], limit: number, sideEligible: (task: T) => boolean) {
 	return {
-		main: tasks.slice(0, capacity),
+		main: tasks.slice(0, 1),
 		side: tasks
-			.slice(capacity)
+			.slice(1)
 			.filter(sideEligible)
-			.slice(0, Math.max(0, limit - capacity)),
-		labeled: arrangement === 3 || arrangement === 4,
-		symmetric: arrangement === 4,
+			.slice(0, Math.max(0, limit - 1)),
 	};
-}
-
-export interface SymmetricTaskItem {
-	width?: number;
-	shape?: "pill";
 }
 
 /**
- * Split secondary tasks across the left (compact circular) and right (labeled/capsule)
- * sides of the island when symmetric layout is active.
+ * Distribute side tasks across the left and right edges so total island count
+ * on both sides stays as balanced as possible (accounting for ambient/status bubbles).
  */
-export function partitionSymmetricTasks<T extends object>(tasks: T[]): { left: T[]; right: T[] } {
-	if (tasks.length < 2) {
-		return { left: [], right: tasks };
+export function balanceSideTasks<T>(
+	tasks: T[],
+	existingLeftCount = 0,
+	existingRightCount = 0,
+): { left: T[]; right: T[] } {
+	const left: T[] = [];
+	const right: T[] = [];
+	for (const task of tasks) {
+		if (existingLeftCount + left.length < existingRightCount + right.length) {
+			left.push(task);
+		} else {
+			right.push(task);
+		}
 	}
-	const isPillLike = (t: T) => {
-		const item = t as T & SymmetricTaskItem;
-		return item.width !== undefined || item.shape === "pill";
-	};
-	const iconLike = tasks.filter((t) => !isPillLike(t));
-	const pillLike = tasks.filter(isPillLike);
-	const maxLeft = Math.floor(tasks.length / 2);
-
-	if (iconLike.length > 0 && pillLike.length > 0) {
-		const left = iconLike.slice(0, maxLeft);
-		const overflowLeft = iconLike.slice(maxLeft);
-		return { left, right: [...pillLike, ...overflowLeft] };
-	}
-	return {
-		left: tasks.slice(0, maxLeft),
-		right: tasks.slice(maxLeft),
-	};
+	return { left, right };
 }
 
 export function sideIslandLayout<T>({
 	tasks,
-	labeled,
+	labeled = false,
 	notch,
 	widthPercent,
 	heightPercent,
@@ -291,8 +276,8 @@ export function sideIslandLayout<T>({
 	space,
 	status,
 }: {
-	tasks: { item: T; label: string; width?: number; shape?: "pill" }[];
-	labeled: boolean;
+	tasks: { item: T; label: string; width?: number; fixedWidth?: number; shape?: "pill" }[];
+	labeled?: boolean;
 	notch: boolean;
 	widthPercent: number;
 	heightPercent: number;
@@ -309,12 +294,14 @@ export function sideIslandLayout<T>({
 	const ear = notch ? Math.min(main.ear, iconWidth / 4) : 0;
 	const gap = 8 * size.widthScale;
 	const offset = BUBBLE_GAP * size.widthScale + (notch ? main.ear : 0);
-	const scaledWidths = tasks.map(({ label, width }) =>
-		width !== undefined
-			? Math.max(iconWidth, width * size.widthScale)
-			: labeled
-				? Math.max(iconWidth, separatedTaskWidth(label, notch, widthPercent))
-				: iconWidth,
+	const scaledWidths = tasks.map(({ label, width, fixedWidth }) =>
+		fixedWidth !== undefined
+			? Math.max(iconWidth, fixedWidth)
+			: width !== undefined
+				? Math.max(iconWidth, width * size.widthScale)
+				: labeled
+					? Math.max(iconWidth, separatedTaskWidth(label, notch, widthPercent))
+					: iconWidth,
 	);
 	const statusWidth = status ? Math.min(main.height, size.statusDiameter) : 0;
 	const fit = fitSeparatedCapsules(
