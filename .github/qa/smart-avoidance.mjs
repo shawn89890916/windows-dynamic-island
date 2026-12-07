@@ -76,6 +76,7 @@ const host = async (label) => until(async () => {
 	const p = await snapshot();
 	return p.windows.find((window) => window.label === label);
 }, "Missing native island window");
+const islandWindowVisible = async () => (await host("island")).visible;
 const state = async (name) => until(async () => {
 	const s = (await snapshot()).avoidance;
 	return s?.hidden === name && s.clickThrough === (name !== "visible") ? s : false;
@@ -288,33 +289,45 @@ try {
 		await mode("expanded");
 		await publish("activities", { items: [] });
 		await publish("music", { available: false, playing: false });
+		const expanded = await anchors();
+		await move([expanded.center, expanded.bottom + 82 * expanded.d, 350], [expanded.center, expanded.middle]);
+		await click();
+		await mode("idle", "compact");
 	});
 	await check("fullscreen and tray visibility keep priority over reveal", async () => {
 		await set("island.avoidance.holdEnabled", true);
 		await set("island.hideInFullscreen", true);
 		try {
 			await win("fullscreen", { active: true });
-			await mode("hidden");
+			await until(async () => !(await islandWindowVisible()), "Island window stayed visible in fullscreen");
 			await key(reveal, true);
 			await key([...reveal].reverse(), false);
-			await mode("hidden");
+			assert.equal(await islandWindowVisible(), false, "Reveal must not override fullscreen hiding");
 		} finally {
 			await win("fullscreen", { active: false });
 			await set("island.hideInFullscreen", false);
 		}
+		await until(islandWindowVisible, "Island did not return after fullscreen ended");
 		await set("island.hidden", true);
 		try {
-			await mode("swallowed");
+			await until(async () => !(await islandWindowVisible()), "Manual tray hide did not hide the island window");
 			await key(reveal, true);
 			await key([...reveal].reverse(), false);
-			await mode("swallowed");
+			assert.equal(await islandWindowVisible(), false, "Reveal must not override manual tray hiding");
 		} finally {
 			await set("island.hidden", false);
 		}
+		await until(islandWindowVisible, "Island did not return after manual tray hiding ended");
 	});
 	await check("Edge tab clicks pass through the hidden island", async () => {
 		await set("appearance.style", "windows");
 		await set("island.avoidance.enabled", true);
+		await focus();
+		if ((await snapshot()).island.mode === "expanded") {
+			const expanded = await anchors();
+			await move([expanded.center, expanded.bottom + 82 * expanded.d], [expanded.center, expanded.middle]);
+			await click();
+		}
 		await mode("idle", "compact");
 		const edge = await chromium.launch({ channel: "msedge", headless: false, ignoreDefaultArgs: ["--enable-automation"], args: ["--start-maximized", "--no-first-run"] });
 		try {
