@@ -26,6 +26,12 @@ export interface Variant {
 	tabsAtBottom: boolean;
 	shellSpring: Transition;
 	expandSpring: Transition;
+	/** Fast inward anticipation squeeze before expanding. */
+	retractSpring: Transition;
+	/** Staggered width/height under-damped spring for liquid expansion. */
+	expandTransition: Transition;
+	/** Taut snap-back spring when collapsing. */
+	collapseSpring: Transition;
 }
 
 /** Hangs from the top edge, notch-like, with concave ears. */
@@ -38,6 +44,18 @@ const DYNAMIC: Variant = {
 	tabsAtBottom: false,
 	shellSpring: { type: "spring", stiffness: 420, damping: 34, mass: 0.9 },
 	expandSpring: { type: "spring", stiffness: 330, damping: 27, mass: 0.9 },
+	retractSpring: { type: "spring", stiffness: 620, damping: 34, mass: 0.72 },
+	expandTransition: {
+		width: { type: "spring", stiffness: 400, damping: 25, mass: 0.85 },
+		height: { type: "spring", stiffness: 330, damping: 23, mass: 0.92 },
+		borderTopLeftRadius: { type: "spring", stiffness: 360, damping: 25, mass: 0.88 },
+		borderTopRightRadius: { type: "spring", stiffness: 360, damping: 25, mass: 0.88 },
+		borderBottomLeftRadius: { type: "spring", stiffness: 360, damping: 25, mass: 0.88 },
+		borderBottomRightRadius: { type: "spring", stiffness: 360, damping: 25, mass: 0.88 },
+		y: { type: "spring", stiffness: 420, damping: 32, mass: 0.85 },
+		opacity: { duration: 0.18 },
+	},
+	collapseSpring: { type: "spring", stiffness: 440, damping: 29, mass: 0.82 },
 };
 
 /** Windows Island: a floating pill with a livelier bounce, tabs at the bottom. */
@@ -50,6 +68,18 @@ const WINDOWS: Variant = {
 	tabsAtBottom: true,
 	shellSpring: { type: "spring", stiffness: 380, damping: 29, mass: 0.9 },
 	expandSpring: { type: "spring", stiffness: 300, damping: 20, mass: 0.9 },
+	retractSpring: { type: "spring", stiffness: 620, damping: 34, mass: 0.72 },
+	expandTransition: {
+		width: { type: "spring", stiffness: 380, damping: 22, mass: 0.85 },
+		height: { type: "spring", stiffness: 315, damping: 20, mass: 0.92 },
+		borderTopLeftRadius: { type: "spring", stiffness: 350, damping: 22, mass: 0.88 },
+		borderTopRightRadius: { type: "spring", stiffness: 350, damping: 22, mass: 0.88 },
+		borderBottomLeftRadius: { type: "spring", stiffness: 350, damping: 22, mass: 0.88 },
+		borderBottomRightRadius: { type: "spring", stiffness: 350, damping: 22, mass: 0.88 },
+		y: { type: "spring", stiffness: 400, damping: 28, mass: 0.85 },
+		opacity: { duration: 0.18 },
+	},
+	collapseSpring: { type: "spring", stiffness: 410, damping: 26, mass: 0.84 },
 };
 /** Windows Island at rest without the clock: a small, empty pill. */
 const WINDOWS_BARE_IDLE: Geo = { width: 110, height: 30, radius: 15, ear: 0 };

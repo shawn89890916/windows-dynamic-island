@@ -71,6 +71,7 @@ jobs:
           bun run plugins:build --only=com.island.everything
           bun run plugins:build --only=com.island.status-ring
           bun run plugins:build --only=com.island.smooth-tabs
+          bun run plugins:build --only=com.island.desktop-glass
           bun run plugins:build --only=com.island.navopath
           bun run plugins:build --only=com.island.obsidian
           bun run plugins:build --only=com.island.vpn

@@ -41,6 +41,21 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 						onChange={(value) => setSetting(appearanceSettings.style, value)}
 					/>
 				</Row>
+				<Row
+					label={t("appearance.splitStyle.label")}
+					desc={t("appearance.splitStyle.desc")}
+					className="flex-wrap gap-y-2"
+				>
+					<Segmented
+						className="max-w-full flex-wrap"
+						options={[
+							{ value: "detail", label: t("appearance.splitStyle.detail") },
+							{ value: "minimal", label: t("appearance.splitStyle.minimal") },
+						]}
+						value={readSetting(values, appearanceSettings.splitStyle)}
+						onChange={(value) => setSetting(appearanceSettings.splitStyle, value)}
+					/>
+				</Row>
 			</Card>
 
 			<Card heading={t("appearance.border.label")} collapsible>

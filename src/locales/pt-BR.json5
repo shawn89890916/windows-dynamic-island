@@ -1080,6 +1080,12 @@
       top: "Acima",
       bottom: "Abaixo",
     },
+    splitStyle: {
+      label: "Estilo da ilha dividida",
+      desc: "Escolha entre uma cápsula com detalhes ao vivo ou o orb minimalista da Apple quando houver várias atividades.",
+      detail: "Cápsula detalhada",
+      minimal: "Orb minimalista",
+    },
     blur: {
       label: "Desfoque do fundo",
       desc: "Ajuste a intensidade do desfoque nativo visível através da ilha.",

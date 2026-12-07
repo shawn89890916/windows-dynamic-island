@@ -1,7 +1,8 @@
 import { CheckIcon, ExternalLinkIcon, SlidersIcon, SparklesIcon } from "lucide-react";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { command } from "../../../core/bridge";
 import { useT } from "../../../core/i18n";
+import { useIsland } from "../../../core/island";
 import { updatePluginSettings } from "../registry";
 import type { PluginSettingField } from "../types";
 
@@ -33,6 +34,8 @@ export function NeedsConfigCard({
 	autoDetectLabel?: string;
 }) {
 	const t = useT();
+	const island = useIsland();
+	useEffect(() => () => island.keepOpen(false, "needs-config"), [island]);
 	const [formValues, setFormValues] = useState<Record<string, unknown>>(() => ({
 		...Object.fromEntries(
 			(settingsDefs ?? [])
@@ -96,26 +99,26 @@ export function NeedsConfigCard({
 					{t("pluginQuality.settingsFailed")}
 				</p>
 			)}
-			<div className="flex items-center justify-between border-b border-white/8 pb-2">
-				<div className="flex items-center gap-2.5">
+			<div className="flex items-center justify-between gap-3 border-b border-white/8 pb-2.5">
+				<div className="flex min-w-0 items-center gap-3">
 					<div
-						className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-white/6"
+						className="flex size-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] shadow-inner"
 						style={{ color: accentColor }}
 					>
 						{icon}
 					</div>
-					<div>
+					<div className="min-w-0">
 						<div className="flex items-center gap-2">
-							<span className="text-[13px] font-semibold text-text">{title}</span>
-							<span className="rounded-full bg-amber-500/18 px-2 py-0.2 text-[10px] font-medium text-amber-300">
+							<span className="truncate text-[13px] font-semibold text-text">{title}</span>
+							<span className="shrink-0 rounded-full bg-amber-500/18 px-2 py-0.5 text-[10px] font-medium text-amber-300">
 								{t("marketplace.ui.notConfigured")}
 							</span>
 						</div>
-						<p className="text-[11.5px] text-text-faint">{description}</p>
+						<p className="truncate text-[11.5px] text-text-faint">{description}</p>
 					</div>
 				</div>
 
-				<div className="flex items-center gap-1.5">
+				<div className="flex shrink-0 items-center gap-1.5">
 					<button
 						type="button"
 						onClick={() => {
@@ -124,7 +127,7 @@ export function NeedsConfigCard({
 							} catch {}
 							command("open_settings");
 						}}
-						className="flex items-center gap-1 text-[11px] font-medium text-text-dim hover:text-text bg-white/6 hover:bg-white/10 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+						className="flex cursor-pointer items-center gap-1 rounded-full bg-white/[0.06] px-3 py-1 text-[11px] font-medium text-text-dim transition-colors hover:bg-white/12 hover:text-text"
 					>
 						<SlidersIcon size={11} />
 						<span>{t("marketplace.ui.configureGuide")}</span>
@@ -133,7 +136,7 @@ export function NeedsConfigCard({
 						<button
 							type="button"
 							onClick={() => command("open_external", { url: externalUrl })}
-							className="flex items-center gap-1 text-[11px] font-medium text-text-dim hover:text-text bg-white/6 hover:bg-white/10 px-2.5 py-1 rounded-lg transition-colors cursor-pointer"
+							className="flex cursor-pointer items-center gap-1 rounded-full bg-white/[0.06] px-3 py-1 text-[11px] font-medium text-text-dim transition-colors hover:bg-white/12 hover:text-text"
 						>
 							<span>{externalLabel || t("marketplace.ui.officialDocs")}</span>
 							<ExternalLinkIcon size={11} />
@@ -154,7 +157,9 @@ export function NeedsConfigCard({
 									<select
 										value={String(formValues[def.key] ?? def.default ?? "")}
 										onChange={(e) => setFormValues((prev) => ({ ...prev, [def.key]: e.target.value }))}
-										className="h-7 rounded-lg border border-white/10 bg-white/6 px-2 text-[11.5px] text-text focus:border-white/30 focus:outline-none"
+										onFocus={() => island.keepOpen(true, "needs-config")}
+										onBlur={() => island.keepOpen(false, "needs-config")}
+										className="h-7 rounded-xl border border-white/10 bg-white/[0.06] px-2.5 text-[11.5px] text-text focus:border-white/30 focus:outline-none"
 									>
 										{def.options?.map((opt: { label: string; value: string | number | boolean }) => (
 											<option key={String(opt.value)} value={String(opt.value)} className="bg-[#18181f]">
@@ -178,13 +183,17 @@ export function NeedsConfigCard({
 										value={String(formValues[def.key] ?? def.default ?? "")}
 										onChange={(e) => setFormValues((prev) => ({ ...prev, [def.key]: e.target.value }))}
 										onMouseDown={() => command("focus_island")}
-										onFocus={() => command("focus_island")}
+										onFocus={() => {
+											command("focus_island");
+											island.keepOpen(true, "needs-config");
+										}}
+										onBlur={() => island.keepOpen(false, "needs-config")}
 										placeholder={
 											def.type === "password" && currentSettings?.[def.key]
 												? "••••••••"
 												: t("marketplace.ui.inputPlaceholder", { label: def.label })
 										}
-										className="h-7 rounded-lg border border-white/10 bg-white/6 px-2.5 text-[11.5px] text-text placeholder:text-text-faint focus:border-white/30 focus:outline-none"
+										className="h-7 rounded-xl border border-white/10 bg-white/[0.06] px-2.5 text-[11.5px] text-text placeholder:text-text-faint focus:border-white/30 focus:outline-none"
 									/>
 								)}
 							</div>
@@ -200,7 +209,7 @@ export function NeedsConfigCard({
 								type="button"
 								disabled={detecting || saving}
 								onClick={() => void handleAutoDetect()}
-								className="flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-white/15 bg-white/8 px-2.5 text-[11.5px] font-medium text-text hover:bg-white/14 disabled:opacity-50"
+								className="flex h-7 cursor-pointer items-center gap-1.5 rounded-full border border-white/15 bg-white/8 px-3 text-[11.5px] font-medium text-text transition-colors hover:bg-white/14 disabled:opacity-50"
 							>
 								<SparklesIcon size={12} className={detecting ? "animate-spin" : undefined} />
 								<span>{autoDetectLabel || t("setupUx.autoDetectShort")}</span>
@@ -209,7 +218,7 @@ export function NeedsConfigCard({
 						<button
 							type="submit"
 							disabled={saving || detecting}
-							className="flex h-7 cursor-pointer items-center gap-1.5 rounded-lg px-3 text-[11.5px] font-semibold text-white shadow-sm transition-transform active:scale-95"
+							className="flex h-7 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[11.5px] font-semibold text-white shadow-sm transition-transform active:scale-95 disabled:opacity-50"
 							style={{ background: savedSuccess ? "#10B981" : accentColor }}
 						>
 							{savedSuccess ? (

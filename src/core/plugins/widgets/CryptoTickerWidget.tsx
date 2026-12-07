@@ -1,4 +1,5 @@
 import { AlertTriangleIcon, ArrowDownRightIcon, ArrowUpRightIcon, RefreshCwIcon, TrendingUpIcon } from "lucide-react";
+import { motion } from "motion/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../../core/i18n";
 import { pushPluginAlert, setPluginActivity } from "../activity";
@@ -17,6 +18,9 @@ interface LiveCryptoItem {
 	change: number;
 	high24h: string;
 	low24h: string;
+	rawPrice: number;
+	rawHigh24h: number;
+	rawLow24h: number;
 	color: string;
 	glyph: string;
 }
@@ -82,6 +86,9 @@ async function fetchBinanceQuotes(symbolsRaw: string, signal?: AbortSignal): Pro
 			change: priceChangePercent,
 			high24h: `$${highPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
 			low24h: `$${lowPrice.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
+			rawPrice: lastPrice,
+			rawHigh24h: highPrice,
+			rawLow24h: lowPrice,
 			color: meta.color,
 			glyph: meta.glyph,
 		};
@@ -114,9 +121,13 @@ export function CryptoTickerBackground({ settings }: { settings: Record<string, 
 					const sign = lead.change >= 0 ? "+" : "";
 					setPluginActivity(CRYPTO_PLUGIN_ID, {
 						active: true,
+						ambient: true,
 						priority: 15,
 						left: `${lead.symbol} ${lead.price}`,
 						right: `${sign}${lead.change.toFixed(2)}%`,
+						shortValue: `${sign}${lead.change.toFixed(1)}%`,
+						sub: `${sign}${lead.change.toFixed(2)}%`,
+						pulse: thresholdPct > 0 && Math.abs(lead.change) >= thresholdPct,
 						accent: lead.change >= 0 ? "#30D158" : "#FF453A",
 						icon: "TrendingUp",
 					});
@@ -267,45 +278,62 @@ export function CryptoTickerWidget({ settings }: { settings: Record<string, unkn
 	if (!current) return null;
 
 	const isUp = current.change >= 0;
+	const rangeSpan = current.rawHigh24h - current.rawLow24h;
+	const rangePct =
+		rangeSpan > 0 ? Math.max(4, Math.min(96, ((current.rawPrice - current.rawLow24h) / rangeSpan) * 100)) : 50;
 
 	return (
-		<div className="flex h-full items-center justify-between px-3 select-none">
-			{/* Leading Column: Icon, Pair Name & Real 24h Metrics */}
-			<div className="flex w-[210px] shrink-0 items-center gap-3">
+		<div className="flex h-full items-center justify-between gap-4 px-3 py-1.5 select-none">
+			{/* Leading Column: Icon, Pair Name, 24h Metrics & Range Bar */}
+			<div className="flex min-w-0 flex-1 items-center gap-3">
 				<div
-					className="flex size-11.5 shrink-0 items-center justify-center rounded-2xl text-white font-bold text-lg shadow-sm"
+					className="flex size-12 shrink-0 items-center justify-center rounded-2xl text-lg font-bold text-white shadow-sm ring-1 ring-white/15"
 					style={{ backgroundColor: current.color }}
 				>
 					{current.glyph}
 				</div>
-				<div className="flex min-w-0 flex-col">
+				<div className="flex min-w-0 flex-1 flex-col">
 					<div className="flex items-center gap-1.5">
-						<span className="text-[13px] font-semibold text-text truncate">{current.pair}</span>
+						<span className="truncate text-[13px] font-semibold text-text">{current.pair}</span>
 						<span
-							className={`flex items-center rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+							className={`flex shrink-0 items-center rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
 								isUp ? "bg-emerald-500/18 text-emerald-400" : "bg-rose-500/18 text-rose-400"
 							}`}
 						>
 							{isUp ? <ArrowUpRightIcon size={11} /> : <ArrowDownRightIcon size={11} />}
 							{Math.abs(current.change).toFixed(2)}%
 						</span>
+						<button
+							type="button"
+							onClick={fetchRealQuotes}
+							disabled={loading}
+							aria-label={t("marketplace.ui.refresh")}
+							className="ml-auto flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full bg-white/[0.06] text-text-faint transition-colors hover:bg-white/12 hover:text-text"
+						>
+							<RefreshCwIcon size={11} className={loading ? "animate-spin text-emerald-400" : ""} />
+						</button>
 					</div>
-					<div className="mt-0.5 font-mono text-[22px]/[1.1] font-bold text-text tabular-nums truncate">
+					<div className="mt-0.5 truncate font-mono text-[23px]/[1.1] font-bold text-text tabular-nums">
 						{current.price}
 					</div>
-					<div className="flex items-center gap-2 text-[10px] text-text-faint font-mono">
-						<span>
-							{t("marketplace.widgets.pluginExtras.crypto.high")}: {current.high24h}
-						</span>
-						<span>
-							{t("marketplace.widgets.pluginExtras.crypto.low")}: {current.low24h}
-						</span>
+					<div className="mt-1 flex items-center gap-2 font-mono text-[10px] text-text-faint tabular-nums">
+						<span className="shrink-0">{current.low24h}</span>
+						<div className="relative h-1 min-w-[48px] flex-1 overflow-hidden rounded-full bg-white/10">
+							<div
+								className="h-full rounded-full transition-[width] duration-300"
+								style={{
+									width: `${rangePct}%`,
+									backgroundColor: isUp ? "#30D158" : "#FF453A",
+								}}
+							/>
+						</div>
+						<span className="shrink-0">{current.high24h}</span>
 					</div>
 				</div>
 			</div>
 
-			{/* Center / Trailing: Live Quotes Ticker Switcher */}
-			<div className="flex items-center gap-2 overflow-x-auto pr-1">
+			{/* Trailing: Live Quotes Ticker Switcher */}
+			<div className="flex shrink-0 items-center gap-1.5 overflow-x-auto pr-0.5 no-scrollbar">
 				{items.map((item) => {
 					const itemUp = item.change >= 0;
 					const isSelected = item.symbol === current.symbol;
@@ -314,15 +342,26 @@ export function CryptoTickerWidget({ settings }: { settings: Record<string, unkn
 							key={item.symbol}
 							type="button"
 							onClick={() => setActiveSymbol(item.symbol)}
-							className={`flex flex-col items-center rounded-xl px-2.5 py-1.5 border transition-all min-w-[70px] ${
+							className={`relative flex min-w-[72px] cursor-pointer flex-col items-center rounded-2xl border px-2.5 py-1.5 transition-colors ${
 								isSelected
-									? "bg-white/12 border-white/20 shadow-sm"
-									: "bg-white/4 border-white/6 hover:bg-white/8 hover:border-white/10"
+									? "border-transparent text-text"
+									: "border-white/6 bg-white/[0.04] hover:border-white/12 hover:bg-white/[0.08]"
 							}`}
 						>
-							<span className="text-[11px] font-bold text-text">{item.symbol}</span>
-							<span className="font-mono text-[10.5px] text-text-dim tabular-nums">{item.price}</span>
-							<span className={`text-[9.5px] font-semibold ${itemUp ? "text-emerald-400" : "text-rose-400"}`}>
+							{isSelected && (
+								<motion.span
+									layoutId="crypto-coin-pill"
+									transition={{ type: "spring", stiffness: 460, damping: 34 }}
+									className="absolute inset-0 rounded-2xl border border-white/20 bg-white/[0.11] shadow-sm"
+								/>
+							)}
+							<span className="relative z-10 text-[11px] font-bold text-text">{item.symbol}</span>
+							<span className="relative z-10 font-mono text-[10.5px] text-text-dim tabular-nums">{item.price}</span>
+							<span
+								className={`relative z-10 text-[9.5px] font-semibold tabular-nums ${
+									itemUp ? "text-emerald-400" : "text-rose-400"
+								}`}
+							>
 								{itemUp ? "+" : ""}
 								{item.change.toFixed(2)}%
 							</span>

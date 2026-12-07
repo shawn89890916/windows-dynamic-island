@@ -73,6 +73,17 @@ export const activitiesModule: IslandModule = {
 			) : (
 				<RefreshCwIcon size={14} />
 			),
+			split: top
+				? {
+						detail: {
+							icon: <Badge icon={top.icon} image={top.image} color={top.color ?? "#fff"} size={20} glyphSize={10} />,
+							value: top.title,
+							sub: top.subtitle ?? (top.progress != null ? `${Math.round(top.progress * 100)}%` : undefined),
+							progress: top.progress != null ? Math.round(top.progress * 100) : undefined,
+							accent: top.color ?? undefined,
+						},
+					}
+				: undefined,
 			compact: top && {
 				left: <ActivityCompactLeft activity={top} />,
 				right: <ActivityCompactRight activity={top} />,

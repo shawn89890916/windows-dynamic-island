@@ -20,6 +20,7 @@ export function surfaceTint(effect: Appearance["blurEffect"]) {
 export function Surface({
 	g,
 	big,
+	retracting = false,
 	attachedNotch,
 	look,
 	transition,
@@ -32,6 +33,7 @@ export function Surface({
 }: {
 	g: FittedGeo;
 	big: boolean;
+	retracting?: boolean;
 	attachedNotch: boolean;
 	look: Appearance;
 	transition: Transition;
@@ -43,7 +45,8 @@ export function Surface({
 	children: ReactNode;
 }) {
 	const windows = look.style === "windows";
-	const expandedShadow = big && !macCompact;
+	const expandedShadow = big && !macCompact && !retracting;
+	const activeKey = retracting ? "retracting" : contentKey;
 	return (
 		<motion.div
 			data-island-surface
@@ -64,7 +67,7 @@ export function Surface({
 		>
 			<AnimatePresence mode="popLayout" initial={false}>
 				<motion.div
-					key={contentKey}
+					key={activeKey}
 					data-mac-compact-content={macCompactInline || undefined}
 					className={cn("absolute top-0 origin-top", macCompactInline ? "left-1/2 ml-1" : "left-1/2 -translate-x-1/2")}
 					style={{
@@ -72,21 +75,34 @@ export function Surface({
 						width: macCompactInline ? Math.max(0, g.width / 2 - 4) : g.width,
 						height: g.height - contentTop,
 					}}
-					initial={{ opacity: 0, scale: 0.9, filter: "blur(10px)" }}
-					animate={{
-						opacity: 1,
-						scale: 1,
-						filter: "blur(0px)",
-						transition: { duration: 0.32, delay: 0.06, ease: [0.2, 0.9, 0.3, 1] },
-					}}
+					initial={
+						retracting
+							? { opacity: 0 }
+							: big
+								? { opacity: 0, scale: 0.91, y: -6, filter: "blur(10px)" }
+								: { opacity: 0, scale: 0.92, y: 0, filter: "blur(8px)" }
+					}
+					animate={
+						retracting
+							? { opacity: 0, transition: { duration: 0.05 } }
+							: {
+									opacity: 1,
+									scale: 1,
+									y: 0,
+									filter: "blur(0px)",
+									transition: big
+										? { duration: 0.3, delay: 0.06, ease: [0.2, 0.9, 0.3, 1] }
+										: { duration: 0.24, delay: 0.04, ease: [0.2, 0.9, 0.3, 1] },
+								}
+					}
 					exit={{
 						opacity: 0,
-						scale: 0.94,
+						scale: 0.86,
 						filter: "blur(8px)",
-						transition: { duration: 0.16, ease: "easeIn" },
+						transition: { duration: 0.085, ease: "easeIn" },
 					}}
 				>
-					{children}
+					{retracting ? null : children}
 				</motion.div>
 			</AnimatePresence>
 			{rim}

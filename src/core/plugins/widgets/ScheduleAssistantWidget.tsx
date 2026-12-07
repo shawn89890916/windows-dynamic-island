@@ -189,6 +189,8 @@ export function ScheduleAssistantBackground({ settings }: { settings: Record<str
 							priority: status.state === "running" ? 54 : 38,
 							left,
 							right,
+							shortValue: right || undefined,
+							sub: right ? left : undefined,
 							accent,
 							icon,
 							useActivityIconInTabs: useTeacherIcon,

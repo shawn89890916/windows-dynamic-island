@@ -451,6 +451,7 @@ export const ISLAND_HIDDEN_KEY = "island.hidden";
  *   a clock at rest and an optional gradient rim (Windows Island's look).
  */
 export type IslandStyle = "dynamic" | "windows";
+export type SplitIslandStyle = "detail" | "minimal";
 
 export const appearanceSettings = {
 	style: {
@@ -459,6 +460,12 @@ export const appearanceSettings = {
 		description: "appearance.style.desc",
 		default: "dynamic",
 	} as SettingDef<IslandStyle>,
+	splitStyle: {
+		key: "appearance.splitStyle",
+		label: "appearance.splitStyle.label",
+		description: "appearance.splitStyle.desc",
+		default: "detail",
+	} as SettingDef<SplitIslandStyle>,
 	/** A preset id from `core/appearance.ts`, "none" (classic hairline) or "custom". */
 	border: {
 		key: "appearance.border",

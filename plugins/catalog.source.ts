@@ -73,7 +73,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "Schedule Assistant",
 		titleKey: "scheduleAssistant.title",
 		descKey: "scheduleAssistant.description",
-		version: "1.1.0",
+		version: "1.1.1",
 		description: "Follow your local timetable with live class and break countdowns.",
 		author: { name: "Island Community" },
 		category: "productivity",
@@ -216,7 +216,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "桌面毛玻璃",
 		titleKey: "marketplace.plugins.desktopGlass.name",
 		descKey: "marketplace.plugins.desktopGlass.desc",
-		version: "1.0.0",
+		version: "1.0.1",
 		description: "为灵动岛启用可选的桌面背景模糊效果，可独立安装、更新或卸载。",
 		author: { name: "Shawn Chen", url: "https://github.com/shawn89890916" },
 		category: "tools",
@@ -268,7 +268,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "计时器",
 		titleKey: "marketplace.plugins.timer.name",
 		descKey: "marketplace.plugins.timer.desc",
-		version: "1.1.3",
+		version: "1.1.4",
 		description: "在灵动岛中设置倒计时或结束时刻；运行中显示为多任务时钟，到时通过提示音与系统通知提醒。",
 		author: { name: "Shawn Chen", url: "https://github.com/shawn89890916" },
 		category: "productivity",
@@ -289,7 +289,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "番茄钟",
 		titleKey: "marketplace.plugins.pomodoro.name",
 		descKey: "marketplace.plugins.pomodoro.desc",
-		version: "1.1.7",
+		version: "1.1.8",
 		description: "科学高效的番茄工作法计时器，胶囊栏常驻倒计时进度，并在休息时智能提醒。",
 		author: {
 			name: "Island Team",
@@ -345,7 +345,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "实时天气",
 		titleKey: "marketplace.plugins.weather.name",
 		descKey: "marketplace.plugins.weather.desc",
-		version: "1.2.1",
+		version: "1.2.2",
 		description: "实时获取当前城市天气、温度与体感，暴雨/暴雪/雷暴/大风自动在灵动岛展开预警。",
 		author: {
 			name: "MeteoLab",
@@ -397,7 +397,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "下班倒计时",
 		titleKey: "marketplace.plugins.workCountdown.name",
 		descKey: "marketplace.plugins.workCountdown.desc",
-		version: "1.1.1",
+		version: "1.1.2",
 		description: "打工人专属计时器：支持下班前顶栏胶囊常驻、到点庆祝弹窗、今日工时进度与周末倒计时。",
 		author: {
 			name: "FishMaster",
@@ -446,7 +446,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 				default: true,
 			},
 		],
-		expandedSize: { width: 580, height: 175 },
+		expandedSize: { width: 580, height: 196 },
 	},
 	{
 		id: "com.island.quick-memo",
@@ -490,7 +490,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "行情监控",
 		titleKey: "marketplace.plugins.crypto.name",
 		descKey: "marketplace.plugins.crypto.desc",
-		version: "1.3.1",
+		version: "1.3.2",
 		description: "加密货币（USDT 交易对）实时行情看板，支持 24h 涨跌幅阈值波动弹窗提醒。",
 		author: {
 			name: "QuantLab",
@@ -532,14 +532,14 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 				default: false,
 			},
 		],
-		expandedSize: { width: 580, height: 165 },
+		expandedSize: { width: 580, height: 175 },
 	},
 	{
 		id: "com.island.steam-friends",
 		name: "Steam 动态",
 		titleKey: "marketplace.plugins.steam.name",
 		descKey: "marketplace.plugins.steam.desc",
-		version: "1.1.1",
+		version: "1.1.2",
 		description: "查看正在线上的游戏好友及当前游玩状态，好友新启动游戏时在灵动岛弹出提醒。",
 		author: {
 			name: "ValveFan",
@@ -574,7 +574,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 				default: true,
 			},
 		],
-		expandedSize: { width: 580, height: 175 },
+		expandedSize: { width: 580, height: 205 },
 	},
 	{
 		id: "com.island.music-story",
@@ -634,7 +634,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "Everything 极速搜索",
 		titleKey: "marketplace.plugins.everything.name",
 		descKey: "marketplace.plugins.everything.desc",
-		version: "1.0.5",
+		version: "1.0.6",
 		description: "毫秒级全盘文件极速索引与搜索，支持键盘上下导航、一键打开与在资源管理器中定位。",
 		author: {
 			name: "Voidtools",
@@ -661,7 +661,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "Obsidian 知识库",
 		titleKey: "marketplace.plugins.obsidian.name",
 		descKey: "marketplace.plugins.obsidian.desc",
-		version: "1.0.5",
+		version: "1.0.6",
 		description: "沉浸式个人知识库直连，支持自动识别本地仓库、每日日记打卡、灵动闪念速记与检索。",
 		author: {
 			name: "Obsidian",
@@ -721,14 +721,14 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 				advanced: true,
 			},
 		],
-		expandedSize: { width: 580, height: 210 },
+		expandedSize: { width: 580, height: 220 },
 	},
 	{
 		id: "com.island.ai-hub",
 		name: "AI 智能中枢",
 		titleKey: "marketplace.plugins.aiHub.name",
 		descKey: "marketplace.plugins.aiHub.desc",
-		version: "1.1.0",
+		version: "1.1.1",
 		description: "聚合监控 Antigravity、Claude Code、Codex 与 ChatGPT 会话状态与 Token 消耗，支持岛内直达及复制提示词并唤起客户端。",
 		author: {
 			name: "Antigravity",
@@ -753,14 +753,14 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 				default: "gemini",
 			},
 		],
-		expandedSize: { width: 580, height: 185 },
+		expandedSize: { width: 580, height: 196 },
 	},
 	{
 		id: "com.island.vpn",
 		name: "VPN 代理监控",
 		titleKey: "marketplace.plugins.vpn.name",
 		descKey: "marketplace.plugins.vpn.desc",
-		version: "1.0.6",
+		version: "1.0.7",
 		description: "支持一键探测本机 Clash/Mihomo 控制器，实时显示延迟色阶、按延迟切换节点与自动容灾弹窗。",
 		author: {
 			name: "UniClash",
@@ -810,7 +810,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "微信 · QQ 消息中枢",
 		titleKey: "marketplace.plugins.im.name",
 		descKey: "marketplace.plugins.im.desc",
-		version: "1.1.1",
+		version: "1.1.2",
 		description: "接入 Windows 系统通知与桌面进程检测，实时聚合微信 4.0+/QQNT 通知并弹窗，支持真免打扰与复制跳转回复。",
 		author: {
 			name: "Island Community",
@@ -833,7 +833,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 				default: "wechat",
 			},
 		],
-		expandedSize: { width: 580, height: 195 },
+		expandedSize: { width: 580, height: 215 },
 	},
 ];
 

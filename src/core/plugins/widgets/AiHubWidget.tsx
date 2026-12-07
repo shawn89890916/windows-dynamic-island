@@ -156,8 +156,11 @@ export function AiHubWidget({ settings }: { settings: Record<string, unknown> })
 	return (
 		<div className="flex h-full flex-col justify-between select-none px-1 py-0.5">
 			{/* Top Bar: Multi-Agent Switcher Tabs & Launch Action */}
-			<div className="flex items-center justify-between border-b border-white/8 pb-1.5">
-				<div className="flex items-center gap-1.5" role="tablist">
+			<div className="flex items-center justify-between gap-2 border-b border-white/8 pb-1.5">
+				<div
+					className="flex min-w-0 items-center gap-1 overflow-x-auto rounded-full bg-white/[0.04] p-0.5 ring-1 ring-white/8 no-scrollbar"
+					role="tablist"
+				>
 					{(Object.keys(AGENT_CONFIGS) as AgentId[]).map((agentKey) => {
 						const a = AGENT_CONFIGS[agentKey];
 						const snap = snapshots[agentKey];
@@ -168,40 +171,47 @@ export function AiHubWidget({ settings }: { settings: Record<string, unknown> })
 								key={a.id}
 								type="button"
 								onClick={() => setActiveAgentId(a.id)}
-								className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer border ${
-									isSelected
-										? "bg-white/12 border-white/25 shadow-sm text-white"
-										: "bg-white/4 border-white/6 text-text-faint hover:text-text hover:bg-white/8"
+								className={`relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium whitespace-nowrap transition-colors ${
+									isSelected ? "text-white" : "text-text-faint hover:text-text"
 								}`}
 								style={{
 									color: isSelected ? a.brandColor : undefined,
-									borderColor: isSelected ? `${a.brandColor}55` : undefined,
 								}}
 							>
-								{renderAgentIcon(a.id, 13)}
-								<span>{a.name}</span>
-								{hasWork && (
-									<span className="size-1.5 rounded-full animate-pulse" style={{ backgroundColor: a.brandColor }} />
+								{isSelected && (
+									<motion.span
+										layoutId="ai-hub-agent"
+										transition={{ type: "spring", stiffness: 460, damping: 34 }}
+										className="absolute inset-0 rounded-full border bg-white/10 shadow-sm"
+										style={{ borderColor: `${a.brandColor}55` }}
+									/>
 								)}
+								<span className="relative z-10 flex items-center gap-1.5">
+									{renderAgentIcon(a.id, 13)}
+									<span>{a.name}</span>
+									{hasWork && (
+										<span className="size-1.5 rounded-full animate-pulse" style={{ backgroundColor: a.brandColor }} />
+									)}
+								</span>
 							</button>
 						);
 					})}
 				</div>
 
-				<div className="flex items-center gap-1.5">
+				<div className="flex shrink-0 items-center gap-1.5">
 					<button
 						type="button"
 						onClick={() => island.expand(activeAgentId)}
-						className="flex items-center gap-1 rounded-xl bg-white/8 border border-white/10 px-2.5 py-1 text-[10.5px] font-medium text-text hover:bg-white/14 transition-colors cursor-pointer"
+						className="flex cursor-pointer items-center gap-1 rounded-full border border-white/10 bg-white/8 px-2.5 py-1 text-[10.5px] font-medium whitespace-nowrap text-text transition-colors hover:bg-white/14"
 					>
 						<span>{t("marketplace.widgets.pluginExtras.aiHub.openInIsland")}</span>
 					</button>
 					<button
 						type="button"
 						onClick={(e) => handleLaunchApp(currentMeta, e)}
-						className="flex items-center gap-1 rounded-xl bg-white/6 border border-white/8 px-2.5 py-1 text-[11px] text-text-muted hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
+						className="flex cursor-pointer items-center gap-1 rounded-full border border-white/8 bg-white/6 px-2.5 py-1 text-[10.5px] whitespace-nowrap text-text-dim transition-colors hover:bg-white/10 hover:text-white"
 					>
-						<span className="text-[10.5px]">{t("marketplace.widgets.pluginExtras.aiHub.openClient")}</span>
+						<span>{t("marketplace.widgets.pluginExtras.aiHub.openClient")}</span>
 						<ExternalLinkIcon size={11} />
 					</button>
 				</div>
@@ -222,7 +232,7 @@ export function AiHubWidget({ settings }: { settings: Record<string, unknown> })
 						</div>
 						{currentSnap?.model && (
 							<span
-								className="rounded-md px-1.5 py-0.2 text-[9.5px] font-mono font-medium flex-none"
+								className="flex-none rounded-md px-1.5 py-0.5 font-mono text-[9.5px] font-medium"
 								style={{
 									backgroundColor: `${currentMeta.brandColor}22`,
 									color: currentMeta.brandColor,
@@ -319,7 +329,7 @@ export function AiHubWidget({ settings }: { settings: Record<string, unknown> })
 				<button
 					type="submit"
 					disabled={!promptInput.trim()}
-					className="flex items-center gap-1 rounded-lg px-2.5 py-0.8 text-[11px] font-medium text-white shadow disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
+					className="flex cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-[11px] font-medium text-white shadow transition-colors disabled:cursor-not-allowed disabled:opacity-40"
 					style={{ backgroundColor: currentMeta.brandColor }}
 				>
 					<SendIcon size={11} />

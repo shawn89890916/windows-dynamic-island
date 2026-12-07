@@ -44,3 +44,31 @@ test("pushPluginAlert returns false safely outside Tauri and ignores blank title
 	expect(await pushPluginAlert({ id: "test", title: "   " })).toBe(false);
 	expect(await pushPluginAlert({ id: "test", title: "暴雨预警" }, { dedupeKey: "k", cooldownMs: 1000 })).toBe(false);
 });
+
+test("split-island activity fields deduplicate and propagate updates", () => {
+	const payload = {
+		active: false,
+		ambient: true,
+		priority: 40,
+		left: "距下班",
+		right: "02:15",
+		shortValue: "2h15",
+		sub: "72%",
+		progress: 72,
+		accent: "#FFA726",
+		pulse: false,
+	};
+	setPluginActivity("split-regression", payload);
+	const first = pluginActivities.get();
+	setPluginActivity("split-regression", { ...payload });
+	expect(pluginActivities.get()).toBe(first);
+
+	setPluginActivity("split-regression", { ...payload, shortValue: "2h14", sub: "73%", progress: 73, pulse: true });
+	const updated = pluginActivities.get();
+	expect(updated).not.toBe(first);
+	expect(updated["split-regression"].shortValue).toBe("2h14");
+	expect(updated["split-regression"].sub).toBe("73%");
+	expect(updated["split-regression"].pulse).toBe(true);
+
+	setPluginActivity("split-regression", null);
+});

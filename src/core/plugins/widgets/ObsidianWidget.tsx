@@ -219,7 +219,7 @@ export function ObsidianWidget({ settings }: { settings: Record<string, unknown>
 							<CalendarDaysIcon size={13} className="text-purple-400" />
 							<span className="font-medium text-[11px]">{t("marketplace.widgets.obsidian.dailyNote")}</span>
 						</div>
-						<span className="rounded-md bg-purple-500/30 px-1.5 py-0.2 text-[9.5px] font-mono text-purple-200">
+						<span className="rounded-md bg-purple-500/30 px-1.5 py-0.5 text-[9.5px] font-mono text-purple-200">
 							{todayStr}
 						</span>
 					</motion.button>
@@ -230,7 +230,7 @@ export function ObsidianWidget({ settings }: { settings: Record<string, unknown>
 							whileHover={{ scale: 1.02 }}
 							whileTap={{ scale: 0.98 }}
 							onClick={() => openObsidianVault(vaultName, vaultPath)}
-							className="flex flex-1 items-center justify-between rounded-xl bg-white/4 border border-white/6 px-2.5 py-1.5 text-xs text-text-muted hover:text-text hover:bg-white/8 transition-colors cursor-pointer"
+							className="flex flex-1 cursor-pointer items-center justify-between rounded-xl border border-white/6 bg-white/4 px-2.5 py-1.5 text-xs text-text-dim transition-colors hover:bg-white/8 hover:text-text"
 						>
 							<div className="flex items-center gap-1.5">
 								<BookOpenIcon size={13} className="text-text-faint" />
@@ -269,66 +269,39 @@ export function ObsidianWidget({ settings }: { settings: Record<string, unknown>
 			<div className="flex flex-1 min-w-0 flex-col justify-between">
 				{/* Top Nav: Tabs */}
 				<div className="flex items-center justify-between border-b border-white/8 pb-1.5">
-					<div className="flex items-center gap-1">
-						<button
-							type="button"
-							onClick={() => setActiveTab("capture")}
-							className={`flex items-center gap-1 rounded-lg px-2.5 py-0.8 text-xs font-medium transition-colors ${
-								activeTab === "capture"
-									? "bg-purple-500/20 text-purple-300 border border-purple-500/30"
-									: "text-text-faint hover:text-text"
-							}`}
-						>
-							<PenLineIcon size={12} />
-							<span>{t("marketplace.widgets.obsidian.tabCapture")}</span>
-						</button>
-
-						<button
-							type="button"
-							onClick={() => setActiveTab("recent")}
-							className={`flex items-center gap-1 rounded-lg px-2.5 py-0.8 text-xs font-medium transition-colors ${
-								activeTab === "recent"
-									? "bg-purple-500/20 text-purple-300 border border-purple-500/30"
-									: "text-text-faint hover:text-text"
-							}`}
-						>
-							<FileTextIcon size={12} />
-							<span>{t("marketplace.widgets.obsidian.tabRecent")}</span>
-						</button>
-
-						<button
-							type="button"
-							onClick={() => setActiveTab("search")}
-							className={`flex items-center gap-1 rounded-lg px-2.5 py-0.8 text-xs font-medium transition-colors ${
-								activeTab === "search"
-									? "bg-purple-500/20 text-purple-300 border border-purple-500/30"
-									: "text-text-faint hover:text-text"
-							}`}
-						>
-							<SearchIcon size={12} />
-							<span>{t("marketplace.widgets.obsidian.tabSearch")}</span>
-						</button>
-					</div>
-
-					{/* Tag selector or quick action info */}
-					{activeTab === "capture" && (
-						<div className="flex items-center gap-1">
-							{PRESET_TAGS.map((tag) => (
+					<div className="flex items-center gap-1 rounded-full bg-white/[0.04] p-0.5 ring-1 ring-white/8">
+						{(
+							[
+								{ id: "capture", Icon: PenLineIcon, label: t("marketplace.widgets.obsidian.tabCapture") },
+								{ id: "recent", Icon: FileTextIcon, label: t("marketplace.widgets.obsidian.tabRecent") },
+								{ id: "search", Icon: SearchIcon, label: t("marketplace.widgets.obsidian.tabSearch") },
+							] as const
+						).map((tab) => {
+							const active = activeTab === tab.id;
+							return (
 								<button
-									key={tag}
+									key={tab.id}
 									type="button"
-									onClick={() => setSelectedTag(tag)}
-									className={`rounded-md px-1.5 py-0.2 text-[10px] transition-colors ${
-										selectedTag === tag
-											? "bg-purple-500/30 text-purple-200 border border-purple-500/40"
-											: "bg-white/4 text-text-faint hover:text-text"
+									onClick={() => setActiveTab(tab.id)}
+									className={`relative flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium transition-colors ${
+										active ? "text-purple-200" : "text-text-faint hover:text-text"
 									}`}
 								>
-									{tag}
+									{active && (
+										<motion.span
+											layoutId="obsidian-tab"
+											transition={{ type: "spring", stiffness: 460, damping: 34 }}
+											className="absolute inset-0 rounded-full border border-purple-500/40 bg-purple-500/20"
+										/>
+									)}
+									<span className="relative z-10 flex items-center gap-1">
+										<tab.Icon size={12} />
+										<span>{tab.label}</span>
+									</span>
 								</button>
-							))}
-						</div>
-					)}
+							);
+						})}
+					</div>
 				</div>
 
 				{/* Content Switcher */}
@@ -372,16 +345,16 @@ export function ObsidianWidget({ settings }: { settings: Record<string, unknown>
 									</motion.button>
 								</div>
 
-								<div className="flex items-center justify-between px-1 text-[10.5px]">
-									<label className="flex items-center gap-2 text-text-faint">
-										<span>{t("marketplace.widgets.obsidian.saveTo")}</span>
+								<div className="flex items-center justify-between gap-2 px-1 text-[10.5px]">
+									<label className="flex min-w-0 items-center gap-2 text-text-faint">
+										<span className="shrink-0">{t("marketplace.widgets.obsidian.saveTo")}</span>
 										<select
 											value={captureFolder}
 											onChange={(event) => {
 												const value = event.target.value;
 												updatePluginSettings("com.island.obsidian", { captureFolder: value });
 											}}
-											className="max-w-48 cursor-pointer bg-transparent text-text-faint outline-none"
+											className="max-w-36 cursor-pointer truncate bg-transparent text-text-faint outline-none"
 										>
 											<option value="" className="bg-neutral-900">
 												{t("marketplace.widgets.obsidian.vaultRoot")}
@@ -393,11 +366,27 @@ export function ObsidianWidget({ settings }: { settings: Record<string, unknown>
 											))}
 										</select>
 									</label>
+									<div className="flex shrink-0 items-center gap-1">
+										{PRESET_TAGS.map((tag) => (
+											<button
+												key={tag}
+												type="button"
+												onClick={() => setSelectedTag(tag)}
+												className={`cursor-pointer rounded-full px-2 py-0.5 text-[10px] transition-colors ${
+													selectedTag === tag
+														? "border border-purple-500/40 bg-purple-500/28 text-purple-200"
+														: "bg-white/[0.05] text-text-faint hover:text-text"
+												}`}
+											>
+												{tag}
+											</button>
+										))}
+									</div>
 									{capturedSuccess && (
 										<motion.span
 											initial={{ opacity: 0, scale: 0.9 }}
 											animate={{ opacity: 1, scale: 1 }}
-											className="font-medium text-emerald-400"
+											className="shrink-0 font-medium text-emerald-400"
 										>
 											✓ {t("marketplace.widgets.obsidian.successCaptured")}
 										</motion.span>
@@ -430,7 +419,7 @@ export function ObsidianWidget({ settings }: { settings: Record<string, unknown>
 											<div className="flex items-center gap-2 min-w-0 flex-1 pr-2">
 												<FileTextIcon size={14} className="text-purple-400 shrink-0" />
 												<span className="truncate font-medium text-text text-[11.5px]">{note.name}</span>
-												<span className="truncate text-[9.5px] text-text-faint font-mono bg-white/5 rounded px-1.5 py-0.2">
+												<span className="truncate rounded bg-white/5 px-1.5 py-0.5 font-mono text-[9.5px] text-text-faint">
 													{note.folder}
 												</span>
 											</div>

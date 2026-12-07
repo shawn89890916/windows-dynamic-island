@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../core/i18n";
 import { moduleEnabled, useSetting } from "../../core/settings";
 import type { IslandModule, ModuleView } from "../../core/types";
+import { useNow } from "../ai-agents/common/format";
 import { HydrationPanel } from "./components/HydrationPanel";
 import { HydrationSettings } from "./components/HydrationSettings";
 import { getPausedReminderRemaining, getReminderSchedule } from "./reminderSchedule";
@@ -17,6 +18,17 @@ import {
 
 const MINUTE = 60_000;
 const noReminder = { deadline: null, due: false };
+
+function HydrationCountdownText({ deadline, due }: { deadline: number | null; due: boolean }) {
+	const t = useT();
+	const now = useNow(1000, !!deadline && !due);
+	if (!deadline || due) return <>{t("hydration.reminder")}</>;
+	const seconds = Math.max(0, Math.ceil((deadline - now) / 1000));
+	const hours = Math.floor(seconds / 3600);
+	const minutes = Math.floor((seconds % 3600) / 60);
+	const rest = String(seconds % 60).padStart(2, "0");
+	return <>{hours ? `${hours}h${String(minutes).padStart(2, "0")}` : `${minutes}:${rest}`}</>;
+}
 
 /**
  * Wakes at the next reminder or at the end of its window. Countdown text
@@ -127,6 +139,19 @@ export const hydrationModule: IslandModule = {
 			priority: 65,
 			accent: "#45c4e6",
 			icon: <DropletIcon size={15} color="#45c4e6" />,
+			split:
+				timer.deadline || timer.due
+					? {
+							detail: {
+								icon: <DropletIcon size={13} />,
+								label: t("hydration.title"),
+								value: <HydrationCountdownText deadline={timer.deadline} due={timer.due} />,
+								sub: timer.due ? t("hydration.titleDue") : t("hydration.next"),
+								accent: "#45c4e6",
+								pulse: timer.due,
+							},
+						}
+					: undefined,
 			compact: timer.due
 				? {
 						left: (

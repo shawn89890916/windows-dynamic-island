@@ -39,7 +39,30 @@ export const musicModule: IslandModule = {
 			active,
 			swipeActivityKey: music ? JSON.stringify([music.appId, music.title, music.artist]) : undefined,
 			priority: music?.playing ? 50 : 10,
+			accent,
 			icon: <Artwork src={music?.thumbnail} size={22} radius={11} />,
+			split: music
+				? {
+						minimal: (
+							<span className="relative grid size-8.5 place-items-center">
+								<Artwork src={music.thumbnail} size={24} radius={12} />
+								{music.playing && (
+									<span
+										className="absolute right-0.5 bottom-0.5 size-2 rounded-full animate-pulse shadow-[0_0_0_2px_var(--island)]"
+										style={{ backgroundColor: accent }}
+									/>
+								)}
+							</span>
+						),
+						detail: {
+							icon: <Artwork src={music.thumbnail} size={22} radius={11} />,
+							value: music.title || music.appName,
+							sub: music.artist || music.appName,
+							accent,
+							pulse: music.playing,
+						},
+					}
+				: undefined,
 			compact: music && {
 				icon: <MusicCompactArtwork music={music} size={22} />,
 				sideLabel: music.title.trim() || undefined,

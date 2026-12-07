@@ -153,6 +153,47 @@ export const aiAgentsModule: IslandModule = {
 			// A permission to answer: opening the island goes straight to it.
 			attention: asking,
 			icon: <StatusGlyph agent={hot?.agent ?? primary} status={hot?.session.status ?? "idle"} size={18} />,
+			split:
+				hot || usageAlert
+					? {
+							minimal: (
+								<span className="relative grid size-8.5 place-items-center">
+									<StatusGlyph
+										agent={usageAlert?.agent ?? hot?.agent ?? primary}
+										status={hot?.session.status ?? "idle"}
+										size={18}
+									/>
+									{(hot?.session.status === "working" || hot?.session.status === "waiting") && (
+										<span
+											className="absolute right-0.5 bottom-0.5 size-2 rounded-full animate-pulse shadow-[0_0_0_2px_var(--island)]"
+											style={{
+												backgroundColor: hot.session.status === "waiting" ? "#ffbd2e" : hot.agent.color,
+											}}
+										/>
+									)}
+								</span>
+							),
+							detail: usageAlert
+								? {
+										icon: <StatusGlyph agent={usageAlert.agent} status="limitsReset" size={14} />,
+										label: usageAlert.agent.name,
+										value: `${Math.round(usageAlert.usedPct)}%`,
+										sub: usageAlert.window,
+										progress: usageAlert.usedPct,
+										accent: usageAlert.agent.color,
+										pulse: true,
+									}
+								: hot
+									? {
+											icon: <StatusGlyph agent={hot.agent} status={hot.session.status} size={14} />,
+											value: hot.agent.name,
+											sub: hot.session.activity || hot.session.title || hot.session.status,
+											accent: hot.session.status === "waiting" ? "#ffbd2e" : hot.agent.color,
+											pulse: hot.session.status === "working" || hot.session.status === "waiting",
+										}
+									: undefined,
+						}
+					: undefined,
 			compact: feedback
 				? { left: <PermissionFeedbackCompact feedback={feedback} />, right: null, width: 320 }
 				: usageAlert

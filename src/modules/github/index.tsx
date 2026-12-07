@@ -33,13 +33,27 @@ export const githubModule: IslandModule = {
 		const repos = state?.repos ?? [];
 		const total = repos.reduce((n, r) => n + (r.openIssues ?? 0), 0);
 		const loaded = repos.some((r) => r.openIssues != null);
+		const fresh = !!freshIssue(state, now);
 		const rows = Math.min(Math.max(repos.length, 1), MAX_VISIBLE_ROWS);
 
 		return {
 			active: false,
 			priority: 0,
 			icon: <GitHubIcon size={16} />,
-			ambient: showBubble && loaded ? <GithubBubble count={total} fresh={!!freshIssue(state, now)} /> : undefined,
+			ambient: showBubble && loaded ? <GithubBubble count={total} fresh={fresh} /> : undefined,
+			split: loaded
+				? {
+						minimal: <GithubBubble count={total} fresh={fresh} />,
+						detail: {
+							icon: <GitHubIcon size={14} />,
+							label: "GitHub",
+							value: `${total}`,
+							sub: `${repos.length} repos`,
+							accent: fresh ? "#d29922" : "#3fb950",
+							pulse: fresh,
+						},
+					}
+				: undefined,
 			expanded: <GithubPanel state={state} />,
 			expandedSize: { width: 560, height: 70 + rows * ROW },
 			activityKey: peekOnNew && state?.newIssue ? `${state.newIssue.repo}#${state.newIssue.issue.number}` : undefined,

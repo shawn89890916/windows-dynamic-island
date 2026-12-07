@@ -3,9 +3,15 @@ import { createStore } from "../island";
 
 export interface PluginActivity {
 	active?: boolean;
+	/** Show in the persistent left split-island slot even when not owning the compact pill. */
+	ambient?: boolean;
 	priority?: number;
 	left?: string;
 	right?: string;
+	/** Short text (<= 5 chars) rendered inside Apple Minimal circular orbs. */
+	shortValue?: string;
+	/** Secondary context shown below the primary value in Detailed Split pills. */
+	sub?: string;
 	activityKey?: string;
 	peekDuration?: number;
 	swipeActivityKey?: string;
@@ -14,6 +20,7 @@ export interface PluginActivity {
 	icon?: string;
 	useActivityIconInTabs?: boolean;
 	sideLabel?: string;
+	pulse?: boolean;
 	sports?: {
 		home: string;
 		away: string;
@@ -104,9 +111,12 @@ export function setPluginActivity(id: string, value: PluginActivity | null) {
 		(
 			[
 				"active",
+				"ambient",
 				"priority",
 				"left",
 				"right",
+				"shortValue",
+				"sub",
 				"activityKey",
 				"peekDuration",
 				"swipeActivityKey",
@@ -115,6 +125,7 @@ export function setPluginActivity(id: string, value: PluginActivity | null) {
 				"icon",
 				"useActivityIconInTabs",
 				"sideLabel",
+				"pulse",
 			] as const
 		).every((key) => Object.is(previous[key], value[key])) &&
 		JSON.stringify(previous.sports) === JSON.stringify(value.sports)

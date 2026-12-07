@@ -74,9 +74,13 @@ export function ImNotificationBackground() {
 		}
 		setPluginActivity(IM_PLUGIN_ID, {
 			active: true,
+			ambient: !imDnd,
 			priority: imDnd ? 22 : 58,
 			left: latest.sender,
 			right: unread.length > 1 ? `+${unread.length}` : latest.app === "wechat" ? "微信" : "QQ",
+			shortValue: unread.length > 1 ? `+${unread.length}` : String(unread.length),
+			sub: latest.content,
+			pulse: !imDnd,
 			accent: latest.app === "wechat" ? "#07C160" : "#12B7F5",
 			icon: "MessageSquare",
 			activityKey: imDnd ? undefined : String(latest.notificationId),
@@ -193,9 +197,9 @@ export function ImNotificationWidget({ settings }: { settings: Record<string, un
 	];
 
 	return (
-		<div className="flex h-full items-stretch gap-3 select-none px-1 py-0.5">
+		<div className="flex h-full min-h-0 items-stretch gap-3.5 px-2 py-1 select-none">
 			{/* Left Column: Real Process Presence + Quick Launch */}
-			<div className="flex w-[195px] shrink-0 flex-col justify-between border-r border-white/8 pr-3">
+			<div className="flex w-[188px] shrink-0 flex-col justify-between border-r border-white/8 pr-3">
 				<div className="flex items-center gap-2.5">
 					<div className="flex -space-x-2 shrink-0">
 						<motion.div
@@ -225,7 +229,7 @@ export function ImNotificationWidget({ settings }: { settings: Record<string, un
 						<div className="flex items-center gap-1.5">
 							<span className="truncate font-semibold text-text text-[13px]">{t("marketplace.widgets.im.title")}</span>
 							{unreadCount > 0 && (
-								<span className="rounded-full bg-red-500 px-1.5 py-0.1 text-[9px] font-bold text-white tabular-nums">
+								<span className="rounded-full bg-red-500 px-1.5 py-0.5 text-[9.5px] font-bold text-white tabular-nums">
 									{unreadCount}
 								</span>
 							)}
@@ -243,7 +247,7 @@ export function ImNotificationWidget({ settings }: { settings: Record<string, un
 						whileHover={{ scale: 1.02 }}
 						whileTap={{ scale: 0.98 }}
 						onClick={() => openWeChat()}
-						className="flex items-center justify-between rounded-xl bg-[#07C160]/15 border border-[#07C160]/25 px-2.5 py-1.5 text-xs text-[#07C160] hover:bg-[#07C160]/22 transition-colors cursor-pointer"
+						className="flex cursor-pointer items-center justify-between rounded-2xl border border-[#07C160]/25 bg-[#07C160]/14 px-3 py-1.5 text-xs text-[#07C160] transition-colors hover:bg-[#07C160]/22"
 					>
 						<div className="flex items-center gap-1.5">
 							<WeChatIcon size={13} />
@@ -257,7 +261,7 @@ export function ImNotificationWidget({ settings }: { settings: Record<string, un
 						whileHover={{ scale: 1.02 }}
 						whileTap={{ scale: 0.98 }}
 						onClick={() => openQQ()}
-						className="flex items-center justify-between rounded-xl bg-[#12B7F5]/15 border border-[#12B7F5]/25 px-2.5 py-1.5 text-xs text-[#12B7F5] hover:bg-[#12B7F5]/22 transition-colors cursor-pointer"
+						className="flex cursor-pointer items-center justify-between rounded-2xl border border-[#12B7F5]/25 bg-[#12B7F5]/14 px-3 py-1.5 text-xs text-[#12B7F5] transition-colors hover:bg-[#12B7F5]/22"
 					>
 						<div className="flex items-center gap-1.5">
 							<QqIcon size={13} />
@@ -268,11 +272,11 @@ export function ImNotificationWidget({ settings }: { settings: Record<string, un
 				</div>
 
 				{/* Real DND Toggle & Mark Read */}
-				<div className="flex items-center justify-between text-[10px] text-text-faint border-t border-white/5 pt-1">
+				<div className="flex items-center justify-between border-t border-white/6 pt-1.5 text-[10px] text-text-faint">
 					<button
 						type="button"
 						onClick={handleToggleDnd}
-						className={`flex items-center gap-1 px-1.5 py-0.5 rounded-md transition-colors cursor-pointer ${
+						className={`flex cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 transition-colors ${
 							imDnd ? "bg-amber-500/20 text-amber-300" : "hover:text-text"
 						}`}
 					>
@@ -284,7 +288,7 @@ export function ImNotificationWidget({ settings }: { settings: Record<string, un
 						<button
 							type="button"
 							onClick={handleMarkAllRead}
-							className="text-[10px] text-text-muted hover:text-text transition-colors cursor-pointer flex items-center gap-0.5"
+							className="flex cursor-pointer items-center gap-0.5 text-[10px] text-text-dim transition-colors hover:text-text"
 						>
 							<CheckCheckIcon size={11} />
 							<span>{t("marketplace.widgets.im.markRead")}</span>
@@ -433,7 +437,7 @@ export function ImNotificationWidget({ settings }: { settings: Record<string, un
 											<span className="truncate font-semibold text-text text-[11.5px]">{msg.sender}</span>
 											{msg.unread && <span className="size-1.5 rounded-full bg-red-500 shrink-0" />}
 										</div>
-										<span className="truncate text-[10.5px] text-text-muted">{msg.content}</span>
+										<span className="truncate text-[10.5px] text-text-dim">{msg.content}</span>
 									</div>
 								</div>
 
@@ -446,13 +450,13 @@ export function ImNotificationWidget({ settings }: { settings: Record<string, un
 				{/* Bottom: Honest Copy & Jump Reply Bar */}
 				<form
 					onSubmit={handleSendReply}
-					className="flex items-center gap-1.5 rounded-xl bg-white/5 border border-white/8 focus-within:border-[#07C160]/50 px-2 py-0.8 transition-colors"
+					className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 transition-colors focus-within:border-[#07C160]/50"
 					data-no-drag
 				>
 					<button
 						type="button"
 						onClick={() => setTargetApp(targetApp === "wechat" ? "qq" : "wechat")}
-						className="flex items-center gap-1 rounded-lg px-1.5 py-0.5 text-[10.5px] font-medium transition-colors shrink-0 cursor-pointer"
+						className="flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-0.5 text-[10.5px] font-medium transition-colors"
 						style={{
 							backgroundColor: targetApp === "wechat" ? "#07C16025" : "#12B7F525",
 							color: targetApp === "wechat" ? "#07C160" : "#12B7F5",
@@ -474,7 +478,7 @@ export function ImNotificationWidget({ settings }: { settings: Record<string, un
 							void command("focus_island");
 						}}
 						placeholder={t("marketplace.widgets.im.replyPlaceholder")}
-						className="flex-1 min-w-0 bg-transparent text-[11px] text-text placeholder:text-text-faint focus:outline-none"
+						className="min-w-0 flex-1 bg-transparent text-[11px] text-text placeholder:text-text-faint focus:outline-none"
 					/>
 
 					<AnimatePresence>
@@ -483,7 +487,7 @@ export function ImNotificationWidget({ settings }: { settings: Record<string, un
 								initial={{ opacity: 0, scale: 0.9 }}
 								animate={{ opacity: 1, scale: 1 }}
 								exit={{ opacity: 0 }}
-								className="flex items-center gap-0.5 text-[10px] font-medium text-emerald-400 shrink-0"
+								className="flex shrink-0 items-center gap-0.5 text-[10px] font-medium text-emerald-400"
 							>
 								<CopyIcon size={10} />
 								{t("marketplace.widgets.im.copiedAndOpened")}
@@ -496,7 +500,7 @@ export function ImNotificationWidget({ settings }: { settings: Record<string, un
 						whileHover={{ scale: 1.04 }}
 						whileTap={{ scale: 0.94 }}
 						disabled={!replyText.trim()}
-						className="flex items-center gap-1 rounded-lg px-2 py-0.6 text-[10.5px] font-medium text-white shadow disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer shrink-0"
+						className="flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2.5 py-0.5 text-[10.5px] font-medium text-white shadow transition-colors disabled:cursor-not-allowed disabled:opacity-40"
 						style={{
 							backgroundColor: targetApp === "wechat" ? "#07C160" : "#12B7F5",
 						}}

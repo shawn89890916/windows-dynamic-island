@@ -115,6 +115,27 @@ export const clockModule: IslandModule = {
 			priority: timer !== null ? 65 : 55,
 			accent: CLOCK_RED,
 			icon: <CalendarIcon size={14} />,
+			split:
+				timer !== null
+					? {
+							detail: {
+								icon: <TimerIcon size={14} className="text-warn" />,
+								label: t("clock.timer"),
+								value: timer,
+								accent: "#ffbd2e",
+								pulse: true,
+							},
+						}
+					: due
+						? {
+								detail: {
+									icon: <CalendarIcon size={13} />,
+									value: <ReminderRight event={due} now={now} color={color} />,
+									sub: due.title || t("calendar.untitled"),
+									accent: color,
+								},
+							}
+						: undefined,
 			compact:
 				timer !== null
 					? {

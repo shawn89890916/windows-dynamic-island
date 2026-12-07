@@ -3,6 +3,26 @@ import type { MessageKey } from "./i18n";
 import type { SettingDef } from "./settings";
 import type { ShortcutId } from "./shortcuts";
 
+/** Detailed live readout for a detached split-island pill. */
+export interface SplitDetail {
+	icon?: ReactNode;
+	label?: ReactNode;
+	value: ReactNode;
+	sub?: ReactNode;
+	/** 0..100 progress for radial ring (minimal) or hairline bottom bar (detail). */
+	progress?: number;
+	accent?: string;
+	pulse?: boolean;
+}
+
+/** Dual-mode split-island presentation (Apple Minimal orb vs Detailed Info pill). */
+export interface SplitView {
+	/** Apple Minimal circular 38×38 view. */
+	minimal?: ReactNode;
+	/** Custom detailed floating pill view. */
+	detail?: SplitDetail;
+}
+
 /** What a module wants the island to render right now. */
 export interface ModuleView {
 	/** Wants a spot in the compact island (e.g. music playing, Claude working). */
@@ -42,6 +62,8 @@ export interface ModuleView {
 	 * module's tab.
 	 */
 	ambient?: ReactNode;
+	/** Rich split-island content shown in detached ambient/side bubbles. */
+	split?: SplitView;
 	/** Full panel shown on hover / peek. */
 	expanded: ReactNode;
 	/** Panel size in px (default 560×190). */

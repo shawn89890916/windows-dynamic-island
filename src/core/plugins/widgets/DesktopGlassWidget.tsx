@@ -1,4 +1,7 @@
+import { SparklesIcon } from "lucide-react";
+import { motion } from "motion/react";
 import { useEffect } from "react";
+import { SectionLabel } from "../../../components/ui/text";
 import { useT } from "../../i18n";
 import { appearanceSettings, readSetting, setSetting, useSettings } from "../../settings";
 
@@ -10,23 +13,40 @@ export function DesktopGlassWidget() {
 	const selected = readSetting(settings, appearanceSettings.blurEffect);
 
 	return (
-		<div className="flex h-full flex-col justify-center gap-3 px-5 text-text">
-			<div>
-				<div className="text-sm font-semibold">{t("marketplace.widgets.desktopGlass.title")}</div>
-				<div className="mt-1 text-xs text-text-dim">{t("marketplace.widgets.desktopGlass.desc")}</div>
+		<div className="flex h-full items-center gap-4 px-5 py-3 text-text select-none">
+			<div className="flex min-w-0 flex-1 items-center gap-3">
+				<div className="flex size-10 shrink-0 items-center justify-center rounded-2xl border border-violet-400/25 bg-violet-500/12 text-violet-300">
+					<SparklesIcon className="size-4.5" />
+				</div>
+				<div className="min-w-0">
+					<SectionLabel>{t("marketplace.widgets.desktopGlass.title")}</SectionLabel>
+					<p className="mt-0.5 truncate text-[12px] text-text-dim">{t("marketplace.widgets.desktopGlass.desc")}</p>
+				</div>
 			</div>
-			<div className="flex flex-wrap gap-2">
-				{modes.map((mode) => (
-					<button
-						key={mode}
-						type="button"
-						aria-pressed={selected === mode}
-						className={`rounded-lg border px-3 py-1.5 text-xs transition-colors ${selected === mode ? "border-violet-400/70 bg-violet-400/15 text-white" : "border-white/10 bg-white/5 text-text-dim hover:bg-white/10"}`}
-						onClick={() => setSetting(appearanceSettings.blurEffect, mode)}
-					>
-						{t(`appearance.blur.${mode}`)}
-					</button>
-				))}
+			<div className="flex shrink-0 items-center gap-1 rounded-full bg-white/[0.05] p-1 ring-1 ring-white/8">
+				{modes.map((mode) => {
+					const active = selected === mode;
+					return (
+						<button
+							key={mode}
+							type="button"
+							aria-pressed={active}
+							onClick={() => setSetting(appearanceSettings.blurEffect, mode)}
+							className={`relative cursor-pointer rounded-full px-3 py-1 text-[11.5px] font-medium transition-colors ${
+								active ? "text-white" : "text-text-dim hover:text-text"
+							}`}
+						>
+							{active && (
+								<motion.span
+									layoutId="desktop-glass-mode"
+									transition={{ type: "spring", stiffness: 460, damping: 34 }}
+									className="absolute inset-0 rounded-full bg-violet-500/25 ring-1 ring-violet-400/45"
+								/>
+							)}
+							<span className="relative z-10">{t(`appearance.blur.${mode}`)}</span>
+						</button>
+					);
+				})}
 			</div>
 		</div>
 	);

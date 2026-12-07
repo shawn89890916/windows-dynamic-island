@@ -89,12 +89,23 @@ export function WeatherBackground({ settings }: { settings: Record<string, unkno
 				const cityName = result.location?.name || city;
 				const severe = detectSevereWeather(forecast);
 
+				const condition = classifyWeatherCode(forecast.current.weather_code);
+				const conditionText = t(
+					condition === "fog" || condition === "unknown"
+						? `pluginQuality.${condition}`
+						: `marketplace.widgets.pluginExtras.weather.${condition}`,
+				);
+
 				if (showInCompact) {
 					setPluginActivity(pluginId, {
 						active: Boolean(severe),
+						ambient: !severe,
 						priority: severe ? 72 : 18,
 						left: severe ? `${cityName} · ${t(SEVERE_TITLE_KEYS[severe.kind])}` : cityName,
 						right: temp,
+						shortValue: temp,
+						sub: severe ? t(SEVERE_TITLE_KEYS[severe.kind]) : conditionText,
+						pulse: Boolean(severe),
 						accent: severe?.color ?? "#38BDF8",
 						icon: "CloudSun",
 					});

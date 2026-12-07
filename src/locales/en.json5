@@ -1621,6 +1621,12 @@
       top: "Top",
       bottom: "Bottom",
     },
+    splitStyle: {
+      label: "Split island style",
+      desc: "Choose between a detailed live-info capsule or Apple's minimal circular orb when multiple activities appear.",
+      detail: "Detailed capsule",
+      minimal: "Apple minimal orb",
+    },
     blur: {
       label: "Background blur",
       desc: "Adjust how strongly the island shows the native desktop blur.",

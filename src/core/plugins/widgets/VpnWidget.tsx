@@ -46,12 +46,17 @@ export function VpnBackground({ settings }: { settings: Record<string, unknown> 
 
 	useEffect(() => {
 		setPluginActivity(VPN_PLUGIN_ID, {
+			ambient: Boolean(value.snapshot),
+			priority: 30,
 			left,
 			right,
+			shortValue: currentDelay != null ? String(currentDelay) : "VPN",
+			sub: value.snapshot?.mode?.toUpperCase(),
+			pulse: value.busy,
 			accent,
 			icon: "ShieldCheck",
 		});
-	}, [left, right, accent]);
+	}, [left, right, accent, value.snapshot, currentDelay, value.busy]);
 
 	useEffect(() => () => setPluginActivity(VPN_PLUGIN_ID, null), []);
 	return null;

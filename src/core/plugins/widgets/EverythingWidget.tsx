@@ -345,7 +345,7 @@ export function EverythingWidget({ settings }: { settings: Record<string, unknow
 							key={f.id}
 							type="button"
 							onClick={() => setActiveFilter(f.id)}
-							className={`rounded-lg px-2.5 py-0.8 text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer border ${
+							className={`rounded-full px-3 py-1 text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer border ${
 								isActive
 									? "bg-amber-500/20 text-amber-300 border-amber-500/35 shadow-xs"
 									: "bg-white/4 text-text-faint border-transparent hover:bg-white/8 hover:text-text"
@@ -406,11 +406,7 @@ export function EverythingWidget({ settings }: { settings: Record<string, unknow
 			</div>
 
 			{/* Results List: Authentic Everything Scrollable Table */}
-			<div
-				ref={listRef}
-				className="flex-1 min-h-[170px] max-h-[190px] overflow-y-auto no-scrollbar flex flex-col gap-0.5"
-				data-scroll
-			>
+			<div ref={listRef} className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto no-scrollbar" data-scroll>
 				{items.length === 0 ? (
 					<div className="flex flex-col items-center justify-center py-6 text-center text-xs text-text-faint">
 						{!isConnected ? (
@@ -520,7 +516,7 @@ export function EverythingWidget({ settings }: { settings: Record<string, unknow
 			</div>
 
 			{/* Footer: Original Everything Status Bar & Shortcut Reference */}
-			<div className="flex items-center justify-between text-[10px] text-text-faint pt-1 border-t border-white/8 font-mono">
+			<div className="flex shrink-0 items-center justify-between border-t border-white/8 pt-1 font-mono text-[10px] text-text-faint">
 				<div className="flex items-center gap-2">
 					<span>
 						{t("marketplace.widgets.pluginExtras.everything.found", { n: items.length })}

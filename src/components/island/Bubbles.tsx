@@ -1,44 +1,248 @@
 import { AnimatePresence, motion, type Transition } from "motion/react";
-import type { ReactNode } from "react";
+import { type ReactNode, useEffect, useRef } from "react";
 import type { Appearance } from "../../core/appearance";
 import { useT } from "../../core/i18n";
-import type { ModuleEntry } from "../../core/types";
+import type { SplitIslandStyle } from "../../core/settings";
+import type { ModuleEntry, SplitDetail } from "../../core/types";
 import { Marquee } from "../Marquee";
-
 import { cornerRadius, fitSideIslandIcon, SIDE_ICON_BASE_SIZE, type sideIslandLayout } from "./geometry";
 import { NotchEars } from "./NotchEars";
 import { AttachedNotchRim, Rim } from "./Rim";
+
+const MAX_AMBIENT_BUBBLES = 3;
+const MINI_RING_R = 11.5;
+const MINI_RING_C = 2 * Math.PI * MINI_RING_R;
+const ORB_RING_R = 15;
+const ORB_RING_C = 2 * Math.PI * ORB_RING_R;
 
 interface BubbleProps {
 	transition: Transition;
 	/** The rim drawn around each bubble (Windows Island style). */
 	rim: ReactNode;
+	splitStyle: SplitIslandStyle;
 	onOpen: (moduleId: string) => void;
 	hoverEnabled?: boolean;
 }
 
-/** Modules with an `ambient` glyph, as bubbles left of the island. */
+function useMeasureWidth(onWidthChange?: (width: number) => void, active = true) {
+	const ref = useRef<HTMLDivElement>(null);
+	const lastWidth = useRef(-1);
+
+	useEffect(() => {
+		if (!onWidthChange) return;
+		const el = ref.current;
+		if (!el || !active) {
+			if (lastWidth.current !== 0) {
+				lastWidth.current = 0;
+				onWidthChange(0);
+			}
+			return;
+		}
+		const report = () => {
+			const w = Math.round(el.getBoundingClientRect().width);
+			if (w !== lastWidth.current) {
+				lastWidth.current = w;
+				onWidthChange(w);
+			}
+		};
+		report();
+		if (typeof ResizeObserver === "undefined") return;
+		const observer = new ResizeObserver(report);
+		observer.observe(el);
+		return () => observer.disconnect();
+	}, [active, onWidthChange]);
+
+	return ref;
+}
+
+function DetailSplitPill({
+	detail,
+	fallbackIcon,
+	fallbackAccent,
+	compactScale = 1,
+}: {
+	detail: SplitDetail;
+	fallbackIcon: ReactNode;
+	fallbackAccent?: string;
+	compactScale?: number;
+}) {
+	const accent = detail.accent ?? fallbackAccent ?? "#a0a4ff";
+	const progress =
+		typeof detail.progress === "number" && Number.isFinite(detail.progress)
+			? Math.min(100, Math.max(0, detail.progress))
+			: null;
+
+	return (
+		<span
+			className="relative flex h-full w-full min-w-0 items-center gap-2 overflow-hidden rounded-[inherit]"
+			style={{
+				paddingLeft: 7 * compactScale,
+				paddingRight: 11 * compactScale,
+				gap: 7 * compactScale,
+			}}
+		>
+			<span
+				className="relative grid shrink-0 place-items-center rounded-full"
+				style={{
+					width: 24 * compactScale,
+					height: 24 * compactScale,
+					backgroundColor: `${accent}22`,
+					color: accent,
+				}}
+			>
+				{progress !== null && (
+					<svg className="pointer-events-none absolute inset-0 size-full -rotate-90" viewBox="0 0 28 28" aria-hidden>
+						<circle cx="14" cy="14" r={MINI_RING_R} className="fill-none stroke-[2] stroke-white/12" />
+						<circle
+							cx="14"
+							cy="14"
+							r={MINI_RING_R}
+							className="fill-none stroke-[2] [stroke-linecap:round] transition-[stroke-dasharray] duration-500 ease-[ease]"
+							stroke={accent}
+							strokeDasharray={`${(progress / 100) * MINI_RING_C} ${MINI_RING_C}`}
+						/>
+					</svg>
+				)}
+				<span
+					className="relative grid place-items-center"
+					style={{ transform: compactScale !== 1 ? `scale(${compactScale})` : undefined }}
+				>
+					{detail.icon ?? fallbackIcon}
+				</span>
+				{detail.pulse && (
+					<span
+						className="absolute -top-0.5 -right-0.5 size-1.75 rounded-full animate-pulse shadow-[0_0_0_2px_var(--island)]"
+						style={{ backgroundColor: accent }}
+					/>
+				)}
+			</span>
+
+			<span className="flex min-w-0 flex-1 flex-col text-left leading-none">
+				<span
+					className="truncate font-semibold text-text tabular-nums"
+					style={{ fontSize: Math.max(9.5, 11.5 * compactScale), lineHeight: 1.15 }}
+				>
+					{detail.value}
+				</span>
+				{(detail.sub || detail.label) && (
+					<span
+						className="truncate text-text-dim"
+						style={{ fontSize: Math.max(8, 9.5 * compactScale), lineHeight: 1.15 }}
+					>
+						{detail.label && detail.sub ? (
+							<>
+								{detail.label} · {detail.sub}
+							</>
+						) : (
+							(detail.sub ?? detail.label)
+						)}
+					</span>
+				)}
+			</span>
+
+			{progress !== null && (
+				<span
+					className="pointer-events-none absolute inset-x-3 bottom-0 overflow-hidden rounded-full bg-white/10"
+					style={{ height: Math.max(1.2, 1.5 * compactScale) }}
+				>
+					<span
+						className="block h-full rounded-full transition-[width] duration-400 ease-[ease]"
+						style={{ width: `${progress}%`, backgroundColor: accent }}
+					/>
+				</span>
+			)}
+		</span>
+	);
+}
+
+function MinimalSynthesizedOrb({
+	detail,
+	fallbackIcon,
+	fallbackAccent,
+}: {
+	detail: SplitDetail;
+	fallbackIcon: ReactNode;
+	fallbackAccent?: string;
+}) {
+	const accent = detail.accent ?? fallbackAccent ?? "#a0a4ff";
+	const progress =
+		typeof detail.progress === "number" && Number.isFinite(detail.progress)
+			? Math.min(100, Math.max(0, detail.progress))
+			: null;
+	const shortText = typeof detail.value === "string" && detail.value.trim().length <= 5 ? detail.value.trim() : null;
+
+	return (
+		<span className="relative grid size-8.5 place-items-center" style={{ color: accent }}>
+			{progress !== null && (
+				<svg className="pointer-events-none absolute inset-0 -rotate-90" viewBox="0 0 36 36" aria-hidden>
+					<circle cx="18" cy="18" r={ORB_RING_R} className="fill-none stroke-[2.5] stroke-white/12" />
+					<circle
+						cx="18"
+						cy="18"
+						r={ORB_RING_R}
+						className="fill-none stroke-[2.5] [stroke-linecap:round] transition-[stroke-dasharray] duration-500 ease-[ease]"
+						stroke={accent}
+						strokeDasharray={`${(progress / 100) * ORB_RING_C} ${ORB_RING_C}`}
+					/>
+				</svg>
+			)}
+			{shortText ? (
+				<span className="text-[10px] font-[750] tracking-[-0.03em] tabular-nums">{shortText}</span>
+			) : (
+				<span className="grid place-items-center">{detail.icon ?? fallbackIcon}</span>
+			)}
+			{detail.pulse && (
+				<span
+					className="absolute right-0.5 bottom-0.5 size-1.75 rounded-full animate-pulse shadow-[0_0_0_2px_var(--island)]"
+					style={{ backgroundColor: accent }}
+				/>
+			)}
+		</span>
+	);
+}
+
+/** Modules with an `ambient` glyph, as bubbles left of the island (capped at 3). */
 export function AmbientBubbles({
 	entries,
+	excludeIds,
 	visible,
 	shrunk,
 	size = 1,
 	offsetExtra = 0,
 	hoverEnabled = true,
+	onWidthChange,
 	...bubble
-}: BubbleProps & { entries: ModuleEntry[]; visible: boolean; shrunk: boolean; size?: number; offsetExtra?: number }) {
+}: BubbleProps & {
+	entries: ModuleEntry[];
+	excludeIds?: (string | undefined)[];
+	visible: boolean;
+	shrunk: boolean;
+	size?: number;
+	offsetExtra?: number;
+	onWidthChange?: (width: number) => void;
+}) {
 	const t = useT();
+	const excluded = new Set(excludeIds?.filter(Boolean));
+	const ambientEntries = entries
+		.filter((e) => e.view.ambient && !excluded.has(e.module.id))
+		.sort((a, b) => b.view.priority - a.view.priority)
+		.slice(0, MAX_AMBIENT_BUBBLES);
+	const hasAny = visible && ambientEntries.length > 0;
+	const ref = useMeasureWidth(onWidthChange, hasAny);
+
 	return (
 		<div
+			ref={ref}
 			data-island-ambient-bubbles
 			className="pointer-events-none absolute top-0 right-[calc(100%+10px)] flex flex-row-reverse"
 			style={{ gap: 8 * size, right: `calc(100% + ${10 * size + offsetExtra}px)` }}
 		>
 			<AnimatePresence>
 				{visible &&
-					entries
-						.filter((e) => e.view.ambient)
-						.map(({ module, view }) => (
+					ambientEntries.map(({ module, view }) => {
+						const detail = bubble.splitStyle === "detail" ? view.split?.detail : undefined;
+						const isDetail = Boolean(detail);
+						return (
 							<motion.button
 								key={module.id}
 								type="button"
@@ -48,10 +252,26 @@ export function AmbientBubbles({
 								data-hit
 								data-island-bubble-backdrop
 								className="pointer-events-auto relative grid flex-none origin-top cursor-pointer place-items-center rounded-full bg-black"
-								style={{ width: 38 * size, height: 38 * size, boxShadow: bubbleShadow(size) }}
-								initial={{ opacity: 0, scale: 0.3, x: 40 }}
-								animate={{ opacity: 1, scale: shrunk ? 0.84 : 1, x: 0 }}
-								exit={{ opacity: 0, scale: 0.3, x: 40 }}
+								style={{
+									height: 38 * size,
+									width: isDetail ? undefined : 38 * size,
+									minWidth: isDetail ? 92 * size : undefined,
+									maxWidth: isDetail ? 164 * size : undefined,
+									boxShadow: bubbleShadow(size),
+								}}
+								initial={{ opacity: 0, scale: 0.45, x: 40 }}
+								animate={{
+									opacity: 1,
+									scale: shrunk ? 0.84 : 1,
+									x: 0,
+									transition: { ...bubble.transition, delay: 0.04 },
+								}}
+								exit={{
+									opacity: 0,
+									scale: 0.38,
+									x: 36,
+									transition: { type: "spring", stiffness: 580, damping: 32, mass: 0.65 },
+								}}
 								transition={bubble.transition}
 								onPointerEnter={hoverEnabled ? () => bubble.onOpen(module.id) : undefined}
 								onClick={(event) => {
@@ -59,10 +279,20 @@ export function AmbientBubbles({
 									bubble.onOpen(module.id);
 								}}
 							>
-								{view.ambient}
+								{detail ? (
+									<DetailSplitPill
+										detail={detail}
+										fallbackIcon={view.icon}
+										fallbackAccent={view.accent}
+										compactScale={size}
+									/>
+								) : (
+									(view.split?.minimal ?? view.ambient)
+								)}
 								{bubble.rim}
 							</motion.button>
-						))}
+						);
+					})}
 			</AnimatePresence>
 		</div>
 	);
@@ -84,6 +314,7 @@ export function SideBubbles({
 	statusLabel,
 	swipeEnabled,
 	hoverEnabled = true,
+	splitStyle,
 	transition,
 	onOpen,
 }: Omit<BubbleProps, "rim"> & {
@@ -122,6 +353,14 @@ export function SideBubbles({
 								: rect.label;
 					const hasLabel = labeled && role === "task";
 					const secondaryContent = role === "task" ? item?.view.compact?.secondary : undefined;
+					const splitDetail =
+						role === "task" && !secondaryContent && splitStyle === "detail" ? item?.view.split?.detail : undefined;
+					const splitMinimal =
+						role === "task" && !secondaryContent && !splitDetail && !hasLabel ? item?.view.split?.minimal : undefined;
+					const synthesizedMinimal =
+						role === "task" && !secondaryContent && !splitDetail && !splitMinimal && !hasLabel
+							? item?.view.split?.detail
+							: undefined;
 					const notch = shape === "notch";
 					const scale = Math.min(row.size.scale, height / 38);
 					// Fit against the final capsule bounds on both axes, with an inner
@@ -155,8 +394,8 @@ export function SideBubbles({
 							)}
 							initial={{
 								opacity: 0,
-								scale: 0.35,
-								x: isLeft ? 20 : -20,
+								scale: 0.4,
+								x: isLeft ? 22 : -22,
 								...(isLeft ? { right: rect.x } : { left: rect.x }),
 								top: rect.y,
 								width,
@@ -170,8 +409,14 @@ export function SideBubbles({
 								top: rect.y,
 								width,
 								height,
+								transition: { ...transition, delay: 0.04 },
 							}}
-							exit={{ opacity: 0, scale: 0.35, x: isLeft ? 20 : -20 }}
+							exit={{
+								opacity: 0,
+								scale: 0.35,
+								x: isLeft ? 20 : -20,
+								transition: { type: "spring", stiffness: 580, damping: 32, mass: 0.65 },
+							}}
 							transition={transition}
 							whileTap={notch ? undefined : { scale: 0.94 }}
 							onPointerEnter={!swipeEnabled && hoverEnabled && id ? () => onOpen(id) : undefined}
@@ -208,6 +453,31 @@ export function SideBubbles({
 							) : role === "overflow" ? (
 								<span className="font-semibold" style={{ fontSize: 12 * scale }}>
 									+{row.overflow}
+								</span>
+							) : splitDetail ? (
+								<DetailSplitPill
+									detail={splitDetail}
+									fallbackIcon={item?.view.compact?.icon ?? item?.view.icon}
+									fallbackAccent={item?.view.accent}
+									compactScale={scale}
+								/>
+							) : splitMinimal ? (
+								<span
+									className="grid place-items-center"
+									style={{ transform: scale !== 1 ? `scale(${scale})` : undefined }}
+								>
+									{splitMinimal}
+								</span>
+							) : synthesizedMinimal ? (
+								<span
+									className="grid place-items-center"
+									style={{ transform: scale !== 1 ? `scale(${scale})` : undefined }}
+								>
+									<MinimalSynthesizedOrb
+										detail={synthesizedMinimal}
+										fallbackIcon={item?.view.compact?.icon ?? item?.view.icon}
+										fallbackAccent={item?.view.accent}
+									/>
 								</span>
 							) : (
 								<span

@@ -3,9 +3,11 @@ import { motion } from "motion/react";
 import { useCallback, useEffect, useRef } from "react";
 import { command, isTauri, openExternal } from "../../../core/bridge";
 import { useT } from "../../../core/i18n";
-import { pushPluginAlert } from "../activity";
+import { pushPluginAlert, setPluginActivity } from "../activity";
 import { NeedsConfigCard } from "./NeedsConfigCard";
 import { usePluginRefresh } from "./usePluginRefresh";
+
+const STEAM_PLUGIN_ID = "com.island.steam-friends";
 
 interface SteamFriend {
 	id: string;
@@ -88,7 +90,10 @@ export function SteamFriendsBackground({ settings }: { settings: Record<string, 
 	useEffect(() => {
 		initializedRef.current = false;
 		previousGamesRef.current.clear();
-		if (!isConfigured || !notifyOnGameStart) return;
+		if (!isConfigured) {
+			setPluginActivity(STEAM_PLUGIN_ID, null);
+			return;
+		}
 
 		let disposed = false;
 		const controller = new AbortController();
@@ -98,33 +103,56 @@ export function SteamFriendsBackground({ settings }: { settings: Record<string, 
 				const list = await fetchSteamPlayersList(apiKey, steamId, controller.signal);
 				if (disposed) return;
 
+				const playing = list.filter((f) => f.status === "inGame");
+				if (playing.length > 0) {
+					const lead = playing[0];
+					setPluginActivity(STEAM_PLUGIN_ID, {
+						active: false,
+						ambient: true,
+						priority: 26,
+						left: lead.name || "Steam",
+						right:
+							playing.length > 1
+								? `${lead.game ?? "Steam"} +${playing.length - 1}`
+								: (lead.game ?? t("marketplace.widgets.pluginExtras.steam.inGameBadge")),
+						shortValue: String(playing.length),
+						sub: lead.game ?? undefined,
+						accent: "#AB47BC",
+						icon: "Gamepad2",
+					});
+				} else {
+					setPluginActivity(STEAM_PLUGIN_ID, null);
+				}
+
 				if (!initializedRef.current) {
 					initializedRef.current = true;
 					for (const f of list) previousGamesRef.current.set(f.id, f.status === "inGame" ? f.game : undefined);
 					return;
 				}
 
-				for (const f of list) {
-					const prevGame = previousGamesRef.current.get(f.id);
-					const nextGame = f.status === "inGame" ? f.game || "Steam" : undefined;
-					previousGamesRef.current.set(f.id, nextGame);
-					if (nextGame && nextGame !== prevGame) {
-						void pushPluginAlert(
-							{
-								id: `plugin.steam.${f.id}`,
-								caption: "Steam",
-								title: f.name || t("marketplace.widgets.pluginExtras.steam.friendFallback"),
-								badge: t("marketplace.widgets.pluginExtras.steam.inGameBadge"),
-								subtitle: t("marketplace.widgets.pluginExtras.steam.playing", { game: nextGame }),
-								icon: "star",
-								color: "#AB47BC",
-								expand: true,
-								priority: 58,
-								durationSecs: 6,
-							},
-							{ dedupeKey: `steam:${f.id}:${nextGame}`, cooldownMs: 10 * 60_000 },
-						);
-						break;
+				if (notifyOnGameStart) {
+					for (const f of list) {
+						const prevGame = previousGamesRef.current.get(f.id);
+						const nextGame = f.status === "inGame" ? f.game || "Steam" : undefined;
+						previousGamesRef.current.set(f.id, nextGame);
+						if (nextGame && nextGame !== prevGame) {
+							void pushPluginAlert(
+								{
+									id: `plugin.steam.${f.id}`,
+									caption: "Steam",
+									title: f.name || t("marketplace.widgets.pluginExtras.steam.friendFallback"),
+									badge: t("marketplace.widgets.pluginExtras.steam.inGameBadge"),
+									subtitle: t("marketplace.widgets.pluginExtras.steam.playing", { game: nextGame }),
+									icon: "star",
+									color: "#AB47BC",
+									expand: true,
+									priority: 58,
+									durationSecs: 6,
+								},
+								{ dedupeKey: `steam:${f.id}:${nextGame}`, cooldownMs: 10 * 60_000 },
+							);
+							break;
+						}
 					}
 				}
 			} catch {
@@ -140,6 +168,8 @@ export function SteamFriendsBackground({ settings }: { settings: Record<string, 
 			window.clearInterval(timer);
 		};
 	}, [apiKey, steamId, isConfigured, notifyOnGameStart, t]);
+
+	useEffect(() => () => setPluginActivity(STEAM_PLUGIN_ID, null), []);
 
 	return null;
 }
@@ -211,7 +241,7 @@ export function SteamFriendsWidget({ settings }: { settings: Record<string, unkn
 							<span className="text-[13px] font-semibold text-text whitespace-nowrap">
 								{t("marketplace.widgets.pluginExtras.steam.title")}
 							</span>
-							<span className="rounded-full bg-emerald-500/18 px-2 py-0.2 text-[10px] font-medium text-emerald-400 whitespace-nowrap">
+							<span className="rounded-full bg-emerald-500/18 px-2 py-0.5 text-[10px] font-medium text-emerald-400 whitespace-nowrap">
 								{t("marketplace.widgets.pluginExtras.steam.playingCount", { n: playingFriends.length })}
 							</span>
 						</div>
@@ -264,7 +294,7 @@ export function SteamFriendsWidget({ settings }: { settings: Record<string, unkn
 							: t("marketplace.widgets.pluginExtras.steam.empty")}
 				</div>
 			) : (
-				<div className="grid grid-cols-2 gap-2 max-h-[105px] overflow-y-auto pr-0.5">
+				<div className="grid min-h-0 flex-1 grid-cols-2 gap-2 overflow-y-auto pr-0.5 no-scrollbar">
 					{friends.map((f) => (
 						<div
 							key={f.id}
@@ -302,7 +332,7 @@ export function SteamFriendsWidget({ settings }: { settings: Record<string, unkn
 							</div>
 
 							<div className="mt-1 flex items-center">
-								<span className="truncate rounded px-1.5 py-0.2 text-[10px] font-medium bg-emerald-500/12 text-emerald-400">
+								<span className="truncate rounded px-1.5 py-0.5 text-[10px] font-medium bg-emerald-500/12 text-emerald-400">
 									{f.game
 										? t("marketplace.widgets.pluginExtras.steam.playing", { game: f.game })
 										: t(`pluginQuality.steamStatus.${f.status}`)}
