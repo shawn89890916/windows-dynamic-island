@@ -246,9 +246,15 @@ export const avoidanceSettings = {
 		description: "settings.avoidance.description",
 		default: false,
 	} satisfies SettingDef,
-	directionAware: {
-		key: "island.avoidance.directionAware",
-		label: "settings.avoidance.directionAware",
+	sensitivity: {
+		key: "island.avoidance.sensitivity",
+		label: "settings.avoidance.sensitivity",
+		default: "balanced",
+	} satisfies SettingDef<"conservative" | "balanced" | "sensitive">,
+	holdEnabled: {
+		key: "island.avoidance.holdEnabled",
+		label: "settings.avoidance.holdEnabled",
+		description: "settings.avoidance.holdDescription",
 		default: true,
 	} satisfies SettingDef,
 	restoreDelay: {
@@ -259,6 +265,12 @@ export const avoidanceSettings = {
 		max: 1500,
 	} satisfies NumberSettingDef,
 };
+
+export function readAvoidanceSensitivity(values: Values) {
+	if (!(avoidanceSettings.sensitivity.key in values) && values["island.avoidance.directionAware"] === false)
+		return "sensitive";
+	return readSetting(values, avoidanceSettings.sensitivity);
+}
 
 /**
  * Tabs of the open island: their order, and which ones sit in the tab bar.

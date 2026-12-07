@@ -472,6 +472,7 @@ pub fn diagnostics_snapshot(app: AppHandle, diagnostics: State<'_, Diagnostics>)
         "activeActivities": active_activities,
         "renderingErrors": rendering_errors,
         "islandIntelligence": island_intelligence,
+        "avoidance": crate::avoidance::report(&app),
         "windows": active_windows,
         "island": {
             "mode": island.mode,

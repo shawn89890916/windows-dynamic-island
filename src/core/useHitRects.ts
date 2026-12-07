@@ -8,6 +8,8 @@ import { command, isTauri } from "./bridge";
 const PAD = 16;
 const ANIM_IPC_INTERVAL_MS = 33;
 
+type AvoidanceRegion = { target: string; bounds: { left: number; top: number; right: number; bottom: number } };
+
 /**
  * Keeps the backend informed about which parts of the transparent window are
  * interactive. Every element marked with `data-hit` counts; updates are throttled
@@ -27,7 +29,14 @@ export function useHitRects(blurEffect: string, roundedTop: boolean, disabled = 
 		let lastHitSentAt = 0;
 		let pendingFlush: {
 			hitKey: string;
-			rects: { x: number; y: number; width: number; height: number; moduleId: string | null }[];
+			rects: {
+				x: number;
+				y: number;
+				width: number;
+				height: number;
+				moduleId: string | null;
+				avoidance?: AvoidanceRegion;
+			}[];
 			blurKey: string;
 			blurRect: {
 				x: number;
@@ -82,6 +91,16 @@ export function useHitRects(blurEffect: string, roundedTop: boolean, disabled = 
 			raf = requestAnimationFrame(tick);
 			const rects = Array.from(document.querySelectorAll<HTMLElement>("[data-hit]")).map((el) => {
 				const r = el.getBoundingClientRect();
+				const target = el.dataset.avoidanceTarget;
+				const surface = target === "main" ? el.querySelector<HTMLElement>("[data-island-surface]") : el;
+				const body = target ? surface?.getBoundingClientRect() : undefined;
+				const avoidance =
+					target && body
+						? {
+								target,
+								bounds: { left: body.left, top: body.top, right: body.right, bottom: body.bottom },
+							}
+						: undefined;
 				const pad = el.hasAttribute("data-hit-tight") ? 0 : PAD;
 				const x = Math.floor(r.left - pad);
 				const y = Math.floor(Math.max(0, r.top - pad));
@@ -91,6 +110,7 @@ export function useHitRects(blurEffect: string, roundedTop: boolean, disabled = 
 					width: Math.ceil(r.right + pad) - x,
 					height: Math.ceil(r.bottom + pad) - y,
 					moduleId: el.dataset.hitModule || null,
+					avoidance,
 				};
 			});
 

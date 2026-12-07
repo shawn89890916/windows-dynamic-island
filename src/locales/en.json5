@@ -611,8 +611,13 @@
     avoidance: {
       title: "Smart Avoidance",
       enabled: "Enable Smart Avoidance",
-      description: "Temporarily move the island out of the way of window controls. The two shortcuts are active when this is on.",
-      directionAware: "Direction-aware Avoidance",
+      description: "Move the island aside when the pointer approaches an overlapping title bar or tab strip from the side.",
+      sensitivity: "Avoidance Sensitivity",
+      conservative: "Conservative",
+      balanced: "Balanced",
+      sensitive: "Sensitive",
+      holdEnabled: "Enable Hold to Hide",
+      holdDescription: "Hold the shortcut to temporarily uncover the window below. This works with automatic avoidance off.",
       restoreDelay: "Auto Restore Delay",
     },
     swipeToHide: {
@@ -1741,6 +1746,7 @@
   },
 
   diagnostics: {
+    avoidance: {"automatic":"Automatic avoidance","cursor":"Native pointer available","foreground":"Foreground window","region":"Approach region","direction":"Motion","target":"Island target","reason":"Decision","hidden":"Hidden reason","protection":"Interaction protection","clickThrough":"Click-through","shortcutHeld":"Shortcut held","restore":"Restore timer","value":{"true":"Yes","false":"No","none":"None","main":"Main Island","automatic":"Automatic","both":"Automatic and Hold","hold":"Hold to Hide","visible":"Visible","eligible":"Eligible","suppressed":"Suppressed","outside":"Outside","bottom":"Below island","left":"Left","right":"Right","lowerLeft":"Lower left","lowerRight":"Lower right","windowHidden":"Window hidden","interaction":"Interaction or reminder","stationary":"Stationary","up":"Up","down":"Down","diagonal":"Diagonal","disabled":"Disabled","protected":"Protected","sideApproach":"Side approach","holdPressed":"Hold pressed","holdReleased":"Waiting after release","restored":"Restored","islandIntent":"Island interaction","noForeground":"No eligible window","outsideTop":"Outside window controls","noSideEntry":"No side approach","noOverlap":"No overlap","waiting":"No countdown"}},
     title: "Diagnostics",
     liveStatus: "Live status",
     sampledAt: "Last sampled at {time}",

@@ -17,6 +17,7 @@ import {
 	monitorSettings,
 	type NumberSettingDef,
 	positionSettings,
+	readAvoidanceSensitivity,
 	readHorizontalOffset,
 	readIslandSize,
 	readNumberSetting,
@@ -27,7 +28,6 @@ import {
 	taskCountSetting,
 	topMarginSetting,
 } from "../../core/settings";
-import { AVOIDANCE_SHORTCUTS } from "../../core/shortcuts";
 import { NOTIFICATIONS_PROVIDER, type NotificationsState } from "../../modules/notifications/types";
 import { Title } from "../components/Heading";
 import { useSettingsToast } from "../components/SettingsToast";
@@ -105,18 +105,28 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 			</Card>
 			<Card heading={t("settings.avoidance.title")} collapsible defaultOpen={false}>
 				<ToggleRow def={avoidanceSettings.enabled} value={readSetting(values, avoidanceSettings.enabled)} />
-				<ToggleRow
-					def={avoidanceSettings.directionAware}
-					value={readSetting(values, avoidanceSettings.directionAware)}
-				/>
+				<Row as="label" label={t(avoidanceSettings.sensitivity.label)}>
+					<Select
+						value={readAvoidanceSensitivity(values)}
+						onChange={(event) => {
+							const value = event.currentTarget.value;
+							if (value === "conservative" || value === "balanced" || value === "sensitive")
+								setSetting(avoidanceSettings.sensitivity, value);
+						}}
+					>
+						<option value="conservative">{t("settings.avoidance.conservative")}</option>
+						<option value="balanced">{t("settings.avoidance.balanced")}</option>
+						<option value="sensitive">{t("settings.avoidance.sensitive")}</option>
+					</Select>
+				</Row>
 				<NumberSettingRow
 					def={avoidanceSettings.restoreDelay}
 					value={readNumberSetting(values, avoidanceSettings.restoreDelay)}
 					unit="ms"
 				/>
-				{AVOIDANCE_SHORTCUTS.map((id) => (
-					<ShortcutRow key={id} id={id} values={values} />
-				))}
+				<ToggleRow def={avoidanceSettings.holdEnabled} value={readSetting(values, avoidanceSettings.holdEnabled)} />
+				<ShortcutRow id="avoidanceHold" values={values} actionLabel={t("shortcuts.avoidanceHold")} />
+				<ShortcutRow id="revealIsland" values={values} actionLabel={t("shortcuts.revealIsland")} />
 			</Card>
 			<Card heading={t("settings.monitor.label")} collapsible>
 				<MonitorRow value={readSetting(values, monitorSettings.monitor)} />

@@ -21,7 +21,7 @@ import { Marquee } from "../../../components/Marquee";
 import { LinkButton } from "../../../components/ui/button";
 import { command } from "../../bridge";
 import { type Translate, useT } from "../../i18n";
-import { createStore, useIsland } from "../../island";
+import { createStore, overlayHold, useIsland } from "../../island";
 import { setPluginActivity } from "../activity";
 import {
 	avatarEntry,
@@ -82,12 +82,20 @@ const activeCourseNotice = createStore<ReturnType<typeof courseBoundaries>[numbe
 
 function useCourseNotice(schedule: ReturnType<typeof readSchedule>, enabled: boolean) {
 	const [notice, setNotice] = useState<ReturnType<typeof courseBoundaries>[number]>();
-	const shown = useRef<{ key: string; until: number } | undefined>(undefined);
+	const shown = useRef<{ key: string; until: number; remaining: number } | undefined>(undefined);
+	const held = overlayHold.use();
 	useEffect(() => {
 		if (!enabled) {
 			shown.current = undefined;
 			setNotice(undefined);
 			return;
+		}
+		const display = shown.current;
+		if (display && held && Number.isFinite(display.until)) {
+			display.remaining = Math.max(0, display.until - Date.now());
+			display.until = Infinity;
+		} else if (display && !held && !Number.isFinite(display.until)) {
+			display.until = Date.now() + display.remaining;
 		}
 		let timer: number | undefined;
 		const storageKey = "island_schedule_last_reminder";
@@ -106,7 +114,7 @@ function useCourseNotice(schedule: ReturnType<typeof readSchedule>, enabled: boo
 					/* The in-memory key still prevents duplicates in this session. */
 				}
 				if (!duplicate) {
-					shown.current = { key: due.key, until: now + NOTICE_MS };
+					shown.current = { key: due.key, until: held ? Infinity : now + NOTICE_MS, remaining: NOTICE_MS };
 					setNotice(due);
 				}
 			}
@@ -124,7 +132,7 @@ function useCourseNotice(schedule: ReturnType<typeof readSchedule>, enabled: boo
 			window.removeEventListener("focus", tick);
 			document.removeEventListener("visibilitychange", tick);
 		};
-	}, [enabled, schedule]);
+	}, [enabled, held, schedule]);
 	return useMemo(
 		() =>
 			enabled && notice

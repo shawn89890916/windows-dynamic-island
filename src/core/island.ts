@@ -51,6 +51,9 @@ export function createStore<T>(initial: T) {
 /** Files are being dragged over the island (the shelf shows up to take them). */
 export const draggingFiles = createStore(false);
 
+/** A manual overlay hold pauses presentation of timed reminders. */
+export const overlayHold = createStore(false);
+
 export interface TabNavigationOptions {
 	hoverDelayMs: number;
 	slideDurationMs: number;

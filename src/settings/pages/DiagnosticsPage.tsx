@@ -33,7 +33,23 @@ type WindowInfo = {
 };
 type LogEntry = { timestamp: string; level: string; category: string; message: string };
 type IslandRegion = { label: string; x: number; y: number; width: number; height: number; visible: boolean };
+type AvoidanceStatus = {
+	enabled: boolean;
+	cursorAvailable: boolean;
+	foreground: string;
+	region: string;
+	direction: string;
+	target: string | null;
+	reason: string;
+	hidden: string;
+	clickThrough: boolean | null;
+	shortcutHeld: boolean;
+	restoring: boolean;
+	restoreRemainingMs: number | null;
+	protection: string;
+};
 type Snapshot = {
+	avoidance?: AvoidanceStatus;
 	uptimeSeconds: number;
 	cpuPercent: number | null;
 	memoryBytes: number | null;
@@ -126,6 +142,7 @@ export function DiagnosticsPage({ values }: { values: Record<string, unknown> })
 		};
 	}, [refresh]);
 
+	const avoidance = snapshot?.avoidance;
 	const sampleTime = snapshot?.sampledAt ? new Date(snapshot.sampledAt).toLocaleTimeString() : "—";
 	const detailed = readSetting(values, detailedLogging);
 	const metrics = useMemo(
@@ -188,6 +205,42 @@ export function DiagnosticsPage({ values }: { values: Record<string, unknown> })
 	return (
 		<>
 			<Title icon={<ActivityIcon size={17} />}>{t("diagnostics.title")}</Title>
+			<Card heading={t("settings.avoidance.title")} collapsible defaultOpen={false}>
+				{avoidance && (
+					<dl className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
+						{(
+							[
+								["automatic", avoidance.enabled],
+								["cursor", avoidance.cursorAvailable],
+								["foreground", avoidance.foreground],
+								["region", avoidance.region],
+								["direction", avoidance.direction],
+								["target", avoidance.target ?? "none"],
+								["reason", avoidance.reason],
+								["hidden", avoidance.hidden],
+								["protection", avoidance.protection],
+								["clickThrough", avoidance.clickThrough],
+								["shortcutHeld", avoidance.shortcutHeld],
+								["restore", avoidance.restoring ? avoidance.restoreRemainingMs : "waiting"],
+							] as const
+						).map(([key, value]) => (
+							<div key={key} className="contents">
+								<dt className="text-text-dim">{t(`diagnostics.avoidance.${key}` as MessageKey)}</dt>
+								<dd className="min-w-0 break-words">
+									{value === null
+										? "—"
+										: typeof value === "number"
+											? `${value} ms`
+											: t(`diagnostics.avoidance.value.${value}` as MessageKey).replace(
+													/^diagnostics\.avoidance\.value\./,
+													"",
+												) || "—"}
+								</dd>
+							</div>
+						))}
+					</dl>
+				)}
+			</Card>
 			{!isTauri && (
 				<Card>
 					<RowText label={t("diagnostics.unavailableTitle")} desc={t("diagnostics.desktopOnly")} />

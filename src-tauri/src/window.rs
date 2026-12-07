@@ -13,7 +13,7 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicIsize, AtomicU64, Ordering};
 use std::time::Duration;
 
-use crate::avoidance::{self, Bounds};
+use crate::avoidance::{self, Region};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
@@ -153,14 +153,24 @@ pub struct HitRect {
     pub height: f64,
     #[serde(default)]
     pub module_id: Option<String>,
+    #[serde(default)]
+    pub avoidance: Option<Region>,
 }
 
 #[derive(Default)]
-pub struct HitState(pub Mutex<Vec<HitRect>>);
+pub struct HitState(Mutex<HitSnapshot>);
+
+#[derive(Default)]
+struct HitSnapshot {
+    rects: Vec<HitRect>,
+    revision: u64,
+}
 
 #[tauri::command]
 pub fn set_hit_rects(state: tauri::State<HitState>, rects: Vec<HitRect>) {
-    *state.0.lock().unwrap() = rects;
+    let mut hit = state.0.lock().unwrap();
+    hit.rects = rects;
+    hit.revision = hit.revision.wrapping_add(1);
 }
 
 /// While the island is being dragged the whole window takes the cursor, so
@@ -283,13 +293,14 @@ pub fn spawn_hit_test(app: AppHandle) {
         let mut pressed_inside = false;
         let mut file_drag = false;
         let mut avoidance = avoidance::Avoidance::default();
-        let mut avoidance_enabled = false;
-        let mut direction_aware = true;
-        let mut restore_delay = 500;
+        let settings = app.state::<crate::settings::Settings>();
+        let mut avoidance_settings = avoidance::Preferences::read(&settings);
         let mut manually_hidden = false;
         let mut top_band = None;
-        let mut saved_bounds = Vec::new();
-        let mut avoidance_viewport = None;
+        let mut next_band_check = 0;
+        let mut regions: Vec<Region> = Vec::new();
+        let mut last_region_update = 0;
+        let mut region_scale = 1.0;
         loop {
             std::thread::sleep(HIT_TEST_INTERVAL);
             if crate::file_drop::outgoing_active() {
@@ -303,24 +314,12 @@ pub fn spawn_hit_test(app: AppHandle) {
             let mut fullscreen_left = false;
             let poll_window_state = tick.is_multiple_of(12);
             if poll_window_state {
-                let settings = app.state::<crate::settings::Settings>();
                 hide_in_fullscreen = settings
                     .get("island.hideInFullscreen")
                     .and_then(|value| value.as_bool())
                     .unwrap_or(true);
-                let enabled = settings.get("island.avoidance.enabled").and_then(|v| v.as_bool()).unwrap_or(false);
-                if avoidance_enabled && !enabled {
-                    avoidance.reset(&app);
-                    saved_bounds.clear();
-                    top_band = None;
-                    avoidance_viewport = None;
-                }
-                avoidance_enabled = enabled;
-                if avoidance_enabled {
-                    direction_aware = settings.get("island.avoidance.directionAware").and_then(|v| v.as_bool()).unwrap_or(true);
-                    restore_delay = settings.get("island.avoidance.restoreDelay").and_then(|v| v.as_u64()).unwrap_or(500).clamp(200, 1500);
-                    manually_hidden = settings.get(crate::tray::HIDDEN_KEY).and_then(|v| v.as_bool()).unwrap_or(false);
-                }
+                avoidance_settings = avoidance::Preferences::read(&settings);
+                manually_hidden = settings.get(crate::tray::HIDDEN_KEY).and_then(|v| v.as_bool()).unwrap_or(false);
                 let fs = fullscreen_app_active(&win);
                 mac_camera_visible = fs
                     && hide_in_fullscreen
@@ -366,52 +365,47 @@ pub fn spawn_hit_test(app: AppHandle) {
             let first_pointer_move = cursor_moved && !pointer_moved;
             pointer_moved |= cursor_moved;
             let down = left_button_down();
-            let mut avoided = false;
-            if avoidance_enabled {
-                if fg_changed || poll_window_state {
-                    avoidance_viewport = win.inner_position().ok().zip(win.scale_factor().ok());
-                }
-                if (fg_changed || (poll_window_state && (cursor_moved || top_band.is_none())))
-                    && let Some((_, scale)) = avoidance_viewport.as_ref()
+            let now = tick_ms();
+            let needs_geometry = avoidance.wants_geometry(&app, avoidance_settings);
+            // Foreground and geometry checks run on movement, at state boundaries, or when the
+            // ordinary host geometry changes. The existing cursor sampler works without focus.
+            if needs_geometry && (fg_changed || ((cursor_moved || avoidance.is_hidden() || next_band_check == 0) && now >= next_band_check)) {
+                top_band = avoidance::foreground_top_band(fg, &win);
+                next_band_check = now + if avoidance.is_hidden() { 120 } else { 75 };
+            }
+            if needs_geometry && !avoidance.is_hidden() {
+                let hit = app.state::<HitState>();
+                let snapshot = hit.0.lock().unwrap();
+                if (last_region_update != snapshot.revision || poll_window_state || regions.is_empty())
+                    && let (Ok(origin), Ok(dpi)) = (win.inner_position(), win.scale_factor())
                 {
-                    top_band = avoidance::foreground_top_band(fg, &win, *scale);
-                }
-                let blocked = dragging
-                    || file_drag
-                    || (down && button_down && pressed_inside)
-                    || manually_hidden
-                    || !island_interactive;
-                if !avoidance.is_hidden() && (cursor_moved || poll_window_state || saved_bounds.is_empty())
-                    && let Some((origin, scale)) = avoidance_viewport.as_ref()
-                {
-                    let hits = app.state::<HitState>();
-                    let rects = hits.0.lock().unwrap();
-                    saved_bounds.clear();
-                    saved_bounds.extend(rects.iter().map(|r| Bounds {
-                        left: f64::from(origin.x) + r.x * scale,
-                        top: f64::from(origin.y) + r.y * scale,
-                        right: f64::from(origin.x) + (r.x + r.width) * scale,
-                        bottom: f64::from(origin.y) + (r.y + r.height) * scale,
+                    last_region_update = snapshot.revision;
+                    region_scale = dpi;
+                    regions.clear();
+                    regions.extend(snapshot.rects.iter().filter_map(|rect| rect.avoidance.as_ref()).map(|region| Region {
+                        target: region.target.clone(),
+                        bounds: region.bounds.screen(f64::from(origin.x), f64::from(origin.y), dpi),
                     }));
                 }
-                let scale = avoidance_viewport.as_ref().map_or(1.0, |(_, scale)| scale.max(0.1));
-                let over_group = saved_bounds.iter().any(|bounds| avoidance::cursor_in_band(Some(*bounds), cursor));
-                let in_top_region = avoidance::cursor_in_band(top_band, cursor);
-                let overlap = top_band.is_some_and(|band| saved_bounds.iter().any(|bounds| bounds.intersects(band)));
-                avoided = avoidance.evaluate(&app, avoidance::Input {
-                    now: tick_ms(),
-                    cursor: cursor.map(|(x, y)| (x / scale, y / scale)),
-                    over_group,
-                    in_top_region,
-                    direction_aware,
-                    auto: overlap && !down,
-                    held: false,
-                    mouse_down: down,
-                    blocked,
-                    reveal: false,
-                    restore_delay,
-                });
+            } else if !needs_geometry {
+                regions.clear();
+                top_band = None;
+                next_band_check = 0;
             }
+            let down_any = down || ((cursor_moved && needs_geometry || avoidance.is_hidden()) && other_mouse_button_down());
+            let avoiding_before = avoidance.is_hidden();
+            let avoided = avoidance.evaluate(&app, avoidance_settings, avoidance::Input {
+                now,
+                cursor,
+                moved: cursor_moved,
+                regions: &regions,
+                band: top_band,
+                scale: region_scale,
+                mouse_down: down_any,
+                interacting: dragging || file_drag || (down && button_down && pressed_inside),
+                unavailable: manually_hidden || !island_interactive,
+                protected: false,
+            });
             let over_island = !avoided && cursor_inside(&app, &win, cursor, 0.0);
             let over_module = if avoided { None } else { hit_module_at(&app, &win, cursor) };
             let inside = !avoided && island_interactive && (dragging || over_island);
@@ -439,7 +433,10 @@ pub fn spawn_hit_test(app: AppHandle) {
             if ignoring != Some(ignore) && win.set_ignore_cursor_events(ignore).is_ok() {
                 ignoring = Some(ignore);
             }
-            if avoided && !app.state::<avoidance::AvoidanceState>().is_resting() {
+            if poll_window_state || avoided != avoiding_before {
+                avoidance.publish_report(&app, ignoring);
+            }
+            if avoided && avoidance.hold_is_active() {
                 HOVERING.store(false, Ordering::Relaxed);
                 continue;
             }
@@ -499,6 +496,16 @@ fn left_button_down() -> bool {
     false
 }
 
+#[cfg(windows)]
+fn other_mouse_button_down() -> bool {
+    use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_MBUTTON, VK_RBUTTON, VK_XBUTTON1, VK_XBUTTON2};
+    [VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2]
+        .into_iter().any(|key| unsafe { GetAsyncKeyState(i32::from(key.0)) as u16 & 0x8000 != 0 })
+}
+
+#[cfg(not(windows))]
+fn other_mouse_button_down() -> bool { false }
+
 /// Cursor over one of the frontend's rects, grown by `margin` CSS px.
 fn cursor_inside(
     app: &AppHandle,
@@ -516,7 +523,7 @@ fn cursor_inside(
     };
     let rects = app.state::<HitState>();
     let rects = rects.0.lock().unwrap();
-    point_in_hit_rects(cx, cy, origin.x as f64, origin.y as f64, scale, &rects, margin)
+    point_in_hit_rects(cx, cy, origin.x as f64, origin.y as f64, scale, &rects.rects, margin)
 }
 
 fn hit_module_at(
@@ -530,7 +537,7 @@ fn hit_module_at(
     };
     let rects = app.state::<HitState>();
     let rects = rects.0.lock().unwrap();
-    module_at_point(cx, cy, origin.x as f64, origin.y as f64, scale, &rects).map(str::to_owned)
+    module_at_point(cx, cy, origin.x as f64, origin.y as f64, scale, &rects.rects).map(str::to_owned)
 }
 
 fn module_at_point(
@@ -605,6 +612,7 @@ mod hit_rect_tests {
             width: 592.0,
             height: 42.0,
             module_id: None,
+            avoidance: None,
         }];
         for (origin, scale) in [((1920.0, -1080.0), 1.5), ((3840.0, -2160.0), 2.0)] {
             for y in [origin.1 + 8.0 * scale, origin.1 + 49.0 * scale] {
@@ -629,6 +637,7 @@ mod hit_rect_tests {
             width: 50.0,
             height: 50.0,
             module_id: Some("music".into()),
+            avoidance: None,
         }];
         let origin = (0.0, 0.0);
         let scale = 1.0;

@@ -53,7 +53,7 @@ pub fn run() {
                     if let Some(target) = providers::shortcuts::event_for(shortcut) {
                         match target {
                             providers::shortcuts::ShortcutTarget::AvoidanceHold => {
-                                avoidance::hold(app, event.state() == ShortcutState::Pressed);
+                                avoidance::hold(app, (event.state() == ShortcutState::Pressed).then_some(shortcut));
                             }
                             _ if event.state() != ShortcutState::Pressed => {}
                             providers::shortcuts::ShortcutTarget::Module(id) => open_module(app, &id),

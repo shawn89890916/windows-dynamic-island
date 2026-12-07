@@ -607,8 +607,13 @@
     avoidance: {
       title: "智能避让",
       enabled: "启用智能避让",
-      description: "临时让出窗口顶部的操作区域。开启后也可使用下方两组快捷键。",
-      directionAware: "按鼠标移动方向避让",
+      description: "鼠标从侧边接近被灵动岛挡住的标签栏或标题栏时，暂时移开岛体。",
+      sensitivity: "避让灵敏度",
+      conservative: "保守",
+      balanced: "平衡",
+      sensitive: "灵敏",
+      holdEnabled: "启用按住隐藏",
+      holdDescription: "按住快捷键可临时露出下方窗口。关闭自动避让后仍可使用。",
       restoreDelay: "自动恢复延迟",
     },
     swipeToHide: {
@@ -1737,6 +1742,7 @@
   },
 
   diagnostics: {
+    avoidance: {"automatic":"自动避让","cursor":"原生鼠标采样","foreground":"前台窗口","region":"接近区域","direction":"移动方向","target":"目标岛体","reason":"当前判定","hidden":"避让隐藏原因","protection":"交互保护","clickThrough":"鼠标穿透","shortcutHeld":"快捷键按下","restore":"恢复计时","value":{"true":"是","false":"否","none":"无","main":"主岛","automatic":"自动避让","both":"自动避让和按住隐藏","hold":"按住隐藏","visible":"可见","eligible":"可避让","suppressed":"已暂停","outside":"区域外","bottom":"岛体下方","left":"左侧","right":"右侧","lowerLeft":"左下方","lowerRight":"右下方","windowHidden":"窗口已隐藏","interaction":"交互或提醒中","stationary":"静止","up":"向上","down":"向下","diagonal":"斜向","disabled":"已关闭","protected":"已保护","sideApproach":"从侧方接近","holdPressed":"快捷键已按下","holdReleased":"松开后等待","restored":"已恢复","islandIntent":"准备操作灵动岛","noForeground":"无适用窗口","outsideTop":"位于顶部控件之外","noSideEntry":"无侧方接近动作","noOverlap":"窗口与岛体未重叠","waiting":"未计时"}},
     title: "诊断",
     liveStatus: "实时运行状态",
     sampledAt: "最近采样：{time}",

@@ -37,7 +37,7 @@ export type IslandController = ReturnType<typeof useIslandController>;
  * Decides what the island shows: which modules are active, which one owns the
  * main slot, and whether the island is idle, compact, peeking or expanded.
  */
-export function useIslandController(modules: IslandModule[]) {
+export function useIslandController(modules: IslandModule[], pauseTimedPeek = false) {
 	const settings = useSettings();
 	const entries = useModuleEntries(modules, settings);
 	const fullscreen = useFullscreen();
@@ -51,7 +51,7 @@ export function useIslandController(modules: IslandModule[]) {
 	// Keep compact activities available to grab when the swipe gesture is enabled.
 	const expandOnHover = readSetting(settings, generalSettings.expandOnHover) && !swipeEnabled;
 	const shortcutModule = useRef<string | null>(null);
-	const { peekId, timedPeek, peek, endPeek } = usePeek(entries);
+	const { peekId, timedPeek, peek, endPeek } = usePeek(entries, pauseTimedPeek);
 	const hover = useIslandHover({
 		expandOnHover,
 		onOpen: tabMemory.onIslandOpen,

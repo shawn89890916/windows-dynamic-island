@@ -155,6 +155,7 @@ export function AmbientBubbles({
 							data-no-drag
 							data-hit
 							data-island-bubble-backdrop
+							data-avoidance-target={module.id}
 							className="pointer-events-auto relative grid flex-none origin-top cursor-pointer place-items-center rounded-full bg-black"
 							style={{
 								width: height,
@@ -262,6 +263,7 @@ export function SideBubbles({
 							data-no-drag
 							data-hit
 							data-hit-module={id}
+							data-avoidance-target={id ?? role}
 							data-hit-tight
 							data-island-secondary-bubble
 							data-swipe-task={swipeEnabled && role === "task" ? id : undefined}

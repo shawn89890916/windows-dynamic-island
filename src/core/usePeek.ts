@@ -7,30 +7,49 @@ const PEEK_DURATION = 3800;
  * Briefly shows a module when it reports new activity (its `activityKey`
  * changes), or on demand with `peek`.
  */
-export function usePeek(entries: ModuleEntry[]) {
+export function usePeek(entries: ModuleEntry[], pauseTimed = false) {
 	const [notice, setNotice] = useState<{ id: string; takesOver: boolean } | null>(null);
 	const timer = useRef<number | undefined>(undefined);
 	const noticeRef = useRef(false);
-
-	const peek = useCallback((moduleId: string, duration?: number) => {
-		if (!duration && noticeRef.current) return;
-		noticeRef.current = Boolean(duration);
-		setNotice({ id: moduleId, takesOver: Boolean(duration) });
-		window.clearTimeout(timer.current);
-		timer.current = window.setTimeout(
-			() => {
-				noticeRef.current = false;
-				setNotice(null);
-			},
-			duration ? Math.max(100, Math.min(30_000, duration)) : PEEK_DURATION,
-		);
-	}, []);
+	const remaining = useRef(0);
+	const startedAt = useRef(0);
+	const paused = useRef(false);
 
 	const endPeek = useCallback(() => {
 		window.clearTimeout(timer.current);
+		timer.current = undefined;
 		noticeRef.current = false;
 		setNotice(null);
 	}, []);
+	const schedule = useCallback(() => {
+		startedAt.current = performance.now();
+		timer.current = window.setTimeout(endPeek, remaining.current);
+	}, [endPeek]);
+
+	const peek = useCallback(
+		(moduleId: string, duration?: number) => {
+			if (!duration && noticeRef.current) return;
+			noticeRef.current = Boolean(duration);
+			setNotice({ id: moduleId, takesOver: Boolean(duration) });
+			window.clearTimeout(timer.current);
+			timer.current = undefined;
+			remaining.current = duration ? Math.max(100, Math.min(30_000, duration)) : PEEK_DURATION;
+			if (!duration || !paused.current) schedule();
+		},
+		[schedule],
+	);
+
+	useEffect(() => {
+		paused.current = pauseTimed;
+		if (!noticeRef.current) return;
+		if (pauseTimed && timer.current !== undefined) {
+			window.clearTimeout(timer.current);
+			timer.current = undefined;
+			remaining.current = Math.max(100, remaining.current - (performance.now() - startedAt.current));
+		} else if (!pauseTimed && timer.current === undefined) {
+			schedule();
+		}
+	}, [pauseTimed, schedule]);
 
 	useEffect(() => () => window.clearTimeout(timer.current), []);
 

@@ -4,7 +4,7 @@ import { useAppearance } from "../core/appearance";
 import { command, isTauri, useTauriEvent } from "../core/bridge";
 import { cn } from "../core/cn";
 import { useSyncLocale, useT } from "../core/i18n";
-import { type IslandApi, IslandContext, tabNavigation } from "../core/island";
+import { type IslandApi, IslandContext, overlayHold, tabNavigation } from "../core/island";
 import { isIslandOverlayPlugin } from "../core/plugins/appearancePlugin";
 import { useAutomaticPluginChecks } from "../core/plugins/catalog";
 import { useAvailableCommunityPlugins, useInstalledPlugins } from "../core/plugins/registry";
@@ -52,7 +52,13 @@ export function Island() {
 	const t = useT();
 	const statusReading = islandStatusRing.use();
 	const navigation = tabNavigation.use();
-	const ctl = useIslandController(builtinModules);
+	const [avoidance, setAvoidance] = useState<"visible" | "automatic" | "hold" | "both">("visible");
+	useTauriEvent<typeof avoidance>("island://avoidance", (next) => {
+		overlayHold.set(next === "hold" || next === "both");
+		setAvoidance(next);
+	});
+	const holdingHidden = avoidance === "hold" || avoidance === "both";
+	const ctl = useIslandController(builtinModules, holdingHidden);
 	const { mode, primary, focused } = ctl;
 	const reducedMotion = useReducedMotion();
 	const prevMode = useRef<IslandMode | null>(null);
@@ -69,8 +75,6 @@ export function Island() {
 	const macCameraVisible = macCompactPlugin?.customSettings.showCamera !== false;
 	const [macCompactWidth, setMacCompactWidth] = useState(128);
 	const [macCompactHidden, setMacCompactHidden] = useState(false);
-	const [avoiding, setAvoiding] = useState(false);
-	useTauriEvent<boolean>("island://avoidance", setAvoiding);
 	const [taskbarCenter, setTaskbarCenter] = useState<number | null>(null);
 	useTauriEvent<number | null>("island://taskbar-center", setTaskbarCenter);
 	useEffect(() => {
@@ -326,13 +330,14 @@ export function Island() {
 	const hideMacCompact = macCompact && macCompactHidden;
 	const avoidanceProtected =
 		mode === "peek" || focused?.view.forceExpanded === true || focused?.view.attention === true;
-	const avoidanceHidden = avoiding && !avoidanceProtected;
+	const avoidanceHidden = holdingHidden || (avoidance === "automatic" && !avoidanceProtected);
 	const avoidanceDepth = Math.max(g.height, ...side.rects.map((rect) => rect.y + rect.height));
 	useEffect(() => {
 		if (!isTauri) return;
 		void command("set_avoidance_context", {
 			resting,
-			protected: avoidanceProtected || mode === "hidden" || mode === "swallowed" || hideMacCompact,
+			protected: avoidanceProtected,
+			unavailable: mode === "hidden" || mode === "swallowed" || hideMacCompact,
 		});
 	}, [resting, mode, avoidanceProtected, hideMacCompact]);
 	useHitRects(islandLook.blurEffect, !attachedNotch, avoidanceHidden);
@@ -374,7 +379,8 @@ export function Island() {
 	});
 	useTauriEvent("island://reveal", () => {
 		if (mode === "hidden" || mode === "swallowed" || hideMacCompact) return;
-		setAvoiding(false);
+		setAvoidance("visible");
+		if (avoidanceProtected) return;
 		ctl.expand();
 	});
 
@@ -480,6 +486,7 @@ export function Island() {
 							data-swipe-surface
 							{...(hidden || swallowed || anchorOnly || hideMacCompact ? {} : { "data-hit": true })}
 							data-hit-module={mode === "compact" ? primary?.module.id : undefined}
+							data-avoidance-target="main"
 							data-blur={islandLook.blurEffect !== "none"}
 						>
 							{attachedNotch && <NotchEars {...displayGeo} tint={tint} transition={transition} hit />}

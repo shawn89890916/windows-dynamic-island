@@ -181,7 +181,7 @@ fn sync(hub: &Hub, paused: bool) {
 	let app = hub.app();
 	let settings = app.state::<Settings>();
 	let global = app.global_shortcut();
-	let avoidance_enabled = settings.get("island.avoidance.enabled").and_then(|v| v.as_bool()).unwrap_or(false);
+	let hold_enabled = crate::avoidance::Preferences::read(&settings).manual;
 	let previous = REGISTERED.lock().unwrap().clone();
 	let mut registered = Vec::new();
 	let mut state = Map::new();
@@ -197,7 +197,7 @@ fn sync(hub: &Hub, paused: bool) {
 				.collect::<Vec<_>>(),
 		};
 		candidates.retain(|keys| !keys.trim().is_empty());
-		if paused || (!avoidance_enabled && matches!(action.id.as_str(), "avoidanceHold" | "revealIsland")) {
+		if paused || (!hold_enabled && action.id == "avoidanceHold") {
 			candidates.clear();
 		}
 
@@ -208,7 +208,7 @@ fn sync(hub: &Hub, paused: bool) {
 			registered.push(entry.clone());
 		} else {
 			if action.id == "avoidanceHold" {
-				crate::avoidance::hold(app, false);
+				crate::avoidance::hold(app, None);
 			}
 			if let Some(entry) = existing {
 				let _ = global.unregister(entry.shortcut);
