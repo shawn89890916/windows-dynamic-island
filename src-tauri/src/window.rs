@@ -378,7 +378,7 @@ pub fn spawn_hit_test(app: AppHandle) {
                 }
                 let blocked = dragging
                     || file_drag
-                    || (down && pressed_inside)
+                    || (down && button_down && pressed_inside)
                     || manually_hidden
                     || !island_interactive;
                 if !avoidance.is_hidden() && (cursor_moved || poll_window_state || saved_bounds.is_empty())
