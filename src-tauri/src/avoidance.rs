@@ -865,8 +865,8 @@ mod tests {
                 ..settings()
             };
             state.update(options, pointer(&regions, 0, 40.0, 62.0), false, false);
-            state.update(options, pointer(&regions, 50, 62.0, 53.0), false, false);
-            assert_eq!(state.is_hidden(), triggers);
+            state.update(options, pointer(&regions, 50, 58.0, 53.0), false, false);
+            assert_eq!(state.is_hidden(), triggers, "incorrect reach for the selected sensitivity");
         }
         let mut state = Avoidance::default();
         state.update(settings(), pointer(&regions, 0, 40.0, 18.0), false, false);
