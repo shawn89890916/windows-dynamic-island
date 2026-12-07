@@ -267,7 +267,8 @@ try {
 		await set("appearance.style", "dynamic");
 		await set("island.avoidance.enabled", true);
 		await mode("idle", "compact");
-		const publish = (id, value) => invoke("plugin:event|emit", { event: "provider://update", payload: { id, value } });
+		// The Rust provider event forwards this object as the event's `data` field.
+		const publish = (id, data) => invoke("plugin:event|emit", { event: "provider://update", payload: { id, data } });
 		// Give each native island a deterministic activity without an outside service.
 		const positionAt = Date.now();
 		await publish("music", { available: true, playing: true, title: "Fixture Track", artist: "Island QA", appId: "qa", appName: "QA", durationMs: 240000, positionAt, positionMs: 1000 });
@@ -334,9 +335,13 @@ try {
 			const tabY = Math.max(screen.y + 16 * b.d, b.top + 5 * b.d);
 			await approach({ ...b, middle: tabY }, 1, false);
 			await state("automatic");
-			await move([b.center, tabY]);
+			// Click a known non-active tab toward the left side of the tab strip.
+			// The previous island-center coordinate could land on the active tab,
+			// making the visibility assertion independent of click-through.
+			const tabX = screen.x + Math.min(screen.width * 0.28, 280 * b.d);
+			await move([tabX, tabY]);
 			await click();
-			await until(async () => (await first.evaluate(() => document.visibilityState)) === "hidden", "Native Edge tab click did not switch tabs");
+			await until(async () => (await first.evaluate(() => document.visibilityState)) === "hidden", `Native Edge tab click did not switch tabs at ${tabX},${tabY}; bounds=${JSON.stringify(await session.send("Browser.getWindowBounds", { windowId }))}`);
 		} finally {
 			await edge.close();
 		}
