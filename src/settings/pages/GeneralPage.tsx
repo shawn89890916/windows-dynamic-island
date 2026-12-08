@@ -105,10 +105,6 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 			</Card>
 			<Card heading={t("settings.avoidance.title")} collapsible defaultOpen={false}>
 				<ToggleRow def={avoidanceSettings.enabled} value={readSetting(values, avoidanceSettings.enabled)} />
-				<ToggleRow
-					def={avoidanceSettings.directionAware}
-					value={readSetting(values, avoidanceSettings.directionAware)}
-				/>
 				<NumberSettingRow
 					def={avoidanceSettings.restoreDelay}
 					value={readNumberSetting(values, avoidanceSettings.restoreDelay)}
