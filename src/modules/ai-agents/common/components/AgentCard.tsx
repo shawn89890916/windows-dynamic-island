@@ -5,6 +5,7 @@ import { command } from "../../../../core/bridge";
 import { useT } from "../../../../core/i18n";
 import { formatTokens } from "../format";
 import type { AgentDefinition, AgentSnapshot } from "../types";
+import { AnimatedNumber } from "./AnimatedNumber";
 import { LimitBar } from "./LimitBar";
 
 const LIMITS_REFRESH_MS = 2 * 60_000;
@@ -59,14 +60,15 @@ export function AgentCard({ agent, snapshot, now }: { agent: AgentDefinition; sn
 
 			<div className="flex flex-col rounded-[20px] bg-card px-4 py-3.5 shadow-[inset_0_0_0_1px_var(--hairline)] gap-1">
 				<SectionLabel>{tr("agents.tokensToday")}</SectionLabel>
-				<motion.span
-					key={t ? formatTokens(total) : "--"}
-					className="text-[30px] font-bold tracking-[-0.02em] tabular-nums"
-					initial={{ opacity: 0.4 }}
-					animate={{ opacity: 1 }}
-				>
-					{t ? formatTokens(total) : "--"}
-				</motion.span>
+				{t ? (
+					<AnimatedNumber
+						value={total}
+						format={formatTokens}
+						className="text-[30px] font-bold tracking-[-0.02em] tabular-nums"
+					/>
+				) : (
+					<span className="text-[30px] font-bold tracking-[-0.02em] tabular-nums">--</span>
+				)}
 				{t ? (
 					responses != null && (
 						<span className="text-[11px] text-text-faint">
@@ -79,13 +81,21 @@ export function AgentCard({ agent, snapshot, now }: { agent: AgentDefinition; sn
 				{t && (
 					<dl className="mt-1 grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5 text-[11.5px] [&_dd]:text-right [&_dd]:text-text-dim [&_dd]:tabular-nums [&_dt]:text-text-faint">
 						<dt>{tr("agents.tokens.input")}</dt>
-						<dd>{formatTokens(t.input)}</dd>
+						<dd>
+							<AnimatedNumber value={t.input} format={formatTokens} />
+						</dd>
 						<dt>{tr("agents.tokens.output")}</dt>
-						<dd>{formatTokens(t.output)}</dd>
+						<dd>
+							<AnimatedNumber value={t.output} format={formatTokens} />
+						</dd>
 						<dt>{tr("agents.tokens.cacheRead")}</dt>
-						<dd>{formatTokens(t.cacheRead)}</dd>
+						<dd>
+							<AnimatedNumber value={t.cacheRead} format={formatTokens} />
+						</dd>
 						<dt>{tr("agents.tokens.cacheWrite")}</dt>
-						<dd>{formatTokens(t.cacheWrite)}</dd>
+						<dd>
+							<AnimatedNumber value={t.cacheWrite} format={formatTokens} />
+						</dd>
 					</dl>
 				)}
 			</div>

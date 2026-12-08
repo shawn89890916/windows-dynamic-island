@@ -1,11 +1,12 @@
-import { motion } from "motion/react";
 import { useT } from "../../../../core/i18n";
 import { formatIn } from "../format";
 import type { UsageLimit } from "../types";
+import { AnimatedNumber, usePrefersReducedMotion } from "./AnimatedNumber";
 
 /** Plan-limit meter: label, % used, animated bar and reset countdown. */
 export function LimitBar({ limit, color, now }: { limit: UsageLimit; color: string; now: number }) {
 	const t = useT();
+	const reduceMotion = usePrefersReducedMotion();
 	const pct = Math.max(0, Math.min(100, limit.usedPct));
 	const tone = pct >= 90 ? "#ff5f57" : pct >= 75 ? "#ffbd2e" : color;
 
@@ -14,16 +15,17 @@ export function LimitBar({ limit, color, now }: { limit: UsageLimit; color: stri
 			<div className="mb-1.25 flex justify-between text-[12.5px] font-semibold">
 				<span className="text-text-dim">{limit.label}</span>
 				<span className="tabular-nums" style={{ color: tone }}>
-					{Math.round(pct)}%
+					<AnimatedNumber value={Math.round(pct)} format={(value) => `${value}%`} />
 				</span>
 			</div>
 			<div className="h-1.75 overflow-hidden rounded-full bg-white/9">
-				<motion.div
-					className="h-full origin-left rounded-[inherit]"
-					style={{ background: tone }}
-					initial={{ scaleX: 0 }}
-					animate={{ scaleX: pct / 100 }}
-					transition={{ type: "spring", stiffness: 120, damping: 20 }}
+				<div
+					className="h-full rounded-[inherit]"
+					style={{
+						background: tone,
+						width: `${pct}%`,
+						transition: reduceMotion ? "none" : "width 450ms ease-out",
+					}}
 				/>
 			</div>
 			{limit.resetsAt && limit.resetsAt > now && (

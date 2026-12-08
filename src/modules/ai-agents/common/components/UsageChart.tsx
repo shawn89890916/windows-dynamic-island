@@ -3,6 +3,7 @@ import { cn } from "../../../../core/cn";
 import { useLocale, useT } from "../../../../core/i18n";
 import { formatTokens } from "../format";
 import type { UsageHistory } from "../types";
+import { AnimatedNumber, usePrefersReducedMotion } from "./AnimatedNumber";
 
 const MAX_BAR = 34;
 
@@ -14,6 +15,7 @@ const MAX_BAR = 34;
  */
 export function UsageChart({ usage, color }: { usage: UsageHistory; color: string }) {
 	const t = useT();
+	const reduceMotion = usePrefersReducedMotion();
 	const locale = useLocale();
 	const days = usage.daily;
 	if (!days.length) return null;
@@ -27,8 +29,8 @@ export function UsageChart({ usage, color }: { usage: UsageHistory; color: strin
 	return (
 		<div className="flex items-end gap-4.5 px-0.5 pt-0.5" style={{ "--agent": color } as React.CSSProperties}>
 			<div className="flex gap-4.5">
-				<Stat label={t("agents.usage.week")} value={formatTokens(week)} sub={responses(weekResponses)} />
-				<Stat label={t("agents.usage.last5h")} value={formatTokens(usage.last5hTokens)} />
+				<Stat label={t("agents.usage.week")} value={week} sub={responses(weekResponses)} />
+				<Stat label={t("agents.usage.last5h")} value={usage.last5hTokens} />
 			</div>
 			<div className="flex flex-1 gap-1.5">
 				{days.map((d, i) => {
@@ -52,7 +54,7 @@ export function UsageChart({ usage, color }: { usage: UsageHistory; color: strin
 												? "bg-(--agent)"
 												: "bg-[color-mix(in_srgb,var(--agent)_62%,transparent)]",
 									)}
-									style={{ height }}
+									style={{ height, transition: reduceMotion ? "none" : "height 450ms ease-out" }}
 								/>
 							</div>
 							<span className={cn("text-[10px] text-text-faint", isToday && "font-[650] text-text")}>
@@ -66,11 +68,11 @@ export function UsageChart({ usage, color }: { usage: UsageHistory; color: strin
 	);
 }
 
-function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function Stat({ label, value, sub }: { label: string; value: number; sub?: string }) {
 	return (
 		<div className="flex min-w-16 flex-col gap-px">
 			<SectionLabel>{label}</SectionLabel>
-			<span className="text-[17px] font-[650] tabular-nums">{value}</span>
+			<AnimatedNumber value={value} format={formatTokens} className="text-[17px] font-[650] tabular-nums" />
 			{sub && <span className="text-[11px] text-text-faint">{sub}</span>}
 		</div>
 	);
