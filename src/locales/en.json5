@@ -611,8 +611,7 @@
     avoidance: {
       title: "Smart Avoidance",
       enabled: "Enable Smart Avoidance",
-      description: "Temporarily move the island out of the way of window controls. The two shortcuts are active when this is on.",
-      directionAware: "Direction-aware Avoidance",
+      description: "Avoid only when the pointer enters an overlapping area from the left or right. Approaching from above or below stays interactive. Use the shortcuts below to hide or reveal it manually.",
       restoreDelay: "Auto Restore Delay",
     },
     swipeToHide: {

@@ -56,32 +56,20 @@ impl Bounds {
     }
 }
 
-#[derive(Clone, Copy)]
-struct Sample {
-    x: f64,
-    y: f64,
-    at: u64,
-}
-
 #[derive(Default)]
 pub struct Avoidance {
     hidden: bool,
     manual: bool,
     held_last: bool,
     outside_since: Option<u64>,
-    entry_lock: bool,
     reveal_until: u64,
-    origin: Option<Sample>,
-    previous: Option<Sample>,
-    previous_over_group: bool,
 }
 
 pub struct Input {
     pub now: u64,
-    pub cursor: Option<(f64, f64)>,
     pub over_group: bool,
     pub in_top_region: bool,
-    pub direction_aware: bool,
+    pub entered_from_side: bool,
     pub auto: bool,
     pub held: bool,
     pub mouse_down: bool,
@@ -97,13 +85,8 @@ impl Avoidance {
 
     fn update(&mut self, input: Input) -> bool {
         let Input {
-            now, cursor, over_group, in_top_region, direction_aware, auto, held, mouse_down, blocked, reveal, restore_delay,
+            now, over_group, in_top_region, entered_from_side, auto, held, mouse_down, blocked, reveal, restore_delay,
         } = input;
-        let sample = cursor.map(|(x, y)| Sample { x, y, at: now });
-        let prev = self.previous;
-        self.previous = sample;
-        let entered_group = over_group && !self.previous_over_group;
-        self.previous_over_group = over_group;
         let started_hold = held && !self.held_last;
         self.held_last = held;
 
@@ -114,8 +97,6 @@ impl Avoidance {
             self.hidden = false;
             self.manual = false;
             self.outside_since = None;
-            self.entry_lock = false;
-            self.origin = sample;
             return false;
         }
 
@@ -130,41 +111,11 @@ impl Avoidance {
                 self.hidden = false;
                 self.manual = false;
                 self.outside_since = None;
-                self.origin = sample;
             }
             return self.hidden;
         }
 
-        if !in_top_region {
-            self.entry_lock = false;
-            self.origin = sample;
-            return false;
-        }
-        let Some(current) = sample else { return false };
-        let Some(previous) = prev else { return false };
-        let mut origin = *self.origin.get_or_insert(previous);
-        if now.saturating_sub(origin.at) > 320 {
-            origin = previous;
-            self.origin = Some(previous);
-        }
-        let dx = (current.x - origin.x).abs();
-        let up = origin.y - current.y;
-        if up >= 6.0 && up > dx * 0.65 {
-            self.entry_lock = true;
-        }
-        let elapsed = now.saturating_sub(origin.at).max(1) as f64;
-        // Only side-entry motion should auto-hide. The old non-direction-aware
-        // branch hid on any 8px movement inside the island bounds, including
-        // ordinary approaches from below or above. Keep the toggle as a
-        // sensitivity choice, but always require a predominantly horizontal
-        // path that actually enters the island from outside.
-        let min_lateral = if direction_aware { 12.0 } else { 18.0 };
-        let vertical_ratio = if direction_aware { 0.55 } else { 0.8 };
-        let min_speed = if direction_aware { 0.035 } else { 0.06 };
-        let lateral_entry = dx >= min_lateral
-            && dx / elapsed >= min_speed
-            && up.abs() <= dx * vertical_ratio + 2.0;
-        if auto && now >= self.reveal_until && entered_group && lateral_entry && !self.entry_lock {
+        if auto && now >= self.reveal_until && over_group && in_top_region && entered_from_side {
             self.hidden = true;
             self.manual = false;
         }
@@ -193,6 +144,29 @@ impl Avoidance {
         }
         *self = Self::default();
     }
+}
+
+/// Returns true only when the pointer path crosses a capsule's left or right
+/// edge. Checking the whole path (rather than requiring the previous sample to
+/// be inside the capsule's vertical span) keeps diagonal and fast movements
+/// reliable while excluding approaches that enter through the top or bottom.
+pub fn entered_bounds_from_side(
+    bounds: &[Bounds],
+    previous: Option<(f64, f64)>,
+    current: Option<(f64, f64)>,
+) -> bool {
+    let Some((previous_x, previous_y)) = previous else { return false };
+    let Some((current_x, current_y)) = current else { return false };
+    bounds.iter().any(|bound| {
+        let crosses_side = |edge: f64| {
+            let t = (edge - previous_x) / (current_x - previous_x);
+            let y_at_edge = previous_y + t * (current_y - previous_y);
+            (0.0..=1.0).contains(&t) && (bound.top..=bound.bottom).contains(&y_at_edge)
+        };
+
+        (previous_x < bound.left && current_x >= bound.left && crosses_side(bound.left))
+            || (previous_x > bound.right && current_x <= bound.right && crosses_side(bound.right))
+    })
 }
 
 #[cfg(windows)]
@@ -236,15 +210,14 @@ pub fn cursor_in_band(band: Option<Bounds>, cursor: Option<(f64, f64)>) -> bool 
 
 #[cfg(test)]
 mod tests {
-    use super::{Avoidance, Input};
+    use super::{Avoidance, Bounds, Input, entered_bounds_from_side};
 
     fn pointer(now: u64, x: f64, y: f64) -> Input {
         Input {
             now,
-            cursor: Some((x, y)),
             over_group: (30.0..100.0).contains(&x) && y < 40.0,
             in_top_region: y < 65.0,
-            direction_aware: true,
+            entered_from_side: false,
             auto: true,
             held: false,
             mouse_down: false,
@@ -259,7 +232,7 @@ mod tests {
         let mut state = Avoidance::default();
         assert!(!state.update(pointer(0, 18.0, 15.0)));
         assert!(!state.update(pointer(30, 20.0, 16.0)));
-        assert!(state.update(pointer(65, 35.0, 15.0)));
+        assert!(state.update(Input { entered_from_side: true, ..pointer(65, 35.0, 15.0) }));
         assert!(state.update(pointer(80, 130.0, 15.0)));
         assert!(state.update(pointer(100, 130.0, 120.0)));
         assert!(state.update(pointer(599, 130.0, 120.0)));
@@ -279,7 +252,7 @@ mod tests {
     }
 
     #[test]
-    fn vertical_approach_from_below_never_hides_even_when_direction_filter_is_relaxed() {
+    fn vertical_approach_from_below_never_hides() {
         let mut state = Avoidance::default();
         let approach = [
             (0, 50.0, 78.0),
@@ -289,17 +262,16 @@ mod tests {
             (120, 57.0, 25.0),
         ];
         for (now, x, y) in approach {
-            let input = Input { direction_aware: false, ..pointer(now, x, y) };
-            assert!(!state.update(input), "bottom approach hid at ({x}, {y})");
+            assert!(!state.update(pointer(now, x, y)), "bottom approach hid at ({x}, {y})");
         }
     }
 
     #[test]
-    fn horizontal_side_entry_hides_but_motion_after_entry_does_not() {
+    fn explicit_side_entry_hides_but_motion_after_entry_does_not() {
         let mut state = Avoidance::default();
         assert!(!state.update(pointer(0, 8.0, 24.0)));
         assert!(!state.update(pointer(30, 19.0, 24.0)));
-        assert!(state.update(pointer(60, 34.0, 24.0)));
+        assert!(state.update(Input { entered_from_side: true, ..pointer(60, 34.0, 24.0) }));
 
         let mut already_over = Avoidance::default();
         assert!(!already_over.update(pointer(0, 35.0, 24.0)));
@@ -307,11 +279,23 @@ mod tests {
     }
 
     #[test]
-    fn descending_from_above_does_not_count_as_a_side_entry() {
+    fn vertical_entry_from_above_does_not_hide() {
         let mut state = Avoidance::default();
         for (now, y) in [(0, -12.0), (30, 4.0), (60, 19.0), (90, 30.0)] {
             assert!(!state.update(pointer(now, 50.0, y)));
         }
+    }
+
+    #[test]
+    fn side_crossing_accepts_diagonal_and_fast_paths_but_not_top_or_bottom_entry() {
+        let bounds = [Bounds { left: 30.0, top: 10.0, right: 100.0, bottom: 40.0 }];
+        assert!(entered_bounds_from_side(&bounds, Some((12.0, 24.0)), Some((31.0, 24.0))));
+        assert!(entered_bounds_from_side(&bounds, Some((120.0, 24.0)), Some((99.0, 24.0))));
+        assert!(entered_bounds_from_side(&bounds, Some((12.0, 48.0)), Some((36.0, 30.0))));
+        assert!(entered_bounds_from_side(&bounds, Some((5.0, 20.0)), Some((115.0, 20.0))));
+        assert!(!entered_bounds_from_side(&bounds, Some((50.0, 60.0)), Some((50.0, 39.0))));
+        assert!(!entered_bounds_from_side(&bounds, Some((50.0, 0.0)), Some((50.0, 11.0))));
+        assert!(!entered_bounds_from_side(&bounds, Some((12.0, 60.0)), Some((36.0, 48.0))));
     }
 
     #[test]

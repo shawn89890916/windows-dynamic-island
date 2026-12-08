@@ -561,7 +561,6 @@ export type MessageKey =
 	| "settings.avoidance.title"
 	| "settings.avoidance.enabled"
 	| "settings.avoidance.description"
-	| "settings.avoidance.directionAware"
 	| "settings.avoidance.restoreDelay"
 	| "settings.swipeToHide.label"
 	| "settings.swipeToHide.desc"

@@ -246,11 +246,6 @@ export const avoidanceSettings = {
 		description: "settings.avoidance.description",
 		default: false,
 	} satisfies SettingDef,
-	directionAware: {
-		key: "island.avoidance.directionAware",
-		label: "settings.avoidance.directionAware",
-		default: true,
-	} satisfies SettingDef,
 	restoreDelay: {
 		key: "island.avoidance.restoreDelay",
 		label: "settings.avoidance.restoreDelay",

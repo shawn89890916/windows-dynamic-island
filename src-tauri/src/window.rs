@@ -284,7 +284,6 @@ pub fn spawn_hit_test(app: AppHandle) {
         let mut file_drag = false;
         let mut avoidance = avoidance::Avoidance::default();
         let mut avoidance_enabled = false;
-        let mut direction_aware = true;
         let mut restore_delay = 500;
         let mut manually_hidden = false;
         let mut top_band = None;
@@ -317,7 +316,6 @@ pub fn spawn_hit_test(app: AppHandle) {
                 }
                 avoidance_enabled = enabled;
                 if avoidance_enabled {
-                    direction_aware = settings.get("island.avoidance.directionAware").and_then(|v| v.as_bool()).unwrap_or(true);
                     restore_delay = settings.get("island.avoidance.restoreDelay").and_then(|v| v.as_u64()).unwrap_or(500).clamp(200, 1500);
                     manually_hidden = settings.get(crate::tray::HIDDEN_KEY).and_then(|v| v.as_bool()).unwrap_or(false);
                 }
@@ -361,6 +359,7 @@ pub fn spawn_hit_test(app: AppHandle) {
 
             let dragging = app.state::<DragState>().0.load(Ordering::Relaxed);
             let cursor = cursor_pos();
+            let previous_cursor = last_cursor;
             let cursor_moved = cursor_position_changed(last_cursor, cursor);
             last_cursor = cursor;
             let first_pointer_move = cursor_moved && !pointer_moved;
@@ -394,16 +393,16 @@ pub fn spawn_hit_test(app: AppHandle) {
                         bottom: f64::from(origin.y) + (r.y + r.height) * scale,
                     }));
                 }
-                let scale = avoidance_viewport.as_ref().map_or(1.0, |(_, scale)| scale.max(0.1));
                 let over_group = saved_bounds.iter().any(|bounds| avoidance::cursor_in_band(Some(*bounds), cursor));
                 let in_top_region = avoidance::cursor_in_band(top_band, cursor);
                 let overlap = top_band.is_some_and(|band| saved_bounds.iter().any(|bounds| bounds.intersects(band)));
+                let entered_from_side =
+                    avoidance::entered_bounds_from_side(&saved_bounds, previous_cursor, cursor);
                 avoided = avoidance.evaluate(&app, avoidance::Input {
                     now: tick_ms(),
-                    cursor: cursor.map(|(x, y)| (x / scale, y / scale)),
                     over_group,
                     in_top_region,
-                    direction_aware,
+                    entered_from_side,
                     auto: overlap && !down,
                     held: false,
                     mouse_down: down,

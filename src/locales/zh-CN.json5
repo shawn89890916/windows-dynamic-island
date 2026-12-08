@@ -607,8 +607,7 @@
     avoidance: {
       title: "智能避让",
       enabled: "启用智能避让",
-      description: "临时让出窗口顶部的操作区域。开启后也可使用下方两组快捷键。",
-      directionAware: "按鼠标移动方向避让",
+      description: "只有鼠标从灵动岛左右侧横向进入重叠区域时才避让；从上方或下方接近仍可正常点击。也可使用下方快捷键手动隐藏或唤回。",
       restoreDelay: "自动恢复延迟",
     },
     swipeToHide: {
