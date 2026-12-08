@@ -2,10 +2,12 @@ import { CommandIcon, InfoIcon, LayoutGridIcon, PaletteIcon, SettingsIcon, Store
 import { motion } from "motion/react";
 import { type ReactNode, useEffect } from "react";
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router";
+import { useTauriEvent } from "../core/bridge";
 import { useSyncLocale, useT } from "../core/i18n";
 import { useSettings } from "../core/settings";
 import { NavItem, NavSection } from "./components/NavItem";
 import { TitleBar } from "./components/TitleBar";
+import { resolveSettingsRoute, SETTINGS_HOME_EVENT } from "./navigation";
 import { AboutPage } from "./pages/AboutPage";
 import { AppearancePage } from "./pages/AppearancePage";
 import { GeneralPage } from "./pages/GeneralPage";
@@ -37,6 +39,11 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 	const { pathname } = useLocation();
 	const navigate = useNavigate();
 
+	// A second launch should reopen Settings at its home page, not a stale plugin route.
+	useTauriEvent(SETTINGS_HOME_EVENT, () => {
+		navigate(resolveSettingsRoute(pathname, null, true));
+	});
+
 	// Listen for remote navigate events (e.g. from island widget clicking "配置")
 	useEffect(() => {
 		const checkNavigate = () => {
@@ -44,14 +51,14 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 				const target = localStorage.getItem("settings_navigate");
 				if (target) {
 					localStorage.removeItem("settings_navigate");
-					navigate(target);
+					navigate(resolveSettingsRoute(pathname, target));
 				}
 			} catch {}
 		};
 		checkNavigate();
 		window.addEventListener("storage", checkNavigate);
 		return () => window.removeEventListener("storage", checkNavigate);
-	}, [navigate]);
+	}, [navigate, pathname]);
 
 	const isMarketplaceActive = pathname === "/marketplace" || pathname.startsWith("/plugins");
 
