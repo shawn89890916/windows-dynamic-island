@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="64 340 896 344" width="96" height="37" role="img" aria-label="Dynamic Island for Windows">
+  <rect x="77" y="353" width="870" height="318" rx="159" fill="#151518" stroke="#ffffff" stroke-opacity="0.82" stroke-width="11"/>
+  <g fill="#f3f3f6">
+    <circle cx="237" cy="512" r="61"/>
+    <rect x="622.5" y="483" width="25" height="58" rx="12.5"/>
+    <rect x="669.5" y="459.5" width="25" height="105" rx="12.5"/>
+    <rect x="716.5" y="432" width="25" height="160" rx="12.5"/>
+    <rect x="763.5" y="459.5" width="25" height="105" rx="12.5"/>
+    <rect x="810.5" y="483" width="25" height="58" rx="12.5"/>
+  </g>
+</svg>

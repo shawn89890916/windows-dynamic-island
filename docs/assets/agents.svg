@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 320" width="960" height="320" role="img" aria-label="AI Agents and Codex quota monitor inside Dynamic Island">
+  <defs>
+    <filter id="agents-shadow" x="-10%" y="-15%" width="120%" height="145%">
+      <feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#000000" flood-opacity="0.7"/>
+    </filter>
+  </defs>
+
+  <!-- Outer Stage -->
+  <rect x="1" y="1" width="958" height="318" rx="20" fill="#0B0C10" stroke="#23252E" stroke-width="1"/>
+
+  <!-- Expanded AI Agents Island Container -->
+  <g filter="url(#agents-shadow)">
+    <rect x="120" y="28" width="720" height="264" rx="28" fill="#000000" stroke="#262830" stroke-width="1.2"/>
+  </g>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
+    <!-- Left Card: Quotas & Reset Countdowns -->
+    <rect x="144" y="52" width="338" height="162" rx="16" fill="#101115" stroke="#1E2028" stroke-width="1"/>
+
+    <!-- Agent Header -->
+    <g stroke="#34D399" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="166" y="71" width="15" height="12" rx="3"/>
+      <line x1="173.5" y1="67" x2="173.5" y2="71"/>
+      <circle cx="171" cy="77" r="0.9" fill="#34D399" stroke="none"/>
+      <circle cx="176" cy="77" r="0.9" fill="#34D399" stroke="none"/>
+    </g>
+    <text x="190" y="82" fill="#F5F5F7" font-size="15.5" font-weight="650">Codex</text>
+
+    <!-- CLI Badge -->
+    <rect x="386" y="66" width="76" height="22" rx="11" fill="rgba(16,185,129,0.14)" stroke="rgba(52,211,153,0.22)" stroke-width="1"/>
+    <text x="424" y="81" text-anchor="middle" fill="#34D399" font-size="11" font-weight="600">Codex CLI</text>
+
+    <!-- 5-hour limit -->
+    <text x="166" y="112" fill="#D1D5DB" font-size="12.5" font-weight="500">5-hour limit</text>
+    <text x="460" y="112" text-anchor="end" fill="#F5F5F7" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, Menlo, monospace" font-size="12.5" font-weight="600">42%</text>
+    <rect x="166" y="121" width="294" height="6" rx="3" fill="#1C1E26"/>
+    <rect x="166" y="121" width="123" height="6" rx="3" fill="#10B981"/>
+    <text x="166" y="142" fill="#71717A" font-size="11">Resets in 2h 18m</text>
+
+    <!-- Weekly limit -->
+    <text x="166" y="168" fill="#D1D5DB" font-size="12.5" font-weight="500">Weekly limit</text>
+    <text x="460" y="168" text-anchor="end" fill="#F5F5F7" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, Menlo, monospace" font-size="12.5" font-weight="600">68%</text>
+    <rect x="166" y="177" width="294" height="6" rx="3" fill="#1C1E26"/>
+    <rect x="166" y="177" width="200" height="6" rx="3" fill="#10B981"/>
+    <text x="166" y="198" fill="#71717A" font-size="11">Resets Tue</text>
+
+    <!-- Right Card: Tokens Today -->
+    <rect x="498" y="52" width="318" height="162" rx="16" fill="#101115" stroke="#1E2028" stroke-width="1"/>
+    <text x="520" y="76" fill="#8E8E93" font-size="10.5" font-weight="600" letter-spacing="1.2">TOKENS TODAY</text>
+    <text x="520" y="110" fill="#F5F5F7" font-size="28" font-weight="750" letter-spacing="-0.6">128.4k</text>
+    <text x="520" y="129" fill="#71717A" font-size="11.5">46 replies</text>
+
+    <line x1="520" y1="142" x2="794" y2="142" stroke="#1E2028" stroke-width="1"/>
+
+    <text x="520" y="162" fill="#8E8E93" font-size="12">Input</text>
+    <text x="794" y="162" text-anchor="end" fill="#E5E7EB" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, Menlo, monospace" font-size="12">18.2k</text>
+
+    <text x="520" y="182" fill="#8E8E93" font-size="12">Output</text>
+    <text x="794" y="182" text-anchor="end" fill="#E5E7EB" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, Menlo, monospace" font-size="12">11.4k</text>
+
+    <text x="520" y="202" fill="#8E8E93" font-size="12">Cache reads</text>
+    <text x="794" y="202" text-anchor="end" fill="#E5E7EB" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, Menlo, monospace" font-size="12">98.8k</text>
+
+    <!-- Bottom Strip: Summary & 6-Day Bar Chart -->
+    <text x="150" y="246" fill="#71717A" font-size="11" font-weight="500">Week total</text>
+    <text x="150" y="268" fill="#F5F5F7" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, Menlo, monospace" font-size="15" font-weight="700">642k</text>
+
+    <text x="246" y="246" fill="#71717A" font-size="11" font-weight="500">Last 5h</text>
+    <text x="246" y="268" fill="#F5F5F7" font-family="'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, Menlo, monospace" font-size="15" font-weight="700">84.1k</text>
+
+    <!-- Permission Prompt Pill Indicator -->
+    <rect x="356" y="238" width="222" height="32" rx="16" fill="#121318" stroke="#242732" stroke-width="1"/>
+    <circle cx="372" cy="254" r="3.5" fill="#FFBD2E"/>
+    <text x="383" y="258" fill="#D1D5DB" font-size="11.5" font-weight="500">Allow tool execution in island</text>
+
+    <!-- 6-Day Bar Chart -->
+    <g>
+      <rect x="626" y="245" width="18" height="16" rx="4" fill="#065F46"/>
+      <text x="635" y="275" text-anchor="middle" fill="#6B7280" font-size="10">Sat</text>
+
+      <rect x="658" y="238" width="18" height="23" rx="4" fill="#065F46"/>
+      <text x="667" y="275" text-anchor="middle" fill="#6B7280" font-size="10">Sun</text>
+
+      <rect x="690" y="243" width="18" height="18" rx="4" fill="#047857"/>
+      <text x="699" y="275" text-anchor="middle" fill="#6B7280" font-size="10">Mon</text>
+
+      <rect x="722" y="233" width="18" height="28" rx="4" fill="#047857"/>
+      <text x="731" y="275" text-anchor="middle" fill="#6B7280" font-size="10">Tue</text>
+
+      <rect x="754" y="236" width="18" height="25" rx="4" fill="#059669"/>
+      <text x="763" y="275" text-anchor="middle" fill="#6B7280" font-size="10">Wed</text>
+
+      <rect x="786" y="229" width="18" height="32" rx="4" fill="#10B981"/>
+      <text x="795" y="275" text-anchor="middle" fill="#F5F5F7" font-size="10" font-weight="600">Today</text>
+    </g>
+  </g>
+</svg>

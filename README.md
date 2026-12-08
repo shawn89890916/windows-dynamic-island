@@ -1,242 +1,261 @@
 <div align="center">
 
-<img src="src-tauri/icons/128x128@2x.png" width="112" alt="Dynamic Island icon" />
+<br />
+
+<img src="docs/assets/icon.svg" width="92" alt="Dynamic Island for Windows" />
 
 # Dynamic Island for Windows
 
-An iPhone/macOS-style Dynamic Island for the top of your Windows desktop. It shows what's playing, what your AI coding agents are doing, your notifications and more, and stays out of the way the rest of the time.
+**English** &nbsp;·&nbsp; [简体中文](README.zh-CN.md)
 
-[**Download the latest release (free)**](https://github.com/HeyyCzer/windows-dynamic-island/releases/latest)
+Windows now has Dynamic Island — open source, lightweight by default, and expandable with a built-in plugin marketplace.
 
-<a href="https://get.microsoft.com/installer/download/9nxff6h0lpdl?referrer=appbadge" target="_self">
-	<img src="https://get.microsoft.com/images/en-us%20light.svg" width="200" alt="Get it from Microsoft" />
-</a>
+<br />
 
-The GitHub release is free. The Microsoft Store version is paid: buy it if you want to support the project.
+[Website & Live Demo](https://island.navopath.com) &nbsp;·&nbsp; [Download](https://github.com/shawn89890916/windows-dynamic-island/releases/latest) &nbsp;·&nbsp; [Changelog](https://island.navopath.com/changelog) &nbsp;·&nbsp; [Issues](https://github.com/shawn89890916/windows-dynamic-island/issues)
 
-<img src="docs/demo.gif" width="760" alt="The island in use: a WhatsApp message arrives, the next song starts, Claude Code asks to run a command, the volume changes, then the music and notifications tabs" />
+<sub>Windows 10 / 11 (x64) · GPL-3.0 · Free & Open Source · Setup EXE / MSI / Portable ZIP</sub>
+
+<br /><br />
+
+<img src="docs/assets/hero.svg" width="860" alt="Dynamic Island for Windows live preview" />
+
+<br />
+
+<sub>Try the interactive island live in your browser at <a href="https://island.navopath.com">island.navopath.com</a>.</sub>
 
 </div>
 
-## Highlights
+<br />
 
-- 🤖 **Your Claude Code sessions, live.** Which session is working, which one is waiting for your permission, and how much of your plan you've used, without switching windows.
-- 🔍 **Ctrl+F for the whole screen.** **Ctrl+Alt+F** finds any text on your monitors, even inside pictures, highlights every match and takes the mouse to each one.
-- 🎵 **Music from any player.** Spotify, browsers, Apple Music: track, artwork, controls and a visualizer. A YouTube video plays muted right in the island, and **Pin** pops it out into a small floating window.
-- 💬 **Ask Claude from anywhere.** Press **Ctrl+Alt+Space** and type. It uses your Claude Code login, so no API key is needed, and it can attach a screenshot of the window you were in.
-- 🧩 **As many modules as you want, without clutter.** The modules you pin sit in the tab bar and the rest are one click away in the launcher. Drag to reorder them or turn them off.
-- 🎨 **Two looks with lots of options.** It can be a plain black notch or a floating pill with a gradient rim. See [Make it yours](#make-it-yours).
-- 🪶 **Stays out of the way.** It hides during fullscreen games and videos, expands on hover, and the mouse wheel flips through the tabs. Click the tray icon and it falls into a black hole until you call it back.
+---
 
-<p align="center">
-  <img src="docs/screenshots/agents.png" width="620" alt="AI Agents panel: plan limits, tokens today, 7-day chart and live sessions" />
-</p>
+<br />
 
-## Make it yours
+## Core Experience
 
-Not into the colorful look? You don't have to use it. **Settings → Appearance** has two styles:
+### Music Controls & Live Visualizer
 
-- **Dynamic Island** (default): a black notch hanging from the top edge, with named tabs. No color unless you want it.
-- **Windows Island**: a floating pill that shows the time at rest and has icon tabs at the bottom. Its rim can be a subtle hairline, a single gray, a preset gradient (Apple Intelligence, Aurora, Sunset, Ocean, Claude, Neon, Mono) or two colors of your own. You can pick a thin, medium or thick rim, and turn the moving gradient and the glow on or off.
+Control Spotify, Apple Music, VLC, and browser media directly from the top of your screen.
 
-<table align="center">
-  <tr>
-    <td align="center"><img src="docs/screenshots/look-dynamic.png" width="380" alt="Dynamic Island style" /><br /><sub>Dynamic Island</sub></td>
-    <td align="center"><img src="docs/screenshots/look-windows-classic.png" width="380" alt="Windows Island with the classic hairline" /><br /><sub>Windows Island · classic</sub></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/screenshots/look-windows-mono.png" width="380" alt="Windows Island with a thin mono rim" /><br /><sub>Windows Island · thin mono</sub></td>
-    <td align="center"><img src="docs/screenshots/look-windows-aurora.png" width="380" alt="Windows Island with the Aurora gradient and glow" /><br /><sub>Windows Island · Aurora + glow</sub></td>
-  </tr>
-</table>
+- **Real-time 5-band WASAPI spectrum** — adapts its accent color directly from the active album artwork
+- **Inline controls & volume** — click-to-seek progress bar, playback buttons, and independent app and system volume sliders
+- **Browser YouTube preview** — plays muted in sync inside the island, with **Pin** to pop out an always-on-top mini window (drag, edge-snap, scroll to resize)
 
-<p align="center">
-  <img src="docs/screenshots/windows.png" width="560" alt="Windows Island style, expanded on the music player with the Apple Intelligence rim" />
-  <br />
-  <img src="docs/screenshots/settings-appearance.png" width="560" alt="Appearance settings: style, border presets, thickness" />
-</p>
+<br />
 
-## Features
+### Parallel Background Tasks
 
-**Music**: works with Spotify and anything that shows up in Windows' media controls (browsers, Apple Music, VLC…).
+Music, AI coding agents, focus timers, and Pomodoro can share the island at once. Active tasks organize automatically between the main pill and symmetric side bubbles so ongoing work stays visible without clutter.
 
-- Current track and artist right in the compact island
-- Album art, title, artist and a live progress bar you can click to seek
-- Play/pause, previous and next
-- Audio visualizer that follows the music
-- YouTube in a browser: the video itself plays in the island (muted, in sync with the tab), and **Pin** moves it to a small always-on-top window you can drag anywhere (it snaps to edges, scroll to resize)
+<br />
+
+### AI Agents & Live Quotas
+
+Monitor **Claude Code**, **OpenAI Codex**, and **Antigravity / Gemini** sessions without switching windows.
+
+- **Live session telemetry** — current action, turn timer, and last-prompt preview for each active session
+- **Plan limits & usage alerts** — 5-hour and weekly quota bars with reset countdowns, threshold alerts, daily/weekly token totals, and a 7-day chart
+- **In-island permission approvals** — respond with `Allow`, `Always allow`, or `Deny` right from the island, or click a session to open its project
+- **Ask Claude (`Ctrl+Alt+Space`)** — quick prompt overlay using your Claude Code login (no API key required), with optional window screenshot and file attachments
+
+<br />
 
 <p align="center">
-  <img src="docs/screenshots/compact-music.png" width="480" alt="Compact island showing the current track and artist" />
-  <br />
-  <img src="docs/screenshots/music.png" width="620" alt="Expanded music panel" />
+  <img src="docs/assets/agents.svg" width="860" alt="AI Agents and Codex quota monitor inside Dynamic Island" />
 </p>
 
-**AI Agents**: live status of your [Claude Code](https://claude.com/claude-code) sessions.
+<br />
 
-- What each session is doing right now (editing a file, running a command, waiting for permission…), with a turn timer
-- Each session shows its last prompt, so two sessions in the same project are easy to tell apart
-- Plan usage limits (5-hour session and weekly) with reset countdowns
-- Tokens and responses today, plus a 7-day chart and the last 5 hours from the local transcripts
-- Optionally pops open when an agent needs you, finishes (showing how its reply starts) or your limits reset
-- **Answer permission requests right in the island**: see the command, file or URL, then Allow, Always allow (the rule Claude Code suggests) or Deny. Answering in the terminal or VS Code keeps working, and the island's request goes away
-- Click a session to open its project in VS Code
+### File Shelf & In-Memory Clipboard
 
-**Ask Claude**: a conversation with Claude right in the island, using your Claude Code login (no API key).
+- **File Shelf** — drag files or folders onto the island to keep them by reference while you work, drag them back out to any app, double-click to open, or send directly to Claude
+- **Clipboard** — keeps the last 20 copied entries (text, screenshots, files) purely in memory; automatically opens on screenshots (`Win+Shift+S`, `Print Screen`, ShareX, Greenshot) and skips password managers
 
-- **Ctrl+Alt+Space** opens it from anywhere (Ctrl+Shift+Space if another app took it); **Esc** gives the keyboard back
-- The answer streams in; if you leave, the island tells you when Claude answered
-- 📷 attaches a screenshot of the window you were using; files dropped on it (or sent from the shelf) become attachments
-- Runs `claude -p` headless with hooks off, so these chats don't show up as sessions. Read-only tools and web search work; for edits it suggests opening Claude Code
-
-**Find on screen**: like a browser's Ctrl+F, for the whole screen. Press **Ctrl+Alt+F** anywhere (or open it from the launcher) and type.
-
-- Reads everything on every monitor with Windows' own text recognition, so text inside pictures, videos and apps that don't let you search counts too
-- Every match is highlighted, the current one in orange; **Enter** takes the mouse to the next one (**Shift+Enter** goes back), ready to click
-- Ignores case and accents, and finds phrases across words. **↻** reads the screen again if it changed; **Esc** clears everything
-- Runs offline. The screen is read when you start a search and is kept in memory only while the search is open
-
-**Launcher and tabs**: the grid button in the tab bar opens every module as a tile. In **Settings → Modules** you can drag modules to reorder the tabs, choose which ones sit in the tab bar and which stay in the launcher, and turn them on or off. A busy module shows up in the bar even when it isn't pinned, and the island reopens on the last tab you used if you come back within a few minutes.
+<br />
 
 <p align="center">
-  <img src="docs/screenshots/launcher.png" width="560" alt="Launcher with every module as a tile" />
+  <img src="docs/assets/workspace.svg" width="860" alt="File Shelf and In-Memory Clipboard inside Dynamic Island" />
 </p>
 
-**Clock & calendar**: the time, a month calendar (scroll or use the arrows to change months), the week number, and how far away a day is when you click it.
+<br />
+
+---
+
+<br />
+
+## Plugin Marketplace
+
+Dynamic Island stays minimal by default and expands when you need more. Browse **Settings → Plugin Marketplace** to install plugins, update everything in one click, or sideload local `.island-plugin.json` packages — each with SHA-256 verification, setup guides, live diagnostics, and independent settings.
+
+<br />
+
+| Category | Featured Plugins |
+| :--- | :--- |
+| **Productivity** | **NavoPath Planner** (MCP task timeline & calendar sync), **Pomodoro**, **Timer**, **Obsidian Knowledge Base**, **Quick Memo**, **Work Countdown**, **Island Intelligence**, **Schedule Assistant**, **UniScout** |
+| **Tools** | **Everything Search**, **AI Hub** (Antigravity / Claude Code / Codex / ChatGPT), **Live Weather**, **VPN Proxy Monitor** (Clash / Mihomo latency & failover), **Crypto Ticker**, **Desktop Glass** (Gaussian blur), **Mini Games**, **Live Sports** |
+| **System** | **Status Ring** (iPhone Duo-style battery, Wi-Fi & signal ring), **Smooth Tabs** (hover switch & drag-to-reorder), **Mac-style Island** (compact cover/waveform + camera/mic indicators), **Festive Island** |
+| **Media & Social** | **Behind the Song** (cited track, album & artist stories), **Steam Friends**, **WeChat · QQ Notifications** |
+
+<br />
+
+---
+
+<br />
+
+## Appearance
+
+Switch silhouettes anytime in **Settings → Appearance** — choose **Windows Island** (floating pill with classic hairline, thin mono, Aurora Glow, preset gradients, or custom rims) or **Dynamic Island** (top-anchored black notch), paired with **Smart Avoidance**, optional **Desktop Glass** blur, fullscreen auto-hide, and a tray toggle to tuck the island away until needed.
+
+<br />
 
 <p align="center">
-  <img src="docs/screenshots/calendar.png" width="560" alt="Clock and month calendar" />
+  <img src="docs/assets/styles.svg" width="860" alt="Dynamic Island appearance presets: Classic, Mono, Aurora Glow, and Notch" />
 </p>
 
-**Shelf**: drag files or folders onto the island and it keeps them (by reference) until you drag them out to another app. Double-click opens a file, and 💬 asks Claude about it.
+<br />
 
-<p align="center">
-  <img src="docs/screenshots/shelf.png" width="560" alt="Shelf holding a PDF, a folder and a picture" />
-</p>
+---
 
-**Clipboard**: what you copy (text, pictures, files) shows up in the island for a moment, and the last 20 items stay in a list.
+<br />
 
-- Screenshots (Win+Shift+S, Print Screen, ShareX, Greenshot…) open the island with the picture
-- Click an item to copy it again; drag pictures and files out to any app; 💬 asks Claude about it; 📁 keeps it on the shelf (pictures are saved to *Pictures\Screenshots*, reusing the file Snipping Tool saved if there is one)
-- Text is only kept in memory, and what password managers copy is never read
+## Built-in Modules
 
-**Notifications**: WhatsApp, Teams, Outlook, Discord and other apps' notifications, mirrored from Windows. Each new one pops open with the app's icon, and the tab keeps the recent ones (click one to open its app). Windows only lets registered apps read notifications, so **Settings → Modules → Notifications → Enable** registers the island once as a sparse package and restarts it. This needs Windows Developer Mode, since the registration isn't signed.
+| Module | Highlights |
+| :--- | :--- |
+| **Find on Screen** | Press `Ctrl+Alt+F` to run offline Windows OCR across every monitor, including text inside images and videos; `Enter` / `Shift+Enter` jumps the cursor across matches |
+| **Notifications** | Mirrors Windows notifications (WhatsApp, Teams, Outlook, Discord, and more) via sparse-package registration (requires Windows Developer Mode) |
+| **Clock & Calendar** | Month view with week numbers, date-distance calculation, and optional NavoPath MCP task markers |
+| **Hydration Reminder** | Configurable water-intake countdown with snooze controls and an optional ambient countdown bubble |
+| **GitHub** | Side bubble with open issue counts and new-issue alerts for watched repos (public, `gh` CLI login, or Windows Credential Manager) |
+| **System Monitor** | Task-Manager-style CPU, memory, GPU, and network curves with 30-second sustained high-load alerts |
+| **Live Activities** | Volume bar, charger and low-battery alerts, Bluetooth and TWS BLE headphone battery popups, and custom events via the Local HTTP API |
+| **Languages** | English, Simplified Chinese (`zh-CN`), and Portuguese (`pt-BR`), following your system language automatically |
 
-**GitHub**: open issue counts for the repositories you follow.
+<br />
 
-- A side bubble next to the island with the total, and a panel with each repo and its newest issue
-- Optionally pops open when someone opens a new issue
-- Works anonymously for public repos; uses your GitHub CLI login automatically, or a token kept in the Windows Credential Manager for private repos
+---
 
-**System monitor**: CPU, memory, GPU and network with a chart of the last minute, measured like Task Manager does.
+<br />
 
-- Optional side bubble with the CPU use and a memory dot
-- Warns when the CPU or the memory stays maxed out for 30 seconds, naming the app behind it
+## Privacy
 
-**Live Activities**: short alerts and ongoing activities:
+Your data stays on your computer.
 
-- Volume level bar, charger plugged in/out and low battery (laptops only), Bluetooth headphones connecting (with their battery) and running low
-- Anything a script or app sends through the [local API](#local-api) (downloads, timers, builds…)
+- **No accounts or telemetry** — zero analytics, tracking, or background reporting
+- **In-memory clipboard** — clipboard history never touches disk and skips password managers
+- **Offline screen search** — `Ctrl+Alt+F` runs locally via Windows OCR
+- **Loopback-only API** — the Local HTTP API binds exclusively to `127.0.0.1:5199`
 
-**And also**
+<br />
 
-- Starts with Windows, lives in the tray, checks for updates
-- English and Portuguese (Brazil), following your system language by default
+---
 
-<p align="center">
-  <img src="docs/screenshots/settings.png" width="620" alt="Settings window, Modules page: reorder, tab bar or launcher, on/off" />
-</p>
+<br />
 
-## Install
+## Install & Shortcuts
 
-1. Grab `Dynamic.Island_<version>_x64-setup.exe` from the [latest release](https://github.com/HeyyCzer/windows-dynamic-island/releases/latest).
-2. Run it — it installs for your user only, no admin prompt.
+Requires **Windows 10 or Windows 11 (x64)** (WebView2 installs automatically if missing). Download from [GitHub Releases](https://github.com/shawn89890916/windows-dynamic-island/releases/latest):
 
-Or get it from the [Microsoft Store](https://get.microsoft.com/installer/download/9nxff6h0lpdl?referrer=appbadge) (paid, to support the project; updates come through the Store).
+- **`Dynamic.Island_<version>_x64-setup.exe`** — per-user installer (no admin prompt)
+- **`Dynamic.Island_<version>_x64_en-US.msi`** — Windows MSI package
+- **`Dynamic.Island_<version>_x64-portable.zip`** — portable archive
 
-Requires Windows 10 or 11 (WebView2 is installed automatically if missing).
+<br />
 
-### Claude Code integration
+| Action | Default Shortcut | Behavior |
+| :--- | :--- | :--- |
+| **Ask Claude** | `Ctrl+Alt+Space` | Falls back to `Ctrl+Shift+Space`; press `Esc` to return focus |
+| **Find on Screen** | `Ctrl+Alt+F` | `Enter` / `Shift+Enter` cycles matches; `Esc` clears highlights |
 
-Open **Settings → Modules → AI Agents → Claude Code integration → Enable**. This adds HTTP hooks (live status) and a statusline bridge to `~/.claude/settings.json`; a backup is written before every change, and your existing statusline keeps working. Restart Claude Code sessions that were already open. Without it, the island still picks up sessions from Claude Code's transcripts, just with less detail.
+All built-in and plugin shortcuts can be customized in **Settings → Shortcuts**.
 
-The permission hook waits up to 10 minutes for your answer in the island (the other hooks give up after 3 seconds). If the integration was enabled by an older version, the AI Agents panel offers **Update integration**. Answering permission requests in the island can be turned off in the module's settings.
+<br />
 
-<p align="center">
-  <img src="docs/screenshots/settings-agents.png" width="640" alt="AI Agents settings with the Claude Code integration enabled" />
-</p>
+---
 
-**Plan limits** come from the statusline when you use the terminal CLI. Since the statusline doesn't run in the IDE extensions, the island also asks Anthropic directly, using the same endpoint as Claude Code's `/usage`. It authenticates with the OAuth token Claude Code keeps in `~/.claude/.credentials.json`, and that token is only ever sent to `api.anthropic.com`. Requests only happen while the panel is open (at most once a minute) or every few minutes while agents are active.
+<br />
 
-## Local API
+## Integrations & Local API
 
-The island listens on `http://127.0.0.1:5199` (localhost only; set `DYNAMIC_ISLAND_PORT` to change it). It's the same API as [Windows Island](https://github.com/PedroRuedas/Windows-Island), so its scripts work unchanged.
+### Claude Code Integration
 
-| Route | What it does |
-| --- | --- |
-| `POST /notify` | Alert: pops open and goes away after 5 s (default) |
-| `POST /activity` | Live activity: stays until removed or until `duration` runs out. Send the same `id` again to update it |
-| `DELETE /activity/{id}` | Removes an activity |
-| `GET /status` | Current activities and media (never the content of mirrored notifications) |
-| `POST /claude/hook` | Raw Claude Code hook payload (answers `204`) |
+Enable **Settings → Modules → AI Agents → Claude Code integration → Enable** to add HTTP hooks (live status) and a statusline bridge to `~/.claude/settings.json` (a backup is saved before every edit, and existing statuslines keep working). Restart open Claude Code sessions to apply; permission hooks wait up to 10 minutes in the island (other hooks time out after 3 seconds). Plan limits use the statusline in CLI sessions and query Anthropic's `/usage` endpoint using the OAuth token in `~/.claude/.credentials.json` (sent only to `api.anthropic.com`).
 
-JSON fields (all optional, but send `title` or `progress`): `id`, `title`, `subtitle`, `icon` (`bell` `chat` `mail` `call` `download` `upload` `timer` `clock` `calendar` `check` `error` `warning` `info` `code` `sync` `heart` `star` `mic` `camera` `location` `wifi` `bluetooth` `music` `volume` `battery` `charging` `headphones` `folder`, or one character), `color` (`#RRGGBB`), `progress` (0–1), `duration` (seconds), `priority` (0–99, default 50), `action` (an `http(s)` link opened on click), `style` (`"level"` for a level bar) and `expand` (default `true` on `/notify`).
+### NavoPath MCP Integration
+
+See [docs/navopath-integration.md](docs/navopath-integration.md) for the three-step NavoPath MCP setup for tasks, timelines, and calendar markers.
+
+### Local HTTP API
+
+Listens on `http://127.0.0.1:5199` (override via `DYNAMIC_ISLAND_PORT`).
+
+| Route | Behavior |
+| :--- | :--- |
+| `POST /notify` | Temporary alert that expands and dismisses after `duration` (default `5` s) |
+| `POST /activity` | Persistent live activity until removed or expired; reuse `id` to update |
+| `DELETE /activity/{id}` | Dismiss a live activity |
+| `GET /status` | Current active items and media state (never exposes mirrored notification content) |
+| `POST /claude/hook` | Raw Claude Code hook payload (returns `204`) |
+
+Optional JSON fields (`title` or `progress` required): `id`, `title`, `subtitle`, `icon` (`bell`, `chat`, `mail`, `call`, `download`, `upload`, `timer`, `clock`, `calendar`, `check`, `error`, `warning`, `info`, `code`, `sync`, `heart`, `star`, `mic`, `camera`, `location`, `wifi`, `bluetooth`, `music`, `volume`, `battery`, `charging`, `headphones`, `folder`, or a single character), `color` (`#RRGGBB`), `progress` (`0`–`1`), `duration` (seconds), `priority` (`0`–`99`, default `50`), `action` (`http(s)` URL), `style` (`"level"`), and `expand` (default `true` on `/notify`).
 
 ```sh
-curl -X POST http://127.0.0.1:5199/notify -H "Content-Type: application/json" \
+curl -X POST http://127.0.0.1:5199/notify \
+  -H "Content-Type: application/json" \
   -d '{"title":"Deploy done","subtitle":"api v2.3 in production","icon":"check","color":"#30D158"}'
 ```
 
-Clients for [PowerShell](examples/powershell/DynamicIsland.psm1) (with a [demo](examples/powershell/demo.ps1)), [Python](examples/python/island.py) and [Node](examples/node/island.mjs) are in `examples/`.
+Client examples in `examples/`: [PowerShell module](examples/powershell/DynamicIsland.psm1) ([demo](examples/powershell/demo.ps1)), [Python](examples/python/island.py), and [Node.js](examples/node/island.mjs).
+
+<br />
+
+---
+
+<br />
 
 ## Development
 
-You need [Bun](https://bun.sh) and [Rust](https://rustup.rs) (the version is pinned in `src-tauri/rust-toolchain.toml`).
+Prerequisites: [Bun](https://bun.sh) and [Rust](https://rustup.rs) (pinned in `src-tauri/rust-toolchain.toml`).
 
 ```sh
+git clone https://github.com/shawn89890916/windows-dynamic-island.git
+cd windows-dynamic-island
 bun install
-bun run app:dev      # the real app, with hot reload
-bun run app:build    # installers in src-tauri/target/release/bundle/
+bun run app:dev      # Full Tauri desktop app with hot reload
+bun run app:build    # Build installers in src-tauri/target/release/bundle/
 ```
 
-`bun run dev` serves the UI alone at http://localhost:1420 with fake data (`src/core/mock.ts`), handy for design work in a normal browser. Add `#settings` to the URL for the settings window, or `#pip` for the pinned video.
+For fast browser UI work using mock data (`src/core/mock.ts`), run `bun run dev` and open `http://localhost:1420` (append `#settings` or `#pip` to preview the Settings or pinned video windows).
 
-### Project layout
-
-```
+```text
 src/
-  core/        island state, provider bridge, settings, appearance, i18n
-  modules/     one folder per module (music, ai-agents, ask, find, notifications, activities, shelf, clipboard,
-               github, monitor, clock), each with its own UI and settings
-  locales/     translations (*.json5)
-  settings/    settings window
-  pip/         pinned YouTube video window
+  core/        island state, bridge, settings, appearance, i18n, plugin SDK
+  modules/     built-in modules (music, ai-agents, ask, find, notifications, activities,
+               shelf, clipboard, github, hydration, monitor, clock, games, island-intelligence)
+  locales/     translations (en.json5, zh-CN.json5, pt-BR.json5)
+  settings/    settings window & marketplace UI
+  pip/         pinned YouTube mini window
+plugins/       plugin catalog, guides, diagnostics & release metadata
 src-tauri/src/
-  providers/   OS-side data sources, one per module (media controls, Claude Code, GitHub, local API + volume,
-               battery and Bluetooth, Windows notifications, `claude -p` chat, screen text (OCR), shelf, clipboard history,
-               performance counters)
-  window.rs    click-through overlay window (no caption buttons) + hover hit-testing
-  tray.rs      tray menu and black hole
-  pip.rs       pinned video window
+  providers/   Windows OS data sources & background monitors
+  window.rs    transparent click-through overlay & hover hit-testing
+  tray.rs      system tray menu & black-hole toggle
+  pip.rs       pinned video window management
 ```
 
-### Adding a language
+- **Plugin authoring** — see [plugins/DEVELOPING.md](plugins/DEVELOPING.md) (`bun run plugins:build`)
+- **Adding a language** — copy `src/locales/en.json5` to `src/locales/<code>.json5`, translate values, and set `language.name`
+- **Releasing** — `bun run v patch && git push --follow-tags` triggers [the release workflow](.github/workflows/release.yml)
 
-Copy `src/locales/en.json5` to `src/locales/<code>.json5` (e.g. `es.json5`), translate the values and set `language.name`. That's it — both the UI and the tray pick it up automatically.
+<br />
 
-### Releasing
+---
 
-```sh
-bun run v patch            # bumps package.json, commits and tags vX.Y.Z
-git push --follow-tags
-```
+<br />
 
-The tag triggers [the release workflow](.github/workflows/release.yml), which builds the installers and publishes them as a GitHub release.
+## Acknowledgements & License
 
-## Acknowledgements
+Forked from [HeyyCzer/windows-dynamic-island](https://github.com/HeyyCzer/windows-dynamic-island), originally based on [Vorssaint](https://vorssaint.com).
 
-This project is based on [Vorssaint](https://vorssaint.com).
-
-## License
-
-Copyright © HeyyCzer. Licensed under the [GNU General Public License v3.0](LICENSE) or later.
+Licensed under the [GNU General Public License v3.0](LICENSE) or later.

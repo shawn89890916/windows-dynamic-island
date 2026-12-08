@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 210" width="960" height="210" role="img" aria-label="Dynamic Island appearance presets: Classic, Mono, Aurora Glow, and Notch">
+  <defs>
+    <linearGradient id="rim-mono" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#6E6E73"/>
+    </linearGradient>
+    <linearGradient id="rim-aurora" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#7F5AF0"/>
+      <stop offset="50%" stop-color="#2CB1FF"/>
+      <stop offset="100%" stop-color="#2CFF9E"/>
+    </linearGradient>
+    <linearGradient id="notch-icon" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#C084FC"/>
+      <stop offset="100%" stop-color="#60A5FA"/>
+    </linearGradient>
+    <filter id="aurora-glow" x="-30%" y="-60%" width="160%" height="220%">
+      <feGaussianBlur stdDeviation="8" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <g font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Inter, Helvetica, Arial, sans-serif">
+    <!-- Tile 1: Windows Island · Classic -->
+    <rect x="1" y="1" width="226" height="208" rx="16" fill="#0B0C10" stroke="#23252E" stroke-width="1"/>
+    <rect x="17" y="18" width="194" height="132" rx="12" fill="#050608" stroke="#171920" stroke-width="1"/>
+    <rect x="44" y="66" width="140" height="36" rx="18" fill="#000000" stroke="rgba(255,255,255,0.18)" stroke-width="1"/>
+    <circle cx="62" cy="84" r="3.5" fill="#34C759"/>
+    <text x="120" y="88" text-anchor="middle" fill="#F5F5F7" font-size="12" font-weight="550">Windows Island</text>
+    <text x="114" y="182" text-anchor="middle" fill="#D1D5DB" font-size="12.5" font-weight="600">Windows Island · Classic</text>
+
+    <!-- Tile 2: Windows Island · Mono -->
+    <rect x="245" y="1" width="226" height="208" rx="16" fill="#0B0C10" stroke="#23252E" stroke-width="1"/>
+    <rect x="261" y="18" width="194" height="132" rx="12" fill="#050608" stroke="#171920" stroke-width="1"/>
+    <rect x="292" y="66" width="132" height="36" rx="18" fill="#000000" stroke="url(#rim-mono)" stroke-width="1.5"/>
+    <text x="358" y="88" text-anchor="middle" fill="#F5F5F7" font-size="12" font-weight="550">Claude Code</text>
+    <text x="358" y="182" text-anchor="middle" fill="#D1D5DB" font-size="12.5" font-weight="600">Windows Island · Mono</text>
+
+    <!-- Tile 3: Windows Island · Aurora -->
+    <rect x="489" y="1" width="226" height="208" rx="16" fill="#0B0C10" stroke="#23252E" stroke-width="1"/>
+    <rect x="505" y="18" width="194" height="132" rx="12" fill="#050608" stroke="#171920" stroke-width="1"/>
+    <!-- Ambient Halo -->
+    <rect x="536" y="66" width="132" height="36" rx="18" fill="none" stroke="url(#rim-aurora)" stroke-width="3" opacity="0.55" filter="url(#aurora-glow)"/>
+    <rect x="536" y="66" width="132" height="36" rx="18" fill="#000000" stroke="url(#rim-aurora)" stroke-width="1.8"/>
+    <text x="602" y="88" text-anchor="middle" fill="#F5F5F7" font-size="12" font-weight="600">Aurora Glow</text>
+    <text x="602" y="182" text-anchor="middle" fill="#D1D5DB" font-size="12.5" font-weight="600">Windows Island · Aurora</text>
+
+    <!-- Tile 4: Dynamic Island · Notch -->
+    <rect x="733" y="1" width="226" height="208" rx="16" fill="#0B0C10" stroke="#23252E" stroke-width="1"/>
+    <rect x="749" y="18" width="194" height="132" rx="12" fill="#12141B" stroke="#222530" stroke-width="1"/>
+    <!-- Top-edge anchored black notch with concave fillets -->
+    <path d="M784 18 C792 18 794 24 794 31 L794 37 A15 15 0 0 0 809 52 L883 52 A15 15 0 0 0 898 37 L898 31 C898 24 900 18 908 18 Z" fill="#000000"/>
+    <rect x="810" y="28" width="14" height="14" rx="4" fill="url(#notch-icon)"/>
+    <text x="857" y="39" text-anchor="middle" fill="#F5F5F7" font-size="12" font-weight="550">Notch</text>
+    <text x="846" y="182" text-anchor="middle" fill="#D1D5DB" font-size="12.5" font-weight="600">Dynamic Island · Notch</text>
+  </g>
+</svg>
