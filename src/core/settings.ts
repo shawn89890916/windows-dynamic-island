@@ -243,7 +243,6 @@ export const avoidanceSettings = {
 	enabled: {
 		key: "island.avoidance.enabled",
 		label: "settings.avoidance.enabled",
-		description: "settings.avoidance.description",
 		default: false,
 	} satisfies SettingDef,
 	restoreDelay: {

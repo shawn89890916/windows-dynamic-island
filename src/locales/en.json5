@@ -611,13 +611,14 @@
     avoidance: {
       title: "Smart Avoidance",
       enabled: "Enable Smart Avoidance",
-      description: "Avoid only when the pointer enters an overlapping area from the left or right. Approaching from above or below stays interactive. Use the shortcuts below to hide or reveal it manually.",
+      approachSide: "Approach from the side",
+      approachBelow: "Approach from below",
+      restoreHint: "The island reappears when the pointer leaves the top controls.",
       restoreDelay: "Auto Restore Delay",
     },
     swipeToHide: {
       label: "Swipe to Hide",
       desc: "Swipe sideways to hide an activity, or swipe back to restore it. Click to open. Hold Shift and drag to move the island.",
-      instructions: "Click the island to open or close it. When Swipe to Hide is on, drag an island sideways to hide that task and drag back to restore it. Smart Avoidance hides the islands when you approach an overlapping top bar from the side; moving up from below keeps them clickable. Hold the configured Hold to Hide shortcut to hide all islands temporarily, then move away from the top controls to restore them. Reveal Island brings the island back and opens it.",
       restore: "Restore hidden activities",
       interaction: "Interaction",
     },

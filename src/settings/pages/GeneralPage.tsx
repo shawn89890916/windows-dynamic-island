@@ -94,7 +94,6 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 				/>
 			</Card>
 			<Card heading={t("settings.swipeToHide.interaction")} collapsible>
-				<p className="px-4 pb-2 text-xs leading-relaxed text-text-dim">{t("settings.swipeToHide.instructions")}</p>
 				{[
 					generalSettings.expandOnHover,
 					generalSettings.switchPanelsOnHover,
@@ -106,6 +105,7 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 			</Card>
 			<Card heading={t("settings.avoidance.title")} collapsible defaultOpen={false}>
 				<ToggleRow def={avoidanceSettings.enabled} value={readSetting(values, avoidanceSettings.enabled)} />
+				<AvoidanceGuide notch={style === "windows"} />
 				<NumberSettingRow
 					def={avoidanceSettings.restoreDelay}
 					value={readNumberSetting(values, avoidanceSettings.restoreDelay)}
@@ -177,6 +177,77 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 				</div>
 			</Card>
 		</>
+	);
+}
+
+function AvoidanceGuide({ notch }: { notch: boolean }) {
+	const t = useT();
+	return (
+		<div className="mx-1 mb-2 mt-1 rounded-lg bg-white/[0.025] px-3 py-2.5">
+			<div className="grid grid-cols-2 gap-2">
+				<svg
+					viewBox="0 0 180 68"
+					className="h-[68px] w-full"
+					role="img"
+					aria-label={t("settings.avoidance.approachSide")}
+				>
+					<title>{t("settings.avoidance.approachSide")}</title>
+					<IslandShape notch={notch} dashed />
+					<path
+						d="M12 28h34m-7-5 7 5-7 5"
+						fill="none"
+						stroke="var(--accent)"
+						strokeLinecap="round"
+						strokeLinejoin="round"
+						strokeWidth="2"
+					/>
+				</svg>
+				<svg
+					viewBox="0 0 180 68"
+					className="h-[68px] w-full"
+					role="img"
+					aria-label={t("settings.avoidance.approachBelow")}
+				>
+					<title>{t("settings.avoidance.approachBelow")}</title>
+					<IslandShape notch={notch} />
+					<path
+						d="M90 62V39m-5 7 5-7 5 7"
+						fill="none"
+						stroke="var(--accent)"
+						strokeLinecap="round"
+						strokeLinejoin="round"
+						strokeWidth="2"
+					/>
+				</svg>
+			</div>
+			<p className="mt-1 text-center text-[11.5px] leading-snug text-text-dim">{t("settings.avoidance.restoreHint")}</p>
+		</div>
+	);
+}
+
+function IslandShape({ notch, dashed = false }: { notch: boolean; dashed?: boolean }) {
+	return notch ? (
+		<path
+			d="M56 0h68v1c0 19-12 30-31 30h-6C68 31 56 20 56 1z"
+			fill="var(--settings-surface)"
+			stroke="currentColor"
+			strokeDasharray={dashed ? "3 3" : undefined}
+			strokeWidth="1.5"
+			className="text-text-faint"
+		/>
+	) : (
+		<rect
+			x="55"
+			y="16"
+			width="70"
+			height="24"
+			rx="12"
+			fill="var(--settings-surface)"
+			stroke="currentColor"
+			strokeDasharray={dashed ? "3 3" : undefined}
+			strokeWidth="1.5"
+			className="text-text-faint"
+		/>
 	);
 }
 
