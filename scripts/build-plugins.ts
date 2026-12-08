@@ -6,6 +6,7 @@ import { Scanner } from "@tailwindcss/oxide";
 import type { BunPlugin } from "bun";
 import * as React from "react";
 import * as JSX from "react/jsx-runtime";
+import app from "../package.json";
 import { MARKETPLACE_CATALOG } from "../plugins/catalog.source";
 import { PLUGIN_GUIDES } from "../plugins/guides";
 import release from "../plugins/release.json";
@@ -127,8 +128,7 @@ const previewIndex = JSON.parse(await readFile(join(root, "plugins/previews/inde
 	string,
 	{ image: string; thumbnail?: string; caption?: string }[]
 >;
-const previewUrl =
-	"https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/main/plugins/previews/assets/";
+const previewUrl = `https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v${app.version}/plugins/previews/assets/`;
 const communityIds = new Set(community.map((plugin) => plugin.id));
 const selectedId = Bun.argv.find((arg) => arg.startsWith("--only="))?.slice("--only=".length);
 if (selectedId && !MARKETPLACE_CATALOG.some((plugin) => plugin.id === selectedId))

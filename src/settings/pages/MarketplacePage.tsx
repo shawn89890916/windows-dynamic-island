@@ -10,7 +10,7 @@ import {
 	SparklesIcon,
 	Trash2Icon,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { Button, IconButton } from "../../components/ui/button";
 import { Card, Row } from "../../components/ui/card";
@@ -84,8 +84,6 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 	// Direct sideload & install state
 	const [importLoading, setImportLoading] = useState(false);
 	const [updatingAll, setUpdatingAll] = useState(false);
-	const [pendingImportName, setPendingImportName] = useState<string | null>(null);
-	const resolveImportConfirmation = useRef<((approved: boolean) => void) | null>(null);
 
 	const installed = useInstalledPlugins();
 	const notifState = useProvider<NotificationsState>(NOTIFICATIONS_PROVIDER);
@@ -208,37 +206,26 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 		}
 	};
 
-	const confirmLocalImport = (manifest: PluginManifest) =>
-		new Promise<boolean>((resolve) => {
-			resolveImportConfirmation.current = resolve;
-			setPendingImportName(pluginText(t, manifest.titleKey, manifest.name));
+	const readFileAsText = (file: File) =>
+		new Promise<string>((resolve, reject) => {
+			const reader = new FileReader();
+			reader.onload = () =>
+				typeof reader.result === "string" ? resolve(reader.result) : reject(Error("无法读取插件文件"));
+			reader.onerror = () => reject(reader.error ?? Error("无法读取插件文件"));
+			reader.onabort = () => reject(Error("插件文件读取已取消"));
+			reader.readAsText(file);
 		});
-
-	const finishImportConfirmation = (approved: boolean) => {
-		const resolve = resolveImportConfirmation.current;
-		resolveImportConfirmation.current = null;
-		setPendingImportName(null);
-		resolve?.(approved);
-	};
-
-	useEffect(
-		() => () => {
-			resolveImportConfirmation.current?.(false);
-			resolveImportConfirmation.current = null;
-		},
-		[],
-	);
 
 	const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
 		const input = e.currentTarget;
-		const file = e.target.files?.[0];
+		const file = input.files?.[0];
 		if (!file) return;
 		input.value = "";
 		setImportLoading(true);
 		try {
 			if (file.size > MAX_PLUGIN_PACKAGE_BYTES) throw Error(t("marketplace.ui.importTooLarge"));
-			const content = await file.text();
-			const plugin = await installLocalPlugin(content, confirmLocalImport);
+			const content = await readFileAsText(file);
+			const plugin = await installLocalPlugin(content);
 			notify({
 				message: t("marketplace.ui.successImported", {
 					name: pluginText(t, plugin.manifest.titleKey, plugin.manifest.name),
@@ -638,28 +625,6 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 							</div>
 						</div>
 					</Card>
-				</div>
-			)}
-			{pendingImportName && (
-				<div className="fixed inset-0 z-[1000] grid place-items-center bg-black/70 p-5" role="presentation">
-					<section
-						className="w-full max-w-md rounded-2xl border border-white/10 bg-[#1e1f24] p-6 text-white shadow-2xl"
-						role="alertdialog"
-						aria-modal="true"
-						aria-labelledby="plugin-import-confirm-title"
-						aria-describedby="plugin-import-confirm-description"
-					>
-						<h2 id="plugin-import-confirm-title" className="text-lg font-semibold">
-							{t("marketplace.ui.importTitle")}
-						</h2>
-						<p id="plugin-import-confirm-description" className="mt-3 text-sm leading-6 text-white/70">
-							{t("pluginQuality.importConfirm", { name: pendingImportName })}
-						</p>
-						<div className="mt-6 flex justify-end gap-2">
-							<Button onClick={() => finishImportConfirmation(false)}>{t("marketplace.ui.cancelImport")}</Button>
-							<Button onClick={() => finishImportConfirmation(true)}>{t("marketplace.ui.confirmImport")}</Button>
-						</div>
-					</section>
 				</div>
 			)}
 		</div>
