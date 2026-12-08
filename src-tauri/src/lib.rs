@@ -4,6 +4,7 @@ mod blur;
 mod capture_privacy;
 mod display;
 mod diagnostics;
+mod file_picker;
 pub mod download_cleanup;
 mod file_drop;
 mod hub;
@@ -119,6 +120,14 @@ pub fn run() {
                         "display",
                         "Island DPI scale changed.",
                     ),
+                    WindowEvent::Focused(focused) => diagnostics::record_throttled(
+                        &diagnostic_handle,
+                        if *focused { "island-focused" } else { "island-blurred" },
+                        std::time::Duration::from_millis(300),
+                        "info",
+                        "window-focus",
+                        if *focused { "Island window received focus." } else { "Island window lost focus." },
+                    ),
                     WindowEvent::Destroyed => diagnostics::record(&diagnostic_handle, "info", "window", "Island window destroyed."),
                     _ => {}
                 });
@@ -159,6 +168,7 @@ pub fn run() {
             diagnostics::diagnostics_set_page_open,
             diagnostics::diagnostics_island_state,
             diagnostics::diagnostics_frontend_error,
+            diagnostics::diagnostics_upload_event,
             settings::get_settings,
             settings::set_setting,
             settings::open_settings,
@@ -181,6 +191,7 @@ pub fn run() {
             plugins::plugin_catalog,
             plugins::plugin_download,
             plugins::plugin_import,
+            file_picker::pick_file,
             plugins::plugin_load,
             plugins::plugin_remove,
             plugins::plugin_rollback,

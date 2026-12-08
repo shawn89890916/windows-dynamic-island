@@ -370,7 +370,34 @@ pub fn diagnostics_island_state(
 #[tauri::command]
 pub fn diagnostics_frontend_error(app: AppHandle, category: String, message: String) {
     let category = if category == "plugin" { "plugin" } else { "rendering" };
-    record(&app, "error", category, &message);
+    if category == "rendering" {
+        record_throttled(
+            &app,
+            "frontend-rendering-error",
+            Duration::from_secs(5),
+            "error",
+            category,
+            &message,
+        );
+    } else {
+        record(&app, "error", category, &message);
+    }
+}
+
+#[tauri::command]
+pub fn diagnostics_upload_event(app: AppHandle, source: String, event: String) {
+    let source = match source.as_str() {
+        "plugin-import" | "schedule-import" | "schedule-avatar" | "ai-image" => source,
+        _ => return,
+    };
+    let (level, message) = match event.as_str() {
+        "started" => ("info", "File processing started."),
+        "completed" => ("info", "File processing completed."),
+        "cancelled" => ("info", "File selection was cancelled."),
+        "failed" => ("error", "File processing failed."),
+        _ => return,
+    };
+    record(&app, level, "upload", &format!("{source}: {message}"));
 }
 
 #[tauri::command]

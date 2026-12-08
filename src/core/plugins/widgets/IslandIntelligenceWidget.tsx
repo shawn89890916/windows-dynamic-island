@@ -16,6 +16,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { Button, IconButton } from "../../../components/ui/button";
 import { command, isTauri } from "../../../core/bridge";
+import { logFileOperation, pickLocalFile } from "../../../core/filePicker";
 import { useT } from "../../../core/i18n";
 import { useIsland } from "../../../core/island";
 import type { MessageKey } from "../../../locales/keys.gen";
@@ -374,12 +375,15 @@ export function IslandIntelligenceWidget({ settings }: { settings: Record<string
 
 	async function attachImage(file?: File) {
 		if (!file) return;
+		logFileOperation("ai-image", "started");
 		if (!on(settings, "allowImages", true)) {
 			setError(t("pluginQuality.islandIntelligence.imagesNotAllowed"));
+			logFileOperation("ai-image", "failed");
 			return;
 		}
 		if (!file.type.startsWith("image/") || file.size > 8 * 1024 * 1024) {
 			setError(t("pluginQuality.islandIntelligence.imageLimit"));
+			logFileOperation("ai-image", "failed");
 			return;
 		}
 		const dataUrl = await new Promise<string>((resolve, reject) => {
@@ -389,6 +393,7 @@ export function IslandIntelligenceWidget({ settings }: { settings: Record<string
 			reader.readAsDataURL(file);
 		});
 		setImage({ dataUrl, name: file.name });
+		logFileOperation("ai-image", "completed");
 	}
 
 	async function toggleMicrophone() {
@@ -629,22 +634,29 @@ export function IslandIntelligenceWidget({ settings }: { settings: Record<string
 					rows={2}
 				/>
 				<div className="flex items-center gap-1">
-					<label
+					<button
+						type="button"
 						className={`grid size-7 place-items-center rounded-lg text-text-dim hover:bg-white/8 hover:text-text ${on(settings, "allowImages", true) ? "cursor-pointer" : "cursor-not-allowed opacity-40"}`}
 						title={t("pluginQuality.islandIntelligence.addImage")}
+						disabled={!on(settings, "allowImages", true)}
+						onClick={() => {
+							void pickLocalFile("image", "image/*", 8 * 1024 * 1024)
+								.then((file) => {
+									if (file)
+										void attachImage(file).catch((cause) => {
+											logFileOperation("ai-image", "failed");
+											setError(String(cause));
+										});
+									else logFileOperation("ai-image", "cancelled");
+								})
+								.catch((cause) => {
+									logFileOperation("ai-image", "failed");
+									setError(String(cause));
+								});
+						}}
 					>
 						<ImagePlusIcon size={14} />
-						<input
-							className="sr-only"
-							type="file"
-							accept="image/*"
-							disabled={!on(settings, "allowImages", true)}
-							onChange={(event) => {
-								void attachImage(event.target.files?.[0]).catch((cause) => setError(String(cause)));
-								event.currentTarget.value = "";
-							}}
-						/>
-					</label>
+					</button>
 					<button
 						type="button"
 						title={

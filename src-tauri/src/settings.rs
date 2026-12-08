@@ -391,9 +391,20 @@ fn create(app: &AppHandle, reset_to_home: bool) -> tauri::Result<()> {
     let win = builder.build()?;
     crate::diagnostics::record(app, "info", "window", "Settings window created.");
     win.on_window_event(move |event| {
-        if matches!(event, WindowEvent::Destroyed) {
-            crate::diagnostics::record(&handle, "info", "window", "Settings window destroyed.");
-            restore_island(&handle);
+        match event {
+            WindowEvent::Focused(focused) => crate::diagnostics::record_throttled(
+                &handle,
+                if *focused { "settings-focused" } else { "settings-blurred" },
+                Duration::from_millis(300),
+                "info",
+                "window-focus",
+                if *focused { "Settings window received focus." } else { "Settings window lost focus." },
+            ),
+            WindowEvent::Destroyed => {
+                crate::diagnostics::record(&handle, "info", "window", "Settings window destroyed.");
+                restore_island(&handle);
+            }
+            _ => {}
         }
     });
     win.show()?;

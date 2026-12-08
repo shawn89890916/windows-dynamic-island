@@ -4,6 +4,7 @@ import { Button, IconButton } from "../../../../components/ui/button";
 import { Row } from "../../../../components/ui/card";
 import { Input, Segmented, Select } from "../../../../components/ui/form";
 import { Toggle } from "../../../../settings/components/Toggle";
+import { logFileOperation, pickLocalFile } from "../../../filePicker";
 import { useLocale, useT } from "../../../i18n";
 import { IMPORT_TEMPLATE, importScheduleFile, type ScheduleImport } from "./import";
 import {
@@ -93,9 +94,12 @@ export function ScheduleAssistantConfigure({
 		setFileError(null);
 		setPreview(null);
 		setConfirmLegacyTeachers(false);
+		logFileOperation("schedule-import", "started");
 		try {
 			setPreview(await importScheduleFile(file));
+			logFileOperation("schedule-import", "completed");
 		} catch (error) {
+			logFileOperation("schedule-import", "failed");
 			setFileError(error instanceof Error && error.message === "size" ? "size" : "read");
 		} finally {
 			setLoading(false);
@@ -361,21 +365,25 @@ export function ScheduleAssistantConfigure({
 				<h3 className="text-xs font-semibold">{t("scheduleAssistant.import")}</h3>
 				<p className="text-xs text-text-dim">{t("scheduleAssistant.importHint")}</p>
 				<div className="flex flex-wrap gap-2">
-					<label className="inline-flex min-h-8 cursor-pointer items-center gap-2 rounded-2xl bg-white/8 px-4 text-[13px] font-semibold focus-within:outline-2">
+					<Button
+						disabled={loading}
+						onClick={() => {
+							void pickLocalFile("schedule", ".csv,.xlsx", 3_000_000)
+								.then((file) => {
+									if (file) void readImport(file);
+									else logFileOperation("schedule-import", "cancelled");
+								})
+								.catch((error) => {
+									logFileOperation("schedule-import", "failed");
+									setFileError(
+										error instanceof Error && error.message.toLowerCase().includes("size") ? "size" : "read",
+									);
+								});
+						}}
+					>
 						<UploadIcon size={14} aria-hidden="true" />
 						{t(loading ? "scheduleAssistant.importLoading" : "scheduleAssistant.chooseFile")}
-						<input
-							className="sr-only"
-							type="file"
-							accept=".csv,.xlsx"
-							disabled={loading}
-							onChange={(e) => {
-								const file = e.currentTarget.files?.[0];
-								e.currentTarget.value = "";
-								if (file) void readImport(file);
-							}}
-						/>
-					</label>
+					</Button>
 					<Button onClick={downloadTemplate}>
 						<DownloadIcon size={14} />
 						{t("scheduleAssistant.template")}

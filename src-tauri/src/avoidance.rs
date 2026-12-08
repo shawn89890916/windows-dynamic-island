@@ -46,6 +46,26 @@ pub struct Bounds {
     pub bottom: f64,
 }
 
+/// Builds the foreground window's top interaction strip in physical screen
+/// coordinates. Notch keeps the established 66-DIP depth; floating Dynamic
+/// Island mode extends only far enough to cover its measured island hit areas.
+pub fn top_band_bounds(
+    foreground: Bounds,
+    monitor: Bounds,
+    island_bounds: &[Bounds],
+    scale: f64,
+    dynamic_island: bool,
+) -> Option<Bounds> {
+    let top = foreground.top.max(monitor.top);
+    let left = foreground.left.max(monitor.left);
+    let right = foreground.right.min(monitor.right);
+    let fixed_bottom = top + 66.0 * scale.max(0.1);
+    let island_bottom = island_bounds.iter().map(|bounds| bounds.bottom).fold(top, f64::max);
+    let desired_bottom = if dynamic_island { fixed_bottom.max(island_bottom) } else { fixed_bottom };
+    let bottom = desired_bottom.min(foreground.bottom).min(monitor.bottom);
+    (left < right && top < bottom).then_some(Bounds { left, top, right, bottom })
+}
+
 impl Bounds {
     fn contains(self, x: f64, y: f64) -> bool {
         x >= self.left && x <= self.right && y >= self.top && y <= self.bottom
@@ -170,7 +190,14 @@ pub fn entered_bounds_from_side(
 }
 
 #[cfg(windows)]
-pub fn foreground_top_band(raw: isize, island: &tauri::WebviewWindow, scale: f64) -> Option<Bounds> {
+pub fn foreground_top_band(
+    raw: isize,
+    settings_raw: isize,
+    island: &tauri::WebviewWindow,
+    scale: f64,
+    island_bounds: &[Bounds],
+    dynamic_island: bool,
+) -> Option<Bounds> {
     use windows::Win32::Foundation::{HWND, RECT};
     use windows::Win32::UI::WindowsAndMessaging::{GetClassNameW, GetWindowRect, GetWindowThreadProcessId, IsIconic, IsWindowVisible};
     if raw == 0 {
@@ -183,7 +210,16 @@ pub fn foreground_top_band(raw: isize, island: &tauri::WebviewWindow, scale: f64
     unsafe {
         let mut pid = 0;
         GetWindowThreadProcessId(hwnd, Some(&mut pid));
-        if pid == 0 || pid == std::process::id() || IsIconic(hwnd).as_bool() || !IsWindowVisible(hwnd).as_bool() {
+        // The settings window belongs to this process but still sits behind
+        // the island overlay and can be the real foreground app surface. Do
+        // not treat it as island interaction; other app-owned overlay windows
+        // remain excluded.
+        let settings_is_foreground = settings_raw != 0 && raw == settings_raw;
+        if pid == 0
+            || (pid == std::process::id() && !settings_is_foreground)
+            || IsIconic(hwnd).as_bool()
+            || !IsWindowVisible(hwnd).as_bool()
+        {
             return None;
         }
         let mut class = [0u16; 64];
@@ -193,16 +229,37 @@ pub fn foreground_top_band(raw: isize, island: &tauri::WebviewWindow, scale: f64
         }
         let mut rect = RECT::default();
         GetWindowRect(hwnd, &mut rect).ok()?;
-        let top = f64::from(rect.top.max(position.y));
-        let left = f64::from(rect.left.max(position.x));
-        let right = f64::from(rect.right).min(f64::from(position.x) + f64::from(size.width));
-        let bottom = (top + 66.0 * scale).min(f64::from(rect.bottom)).min(f64::from(position.y) + f64::from(size.height));
-        (left < right && top < bottom).then_some(Bounds { left, top, right, bottom })
+        top_band_bounds(
+            Bounds {
+                left: f64::from(rect.left),
+                top: f64::from(rect.top),
+                right: f64::from(rect.right),
+                bottom: f64::from(rect.bottom),
+            },
+            Bounds {
+                left: f64::from(position.x),
+                top: f64::from(position.y),
+                right: f64::from(position.x) + f64::from(size.width),
+                bottom: f64::from(position.y) + f64::from(size.height),
+            },
+            island_bounds,
+            scale,
+            dynamic_island,
+        )
     }
 }
 
 #[cfg(not(windows))]
-pub fn foreground_top_band(_: isize, _: &tauri::WebviewWindow, _: f64) -> Option<Bounds> { None }
+pub fn foreground_top_band(
+    _: isize,
+    _: isize,
+    _: &tauri::WebviewWindow,
+    _: f64,
+    _: &[Bounds],
+    _: bool,
+) -> Option<Bounds> {
+    None
+}
 
 pub fn cursor_in_band(band: Option<Bounds>, cursor: Option<(f64, f64)>) -> bool {
     band.zip(cursor).is_some_and(|(b, (x,y))| b.contains(x,y))
@@ -210,7 +267,28 @@ pub fn cursor_in_band(band: Option<Bounds>, cursor: Option<(f64, f64)>) -> bool 
 
 #[cfg(test)]
 mod tests {
-    use super::{Avoidance, Bounds, Input, entered_bounds_from_side};
+    use super::{Avoidance, Bounds, Input, entered_bounds_from_side, top_band_bounds};
+
+    #[test]
+    fn dynamic_mode_extends_the_band_to_measured_capsules_while_notch_keeps_legacy_depth() {
+        let foreground = Bounds { left: 0.0, top: 0.0, right: 1000.0, bottom: 800.0 };
+        let monitor = Bounds { left: 0.0, top: 0.0, right: 1000.0, bottom: 1080.0 };
+        let island = [Bounds { left: 400.0, top: 6.0, right: 600.0, bottom: 150.0 }];
+
+        let notch = top_band_bounds(foreground, monitor, &island, 1.5, false).unwrap();
+        assert_eq!(notch.bottom, 99.0);
+        let dynamic = top_band_bounds(foreground, monitor, &island, 1.5, true).unwrap();
+        assert_eq!(dynamic.bottom, 150.0);
+    }
+
+    #[test]
+    fn dynamic_band_clips_to_foreground_window_bounds() {
+        let foreground = Bounds { left: 10.0, top: 20.0, right: 900.0, bottom: 85.0 };
+        let monitor = Bounds { left: 0.0, top: 0.0, right: 1000.0, bottom: 1080.0 };
+        let island = [Bounds { left: 400.0, top: 25.0, right: 600.0, bottom: 100.0 }];
+        let band = top_band_bounds(foreground, monitor, &island, 1.0, true).unwrap();
+        assert_eq!(band.bottom, 85.0);
+    }
 
     fn pointer(now: u64, x: f64, y: f64) -> Input {
         Input {

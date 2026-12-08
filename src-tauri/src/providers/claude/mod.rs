@@ -366,7 +366,7 @@ impl Provider for ClaudeProvider {
                 return Ok(Value::Null);
             }
             // Windows' "Open" dialog; the frontend saves the path.
-            "pickSound" => return Ok(crate::sound::pick().map_or(Value::Null, Value::String)),
+            "pickSound" => return Ok(crate::sound::pick(ctx.hub.app()).map_or(Value::Null, Value::String)),
             "install" => integration::install()?,
             "uninstall" => integration::uninstall()?,
             "refresh" => {}

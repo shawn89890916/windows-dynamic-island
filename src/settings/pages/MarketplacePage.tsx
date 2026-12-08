@@ -10,11 +10,12 @@ import {
 	SparklesIcon,
 	Trash2Icon,
 } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { Button, IconButton } from "../../components/ui/button";
 import { Card, Row } from "../../components/ui/card";
 import { command, isTauri, openExternal, useProvider } from "../../core/bridge";
+import { logFileOperation, pickLocalFile } from "../../core/filePicker";
 import { translator, useLocale, useT } from "../../core/i18n";
 import { hasPluginPlacement } from "../../core/plugins/appearancePlugin";
 import { MARKETPLACE_CATALOG, useCatalog } from "../../core/plugins/catalog";
@@ -83,7 +84,19 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 
 	// Direct sideload & install state
 	const [importLoading, setImportLoading] = useState(false);
+	const importResolver = useRef<((confirmed: boolean) => void) | undefined>(undefined);
+	const [importConfirmation, setImportConfirmation] = useState<{
+		manifest: PluginManifest;
+		resolve: (confirmed: boolean) => void;
+	}>();
 	const [updatingAll, setUpdatingAll] = useState(false);
+	useEffect(
+		() => () => {
+			importResolver.current?.(false);
+			importResolver.current = undefined;
+		},
+		[],
+	);
 
 	const installed = useInstalledPlugins();
 	const notifState = useProvider<NotificationsState>(NOTIFICATIONS_PROVIDER);
@@ -216,27 +229,47 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 			reader.readAsText(file);
 		});
 
-	const handleFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
-		const input = e.currentTarget;
-		const file = input.files?.[0];
-		if (!file) return;
-		input.value = "";
+	const confirmLocalImport = (manifest: PluginManifest) =>
+		new Promise<boolean>((resolve) => {
+			importResolver.current = resolve;
+			setImportConfirmation({ manifest, resolve });
+		});
+	const finishImportConfirmation = (confirmed: boolean) => {
+		const pending = importConfirmation;
+		importResolver.current = undefined;
+		setImportConfirmation(undefined);
+		pending?.resolve(confirmed);
+	};
+	const handleFileImport = async () => {
+		if (restricted || importLoading) return;
 		setImportLoading(true);
+		let file: File | undefined;
 		try {
+			file = await pickLocalFile("plugin", ".island-plugin.json,application/json", MAX_PLUGIN_PACKAGE_BYTES);
+			if (!file) {
+				logFileOperation("plugin-import", "cancelled");
+				return;
+			}
+			logFileOperation("plugin-import", "started");
 			if (file.size > MAX_PLUGIN_PACKAGE_BYTES) throw Error(t("marketplace.ui.importTooLarge"));
 			const content = await readFileAsText(file);
-			const plugin = await installLocalPlugin(content);
+			const plugin = await installLocalPlugin(content, confirmLocalImport);
+			logFileOperation("plugin-import", "completed");
 			notify({
 				message: t("marketplace.ui.successImported", {
 					name: pluginText(t, plugin.manifest.titleKey, plugin.manifest.name),
 				}),
 			});
 		} catch (err) {
-			if (!(err instanceof Error) || err.message !== "pluginInstallCancelled")
+			if (err instanceof Error && err.message === "pluginInstallCancelled") {
+				logFileOperation("plugin-import", "cancelled");
+			} else {
+				if (file) logFileOperation("plugin-import", "failed");
 				notify({
 					message: t("marketplace.ui.importFailed", { error: err instanceof Error ? err.message : String(err) }),
 					error: true,
 				});
+			}
 		} finally {
 			setImportLoading(false);
 		}
@@ -544,20 +577,28 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 								<h4 className="text-sm font-semibold text-text">{t("marketplace.ui.importTitle")}</h4>
 
 								<div className="mt-3 flex items-center gap-2">
-									<label
-										className={`flex cursor-pointer items-center gap-1.5 rounded-lg bg-white/10 px-3 py-1.5 text-xs font-medium text-text hover:bg-white/15 ${importLoading ? "pointer-events-none opacity-50" : ""}`}
-									>
+									<Button disabled={restricted || importLoading} onClick={() => void handleFileImport()}>
 										<DownloadIcon size={13} />
 										<span>{t(importLoading ? "marketplace.ui.importing" : "marketplace.ui.chooseFile")}</span>
-										<input
-											type="file"
-											accept=".island-plugin.json,application/json"
-											disabled={restricted || importLoading}
-											className="hidden"
-											onChange={handleFileImport}
-										/>
-									</label>
+									</Button>
 								</div>
+								{importConfirmation && (
+									<fieldset aria-labelledby="plugin-import-confirm-title" className="mt-3 rounded-xl bg-white/5 p-3">
+										<legend id="plugin-import-confirm-title" className="text-xs text-text">
+											{t("pluginQuality.importConfirm", {
+												name: pluginText(t, importConfirmation.manifest.titleKey, importConfirmation.manifest.name),
+											})}
+										</legend>
+										<div className="mt-3 flex justify-end gap-2">
+											<Button onClick={() => finishImportConfirmation(false)}>
+												{t("marketplace.ui.cancelImport")}
+											</Button>
+											<Button onClick={() => finishImportConfirmation(true)}>
+												{t("marketplace.ui.confirmImport")}
+											</Button>
+										</div>
+									</fieldset>
+								)}
 							</div>
 						</div>
 					</Card>

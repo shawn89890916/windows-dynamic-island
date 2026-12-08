@@ -61,27 +61,73 @@ pub fn bundled(app: &AppHandle, name: &str, bytes: &[u8]) -> Option<PathBuf> {
 
 /// Windows' "Open" dialog for an audio file; `None` when cancelled. Blocks
 /// until the user picks.
-pub fn pick() -> Option<String> {
+pub fn pick(app: &AppHandle) -> Option<String> {
     #[cfg(windows)]
     {
-        // A thread of its own: the dialog needs a single-threaded apartment.
-        std::thread::spawn(|| unsafe { pick_on_this_thread() }).join().ok().flatten()
+        // The dialog owns the active app window and runs on an ephemeral STA
+        // thread so it cannot stall the provider or frontend event loop.
+        let owner = app
+            .get_webview_window(crate::settings::SETTINGS_LABEL)
+            .or_else(|| app.get_webview_window(crate::window::ISLAND_LABEL))
+            .and_then(|window| window.hwnd().ok())
+            .map(|hwnd| hwnd.0 as isize);
+        crate::diagnostics::record(app, "info", "file-picker", "Audio file picker opened.");
+        let result = std::thread::Builder::new()
+            .name("island-audio-picker".into())
+            .spawn(move || unsafe { pick_on_this_thread(owner) })
+            .ok()?
+            .join()
+            .ok()
+            .flatten();
+        crate::diagnostics::record(
+            app,
+            "info",
+            "file-picker",
+            if result.is_some() { "Audio file picker completed." } else { "Audio file picker was cancelled or failed." },
+        );
+        result
     }
     #[cfg(not(windows))]
-    None
+    {
+        let _ = app;
+        None
+    }
 }
 
 #[cfg(windows)]
-unsafe fn pick_on_this_thread() -> Option<String> {
+unsafe fn pick_on_this_thread(owner: Option<isize>) -> Option<String> {
     use windows::Win32::System::Com::{
-        CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree,
+        CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize,
     };
     use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+    use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::Shell::{FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH};
+    use windows::Win32::UI::WindowsAndMessaging::{EnableWindow, IsWindowEnabled};
     use windows::core::w;
 
     unsafe {
-        let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
+        let initialized = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
+        struct Apartment(bool);
+        impl Drop for Apartment {
+            fn drop(&mut self) {
+                if self.0 { unsafe { CoUninitialize() } }
+            }
+        }
+        let _apartment = Apartment(initialized);
+        let owner = owner.map(|raw| HWND(raw as *mut _));
+        let was_enabled = owner.is_some_and(|hwnd| IsWindowEnabled(hwnd).as_bool());
+        struct RestoreOwner(Option<HWND>, bool);
+        impl Drop for RestoreOwner {
+            fn drop(&mut self) {
+                if let Some(hwnd) = self.0
+                    && self.1
+                    && unsafe { !IsWindowEnabled(hwnd).as_bool() }
+                {
+                    unsafe { let _ = EnableWindow(hwnd, true); }
+                }
+            }
+        }
+        let _restore_owner = RestoreOwner(owner, was_enabled);
         let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
         let filters = [COMDLG_FILTERSPEC {
             pszName: w!("Audio (MP3, WAV, WMA)"),
@@ -89,7 +135,7 @@ unsafe fn pick_on_this_thread() -> Option<String> {
         }];
         dialog.SetFileTypes(&filters).ok()?;
         // Err when cancelled.
-        dialog.Show(None).ok()?;
+        dialog.Show(owner).ok()?;
         let name = dialog.GetResult().ok()?.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
         let path = name.to_string().ok();
         CoTaskMemFree(Some(name.0 as _));

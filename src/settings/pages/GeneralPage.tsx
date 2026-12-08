@@ -94,6 +94,7 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 				/>
 			</Card>
 			<Card heading={t("settings.swipeToHide.interaction")} collapsible>
+				<p className="px-4 pb-2 text-xs leading-relaxed text-text-dim">{t("settings.swipeToHide.instructions")}</p>
 				{[
 					generalSettings.expandOnHover,
 					generalSettings.switchPanelsOnHover,

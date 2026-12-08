@@ -564,6 +564,7 @@ export type MessageKey =
 	| "settings.avoidance.restoreDelay"
 	| "settings.swipeToHide.label"
 	| "settings.swipeToHide.desc"
+	| "settings.swipeToHide.instructions"
 	| "settings.swipeToHide.restore"
 	| "settings.swipeToHide.interaction"
 	| "settings.switchPanelsOnHover.label"

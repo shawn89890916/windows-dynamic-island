@@ -284,6 +284,7 @@ pub fn spawn_hit_test(app: AppHandle) {
         let mut file_drag = false;
         let mut avoidance = avoidance::Avoidance::default();
         let mut avoidance_enabled = false;
+        let mut dynamic_island = false;
         let mut restore_delay = 500;
         let mut manually_hidden = false;
         let mut top_band = None;
@@ -308,6 +309,7 @@ pub fn spawn_hit_test(app: AppHandle) {
                     .and_then(|value| value.as_bool())
                     .unwrap_or(true);
                 let enabled = settings.get("island.avoidance.enabled").and_then(|v| v.as_bool()).unwrap_or(false);
+                dynamic_island = settings.get("appearance.style").and_then(|v| v.as_str()) == Some("dynamic");
                 if avoidance_enabled && !enabled {
                     avoidance.reset(&app);
                     saved_bounds.clear();
@@ -370,11 +372,6 @@ pub fn spawn_hit_test(app: AppHandle) {
                 if fg_changed || poll_window_state {
                     avoidance_viewport = win.inner_position().ok().zip(win.scale_factor().ok());
                 }
-                if (fg_changed || (poll_window_state && (cursor_moved || top_band.is_none())))
-                    && let Some((_, scale)) = avoidance_viewport.as_ref()
-                {
-                    top_band = avoidance::foreground_top_band(fg, &win, *scale);
-                }
                 let blocked = dragging
                     || file_drag
                     || (down && button_down && pressed_inside)
@@ -392,6 +389,30 @@ pub fn spawn_hit_test(app: AppHandle) {
                         right: f64::from(origin.x) + (r.x + r.width) * scale,
                         bottom: f64::from(origin.y) + (r.y + r.height) * scale,
                     }));
+                }
+                if (fg_changed || poll_window_state || cursor_moved || top_band.is_none())
+                    && let Some((_, scale)) = avoidance_viewport.as_ref()
+                {
+                    let settings_hwnd = settings_window_hwnd(&app);
+                    // When Settings owns focus, use the top-level window under
+                    // the pointer. This keeps avoidance independent of the
+                    // Settings webview's focus and also handles a Settings
+                    // window parked on another monitor.
+                    let avoidance_target = if fg == settings_hwnd {
+                        external_window_under_cursor()
+                            .or_else(|| last_foreground().map(|hwnd| hwnd.0 as isize))
+                            .unwrap_or(fg)
+                    } else {
+                        fg
+                    };
+                    top_band = avoidance::foreground_top_band(
+                        avoidance_target,
+                        settings_hwnd,
+                        &win,
+                        *scale,
+                        &saved_bounds,
+                        dynamic_island,
+                    );
                 }
                 let over_group = saved_bounds.iter().any(|bounds| avoidance::cursor_in_band(Some(*bounds), cursor));
                 let in_top_region = avoidance::cursor_in_band(top_band, cursor);
@@ -649,6 +670,50 @@ fn cursor_pos() -> Option<(f64, f64)> {
     // values share one coordinate space, including on high-DPI displays.
     unsafe { GetPhysicalCursorPos(&mut p).ok()? };
     Some((p.x as f64, p.y as f64))
+}
+
+#[cfg(windows)]
+fn window_under_cursor() -> Option<isize> {
+    use windows::Win32::Foundation::POINT;
+    use windows::Win32::UI::WindowsAndMessaging::{GA_ROOT, GetAncestor, GetPhysicalCursorPos, WindowFromPoint};
+    let mut point = POINT::default();
+    unsafe { GetPhysicalCursorPos(&mut point).ok()? };
+    let hit = unsafe { WindowFromPoint(point) };
+    if hit.is_invalid() { return None; }
+    let root = unsafe { GetAncestor(hit, GA_ROOT) };
+    Some(if root.is_invalid() { hit.0 as isize } else { root.0 as isize })
+}
+
+#[cfg(windows)]
+fn external_window_under_cursor() -> Option<isize> {
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
+    let raw = window_under_cursor()?;
+    let mut pid = 0;
+    unsafe { GetWindowThreadProcessId(HWND(raw as *mut _), Some(&mut pid)); }
+    (pid != 0 && pid != std::process::id()).then_some(raw)
+}
+
+#[cfg(windows)]
+fn settings_window_hwnd(app: &AppHandle) -> isize {
+    app.get_webview_window(crate::settings::SETTINGS_LABEL)
+        .and_then(|settings| settings.hwnd().ok())
+        .map_or(0, |hwnd| hwnd.0 as isize)
+}
+
+#[cfg(not(windows))]
+fn window_under_cursor() -> Option<isize> {
+    None
+}
+
+#[cfg(not(windows))]
+fn external_window_under_cursor() -> Option<isize> {
+    None
+}
+
+#[cfg(not(windows))]
+fn settings_window_hwnd(_: &AppHandle) -> isize {
+    0
 }
 
 #[cfg(not(windows))]
@@ -975,6 +1040,17 @@ pub(crate) fn fullscreen_app_active(island: &WebviewWindow) -> bool {
         }
         let island_hwnd = island.hwnd().map(|h| h.0).unwrap_or(std::ptr::null_mut());
         if fg.0 == island_hwnd {
+            return false;
+        }
+        // The settings window is application UI, not another fullscreen app.
+        // In particular, opening a maximized settings window must not switch
+        // the island into fullscreen-hide mode or pause its avoidance state.
+        if island
+            .app_handle()
+            .get_webview_window(crate::settings::SETTINGS_LABEL)
+            .and_then(|settings| settings.hwnd().ok())
+            .is_some_and(|settings| settings.0 == fg.0)
+        {
             return false;
         }
 

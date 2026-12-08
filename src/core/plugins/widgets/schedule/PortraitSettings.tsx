@@ -2,6 +2,7 @@ import { ImageIcon, PlusIcon, SaveIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "../../../../components/ui/button";
 import { Input, Select } from "../../../../components/ui/form";
+import { logFileOperation, pickLocalFile } from "../../../filePicker";
 import { useT } from "../../../i18n";
 import {
 	AVATARS_KEY,
@@ -220,7 +221,6 @@ function PortraitEditor({ current, onSave }: { current?: string; onSave: (source
 	const t = useT();
 	const canvas = useRef<HTMLCanvasElement>(null);
 	const dialog = useRef<HTMLDialogElement>(null);
-	const fileInput = useRef<HTMLInputElement>(null);
 	const request = useRef(0);
 	const [image, setImage] = useState<ImageBitmap>();
 	const [zoom, setZoom] = useState(1);
@@ -252,6 +252,7 @@ function PortraitEditor({ current, onSave }: { current?: string; onSave: (source
 	const load = async (file?: File) => {
 		if (!file) return;
 		const id = ++request.current;
+		logFileOperation("schedule-avatar", "started");
 		setFailed(false);
 		setLoading(true);
 		try {
@@ -266,8 +267,12 @@ function PortraitEditor({ current, onSave }: { current?: string; onSave: (source
 			setZoom(1);
 			setX(0);
 			setY(0);
+			logFileOperation("schedule-avatar", "completed");
 		} catch {
-			if (request.current === id) setFailed(true);
+			if (request.current === id) {
+				setFailed(true);
+				logFileOperation("schedule-avatar", "failed");
+			}
 		} finally {
 			if (request.current === id) setLoading(false);
 		}
@@ -293,22 +298,23 @@ function PortraitEditor({ current, onSave }: { current?: string; onSave: (source
 						<ImageIcon size={21} strokeWidth={1.5} aria-hidden="true" />
 					)}
 				</div>
-				<Button className="w-36 justify-center" disabled={loading} onClick={() => fileInput.current?.click()}>
+				<Button
+					className="w-36 justify-center"
+					disabled={loading}
+					onClick={() => {
+						void pickLocalFile("image", ".png,.jpg,.jpeg,.webp", 12 * 1024 * 1024)
+							.then((file) => {
+								if (file) void load(file);
+								else logFileOperation("schedule-avatar", "cancelled");
+							})
+							.catch(() => {
+								setFailed(true);
+								logFileOperation("schedule-avatar", "failed");
+							});
+					}}
+				>
 					{t(loading ? "scheduleAssistant.importLoading" : "scheduleAssistant.portraits.choose")}
 				</Button>
-				<input
-					ref={fileInput}
-					tabIndex={-1}
-					className="hidden"
-					type="file"
-					accept=".png,.jpg,.jpeg,.webp"
-					aria-label={t("scheduleAssistant.portraits.choose")}
-					disabled={loading}
-					onChange={(event) => {
-						void load(event.currentTarget.files?.[0]);
-						event.currentTarget.value = "";
-					}}
-				/>
 				{current && (
 					<Button
 						onClick={() => {

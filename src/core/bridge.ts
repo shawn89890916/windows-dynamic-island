@@ -38,6 +38,25 @@ export function emitLocal(event: string, payload: unknown) {
 }
 
 let started = false;
+let diagnosticsHandlersInstalled = false;
+
+function installDiagnosticsHandlers() {
+	if (diagnosticsHandlersInstalled || !isTauri) return;
+	diagnosticsHandlersInstalled = true;
+	window.addEventListener("error", () => {
+		void command("diagnostics_frontend_error", {
+			category: "rendering",
+			message: "A frontend WebView rendering error occurred.",
+		}).catch(() => {});
+	});
+	window.addEventListener("unhandledrejection", () => {
+		void command("diagnostics_frontend_error", {
+			category: "rendering",
+			message: "An unhandled frontend WebView error occurred.",
+		}).catch(() => {});
+	});
+}
+
 export async function startBridge() {
 	if (started) return;
 	started = true;
@@ -47,6 +66,7 @@ export async function startBridge() {
 		startMock();
 		return;
 	}
+	installDiagnosticsHandlers();
 
 	await listen<{ id: string; data: unknown }>("provider://update", (e) => {
 		state.set(e.payload.id, e.payload.data);
