@@ -73,6 +73,7 @@ pub struct Avoidance {
     reveal_until: u64,
     origin: Option<Sample>,
     previous: Option<Sample>,
+    previous_over_group: bool,
 }
 
 pub struct Input {
@@ -101,6 +102,8 @@ impl Avoidance {
         let sample = cursor.map(|(x, y)| Sample { x, y, at: now });
         let prev = self.previous;
         self.previous = sample;
+        let entered_group = over_group && !self.previous_over_group;
+        self.previous_over_group = over_group;
         let started_hold = held && !self.held_last;
         self.held_last = held;
 
@@ -140,7 +143,7 @@ impl Avoidance {
         let Some(current) = sample else { return false };
         let Some(previous) = prev else { return false };
         let mut origin = *self.origin.get_or_insert(previous);
-        if now.saturating_sub(origin.at) > 180 {
+        if now.saturating_sub(origin.at) > 320 {
             origin = previous;
             self.origin = Some(previous);
         }
@@ -150,11 +153,18 @@ impl Avoidance {
             self.entry_lock = true;
         }
         let elapsed = now.saturating_sub(origin.at).max(1) as f64;
-        let lateral = dx >= 12.0 && dx / elapsed >= 0.11 && up.abs() <= dx * 0.45 + 1.0;
-        let moved = dx >= 8.0 || up.abs() >= 8.0;
-        if auto && now >= self.reveal_until && over_group
-            && (if direction_aware { lateral && !self.entry_lock } else { moved })
-        {
+        // Only side-entry motion should auto-hide. The old non-direction-aware
+        // branch hid on any 8px movement inside the island bounds, including
+        // ordinary approaches from below or above. Keep the toggle as a
+        // sensitivity choice, but always require a predominantly horizontal
+        // path that actually enters the island from outside.
+        let min_lateral = if direction_aware { 12.0 } else { 18.0 };
+        let vertical_ratio = if direction_aware { 0.55 } else { 0.8 };
+        let min_speed = if direction_aware { 0.035 } else { 0.06 };
+        let lateral_entry = dx >= min_lateral
+            && dx / elapsed >= min_speed
+            && up.abs() <= dx * vertical_ratio + 2.0;
+        if auto && now >= self.reveal_until && entered_group && lateral_entry && !self.entry_lock {
             self.hidden = true;
             self.manual = false;
         }
@@ -266,6 +276,42 @@ mod tests {
         assert!(!stationary.update(pointer(0, 50.0, 15.0)));
         assert!(!stationary.update(pointer(12, 51.0, 15.0)));
         assert!(!stationary.update(Input { auto: false, ..pointer(40, 75.0, 15.0) }));
+    }
+
+    #[test]
+    fn vertical_approach_from_below_never_hides_even_when_direction_filter_is_relaxed() {
+        let mut state = Avoidance::default();
+        let approach = [
+            (0, 50.0, 78.0),
+            (30, 52.0, 58.0),
+            (60, 54.0, 43.0),
+            (90, 56.0, 31.0),
+            (120, 57.0, 25.0),
+        ];
+        for (now, x, y) in approach {
+            let input = Input { direction_aware: false, ..pointer(now, x, y) };
+            assert!(!state.update(input), "bottom approach hid at ({x}, {y})");
+        }
+    }
+
+    #[test]
+    fn horizontal_side_entry_hides_but_motion_after_entry_does_not() {
+        let mut state = Avoidance::default();
+        assert!(!state.update(pointer(0, 8.0, 24.0)));
+        assert!(!state.update(pointer(30, 19.0, 24.0)));
+        assert!(state.update(pointer(60, 34.0, 24.0)));
+
+        let mut already_over = Avoidance::default();
+        assert!(!already_over.update(pointer(0, 35.0, 24.0)));
+        assert!(!already_over.update(pointer(30, 56.0, 24.0)));
+    }
+
+    #[test]
+    fn descending_from_above_does_not_count_as_a_side_entry() {
+        let mut state = Avoidance::default();
+        for (now, y) in [(0, -12.0), (30, 4.0), (60, 19.0), (90, 30.0)] {
+            assert!(!state.update(pointer(now, 50.0, y)));
+        }
     }
 
     #[test]
