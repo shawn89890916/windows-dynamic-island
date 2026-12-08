@@ -1,5 +1,5 @@
 import { CheckIcon, SparklesIcon, XIcon } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 /**
  * AI Agents module — shows what coding agents are doing.
  *
@@ -15,8 +15,9 @@ import { cn } from "../../core/cn";
 import { useT } from "../../core/i18n";
 import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
 import { useAvailableCommunityPlugins } from "../../core/plugins/registry";
-import { useSetting } from "../../core/settings";
+import { setSetting, useSetting } from "../../core/settings";
 import type { IslandModule, ModuleView } from "../../core/types";
+import { AgentDisplayOrderSettings } from "./AgentDisplayOrderSettings";
 import { AgentUsageAlertSettings } from "./AgentUsageAlertSettings";
 import { claudeAgent } from "./claude";
 import { codexAgent } from "./codex";
@@ -26,10 +27,10 @@ import { StatusGlyph } from "./common/components/StatusGlyph";
 import { UsageAlertCompact } from "./common/components/UsageAlert";
 import { useNow } from "./common/format";
 import { feedbackCopyKey, PERMISSION_FEEDBACK_TTL_MS, type PermissionFeedback } from "./common/permissionFeedback";
-import { pickPrimary } from "./common/primary";
+import { normalizeAgentOrder, orderAgents, pickPrimary } from "./common/primary";
 import type { AgentDefinition, AgentSessionRef, AgentStatus, UsageAlert } from "./common/types";
 import { geminiAgent } from "./gemini";
-import { agentSettings, agentUsageAlertSettings } from "./settings";
+import { agentDisplaySettings, agentSettings, agentUsageAlertSettings } from "./settings";
 
 const agents: AgentDefinition[] = [claudeAgent, codexAgent, geminiAgent];
 
@@ -54,6 +55,7 @@ export const aiAgentsModule: IslandModule = {
 	settings: Object.values(agentSettings),
 	SettingsSection: () => (
 		<>
+			<AgentDisplayOrderSettings />
 			<AgentUsageAlertSettings />
 			{agents.map((a) => a.SettingsSection && <a.SettingsSection key={a.id} />)}
 		</>
@@ -63,6 +65,8 @@ export const aiAgentsModule: IslandModule = {
 		const peekOnWaiting = useSetting(agentSettings.peekOnWaiting);
 		const peekOnDone = useSetting(agentSettings.peekOnDone);
 		const peekOnLimitsReset = useSetting(agentSettings.peekOnLimitsReset);
+		const displayOrder = useSetting(agentDisplaySettings.order);
+		const prioritizeActive = useSetting(agentDisplaySettings.prioritizeActive);
 		const fiveHourThreshold = useSetting(agentUsageAlertSettings.fiveHour);
 		const weeklyThreshold = useSetting(agentUsageAlertSettings.weekly);
 		const seenAboveThreshold = useRef(new Map<string, boolean>());
@@ -78,9 +82,36 @@ export const aiAgentsModule: IslandModule = {
 		// biome-ignore lint/correctness/useHookAtTopLevel: the agent list is static, so the hook order is stable
 		const all = agents.map((a) => a.useAgent());
 		// Agents not on this computer stay out of sight (Claude is always shown).
-		const shown = agents.flatMap((agent, i) => (i === 0 || all[i].available ? [{ agent, snapshot: all[i] }] : []));
-		const visible = shown.map((s) => s.agent);
-		const snapshots = shown.map((s) => s.snapshot);
+		const available = agents.flatMap((agent, i) => (all[i].available ? [{ agent, snapshot: all[i] }] : []));
+		const supported = available.length ? available : agents.map((agent, i) => ({ agent, snapshot: all[i] }));
+		const activeAgentIds = new Set(
+			supported
+				.filter(({ snapshot }) =>
+					snapshot.sessions.some((session) => session.status === "working" || session.status === "waiting"),
+				)
+				.map(({ agent }) => agent.id),
+		);
+		const ordered = orderAgents(
+			supported.map((entry) => ({ ...entry, id: entry.agent.id })),
+			displayOrder,
+			activeAgentIds,
+			prioritizeActive,
+		);
+		const visible = ordered.map(({ agent }) => agent);
+		const snapshots = ordered.map(({ snapshot }) => snapshot);
+		const normalizedOrder = useMemo(
+			() =>
+				normalizeAgentOrder(
+					agents.map((agent) => agent.id),
+					displayOrder,
+				),
+			[displayOrder],
+		);
+		const orderValue = Array.isArray(displayOrder) ? displayOrder.join("\u0000") : "";
+		const normalizedValue = normalizedOrder.join("\u0000");
+		useEffect(() => {
+			if (orderValue !== normalizedValue) setSetting(agentDisplaySettings.order, normalizedOrder);
+		}, [orderValue, normalizedValue, normalizedOrder]);
 
 		useEffect(() => {
 			for (let i = 0; i < visible.length; i++) {
@@ -131,7 +162,7 @@ export const aiAgentsModule: IslandModule = {
 			.filter((s) => s.session.status !== "idle" || now - s.session.lastEventAt < RECENT_MS)
 			.slice(0, 4);
 
-		const primary = pickPrimary(visible, snapshots);
+		const primary = pickPrimary(visible);
 		const asking = sessions.some((s) => s.session.permission && s.agent.decide);
 
 		useEffect(() => {
@@ -152,7 +183,13 @@ export const aiAgentsModule: IslandModule = {
 						: 0,
 			// A permission to answer: opening the island goes straight to it.
 			attention: asking,
-			icon: <StatusGlyph agent={hot?.agent ?? primary} status={hot?.session.status ?? "idle"} size={18} />,
+			icon: hot ? (
+				<StatusGlyph agent={hot.agent} status={hot.session.status} size={18} />
+			) : primary ? (
+				<StatusGlyph agent={primary} status="idle" size={18} />
+			) : (
+				<SparklesIcon size={18} />
+			),
 			split: usageAlert
 				? {
 						icon: <StatusGlyph agent={usageAlert.agent} status="limitsReset" size={16} />,
@@ -184,6 +221,7 @@ export const aiAgentsModule: IslandModule = {
 					snapshots={snapshots}
 					sessions={recent}
 					usageAlert={usageAlert}
+					defaultAgentId={primary?.id}
 					permissionFeedback={feedback}
 					onPermissionDecided={setPermissionFeedback}
 				/>

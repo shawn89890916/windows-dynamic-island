@@ -372,8 +372,8 @@
       },
       "sdkVersion": 1,
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.island-intelligence.island-plugin.json",
-      "sha256": "faf22d6a768e783fcf5cf2e9e401492f9eb0d9d006611ef83a56837075e2d875",
-      "packageSize": 81371
+      "sha256": "7145a6c5a92d633d8ab38a795ca10c02a8a9c76fe4318cca3b3d91a6d889c2c8",
+      "packageSize": 82430
     },
     {
       "id": "com.island.schedule-assistant",
@@ -405,17 +405,17 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.schedule-assistant.island-plugin.json",
-      "sha256": "1e074053b250862c5414316bb2c332c4ac977bd89ec34b046073ce18c914c8cd",
-      "packageSize": 206351,
+      "sha256": "f6dc28ebbb608f92fdc0f4a9b4dbdee6134e37643a8599ccc9bc909cb2864045",
+      "packageSize": 207220,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.schedule-assistant-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.schedule-assistant-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.schedule-assistant-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.schedule-assistant-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.schedule-assistant-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.schedule-assistant-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.schedule-assistant-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.schedule-assistant-default-thumb.webp"
       }
     },
     {
@@ -472,13 +472,13 @@
       "packageSize": 207056,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.mini-games-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.mini-games-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.mini-games-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.mini-games-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.mini-games-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.mini-games-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.mini-games-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.mini-games-default-thumb.webp"
       }
     },
     {
@@ -558,13 +558,13 @@
       "packageSize": 65219,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.live-sports-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.live-sports-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.live-sports-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.live-sports-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.live-sports-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.live-sports-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.live-sports-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.live-sports-default-thumb.webp"
       }
     },
     {
@@ -627,13 +627,13 @@
       "packageSize": 49958,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.uniscout-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.uniscout-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.uniscout-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.uniscout-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.uniscout-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.uniscout-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.uniscout-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.uniscout-default-thumb.webp"
       }
     },
     {
@@ -710,13 +710,13 @@
       "packageSize": 42263,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.status-ring-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.status-ring-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.status-ring-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.status-ring-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.status-ring-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.status-ring-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.status-ring-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.status-ring-default-thumb.webp"
       }
     },
     {
@@ -807,13 +807,13 @@
       "packageSize": 32570,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.smooth-tabs-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.smooth-tabs-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.smooth-tabs-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.smooth-tabs-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.smooth-tabs-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.smooth-tabs-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.smooth-tabs-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.smooth-tabs-default-thumb.webp"
       }
     },
     {
@@ -856,13 +856,13 @@
       "packageSize": 32502,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.mac-compact-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.mac-compact-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.mac-compact-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.mac-compact-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.mac-compact-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.mac-compact-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.mac-compact-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.mac-compact-default-thumb.webp"
       }
     },
     {
@@ -898,13 +898,13 @@
       "packageSize": 38450,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.desktop-glass-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.desktop-glass-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.desktop-glass-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.desktop-glass-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.desktop-glass-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.desktop-glass-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.desktop-glass-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.desktop-glass-default-thumb.webp"
       }
     },
     {
@@ -912,7 +912,7 @@
       "name": "Festive Island",
       "titleKey": "marketplace.plugins.festiveIsland.name",
       "descKey": "marketplace.plugins.festiveIsland.desc",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "description": "以轻量 SVG 与克制动画为灵动岛添加圣诞、春节、元旦、中秋和万圣节主题。",
       "author": {
         "name": "Shawn Chen",
@@ -931,8 +931,8 @@
       ],
       "settings": [
         {
-          "key": "themeMode",
-          "label": "主题切换",
+          "key": "activationMode",
+          "label": "启用方式",
           "type": "select",
           "default": "auto",
           "options": [
@@ -943,6 +943,10 @@
             {
               "label": "手动",
               "value": "manual"
+            },
+            {
+              "label": "自定义日期",
+              "value": "custom-date"
             }
           ]
         },
@@ -987,110 +991,10 @@
           "default": ""
         },
         {
-          "key": "decorations",
-          "label": "装饰元素",
+          "key": "animation",
+          "label": "轻量动画",
           "type": "boolean",
-          "default": true
-        },
-        {
-          "key": "effects",
-          "label": "动态特效",
-          "type": "boolean",
-          "default": true
-        },
-        {
-          "key": "particleCount",
-          "label": "粒子数量",
-          "type": "number",
-          "default": 14
-        },
-        {
-          "key": "animationSpeed",
-          "label": "动画速度",
-          "type": "number",
-          "default": 1
-        },
-        {
-          "key": "backgroundMode",
-          "label": "背景样式",
-          "type": "select",
-          "default": "preserve",
-          "options": [
-            {
-              "label": "保留原背景",
-              "value": "preserve"
-            },
-            {
-              "label": "节日配色",
-              "value": "festive"
-            }
-          ]
-        },
-        {
-          "key": "showHat",
-          "label": "圣诞帽",
-          "type": "boolean",
-          "default": true
-        },
-        {
-          "key": "showSnow",
-          "label": "积雪与飘雪",
-          "type": "boolean",
-          "default": true
-        },
-        {
-          "key": "showLights",
-          "label": "彩灯",
-          "type": "boolean",
-          "default": true
-        },
-        {
-          "key": "showClouds",
-          "label": "祥云与灯笼",
-          "type": "boolean",
-          "default": true
-        },
-        {
-          "key": "showZodiac",
-          "label": "生肖装饰",
-          "type": "boolean",
-          "default": true
-        },
-        {
-          "key": "showMoon",
-          "label": "月亮与星光",
-          "type": "boolean",
-          "default": true
-        },
-        {
-          "key": "showStars",
-          "label": "中秋星光",
-          "type": "boolean",
-          "default": true
-        },
-        {
-          "key": "showRabbit",
-          "label": "玉兔",
-          "type": "boolean",
-          "default": true
-        },
-        {
-          "key": "showConfetti",
-          "label": "跨年彩纸",
-          "type": "boolean",
-          "default": true
-        },
-        {
-          "key": "showPumpkin",
-          "label": "南瓜",
-          "type": "boolean",
-          "default": true
-        },
-        {
-          "key": "showGhost",
-          "label": "幽灵",
-          "type": "boolean",
-          "default": true
+          "default": false
         }
       ],
       "expandedSize": {
@@ -1125,17 +1029,17 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.festive-island.island-plugin.json",
-      "sha256": "1148423fd261ae8706a0058c267630494e83957f5e6f40bbf01417d6f5732840",
-      "packageSize": 55044,
+      "sha256": "4cb74cd2b0d688045ed95e9808ac251103629ac4d848d33139b2cd5a0889d254",
+      "packageSize": 43812,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.festive-island-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.festive-island-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.festive-island-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.festive-island-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.festive-island-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.festive-island-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.festive-island-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.festive-island-default-thumb.webp"
       }
     },
     {
@@ -1255,23 +1159,23 @@
       "packageSize": 80881,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.timer-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.timer-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.timer-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.timer-default-thumb.webp"
         },
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.timer-running.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.timer-running-thumb.webp",
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.timer-running.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.timer-running-thumb.webp",
           "caption": "Countdown in progress"
         },
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.timer-completion.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.timer-completion-thumb.webp",
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.timer-completion.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.timer-completion-thumb.webp",
           "caption": "Countdown complete"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.timer-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.timer-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.timer-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.timer-default-thumb.webp"
       }
     },
     {
@@ -1412,13 +1316,13 @@
       "packageSize": 59996,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.pomodoro-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.pomodoro-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.pomodoro-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.pomodoro-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.pomodoro-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.pomodoro-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.pomodoro-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.pomodoro-default-thumb.webp"
       }
     },
     {
@@ -1519,13 +1423,13 @@
       "packageSize": 59614,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.weather-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.weather-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.weather-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.weather-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.weather-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.weather-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.weather-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.weather-default-thumb.webp"
       }
     },
     {
@@ -1644,13 +1548,13 @@
       "packageSize": 49999,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.work-countdown-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.work-countdown-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.work-countdown-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.work-countdown-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.work-countdown-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.work-countdown-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.work-countdown-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.work-countdown-default-thumb.webp"
       }
     },
     {
@@ -1733,13 +1637,13 @@
       "packageSize": 45935,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.quick-memo-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.quick-memo-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.quick-memo-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.quick-memo-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.quick-memo-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.quick-memo-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.quick-memo-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.quick-memo-default-thumb.webp"
       }
     },
     {
@@ -1830,13 +1734,13 @@
       "packageSize": 56915,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.crypto-ticker-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.crypto-ticker-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.crypto-ticker-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.crypto-ticker-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.crypto-ticker-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.crypto-ticker-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.crypto-ticker-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.crypto-ticker-default-thumb.webp"
       }
     },
     {
@@ -1932,13 +1836,13 @@
       "packageSize": 56251,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.steam-friends-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.steam-friends-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.steam-friends-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.steam-friends-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.steam-friends-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.steam-friends-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.steam-friends-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.steam-friends-default-thumb.webp"
       }
     },
     {
@@ -2061,13 +1965,13 @@
       "packageSize": 87804,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.music-story-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.music-story-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.music-story-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.music-story-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.music-story-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.music-story-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.music-story-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.music-story-default-thumb.webp"
       }
     },
     {
@@ -2153,17 +2057,17 @@
         "使用宿主提供的界面与系统接口"
       ],
       "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.navopath.island-plugin.json",
-      "sha256": "8b10bb81a9f604de1acf798a3c5abeb0ef49c2c07657d948276ecde3c139bd2d",
+      "sha256": "1758d2d2b8a612fa0f59d8d307657f36339fa933a3f1e2ea24431f512b5e2278",
       "packageSize": 58152,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.navopath-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.navopath-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.navopath-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.navopath-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.navopath-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.navopath-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.navopath-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.navopath-default-thumb.webp"
       }
     },
     {
@@ -2254,13 +2158,13 @@
       "packageSize": 62764,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.everything-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.everything-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.everything-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.everything-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.everything-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.everything-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.everything-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.everything-default-thumb.webp"
       }
     },
     {
@@ -2381,13 +2285,13 @@
       "packageSize": 72991,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.obsidian-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.obsidian-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.obsidian-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.obsidian-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.obsidian-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.obsidian-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.obsidian-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.obsidian-default-thumb.webp"
       }
     },
     {
@@ -2471,13 +2375,13 @@
       "packageSize": 51758,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.ai-hub-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.ai-hub-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.ai-hub-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.ai-hub-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.ai-hub-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.ai-hub-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.ai-hub-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.ai-hub-default-thumb.webp"
       }
     },
     {
@@ -2622,13 +2526,13 @@
       "packageSize": 63956,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.vpn-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.vpn-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.vpn-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.vpn-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.vpn-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.vpn-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.vpn-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.vpn-default-thumb.webp"
       }
     },
     {
@@ -2710,13 +2614,13 @@
       "packageSize": 62124,
       "screenshots": [
         {
-          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.im-notifications-default.webp",
-          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.im-notifications-default-thumb.webp"
+          "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.im-notifications-default.webp",
+          "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.im-notifications-default-thumb.webp"
         }
       ],
       "cover": {
-        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.im-notifications-default.webp",
-        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.12/plugins/previews/assets/com.island.im-notifications-default-thumb.webp"
+        "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.im-notifications-default.webp",
+        "thumbnail": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.16/plugins/previews/assets/com.island.im-notifications-default-thumb.webp"
       }
     },
     {

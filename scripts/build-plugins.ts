@@ -25,9 +25,6 @@ async function buildPluginCss(widget: string) {
 	const scan = new Scanner({
 		sources: [
 			{ base: root, pattern: `src/core/plugins/widgets/${widget}.tsx`, negated: false },
-			...(widget === "FestiveIslandWidget"
-				? [{ base: root, pattern: "src/core/plugins/widgets/festive/**/*.tsx", negated: false }]
-				: []),
 			...(widget === "ScheduleAssistantWidget"
 				? [{ base: root, pattern: "src/core/plugins/widgets/schedule/**/*.tsx", negated: false }]
 				: []),

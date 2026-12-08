@@ -30,6 +30,55 @@ describe("festive calendar", () => {
 		expect(resolveFestiveTheme(settings, new Date(2026, 10, 1))).toBeNull();
 	});
 
+	it("supports explicit automatic, manual, and custom-date modes", () => {
+		const winter = new Date(2026, 11, 24);
+		expect(resolveFestiveTheme({ activationMode: "auto", manualTheme: "halloween" }, winter)).toBe("christmas");
+		expect(resolveFestiveTheme({ activationMode: "manual", manualTheme: "halloween" }, winter)).toBe("halloween");
+		expect(
+			resolveFestiveTheme(
+				{
+					activationMode: "custom-date",
+					manualTheme: "spring",
+					customStartDate: "2026-12-20",
+					customEndDate: "2026-12-25",
+				},
+				winter,
+			),
+		).toBe("spring");
+		expect(
+			resolveFestiveTheme(
+				{
+					activationMode: "custom-date",
+					manualTheme: "spring",
+					customStartDate: "2026-11-20",
+					customEndDate: "2026-11-25",
+				},
+				winter,
+			),
+		).toBeNull();
+	});
+
+	it("keeps legacy manual settings when the new activation setting is defaulted", () => {
+		expect(
+			resolveFestiveTheme(
+				{ activationMode: "auto", themeMode: "manual", manualTheme: "halloween" },
+				new Date(2026, 5, 1),
+			),
+		).toBe("halloween");
+	});
+
+	it("preserves legacy custom date overrides in automatic mode", () => {
+		const settings = {
+			activationMode: "auto",
+			themeMode: "auto",
+			manualTheme: "spring",
+			customStartDate: "2026-06-01",
+			customEndDate: "2026-06-30",
+		};
+		expect(resolveFestiveTheme(settings, new Date(2026, 5, 15))).toBe("spring");
+		expect(resolveFestiveTheme(settings, new Date(2026, 6, 1))).toBeNull();
+	});
+
 	it("counts calendar days to New Year without time-of-day drift", () => {
 		expect(daysUntilNewYear(new Date(2026, 11, 31, 23, 59))).toBe(1);
 		expect(daysUntilNewYear(new Date(2027, 0, 1, 0, 1))).toBe(0);

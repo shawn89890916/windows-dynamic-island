@@ -992,10 +992,14 @@
       },
       festiveIsland: {
         configureTitle: "Festive Island",
-        configureDesc: "Choose a seasonal skin. Decorations use lightweight SVG overlays and do not change your base appearance settings.",
+        configureDesc: "A small seasonal mark on the main island.",
         mode: "Theme switching",
         auto: "Automatic",
         manual: "Manual",
+        activationMode: "Activation mode",
+        customDate: "Custom dates",
+        animation: "Subtle animation",
+        animationDesc: "Off by default. The small mark animates only while the island is visible.",
         theme: "Festival theme",
         themeChristmas: "Christmas",
         themeSpring: "Chinese Spring Festival",
@@ -1409,6 +1413,16 @@
   // AI Agents module (agent-agnostic UI)
   agents: {
     title: "AI Agents",
+    displayOrder: {
+      title: "Agent display order",
+      desc: "Drag or use the arrows. The first available agent is the idle default.",
+      default: "Default",
+      label: "Prioritize active agents",
+    },
+    prioritizeActive: {
+      label: "Prioritize active agents",
+      desc: "Show agents with working tasks first, following your order.",
+    },
     approveInIsland: {
       label: "Answer permission requests in the island",
       desc: "Allow or deny what Claude Code asks for right in the island. Answering in the terminal or VS Code keeps working.",

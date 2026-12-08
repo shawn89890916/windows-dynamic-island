@@ -20,6 +20,7 @@ export function AgentsPanel({
 	usageAlert,
 	permissionFeedback,
 	onPermissionDecided,
+	defaultAgentId,
 }: {
 	agents: AgentDefinition[];
 	snapshots: AgentSnapshot[];
@@ -27,18 +28,19 @@ export function AgentsPanel({
 	usageAlert?: UsageAlertData | null;
 	permissionFeedback?: PermissionFeedback | null;
 	onPermissionDecided?: (feedback: PermissionFeedback) => void;
+	defaultAgentId?: string;
 }) {
 	const busy = sessions.some((s) => s.session.status === "working" || s.session.status === "waiting");
 	const now = useNow(busy ? 1000 : 30_000);
 	const t = useT();
 	const asking = sessions.filter((s) => s.session.permission && s.agent.decide);
-	// Picked tab, else the agent of the busiest session.
+	// A deliberate tab selection stays put for this expanded interaction. Otherwise,
+	// follow the configured default (which already reflects active-agent priority).
 	const [picked, setPicked] = useState<string | null>(null);
 
-	const index = Math.max(
-		0,
-		agents.findIndex((a) => a.id === (picked ?? sessions[0]?.agent.id)),
-	);
+	const preferredId = picked && agents.some((a) => a.id === picked) ? picked : defaultAgentId;
+	const preferredIndex = agents.findIndex((a) => a.id === preferredId);
+	const index = Math.max(0, preferredIndex);
 	const agent = agents[index];
 	const usage = snapshots[index]?.usage;
 

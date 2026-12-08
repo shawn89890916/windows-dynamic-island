@@ -988,10 +988,14 @@
       },
       festiveIsland: {
         configureTitle: "节日灵动岛",
-        configureDesc: "选择节日皮肤。装饰使用轻量 SVG，不会修改原有外观设置。",
+        configureDesc: "在主灵动岛上显示精致小巧的节日标志。",
         mode: "主题切换",
         auto: "自动",
         manual: "手动",
+        activationMode: "启用方式",
+        customDate: "自定义日期",
+        animation: "轻量动画",
+        animationDesc: "默认关闭。开启后仅在灵动岛可见时播放轻微动画。",
         theme: "节日主题",
         themeChristmas: "圣诞节",
         themeSpring: "中国春节",
@@ -1406,6 +1410,16 @@
   // AI 智能体模块
   agents: {
     title: "AI 智能体",
+    displayOrder: {
+      title: "智能体显示顺序",
+      desc: "拖动或使用箭头调整。空闲时默认显示首个可用智能体。",
+      default: "默认",
+      label: "活动任务优先",
+    },
+    prioritizeActive: {
+      label: "活动任务优先",
+      desc: "有运行任务的智能体优先显示，并遵循你设置的顺序。",
+    },
     approveInIsland: {
       label: "在灵动岛中审批权限请求",
       desc: "直接在灵动岛中允许或拒绝 Claude Code 请求的权限。终端或 VS Code 中的审批同样继续有效。",

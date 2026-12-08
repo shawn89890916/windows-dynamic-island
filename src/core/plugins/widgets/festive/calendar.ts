@@ -48,22 +48,36 @@ export function resolveFestiveTheme(settings: Record<string, unknown>, date: Dat
 	const start = String(settings.customStartDate || "");
 	const end = String(settings.customEndDate || "");
 	const hasRange = Boolean(start || end);
+	const activation = settings.activationMode;
+	if (activation === "manual") return selected;
+	if (activation === "custom-date") return hasRange && inCustomRange(date, start, end) ? selected : null;
+	if (activation === "auto") {
+		// Older builds allowed a date range to temporarily override automatic mode.
+		if (hasRange && inCustomRange(date, start, end)) return selected;
+		if (settings.themeMode === "manual") return hasRange ? null : selected;
+		return resolveAutomaticTheme(date);
+	}
+	if (settings.themeMode === "manual") {
+		return hasRange ? (inCustomRange(date, start, end) ? selected : null) : selected;
+	}
 	if (hasRange && inCustomRange(date, start, end)) return selected;
-	if (settings.themeMode === "manual") return hasRange ? null : selected;
+	return resolveAutomaticTheme(date);
+}
 
+function resolveAutomaticTheme(date: Date): FestiveTheme | null {
 	const month = date.getMonth() + 1;
 	const day = date.getDate();
-	if ((month === 12 && day >= 27) || (month === 1 && day <= 2)) return "new-year" as const;
-	if (month === 12 && day <= 26) return "christmas" as const;
-	if (month === 10 && day >= 20) return "halloween" as const;
+	if ((month === 12 && day >= 27) || (month === 1 && day <= 2)) return "new-year";
+	if (month === 12 && day <= 26) return "christmas";
+	if (month === 10 && day >= 20) return "halloween";
 	let lunar: ChineseLunarDate;
 	try {
 		lunar = chineseLunarDate(date);
 	} catch {
 		return null;
 	}
-	if (lunar.month === 1 && lunar.day <= 7) return "spring" as const;
-	if (lunar.month === 8 && lunar.day >= 13 && lunar.day <= 17) return "mid-autumn" as const;
+	if (lunar.month === 1 && lunar.day <= 7) return "spring";
+	if (lunar.month === 8 && lunar.day >= 13 && lunar.day <= 17) return "mid-autumn";
 	return null;
 }
 

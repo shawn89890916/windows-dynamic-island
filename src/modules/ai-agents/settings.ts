@@ -27,6 +27,20 @@ export const agentSettings = {
 	},
 } satisfies Record<string, SettingDef>;
 
+export const agentDisplaySettings = {
+	order: {
+		key: "agents.displayOrder",
+		label: "agents.displayOrder.label",
+		default: [] as string[],
+	} satisfies SettingDef<string[]>,
+	prioritizeActive: {
+		key: "agents.prioritizeActive",
+		label: "agents.prioritizeActive.label",
+		description: "agents.prioritizeActive.desc",
+		default: true,
+	} satisfies SettingDef,
+};
+
 export const agentUsageAlertSettings = {
 	fiveHour: {
 		key: "agents.usageAlert.fiveHour",
