@@ -60,6 +60,8 @@ export function Tabs({
 	status,
 	restoreHidden,
 	backdropBlurred,
+	popup,
+	hidden,
 }: {
 	entries: ModuleEntry[];
 	current: string | null;
@@ -75,12 +77,15 @@ export function Tabs({
 	status?: ReactNode;
 	restoreHidden?: () => void;
 	backdropBlurred: boolean;
+	popup: boolean;
+	hidden: boolean;
 }) {
 	const t = useT();
 	const s = tabs({ iconsOnly, bottom, glass: backdropBlurred && iconsOnly });
 	const groupId = useId();
 	const reducedMotion = useReducedMotion();
-	const hoverDelayMs = useSetting(generalSettings.switchPanelsOnHover) ? navigation?.hoverDelayMs : undefined;
+	const switchOnHover = useSetting(generalSettings.switchPanelsOnHover);
+	const hoverDelayMs = switchOnHover && !popup ? navigation?.hoverDelayMs : undefined;
 	const timer = useRef<number | undefined>(undefined);
 	const pending = useRef<string | null>(null);
 	const dragging = useRef(false);
@@ -166,8 +171,9 @@ export function Tabs({
 			<div
 				className={s.base()}
 				data-island-toolbar
+				data-popup-toolbar={popup ? (bottom ? "bottom" : "top") : undefined}
 				data-no-drag
-				data-hit
+				data-hit={!hidden || undefined}
 				onPointerLeave={cancelHover}
 				onKeyDownCapture={(event) => {
 					if (event.key === "Enter" || event.key === " ") {

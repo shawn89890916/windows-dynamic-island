@@ -156,11 +156,18 @@ pub struct HitRect {
 }
 
 #[derive(Default)]
-pub struct HitState(pub Mutex<Vec<HitRect>>);
+pub struct HitState(Mutex<HitTargets>);
+
+#[derive(Default)]
+struct HitTargets {
+    rects: Vec<HitRect>,
+    // The hidden toolbar can be hovered while clicks still pass to the desktop.
+    toolbar: Option<HitRect>,
+}
 
 #[tauri::command]
-pub fn set_hit_rects(state: tauri::State<HitState>, rects: Vec<HitRect>) {
-    *state.0.lock().unwrap() = rects;
+pub fn set_hit_rects(state: tauri::State<HitState>, rects: Vec<HitRect>, toolbar: Option<HitRect>) {
+    *state.0.lock().unwrap() = HitTargets { rects, toolbar };
 }
 
 /// While the island is being dragged the whole window takes the cursor, so
@@ -269,6 +276,7 @@ pub fn spawn_hit_test(app: AppHandle) {
     std::thread::spawn(move || {
         let mut ignoring: Option<bool> = None;
         let mut hovering = false;
+        let mut toolbar_hovered = false;
         let mut hovered_module: Option<String> = None;
         let mut last_cursor = None;
         let mut pointer_moved = false;
@@ -384,9 +392,9 @@ pub fn spawn_hit_test(app: AppHandle) {
                     && let Some((origin, scale)) = avoidance_viewport.as_ref()
                 {
                     let hits = app.state::<HitState>();
-                    let rects = hits.0.lock().unwrap();
+                    let hits = hits.0.lock().unwrap();
                     saved_bounds.clear();
-                    saved_bounds.extend(rects.iter().map(|r| Bounds {
+                    saved_bounds.extend(hits.rects.iter().map(|r| Bounds {
                         left: f64::from(origin.x) + r.x * scale,
                         top: f64::from(origin.y) + r.y * scale,
                         right: f64::from(origin.x) + (r.x + r.width) * scale,
@@ -436,7 +444,22 @@ pub fn spawn_hit_test(app: AppHandle) {
                 });
             }
             let over_island = !avoided && cursor_inside(&app, &win, cursor, 0.0);
-            let over_module = if avoided { None } else { hit_module_at(&app, &win, cursor) };
+            let can_hover_toolbar = !avoided && island_interactive && !dragging;
+            let (over_module, toolbar_hover) = if !avoided {
+                hover_targets_at(&app, &win, cursor)
+            } else {
+                (None, None)
+            };
+            // Layout changes can move the row under a stationary cursor.
+            let next_toolbar_hover = next_toolbar_hover(
+                toolbar_hover.filter(|_| can_hover_toolbar),
+                toolbar_hovered,
+                cursor_moved && !down,
+            );
+            if next_toolbar_hover != toolbar_hovered {
+                toolbar_hovered = next_toolbar_hover;
+                let _ = app.emit("island://toolbar-hover", toolbar_hovered);
+            }
             let inside = !avoided && island_interactive && (dragging || over_island);
 
             // A drag that started in another app (files from Explorer…). The
@@ -497,6 +520,10 @@ fn cursor_position_changed(previous: Option<(f64, f64)>, current: Option<(f64, f
     matches!((previous, current), (Some(previous), Some(current)) if previous != current)
 }
 
+fn next_toolbar_hover(inside: Option<bool>, hovering: bool, cursor_moved: bool) -> bool {
+    inside.is_some_and(|inside| if cursor_moved { inside } else { hovering })
+}
+
 fn should_emit_hover_event(
     inside: bool,
     hovering: bool,
@@ -538,22 +565,26 @@ fn cursor_inside(
         return false;
     };
     let rects = app.state::<HitState>();
-    let rects = rects.0.lock().unwrap();
-    point_in_hit_rects(cx, cy, origin.x as f64, origin.y as f64, scale, &rects, margin)
+    let hits = rects.0.lock().unwrap();
+    point_in_hit_rects(cx, cy, origin.x as f64, origin.y as f64, scale, &hits.rects, margin)
 }
 
-fn hit_module_at(
+fn hover_targets_at(
     app: &AppHandle,
     win: &WebviewWindow,
     cursor: Option<(f64, f64)>,
-) -> Option<String> {
-    let (cx, cy) = cursor?;
-    let (Ok(origin), Ok(scale)) = (win.inner_position(), win.scale_factor()) else {
-        return None;
+) -> (Option<String>, Option<bool>) {
+    let (Some((cx, cy)), Ok(origin), Ok(scale)) = (cursor, win.inner_position(), win.scale_factor()) else {
+        return (None, None);
     };
-    let rects = app.state::<HitState>();
-    let rects = rects.0.lock().unwrap();
-    module_at_point(cx, cy, origin.x as f64, origin.y as f64, scale, &rects).map(str::to_owned)
+    let hits = app.state::<HitState>();
+    let hits = hits.0.lock().unwrap();
+    let (x, y) = (origin.x as f64, origin.y as f64);
+    let module = module_at_point(cx, cy, x, y, scale, &hits.rects).map(str::to_owned);
+    let toolbar = hits.toolbar.as_ref().map(|rect| {
+        point_in_hit_rects(cx, cy, x, y, scale, std::slice::from_ref(rect), 0.0)
+    });
+    (module, toolbar)
 }
 
 fn module_at_point(
@@ -601,7 +632,19 @@ fn point_in_hit_rects(
 
 #[cfg(test)]
 mod hit_rect_tests {
-    use super::{HitRect, cursor_position_changed, module_at_point, point_in_hit_rects, should_emit_hover_event};
+    use super::{
+        HitRect, cursor_position_changed, module_at_point, next_toolbar_hover, point_in_hit_rects,
+        should_emit_hover_event,
+    };
+
+    #[test]
+    fn popup_toolbar_requires_movement_and_stays_open_during_resize() {
+        assert!(!next_toolbar_hover(Some(true), false, false));
+        assert!(next_toolbar_hover(Some(true), false, true));
+        assert!(next_toolbar_hover(Some(false), true, false));
+        assert!(!next_toolbar_hover(Some(false), true, true));
+        assert!(!next_toolbar_hover(None, true, false));
+    }
 
     #[test]
     fn initial_cursor_sample_does_not_count_as_pointer_movement() {

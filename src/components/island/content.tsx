@@ -9,20 +9,14 @@ import type { Variant } from "./geometry";
 import { Launcher } from "./Launcher";
 import { Tabs } from "./Tabs";
 
-export type PanelHeightReport = (key: string, height: number | null) => void;
+export type PanelHeightReport = (key: string, height: number | null, toolbarHeight: number) => void;
 
-function readChromeHeight(shell: HTMLElement | null, nav: HTMLElement | null) {
-	if (!shell) return 0;
-	const shellStyle = getComputedStyle(shell);
-	const padding = (Number.parseFloat(shellStyle.paddingTop) || 0) + (Number.parseFloat(shellStyle.paddingBottom) || 0);
+function readToolbarHeight(nav: HTMLElement | null) {
 	const bar = nav?.firstElementChild as HTMLElement | null;
-	if (!bar) return padding;
+	if (!bar) return 0;
 	const barStyle = getComputedStyle(bar);
 	return (
-		padding +
-		bar.offsetHeight +
-		(Number.parseFloat(barStyle.marginTop) || 0) +
-		(Number.parseFloat(barStyle.marginBottom) || 0)
+		bar.offsetHeight + (Number.parseFloat(barStyle.marginTop) || 0) + (Number.parseFloat(barStyle.marginBottom) || 0)
 	);
 }
 
@@ -49,17 +43,23 @@ function Panel({
 		if (!onMeasure) return;
 		const el = measureRef.current;
 		if (!el) return;
-		let last: number | null | undefined;
+		let lastHeight: number | null | undefined;
+		let lastToolbarHeight: number | undefined;
 		const update = () => {
 			const firstChild = el.firstElementChild;
+			const toolbarHeight = readToolbarHeight(navRef?.current ?? null);
+			const shellStyle = shellRef.current ? getComputedStyle(shellRef.current) : null;
+			const padding =
+				(Number.parseFloat(shellStyle?.paddingTop ?? "") || 0) +
+				(Number.parseFloat(shellStyle?.paddingBottom ?? "") || 0);
 			const next =
 				firstChild?.hasAttribute("data-panel-fill") === true
 					? null
-					: Math.ceil(el.offsetHeight + readChromeHeight(shellRef.current, navRef?.current ?? null));
-			if (next === last) return;
-			if (typeof next === "number" && typeof last === "number" && Math.abs(next - last) <= 1) return;
-			last = next;
-			onMeasure(panelKey, next);
+					: Math.ceil(el.offsetHeight + padding + toolbarHeight);
+			if (next === lastHeight && toolbarHeight === lastToolbarHeight) return;
+			lastHeight = next;
+			lastToolbarHeight = toolbarHeight;
+			onMeasure(panelKey, next, toolbarHeight);
 		};
 		update();
 		const observer = new ResizeObserver(update);
@@ -102,6 +102,7 @@ export function IslandExpandedShell({
 	navigation,
 	status,
 	onMeasure,
+	popupToolbar,
 }: {
 	ctl: IslandController;
 	look: Appearance;
@@ -109,6 +110,7 @@ export function IslandExpandedShell({
 	navigation: TabNavigationOptions | null;
 	status: ReactNode;
 	onMeasure?: PanelHeightReport;
+	popupToolbar: { hidden: boolean; offset: number };
 }) {
 	const shellRef = useRef<HTMLDivElement>(null);
 	const navRef = useRef<HTMLDivElement>(null);
@@ -116,7 +118,7 @@ export function IslandExpandedShell({
 	const windows = look.style === "windows";
 	const panelKey = ctl.launcher ? "launcher" : (focused?.module.id ?? "idle");
 
-	if (!ctl.launcher && focused?.view.standalonePanel) {
+	if (!ctl.popup && !ctl.launcher && focused?.view.standalonePanel) {
 		return (
 			<div ref={shellRef} className="flex h-full min-h-0 flex-col overflow-hidden" data-island-standalone-panel>
 				<Panel panelKey={panelKey} shellRef={shellRef} onMeasure={onMeasure} duration={navigation?.fadeDurationMs ?? 0}>
@@ -127,36 +129,42 @@ export function IslandExpandedShell({
 	}
 
 	const tabs = (
-		<Tabs
-			entries={ctl.tabs}
-			current={ctl.tab}
-			onSelect={(id, fromHover) => {
-				ctl.setTab(id);
-				if (!fromHover) ctl.expand(id);
-			}}
-			onReorder={ctl.reorderTabs}
-			iconsOnly={windows}
-			bottom={v.tabsAtBottom}
-			transition={v.shellSpring}
-			navigation={navigation}
-			extra={ctl.launcher ? undefined : focused?.view.tabBarExtra}
-			status={status}
-			restoreHidden={ctl.hiddenTaskCount ? ctl.restoreHiddenTasks : undefined}
-			backdropBlurred={look.blurEffect !== "none"}
-		/>
+		<div
+			ref={navRef}
+			className={popupToolbar.hidden ? "pointer-events-none invisible absolute inset-x-5" : "contents"}
+			style={popupToolbar.hidden ? { [v.tabsAtBottom ? "bottom" : "top"]: popupToolbar.offset } : undefined}
+			inert={popupToolbar.hidden}
+			data-music-panel-nav
+		>
+			<Tabs
+				entries={ctl.tabs}
+				current={ctl.tab}
+				onSelect={(id, fromHover) => {
+					ctl.setTab(id);
+					if (!fromHover) ctl.expand(id);
+				}}
+				onReorder={ctl.reorderTabs}
+				iconsOnly={windows}
+				bottom={v.tabsAtBottom}
+				transition={v.shellSpring}
+				navigation={navigation}
+				extra={ctl.launcher ? undefined : focused?.view.tabBarExtra}
+				status={status}
+				restoreHidden={ctl.hiddenTaskCount ? ctl.restoreHiddenTasks : undefined}
+				backdropBlurred={look.blurEffect !== "none"}
+				popup={ctl.popup}
+				hidden={popupToolbar.hidden}
+			/>
+		</div>
 	);
 
 	return (
 		<div
 			ref={shellRef}
-			className={cn("flex h-full flex-col px-5 pt-3.5 pb-3.5 overflow-hidden", v.tabsAtBottom && "pb-2.5")}
+			className={cn("relative flex h-full flex-col px-5 pt-3.5 pb-3.5 overflow-hidden", v.tabsAtBottom && "pb-2.5")}
 			data-music-panel-shell={!ctl.launcher && focused?.module.id === "music" ? true : undefined}
 		>
-			{!v.tabsAtBottom && (
-				<div ref={navRef} className="contents" data-music-panel-nav>
-					{tabs}
-				</div>
-			)}
+			{!v.tabsAtBottom && tabs}
 			<Panel
 				key={panelKey}
 				panelKey={panelKey}
@@ -167,11 +175,7 @@ export function IslandExpandedShell({
 			>
 				{ctl.launcher ? <Launcher entries={ctl.entries} onSelect={ctl.setTab} /> : focused?.view.expanded}
 			</Panel>
-			{v.tabsAtBottom && (
-				<div ref={navRef} className="contents" data-music-panel-nav>
-					{tabs}
-				</div>
-			)}
+			{v.tabsAtBottom && tabs}
 		</div>
 	);
 }
@@ -185,6 +189,7 @@ export function islandContent(
 	navigation: TabNavigationOptions | null = null,
 	status: ReactNode = null,
 	onMeasure?: PanelHeightReport,
+	popupToolbar = { hidden: false, offset: 0 },
 ): { key: string; node: ReactNode } {
 	const { mode, primary, focused } = ctl;
 	const windows = look.style === "windows";
@@ -236,7 +241,7 @@ export function islandContent(
 	if ((mode === "expanded" || mode === "peek") && (focused || ctl.launcher)) {
 		return {
 			// Keep the toolbar mounted while the panel content changes underneath it.
-			key: !ctl.launcher && focused?.view.standalonePanel ? `reminder:${focused.module.id}` : "big",
+			key: !ctl.popup && !ctl.launcher && focused?.view.standalonePanel ? `reminder:${focused.module.id}` : "big",
 			node: (
 				<IslandExpandedShell
 					ctl={ctl}
@@ -245,6 +250,7 @@ export function islandContent(
 					navigation={navigation}
 					status={status}
 					onMeasure={onMeasure}
+					popupToolbar={popupToolbar}
 				/>
 			),
 		};

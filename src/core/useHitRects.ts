@@ -8,6 +8,19 @@ import { command, isTauri } from "./bridge";
 const PAD = 16;
 const ANIM_IPC_INTERVAL_MS = 33;
 
+function hitRect(element: HTMLElement, pad: number) {
+	const r = element.getBoundingClientRect();
+	const x = Math.floor(r.left - pad);
+	const y = Math.floor(Math.max(0, r.top - pad));
+	return {
+		x,
+		y,
+		width: Math.ceil(r.right + pad) - x,
+		height: Math.ceil(r.bottom + pad) - y,
+		moduleId: element.dataset.hitModule || null,
+	};
+}
+
 /**
  * Keeps the backend informed about which parts of the transparent window are
  * interactive. Every element marked with `data-hit` counts; updates are throttled
@@ -17,7 +30,7 @@ export function useHitRects(blurEffect: string, roundedTop: boolean, disabled = 
 	useEffect(() => {
 		if (!isTauri) return;
 		if (disabled) {
-			command("set_hit_rects", { rects: [] });
+			command("set_hit_rects", { rects: [], toolbar: null });
 			command("set_blur_rect", { rect: null, effect: blurEffect });
 			return;
 		}
@@ -27,7 +40,8 @@ export function useHitRects(blurEffect: string, roundedTop: boolean, disabled = 
 		let lastHitSentAt = 0;
 		let pendingFlush: {
 			hitKey: string;
-			rects: { x: number; y: number; width: number; height: number; moduleId: string | null }[];
+			rects: ReturnType<typeof hitRect>[];
+			toolbar: ReturnType<typeof hitRect> | null;
 			blurKey: string;
 			blurRect: {
 				x: number;
@@ -68,7 +82,7 @@ export function useHitRects(blurEffect: string, roundedTop: boolean, disabled = 
 		const commit = (sample: NonNullable<typeof pendingFlush>, now: number) => {
 			if (sample.hitKey !== lastHitKey) {
 				lastHitKey = sample.hitKey;
-				command("set_hit_rects", { rects: sample.rects });
+				command("set_hit_rects", { rects: sample.rects, toolbar: sample.toolbar });
 			}
 			if (sample.blurKey !== lastBlurKey) {
 				lastBlurKey = sample.blurKey;
@@ -80,19 +94,11 @@ export function useHitRects(blurEffect: string, roundedTop: boolean, disabled = 
 
 		const tick = (now: number) => {
 			raf = requestAnimationFrame(tick);
-			const rects = Array.from(document.querySelectorAll<HTMLElement>("[data-hit]")).map((el) => {
-				const r = el.getBoundingClientRect();
-				const pad = el.hasAttribute("data-hit-tight") ? 0 : PAD;
-				const x = Math.floor(r.left - pad);
-				const y = Math.floor(Math.max(0, r.top - pad));
-				return {
-					x,
-					y,
-					width: Math.ceil(r.right + pad) - x,
-					height: Math.ceil(r.bottom + pad) - y,
-					moduleId: el.dataset.hitModule || null,
-				};
-			});
+			const rects = Array.from(document.querySelectorAll<HTMLElement>("[data-hit]"), (el) =>
+				hitRect(el, el.hasAttribute("data-hit-tight") ? 0 : PAD),
+			);
+			const popupToolbar = document.querySelector<HTMLElement>('[data-popup-toolbar="bottom"]');
+			const toolbar = popupToolbar?.offsetHeight ? hitRect(popupToolbar, 0) : null;
 
 			let blurRect: NonNullable<typeof pendingFlush>["blurRect"] = null;
 			if (blurEffect !== "none") {
@@ -118,7 +124,7 @@ export function useHitRects(blurEffect: string, roundedTop: boolean, disabled = 
 				}
 			}
 
-			const hitKey = JSON.stringify(rects);
+			const hitKey = JSON.stringify([rects, toolbar]);
 			const blurKey = JSON.stringify([blurRect, blurEffect]);
 			const changed = hitKey !== lastHitKey || blurKey !== lastBlurKey;
 
@@ -128,7 +134,7 @@ export function useHitRects(blurEffect: string, roundedTop: boolean, disabled = 
 				return;
 			}
 
-			const sample = { hitKey, rects, blurKey, blurRect };
+			const sample = { hitKey, rects, toolbar, blurKey, blurRect };
 			if (now - lastHitSentAt >= ANIM_IPC_INTERVAL_MS) {
 				commit(sample, now);
 			} else {

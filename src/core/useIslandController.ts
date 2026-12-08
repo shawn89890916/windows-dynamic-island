@@ -51,9 +51,10 @@ export function useIslandController(modules: IslandModule[]) {
 	// Keep compact activities available to grab when the swipe gesture is enabled.
 	const expandOnHover = readSetting(settings, generalSettings.expandOnHover) && !swipeEnabled;
 	const shortcutModule = useRef<string | null>(null);
-	const { peekId, timedPeek, peek, endPeek } = usePeek(entries);
+	const { peekId, timedPeek, peek, endPeek, holdPeek } = usePeek(entries);
+	const allowHoverExpansion = expandOnHover && !forcedId && !peekId;
 	const hover = useIslandHover({
-		expandOnHover,
+		expandOnHover: allowHoverExpansion,
 		onOpen: tabMemory.onIslandOpen,
 		onClose: () => {
 			shortcutModule.current = null;
@@ -177,7 +178,7 @@ export function useIslandController(modules: IslandModule[]) {
 				inside &&
 				cursorMoved &&
 				moduleId &&
-				expandOnHover &&
+				allowHoverExpansion &&
 				!entries.some((e) => e.module.id === moduleId && e.view.defaultTab === false)
 			) {
 				tabMemory.openOn(moduleId);
@@ -204,6 +205,7 @@ export function useIslandController(modules: IslandModule[]) {
 		reorderTabs,
 		launcher: mode === "expanded" && focusedId === LAUNCHER,
 		mode,
+		popup: mode === "peek" || (mode === "expanded" && forceExpanded),
 		primary,
 		secondary,
 		focused,
@@ -212,6 +214,7 @@ export function useIslandController(modules: IslandModule[]) {
 		expand,
 		toggleShortcut,
 		peek,
+		holdPeek,
 		collapse,
 		keepOpen: hover.keepOpen,
 		lockHover: hover.lockHover,

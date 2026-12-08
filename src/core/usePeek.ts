@@ -11,26 +11,41 @@ export function usePeek(entries: ModuleEntry[]) {
 	const [notice, setNotice] = useState<{ id: string; takesOver: boolean } | null>(null);
 	const timer = useRef<number | undefined>(undefined);
 	const noticeRef = useRef(false);
-
-	const peek = useCallback((moduleId: string, duration?: number) => {
-		if (!duration && noticeRef.current) return;
-		noticeRef.current = Boolean(duration);
-		setNotice({ id: moduleId, takesOver: Boolean(duration) });
-		window.clearTimeout(timer.current);
-		timer.current = window.setTimeout(
-			() => {
-				noticeRef.current = false;
-				setNotice(null);
-			},
-			duration ? Math.max(100, Math.min(30_000, duration)) : PEEK_DURATION,
-		);
-	}, []);
+	const held = useRef(false);
+	const expired = useRef(false);
 
 	const endPeek = useCallback(() => {
 		window.clearTimeout(timer.current);
 		noticeRef.current = false;
+		expired.current = false;
 		setNotice(null);
 	}, []);
+
+	const holdPeek = useCallback(
+		(hold: boolean) => {
+			held.current = hold;
+			if (!hold && expired.current) endPeek();
+		},
+		[endPeek],
+	);
+
+	const peek = useCallback(
+		(moduleId: string, duration?: number) => {
+			if (!duration && noticeRef.current) return;
+			noticeRef.current = Boolean(duration);
+			expired.current = false;
+			setNotice({ id: moduleId, takesOver: Boolean(duration) });
+			window.clearTimeout(timer.current);
+			timer.current = window.setTimeout(
+				() => {
+					if (held.current) expired.current = true;
+					else endPeek();
+				},
+				duration ? Math.max(100, Math.min(30_000, duration)) : PEEK_DURATION,
+			);
+		},
+		[endPeek],
+	);
 
 	useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -42,7 +57,7 @@ export function usePeek(entries: ModuleEntry[]) {
 			const seen = lastKeys.current.has(module.id);
 			const prev = lastKeys.current.get(module.id);
 			lastKeys.current.set(module.id, view.activityKey);
-			if (view.activityKey && view.activityKey !== prev && (seen || view.peekDuration))
+			if (!view.forceExpanded && view.activityKey && view.activityKey !== prev && (seen || view.peekDuration))
 				peek(module.id, view.peekDuration);
 			if (prev && !view.activityKey && notice?.id === module.id && notice.takesOver) endPeek();
 		}
@@ -52,5 +67,5 @@ export function usePeek(entries: ModuleEntry[]) {
 		if (notice && !entries.some((entry) => entry.module.id === notice.id)) endPeek();
 	}, [notice, entries, endPeek]);
 
-	return { peekId: notice?.id ?? null, timedPeek: notice?.takesOver ?? false, peek, endPeek };
+	return { peekId: notice?.id ?? null, timedPeek: notice?.takesOver ?? false, peek, endPeek, holdPeek };
 }

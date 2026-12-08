@@ -147,6 +147,59 @@ export function Island() {
 
 	const big = mode === "expanded" || mode === "peek";
 	const resting = mode === "compact" || mode === "idle";
+	const popup = ctl.popup && !(macCompact && macCompactHidden);
+	const [toolbarHovered, setToolbarHovered] = useState(false);
+	const { holdPeek } = ctl;
+	const hoverToolbar = useCallback(
+		(hovered: boolean) => {
+			setToolbarHovered(hovered);
+			holdPeek(hovered);
+		},
+		[holdPeek],
+	);
+	useTauriEvent<boolean>("island://toolbar-hover", (hovered) => {
+		if (popup && v.tabsAtBottom) hoverToolbar(hovered);
+	});
+	useEffect(() => {
+		if (!popup) {
+			hoverToolbar(false);
+			return;
+		}
+		if (isTauri && v.tabsAtBottom) return;
+		const move = (event: PointerEvent) => {
+			if (event.pointerType !== "mouse" || event.buttons) return;
+			const row = document.querySelector("[data-popup-toolbar]");
+			const rect = row?.getBoundingClientRect();
+			// Compact content can sit directly under the hidden top row. Keep its controls clickable.
+			if (
+				!v.tabsAtBottom &&
+				!row?.hasAttribute("data-hit") &&
+				event.target instanceof Element &&
+				event.target.closest(
+					'.island-panel :is(button, a[href], input, textarea, select, [role="button"], [contenteditable])',
+				)
+			) {
+				hoverToolbar(false);
+				return;
+			}
+			hoverToolbar(
+				Boolean(
+					rect &&
+						event.clientX >= rect.left &&
+						event.clientX < rect.right &&
+						event.clientY >= rect.top &&
+						event.clientY < rect.bottom,
+				),
+			);
+		};
+		const leave = () => hoverToolbar(false);
+		window.addEventListener("pointermove", move);
+		document.documentElement.addEventListener("pointerleave", leave);
+		return () => {
+			window.removeEventListener("pointermove", move);
+			document.documentElement.removeEventListener("pointerleave", leave);
+		};
+	}, [popup, hoverToolbar, v.tabsAtBottom]);
 	const statusPlugin = plugins.find(
 		(plugin) => plugin.manifest.id === STATUS_RING_PLUGIN && plugin.enabled && Boolean(plugin.packageSha256),
 	);
@@ -165,11 +218,19 @@ export function Island() {
 			<StatusRing reading={statusReading} size={24} onClick={() => ctl.expand(STATUS_RING_PLUGIN)} />
 		) : null;
 	const layout = splitIslandTasks(ctl.activeTasks, taskCount, (entry) => entry.view.sideEligible !== false);
-	const standalonePanel = big && !ctl.launcher && focused?.view.standalonePanel === true;
+	const standalonePanel = big && !ctl.popup && !ctl.launcher && focused?.view.standalonePanel === true;
 	const activePanelKey = !big ? null : ctl.launcher ? "launcher" : (focused?.module.id ?? null);
-	const [measuredHeight, setMeasuredHeight] = useState<{ key: string; height: number | null } | null>(null);
-	const handlePanelMeasure = useCallback((key: string, height: number | null) => {
-		setMeasuredHeight((prev) => (prev?.key === key && prev?.height === height ? prev : { key, height }));
+	const [measuredHeight, setMeasuredHeight] = useState<{
+		key: string;
+		height: number | null;
+		toolbarHeight: number;
+	} | null>(null);
+	const handlePanelMeasure = useCallback((key: string, height: number | null, toolbarHeight: number) => {
+		setMeasuredHeight((prev) =>
+			prev?.key === key && prev.height === height && prev.toolbarHeight === toolbarHeight
+				? prev
+				: { key, height, toolbarHeight },
+		);
 	}, []);
 	const sideStatus = windows && resting && !(macCompact && macCompactHidden) ? status : null;
 	const panelSize = (ctl.launcher ? launcherSize(ctl.entries.length) : focused?.view.expandedSize) ?? v.expanded;
@@ -179,13 +240,12 @@ export function Island() {
 		return Number.isFinite(width) ? Math.max(widest, Math.min(580, width)) : widest;
 	}, v.expanded.width);
 	const bigSize =
-		big && !v.tabsAtBottom && !standalonePanel
+		big && !v.tabsAtBottom && !standalonePanel && !ctl.popup
 			? {
 					height: panelSize.height,
 					width: Math.max(panelSize.width, sharedTopWidth),
 				}
 			: panelSize;
-	const content = islandContent(ctl, look, v, macCompact, navigation, toolbarStatus, handlePanelMeasure);
 	useEffect(() => {
 		if (!macCompact || mode !== "compact") return;
 		let element: HTMLElement | null = null;
@@ -269,15 +329,27 @@ export function Island() {
 		maxWidth: viewportWidth - (attachedNotch ? main.ear : 0) - mainReserve,
 	});
 	const fluidPanel = !ctl.launcher && (resting ? primary : focused)?.module.id === "music";
-	const g =
-		big && !fluidPanel && activePanelKey && measuredHeight?.key === activePanelKey && measuredHeight.height !== null
+	const measurement = measuredHeight?.key === activePanelKey ? measuredHeight : null;
+	const fullGeometry =
+		big && !fluidPanel && measurement !== null && measurement.height !== null
 			? fitMeasuredHeight(
 					fitted,
-					measuredHeight.height + (macCompact ? MAC_CAMERA_BAND : 0),
+					measurement.height + (macCompact ? MAC_CAMERA_BAND : 0),
 					attachedNotch,
 					standalonePanel ? 88 : 112,
 				)
 			: fitted;
+	const toolbarHidden = ctl.popup && !toolbarHovered;
+	const toolbarSpace = Math.min(measurement?.toolbarHeight || v.tabBar, Math.max(0, fullGeometry.height - 1));
+	const g = toolbarHidden
+		? fitMeasuredHeight(fullGeometry, fullGeometry.height - toolbarSpace, attachedNotch, 0)
+		: fullGeometry;
+	// Keep the hidden row at the coordinates it will occupy after the shell grows.
+	const centeredOffset = taskbarAligned ? toolbarSpace / 2 : 0;
+	const content = islandContent(ctl, look, v, macCompact, navigation, toolbarStatus, handlePanelMeasure, {
+		hidden: toolbarHidden,
+		offset: v.tabsAtBottom ? 10 - toolbarSpace + centeredOffset : 14 - centeredOffset,
+	});
 	const leftSpace = Math.max(0, (viewport.width - 24 - g.width) / 2 - ambientLeftExtra);
 	const leftSide = leftSideTasks.length
 		? sideIslandLayout({
