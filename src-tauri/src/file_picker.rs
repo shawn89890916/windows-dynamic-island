@@ -144,7 +144,7 @@ fn pick_and_read(owner: isize, kind: PickerKind, max_bytes: u64, app: AppHandle)
     };
     use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
     use windows::Win32::UI::Shell::{FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH};
-    use windows::Win32::UI::WindowsAndMessaging::{EnableWindow, IsWindowEnabled};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, IsWindowEnabled};
     use windows::core::{HRESULT, PCWSTR};
 
     struct Apartment(bool);

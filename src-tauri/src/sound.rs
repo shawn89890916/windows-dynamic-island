@@ -102,7 +102,7 @@ unsafe fn pick_on_this_thread(owner: Option<isize>) -> Option<String> {
     use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
     use windows::Win32::Foundation::HWND;
     use windows::Win32::UI::Shell::{FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH};
-    use windows::Win32::UI::WindowsAndMessaging::{EnableWindow, IsWindowEnabled};
+    use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, IsWindowEnabled};
     use windows::core::w;
 
     unsafe {

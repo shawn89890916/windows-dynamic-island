@@ -309,7 +309,10 @@ pub fn spawn_hit_test(app: AppHandle) {
                     .and_then(|value| value.as_bool())
                     .unwrap_or(true);
                 let enabled = settings.get("island.avoidance.enabled").and_then(|v| v.as_bool()).unwrap_or(false);
-                dynamic_island = settings.get("appearance.style").and_then(|v| v.as_str()) == Some("dynamic");
+                dynamic_island = settings
+                    .get("appearance.style")
+                    .map(|value| value.as_str() == Some("dynamic"))
+                    .unwrap_or(false);
                 if avoidance_enabled && !enabled {
                     avoidance.reset(&app);
                     saved_bounds.clear();
