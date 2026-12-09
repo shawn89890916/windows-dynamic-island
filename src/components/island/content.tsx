@@ -7,6 +7,7 @@ import type { IslandController } from "../../core/useIslandController";
 import { IdleClock } from "../IdleClock";
 import type { Variant } from "./geometry";
 import { Launcher } from "./Launcher";
+import { fillsIslandPanel } from "./panelLayout";
 import { Tabs } from "./Tabs";
 
 export type PanelHeightReport = (key: string, height: number | null) => void;
@@ -52,10 +53,9 @@ function Panel({
 		let last: number | null | undefined;
 		const update = () => {
 			const firstChild = el.firstElementChild;
-			const next =
-				firstChild?.hasAttribute("data-panel-fill") === true
-					? null
-					: Math.ceil(el.offsetHeight + readChromeHeight(shellRef.current, navRef?.current ?? null));
+			const next = fillsIslandPanel(firstChild)
+				? null
+				: Math.ceil(el.offsetHeight + readChromeHeight(shellRef.current, navRef?.current ?? null));
 			if (next === last) return;
 			if (typeof next === "number" && typeof last === "number" && Math.abs(next - last) <= 1) return;
 			last = next;

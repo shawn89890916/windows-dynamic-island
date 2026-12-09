@@ -19,8 +19,9 @@
 }
 
 .hydration-icon {
-	width: clamp(18px, 6cqw, 25px);
+	width: clamp(12px, min(6cqw, 70cqh), 25px);
 	height: auto;
+	max-height: 70cqh;
 	justify-self: center;
 	color: #82ddf3;
 }
@@ -79,6 +80,11 @@
 
 .hydration-actions > button {
 	flex: none;
+	height: clamp(18px, 28cqh, 32px);
+	min-height: clamp(18px, 28cqh, 32px);
+	padding-inline: clamp(6px, 2cqw, 13px);
+	font-size: clamp(9px, 10cqh, 12px);
+	line-height: 1;
 	max-width: 100%;
 	white-space: nowrap;
 }
@@ -166,6 +172,7 @@
 @container (max-height: 100px) {
 	.hydration-layout {
 		gap: 4px;
+		padding-inline: 6px;
 	}
 
 	.hydration-readout {
@@ -181,9 +188,22 @@
 	}
 
 	.hydration-panel[data-due] .hydration-actions > button {
-		height: 23px;
-		min-height: 23px;
 		padding-inline: 8px;
-		font-size: 10px;
+	}
+}
+
+@container (max-height: 54px) {
+	.hydration-panel[data-due] .hydration-actions {
+		flex-direction: row;
+		gap: 3px;
+	}
+
+	.hydration-panel[data-due] .hydration-layout {
+		grid-template-columns: minmax(0, 1fr) max-content;
+	}
+
+	.hydration-panel[data-due] .hydration-display {
+		justify-items: start;
+		text-align: start;
 	}
 }

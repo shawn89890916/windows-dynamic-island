@@ -138,11 +138,16 @@
 .island-panel > * {
 	min-height: min-content;
 }
+.island-panel-measure:has(> [data-panel-fill]),
+.island-panel-measure:has(> .h-full) {
+	min-height: 0;
+}
 .island-panel-measure {
 	width: 100%;
 	min-height: min-content;
 }
 .island-panel-measure:has(> [data-panel-fill]),
+.island-panel-measure:has(> .h-full),
 .island-panel-measure:has(> [data-music-panel]) {
 	height: 100%;
 }

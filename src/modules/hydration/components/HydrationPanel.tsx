@@ -45,7 +45,12 @@ export function HydrationPanel({
 	const value = running ? remainingLabel(deadline, now) : pausedLabel;
 
 	return (
-		<div className="hydration-panel h-full" data-due={due || undefined} onClick={(e) => e.stopPropagation()}>
+		<div
+			className="hydration-panel h-full"
+			data-panel-fill
+			data-due={due || undefined}
+			onClick={(e) => e.stopPropagation()}
+		>
 			<div className="hydration-layout">
 				<DropletIcon className="hydration-icon" size={25} aria-hidden="true" />
 				<div className="hydration-display">

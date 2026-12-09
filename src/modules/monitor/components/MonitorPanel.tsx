@@ -36,14 +36,18 @@ export function MonitorPanel({ state }: { state: MonitorState | undefined }) {
 	}, []);
 
 	if (!state || (state.cpu == null && state.memoryUsed == null)) {
-		return <div className="grid h-full place-items-center text-[13px] text-text-faint">{t("monitor.loading")}</div>;
+		return (
+			<div className="grid h-full place-items-center text-[13px] text-text-faint" data-panel-fill>
+				{t("monitor.loading")}
+			</div>
+		);
 	}
 
 	const memory = state.memoryUsed != null && state.memoryTotal ? (state.memoryUsed / state.memoryTotal) * 100 : null;
 	const percent = (v: number | null) => (v == null ? "—" : `${Math.round(v)}%`);
 
 	return (
-		<div className="grid h-full grid-cols-4 gap-2">
+		<div className="grid h-full grid-cols-4 gap-2" data-panel-fill>
 			<Tile
 				label={t("monitor.cpu")}
 				value={percent(state.cpu)}
