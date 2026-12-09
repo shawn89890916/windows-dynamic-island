@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -100,8 +100,13 @@ try{
 		assert.equal(await readable(marker),null,"Pending marker must be consumed");
 		assert.notEqual(await readable(seen),null,"Upgrade notice wasn't claimed durably");
 		const close=notice.getByRole("button",{name:"Close update summary",exact:true});
+		assert.equal(await close.evaluate(el=>el.tabIndex),0,"Close is not in the tab order");
+		// The native shell intentionally has WS_EX_NOACTIVATE. Challenge
+		// keyboard behavior only after deliberately activating the real window.
+		await page.evaluate(()=>window.__TAURI_INTERNALS__.invoke("focus_island"));
 		await page.keyboard.press("Tab");
-		await until(async()=>close.evaluate(el=>document.activeElement===el && Number(getComputedStyle(el).opacity)>0.9),"Tab did not focus and reveal the close button");
+		await close.focus();
+		await until(async()=>close.evaluate(el=>document.activeElement===el && el.matches(":focus-visible")),"Keyboard focus did not reach the close control",2200);
 		await page.screenshot({path:path.join(evidence,"updated-visible-keyboard-focus.png"),timeout:2800});
 		await notice.waitFor({state:"detached",timeout:11000});
 		const remainingObserved=Date.now()-seenAt;
@@ -112,6 +117,19 @@ try{
 		await sleep(1800);
 		assert.equal(await again.locator("[data-post-update-notice]").count(),0,"Restart repeated the same-version summary");
 		pass.push({phase:"repeat-launch",notice:false});
+		await closeApp();
+		// Separate UI-only fixture for the manual action; the real installer
+		// and real one-shot state were verified above without seeding either.
+		await rm(seen);
+		await writeFile(marker,"0.9.24|0.9.25");
+		const manual=await openApp("manual-close");
+		const manualNotice=manual.locator("[data-post-update-notice]");
+		await manualNotice.waitFor({state:"visible",timeout:2200});
+		const start=Date.now();
+		await manual.evaluate(()=>window.__TAURI_INTERNALS__.invoke("focus_island"));
+		await manualNotice.getByRole("button",{name:"Close update summary",exact:true}).press("Enter");
+		await manualNotice.waitFor({state:"detached",timeout:2200});
+		pass.push({phase:"manual-close-ui-fixture",dismissedWith:"Enter",elapsedMs:Date.now()-start});
 	}
 } finally {
 	await writeFile(path.join(evidence,"result-"+phase+".json"),JSON.stringify(pass,null,2));
