@@ -171,7 +171,13 @@ export function Island() {
 	const layout = splitIslandTasks(ctl.activeTasks, taskCount, (entry) => entry.view.sideEligible !== false);
 	const standalonePanel = Boolean(updateVersion) || (big && !ctl.launcher && focused?.view.standalonePanel === true);
 	const omitToolbar = standalonePanel || ctl.hidePopupToolbar;
-	const activePanelKey = updateVersion ? "post-update" : !big ? null : ctl.launcher ? "launcher" : (focused?.module.id ?? null);
+	const activePanelKey = updateVersion
+		? "post-update"
+		: !big
+			? null
+			: ctl.launcher
+				? "launcher"
+				: (focused?.module.id ?? null);
 	const [measuredHeight, setMeasuredHeight] = useState<{ key: string; height: number | null } | null>(null);
 	const handlePanelMeasure = useCallback((key: string, height: number | null) => {
 		setMeasuredHeight((prev) => (prev?.key === key && prev?.height === height ? prev : { key, height }));
