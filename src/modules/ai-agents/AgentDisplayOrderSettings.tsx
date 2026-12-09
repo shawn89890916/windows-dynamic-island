@@ -8,7 +8,7 @@ import { setSetting, useSetting } from "../../core/settings";
 import { Toggle } from "../../settings/components/Toggle";
 import { claudeAgent } from "./claude";
 import { codexAgent } from "./codex";
-import { normalizeAgentOrder } from "./common/primary";
+import { mergeVisibleAgentOrder, normalizeAgentOrder } from "./common/primary";
 import { geminiAgent } from "./gemini";
 import { agentDisplaySettings } from "./settings";
 
@@ -18,7 +18,7 @@ export function AgentDisplayOrderSettings() {
 	const t = useT();
 	const savedOrder = useSetting(agentDisplaySettings.order);
 	const prioritizeActive = useSetting(agentDisplaySettings.prioritizeActive);
-	const ids = useMemo(
+	const fullOrder = useMemo(
 		() =>
 			normalizeAgentOrder(
 				agents.map(({ id }) => id),
@@ -26,7 +26,9 @@ export function AgentDisplayOrderSettings() {
 			),
 		[savedOrder],
 	);
-	const reorder = (next: string[]) => setSetting(agentDisplaySettings.order, next);
+	const knownIds = new Set(agents.map(({ id }) => id));
+	const ids = fullOrder.filter((id) => knownIds.has(id));
+	const reorder = (next: string[]) => setSetting(agentDisplaySettings.order, mergeVisibleAgentOrder(fullOrder, next));
 	const move = (index: number, offset: number) => {
 		const next = [...ids];
 		const [id] = next.splice(index, 1);

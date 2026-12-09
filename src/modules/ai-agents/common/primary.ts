@@ -2,11 +2,21 @@ import type { AgentDefinition } from "./types";
 
 /** Merge saved ids with the current integrations so newly added agents appear automatically. */
 export function normalizeAgentOrder(agentIds: string[], saved: unknown): string[] {
-	const supported = new Set(agentIds);
-	const ordered = Array.isArray(saved)
-		? saved.filter((id): id is string => typeof id === "string" && supported.has(id))
-		: [];
+	// Keep ids for integrations that are temporarily unavailable or removed from
+	// this build. Their saved positions remain intact if they return later.
+	const ordered = Array.isArray(saved) ? saved.filter((id): id is string => typeof id === "string") : [];
 	return [...new Set([...ordered, ...agentIds])];
+}
+
+/** Replace only the visible ids in a stored order, leaving unavailable ids in place. */
+export function mergeVisibleAgentOrder(fullOrder: string[], visibleOrder: string[]): string[] {
+	const visible = new Set(visibleOrder);
+	let nextVisible = 0;
+	const merged = fullOrder.map((id) => {
+		if (!visible.has(id)) return id;
+		return visibleOrder[nextVisible++];
+	});
+	return [...merged, ...visibleOrder.slice(nextVisible)];
 }
 
 /** Keep the user's order stable, optionally moving agents with live work to the front. */

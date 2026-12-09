@@ -61,6 +61,7 @@ export function migrateRetiredSettingsPreferences(all: Values): Values {
 
 let started = false;
 let settingsLoaded = false;
+let persistenceQueue: Promise<unknown> = Promise.resolve();
 export async function startSettings() {
 	if (started) return;
 	started = true;
@@ -146,7 +147,11 @@ export function saveSetting<T>(def: SettingDef<T> | string, value: T) {
 	values = { ...values, [key]: value }; // optimistic
 	notify();
 	if (isTauri) {
-		return command("set_setting", { key, value });
+		// Preserve call order for rapid edits such as drag reordering, so an older
+		// snapshot cannot finish after and overwrite the user's latest choice.
+		const write = () => command("set_setting", { key, value });
+		persistenceQueue = persistenceQueue.then(write, write).catch(() => undefined);
+		return persistenceQueue;
 	} else {
 		try {
 			localStorage.setItem(LOCAL_KEY, JSON.stringify(values));

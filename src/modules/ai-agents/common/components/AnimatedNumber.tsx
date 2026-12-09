@@ -1,13 +1,15 @@
-// biome-ignore-all lint/suspicious/noArrayIndexKey: Each character occupies a fixed odometer slot so only changed digits roll in place.
-import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+// biome-ignore-all lint/suspicious/noArrayIndexKey: Digit columns keep a fixed position while their rolling track changes in place.
+import { animate, motion, useMotionValue, useTransform } from "motion/react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 
-const ROLL_DURATION = 0.44;
-const ROLL_EASE = [0.16, 1, 0.3, 1] as const;
+const ROLL_DURATION = 0.3;
+const DIGIT_ROWS = 30;
+const DIGIT_STRIP = Array.from({ length: DIGIT_ROWS }, (_, row) => String(row % 10)).join("\n");
 const visibleSubscribers = new Map<Element, (visible: boolean) => void>();
 let visibilityObserver: IntersectionObserver | null = null;
-let motionMedia: MediaQueryList | null = null;
 const motionSubscribers = new Set<() => void>();
+const documentSubscribers = new Set<() => void>();
+let motionMedia: MediaQueryList | null = null;
 
 function getMotionMedia() {
 	if (!motionMedia && typeof window !== "undefined") {
@@ -32,6 +34,24 @@ function notifyMotionSubscribers() {
 
 function getReducedMotion() {
 	return getMotionMedia()?.matches ?? false;
+}
+
+function subscribeDocumentVisibility(callback: () => void) {
+	if (typeof document === "undefined") return () => {};
+	documentSubscribers.add(callback);
+	if (documentSubscribers.size === 1) document.addEventListener("visibilitychange", notifyDocumentSubscribers);
+	return () => {
+		documentSubscribers.delete(callback);
+		if (documentSubscribers.size === 0) document.removeEventListener("visibilitychange", notifyDocumentSubscribers);
+	};
+}
+
+function notifyDocumentSubscribers() {
+	for (const subscriber of documentSubscribers) subscriber();
+}
+
+function isDocumentVisible() {
+	return typeof document === "undefined" || document.visibilityState === "visible";
 }
 
 function observeVisibility(element: Element, callback: (visible: boolean) => void) {
@@ -61,10 +81,96 @@ export function usePrefersReducedMotion() {
 	return useSyncExternalStore(subscribeReducedMotion, getReducedMotion, () => false);
 }
 
-/**
- * A small, visibility-aware odometer for live usage values. Each changed
- * digit gets its own vertical transition; unchanged digits stay still.
- */
+/** Positive values roll toward the next higher digit; negative values roll down. */
+export function digitRollStep(previous: number, next: number, direction: 1 | -1): number {
+	let difference = next - previous;
+	if (direction > 0 && difference < 0) difference += 10;
+	if (direction < 0 && difference > 0) difference -= 10;
+	return difference;
+}
+
+function RollingDigit({
+	digit,
+	direction,
+	shouldAnimate,
+}: {
+	digit: number;
+	direction: 1 | -1;
+	shouldAnimate: boolean;
+}) {
+	const start = 10 + digit;
+	const position = useMotionValue(start);
+	const y = useTransform(position, (row) => `${-(row / DIGIT_ROWS) * 100}%`);
+	const directionRef = useRef(direction);
+	directionRef.current = direction;
+	const logicalPosition = useRef(start);
+	const previousDigit = useRef(digit);
+	const generation = useRef(0);
+	const stopAnimation = useRef<(() => void) | null>(null);
+
+	useLayoutEffect(() => {
+		const prior = previousDigit.current;
+		previousDigit.current = digit;
+		generation.current += 1;
+		const currentGeneration = generation.current;
+		stopAnimation.current?.();
+		stopAnimation.current = null;
+
+		if (!shouldAnimate) {
+			logicalPosition.current = 10 + digit;
+			position.set(logicalPosition.current);
+			return;
+		}
+
+		const step = digitRollStep(prior, digit, directionRef.current);
+		if (step === 0) return;
+
+		const target = logicalPosition.current + step;
+		logicalPosition.current = target;
+		const controls = animate(position, target, {
+			duration: ROLL_DURATION,
+			ease: "easeOut",
+			onComplete: () => {
+				if (generation.current !== currentGeneration) return;
+				// Three copies of 0–9 make this rebase visually identical, keeping
+				// transforms small after arbitrarily long running sessions.
+				logicalPosition.current = 10 + digit;
+				position.set(logicalPosition.current);
+				stopAnimation.current = null;
+			},
+		});
+		stopAnimation.current = () => controls.stop();
+		return () => {
+			generation.current += 1;
+			controls.stop();
+			if (stopAnimation.current) stopAnimation.current = null;
+		};
+	}, [digit, position, shouldAnimate]);
+
+	useEffect(
+		() => () => {
+			generation.current += 1;
+			stopAnimation.current?.();
+		},
+		[],
+	);
+
+	return (
+		<span
+			aria-hidden="true"
+			className="relative inline-block h-[1em] w-[0.62em] flex-none overflow-hidden align-[-0.08em] leading-none"
+		>
+			<motion.span
+				style={{ y, height: `${DIGIT_ROWS}em`, lineHeight: "1em", whiteSpace: "pre" }}
+				className="absolute inset-x-0 top-0 block text-center"
+			>
+				{DIGIT_STRIP}
+			</motion.span>
+		</span>
+	);
+}
+
+/** A visibility-aware odometer. Motion values interrupt and retarget instead of queuing transitions. */
 export function AnimatedNumber({
 	value,
 	format = String,
@@ -79,7 +185,9 @@ export function AnimatedNumber({
 	const previousValue = useRef(value);
 	const [visible, setVisible] = useState(false);
 	const reduceMotion = usePrefersReducedMotion();
-	const [display, setDisplay] = useState(() => ({ text, direction: 1 as 1 | -1, animate: false }));
+	const documentVisible = useSyncExternalStore(subscribeDocumentVisibility, isDocumentVisible, () => false);
+	const direction: 1 | -1 = value >= previousValue.current ? 1 : -1;
+	const shouldAnimate = visible && !reduceMotion && documentVisible;
 
 	useEffect(() => {
 		const element = root.current;
@@ -87,53 +195,31 @@ export function AnimatedNumber({
 		return observeVisibility(element, setVisible);
 	}, []);
 
-	useEffect(() => {
-		const priorValue = previousValue.current;
+	useLayoutEffect(() => {
 		previousValue.current = value;
-		if (display.text === text) return;
-		const direction: 1 | -1 = value >= priorValue ? 1 : -1;
-		const animate = visible && !reduceMotion && document.visibilityState === "visible";
-		setDisplay({ text, direction, animate });
-	}, [display.text, reduceMotion, text, value, visible]);
-
-	const direction = display.direction;
-	const animate = display.animate && visible && !reduceMotion && document.visibilityState === "visible";
-	const chars = Array.from(display.text);
+	}, [value]);
 
 	return (
 		<span
 			ref={root}
-			className={className}
+			className={`inline-flex items-baseline whitespace-nowrap [font-variant-numeric:tabular-nums] ${className ?? ""}`}
 			role="img"
-			aria-label={display.text}
-			style={{ fontVariantNumeric: "tabular-nums" }}
+			aria-label={text}
 		>
-			{chars.map((character, index) => {
-				const digit = /\d/.test(character);
+			{Array.from(text).map((character, index) => {
+				if (/\d/.test(character)) {
+					return (
+						<RollingDigit
+							key={`digit-${index}`}
+							digit={Number(character)}
+							direction={direction}
+							shouldAnimate={shouldAnimate}
+						/>
+					);
+				}
 				return (
-					<span
-						key={`slot-${index}`}
-						aria-hidden="true"
-						className={digit ? "relative inline-grid h-[1em] overflow-hidden align-[-0.08em]" : undefined}
-						style={digit ? { minWidth: "0.58em" } : undefined}
-					>
-						{digit ? (
-							<AnimatePresence initial={false} custom={direction} mode="sync">
-								<motion.span
-									key={character}
-									custom={direction}
-									className="col-start-1 row-start-1 text-center"
-									initial={animate ? { y: direction > 0 ? "100%" : "-100%" } : false}
-									animate={{ y: "0%" }}
-									exit={{ y: direction > 0 ? "-100%" : "100%" }}
-									transition={{ duration: animate ? ROLL_DURATION : 0, ease: ROLL_EASE }}
-								>
-									{character}
-								</motion.span>
-							</AnimatePresence>
-						) : (
-							character
-						)}
+					<span key={`text-${index}`} aria-hidden="true" className="leading-[1em]">
+						{character}
 					</span>
 				);
 			})}

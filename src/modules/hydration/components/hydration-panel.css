@@ -1,133 +1,187 @@
 .hydration-panel {
-	container-type: inline-size;
-}
-.hydration-layout {
-	position: relative;
-	display: grid;
-	grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
-	align-items: center;
+	width: 100%;
 	height: 100%;
-	gap: 8px;
-	padding-inline: 12px;
-}
-.hydration-icon {
-	color: #82ddf3;
-}
-.hydration-display {
 	min-width: 0;
 	min-height: 0;
+	container-type: size;
+}
+
+.hydration-layout {
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr) max-content;
+	align-items: center;
+	width: 100%;
 	height: 100%;
+	min-width: 0;
+	min-height: 0;
+	gap: clamp(4px, 2cqw, 12px);
+	padding-inline: clamp(8px, 2cqw, 12px);
+}
+
+.hydration-icon {
+	width: clamp(18px, 6cqw, 25px);
+	height: auto;
+	justify-self: center;
+	color: #82ddf3;
+}
+
+.hydration-display {
 	display: grid;
 	place-items: center;
+	min-width: 0;
+	min-height: 0;
+	max-width: 100%;
 	text-align: center;
 }
+
 .hydration-readout {
 	display: block;
 	max-width: 100%;
 	max-height: min(100%, 86px);
 	fill: var(--text);
 }
+
 .hydration-hint {
 	font-size: 12px;
 	font-weight: 550;
 	fill: rgba(245, 245, 247, 0.77);
 }
+
 .hydration-due {
-	font-size: 39px;
+	max-width: 100%;
+	font-size: clamp(20px, 7cqw, 34px);
 	font-weight: 700;
-	line-height: 1.1;
+	line-height: 1.05;
 	text-wrap: balance;
+	overflow-wrap: break-word;
 }
+
+.hydration-due:lang(en),
+.hydration-due:lang(pt) {
+	font-size: clamp(18px, 5cqw, 29px);
+}
+
 .hydration-idle {
-	font-size: 18px;
+	font-size: clamp(15px, 4.5cqw, 18px);
 	font-weight: 650;
 }
+
 .hydration-actions {
 	display: flex;
+	align-items: center;
 	justify-content: flex-end;
-	gap: 6px;
+	min-width: 0;
+	max-width: 100%;
+	gap: clamp(3px, 1.5cqw, 6px);
 }
+
+.hydration-actions > button {
+	flex: none;
+	max-width: 100%;
+	white-space: nowrap;
+}
+
+/* A reminder uses its own text and action columns; neither relies on absolute positioning. */
+.hydration-panel[data-due] .hydration-layout {
+	grid-template-columns: max-content minmax(0, 1fr) max-content;
+}
+
+.hydration-panel[data-due] .hydration-actions {
+	width: max-content;
+	flex-flow: column nowrap;
+	align-items: stretch;
+	justify-self: end;
+	gap: 3px;
+}
+
 @container (max-width: 450px) {
 	.hydration-layout {
-		grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr);
+		gap: 6px;
 		padding-inline: 8px;
-		gap: 4px;
 	}
-	.hydration-due {
-		font-size: 29px;
-	}
+
 	.hydration-actions {
-		flex-wrap: wrap;
-	}
-}
-@container (max-width: 340px) {
-	.hydration-layout {
-		grid-template-columns: minmax(0, 1fr) max-content;
-	}
-	.hydration-icon {
-		display: none;
-	}
-	.hydration-due {
-		font-size: 23px;
-	}
-	.hydration-actions {
-		max-width: 120px;
+		flex-wrap: nowrap;
 	}
 }
 
-/* The due reminder has its own layout: center the copy, and place the quiet
- * secondary action below the primary rather than crowding the title. */
-.hydration-panel[data-due] .hydration-layout {
-	grid-template-columns: minmax(110px, 1fr) minmax(0, 1.45fr) minmax(110px, 1fr);
+@container (max-width: 340px) {
+	.hydration-layout {
+		grid-template-columns: minmax(0, 1fr) max-content;
+		gap: 6px;
+		padding-inline: 8px;
+	}
+
+	.hydration-icon {
+		display: none;
+	}
+
+	.hydration-actions {
+		justify-self: end;
+	}
 }
-.hydration-panel[data-due] .hydration-due {
-	max-width: 100%;
-	font-size: clamp(26px, 6.4cqw, 39px);
-	overflow-wrap: anywhere;
-}
-.hydration-panel[data-due] .hydration-due:lang(en),
-.hydration-panel[data-due] .hydration-due:lang(pt) {
-	font-size: clamp(18px, 5cqw, 29px);
-}
-.hydration-panel[data-due] .hydration-actions {
-	flex-flow: column nowrap;
-	gap: 2px;
-	align-items: center;
-	justify-self: end;
-	max-width: none;
-}
-.hydration-panel[data-due] .hydration-actions > button {
-	flex: none;
-	white-space: nowrap;
-}
+
 @container (max-width: 429px) {
 	.hydration-panel[data-due] .hydration-layout {
-		grid-template-columns: minmax(0, 1fr);
-		grid-template-rows: minmax(0, 1fr) auto;
+		grid-template-columns: minmax(0, 1fr) max-content;
+		gap: 8px;
+	}
+
+	.hydration-panel[data-due] .hydration-icon {
+		display: none;
+	}
+
+	.hydration-panel[data-due] .hydration-display {
+		justify-items: start;
+		text-align: start;
+	}
+
+	.hydration-panel[data-due] .hydration-due {
+		font-size: clamp(18px, 7cqw, 28px);
+	}
+
+	.hydration-panel[data-due] .hydration-actions {
 		gap: 2px;
 	}
-	.hydration-panel[data-due] .hydration-icon {
-		position: absolute;
-		inset-inline-start: 8px;
-		inset-block-start: 19%;
-		transform: translateY(-50%);
-	}
-	.hydration-panel[data-due] .hydration-display {
-		padding-inline: 28px;
-	}
-	.hydration-panel[data-due] .hydration-due {
-		font-size: clamp(23px, 5.8cqw, 25px);
-	}
-	.hydration-panel[data-due] .hydration-actions {
-		gap: 0;
-		justify-self: center;
-	}
-	.hydration-panel[data-due] .hydration-actions > button:first-child {
-		height: 28px;
+
+	.hydration-panel[data-due] .hydration-actions > button {
+		height: 26px;
+		min-height: 26px;
+		padding-inline: 9px;
+		font-size: 11px;
 	}
 }
-@container (max-width: 340px) {
-	.hydration-panel[data-due] .hydration-display {
-		padding-inline: 0;
+
+@container (max-width: 300px) {
+	.hydration-panel[data-due] .hydration-due {
+		font-size: clamp(16px, 6.5cqw, 20px);
+		white-space: nowrap;
+		text-overflow: ellipsis;
+		overflow: hidden;
+	}
+}
+
+@container (max-height: 100px) {
+	.hydration-layout {
+		gap: 4px;
+	}
+
+	.hydration-readout {
+		max-height: 100%;
+	}
+
+	.hydration-hint {
+		font-size: 10px;
+	}
+
+	.hydration-panel[data-due] .hydration-due {
+		font-size: clamp(17px, 6cqw, 25px);
+	}
+
+	.hydration-panel[data-due] .hydration-actions > button {
+		height: 23px;
+		min-height: 23px;
+		padding-inline: 8px;
+		font-size: 10px;
 	}
 }

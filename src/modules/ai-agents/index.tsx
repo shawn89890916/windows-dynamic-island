@@ -1,5 +1,5 @@
 import { CheckIcon, SparklesIcon, XIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 /**
  * AI Agents module — shows what coding agents are doing.
  *
@@ -15,7 +15,7 @@ import { cn } from "../../core/cn";
 import { useT } from "../../core/i18n";
 import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
 import { useAvailableCommunityPlugins } from "../../core/plugins/registry";
-import { setSetting, useSetting } from "../../core/settings";
+import { useSetting } from "../../core/settings";
 import type { IslandModule, ModuleView } from "../../core/types";
 import { AgentDisplayOrderSettings } from "./AgentDisplayOrderSettings";
 import { AgentUsageAlertSettings } from "./AgentUsageAlertSettings";
@@ -27,7 +27,7 @@ import { StatusGlyph } from "./common/components/StatusGlyph";
 import { UsageAlertCompact } from "./common/components/UsageAlert";
 import { useNow } from "./common/format";
 import { feedbackCopyKey, PERMISSION_FEEDBACK_TTL_MS, type PermissionFeedback } from "./common/permissionFeedback";
-import { normalizeAgentOrder, orderAgents, pickPrimary } from "./common/primary";
+import { orderAgents, pickPrimary } from "./common/primary";
 import type { AgentDefinition, AgentSessionRef, AgentStatus, UsageAlert } from "./common/types";
 import { geminiAgent } from "./gemini";
 import { agentDisplaySettings, agentSettings, agentUsageAlertSettings } from "./settings";
@@ -99,20 +99,6 @@ export const aiAgentsModule: IslandModule = {
 		);
 		const visible = ordered.map(({ agent }) => agent);
 		const snapshots = ordered.map(({ snapshot }) => snapshot);
-		const normalizedOrder = useMemo(
-			() =>
-				normalizeAgentOrder(
-					agents.map((agent) => agent.id),
-					displayOrder,
-				),
-			[displayOrder],
-		);
-		const orderValue = Array.isArray(displayOrder) ? displayOrder.join("\u0000") : "";
-		const normalizedValue = normalizedOrder.join("\u0000");
-		useEffect(() => {
-			if (orderValue !== normalizedValue) setSetting(agentDisplaySettings.order, normalizedOrder);
-		}, [orderValue, normalizedValue, normalizedOrder]);
-
 		useEffect(() => {
 			for (let i = 0; i < visible.length; i++) {
 				for (const limit of snapshots[i].limits) {
