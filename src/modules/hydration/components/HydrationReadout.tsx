@@ -8,6 +8,14 @@ const HINT_STYLE = "550 12px";
 const INK_TRACKING = "-1.4px";
 const BASELINE = 71;
 const HINT_BASELINE = 70;
+const VIEWBOX_HEIGHT = 86;
+
+export function fitHydrationReadout(width: number, availableWidth: number, availableHeight: number) {
+	const widthScale = availableWidth > 0 ? availableWidth / width : 1;
+	const heightScale = availableHeight > 0 ? availableHeight / VIEWBOX_HEIGHT : 1;
+	const scale = Math.min(1, widthScale, heightScale);
+	return { width: width * scale, height: VIEWBOX_HEIGHT * scale };
+}
 
 /** Cut the lower-right ink out of the countdown, keeping the hint inside its original right edge. */
 export function HydrationReadout({
@@ -26,6 +34,23 @@ export function HydrationReadout({
 	const template = value.replace(/\d/g, "8");
 	const svg = useRef<SVGSVGElement>(null);
 	const [shape, setShape] = useState<{ width: number; right: number; left: number; top: number } | null>(null);
+	const [viewport, setViewport] = useState({ width: 0, height: 0 });
+	useLayoutEffect(() => {
+		const host = svg.current?.parentElement;
+		if (!host) return;
+		const measure = () => {
+			const rect = host.getBoundingClientRect();
+			setViewport((previous) =>
+				previous.width === rect.width && previous.height === rect.height
+					? previous
+					: { width: rect.width, height: rect.height },
+			);
+		};
+		measure();
+		const observer = new ResizeObserver(measure);
+		observer.observe(host);
+		return () => observer.disconnect();
+	}, []);
 	useLayoutEffect(() => {
 		const el = svg.current;
 		if (!el) return;
@@ -57,6 +82,7 @@ export function HydrationReadout({
 	}, [template, hint, inkFamily, stacked]);
 
 	const width = shape?.width ?? value.length * 39;
+	const fitted = fitHydrationReadout(width, viewport.width, viewport.height);
 	return (
 		<svg
 			ref={svg}
@@ -65,9 +91,14 @@ export function HydrationReadout({
 			role="img"
 			aria-label={hint ? `${hint}: ${value}` : value}
 			data-hydration-countdown={stacked ? undefined : value}
-			style={
-				stacked ? { width, maxWidth: "100%", maxHeight: "100%", display: "block", fill: "currentColor" } : { width }
-			}
+			style={{
+				width: fitted.width,
+				height: fitted.height,
+				maxWidth: "100%",
+				maxHeight: "100%",
+				display: "block",
+				fill: "currentColor",
+			}}
 		>
 			{shape && !stacked && (
 				<defs>
