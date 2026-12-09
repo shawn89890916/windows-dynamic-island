@@ -1,12 +1,14 @@
 import { listen } from "@tauri-apps/api/event";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
+
+import { GlassOrb } from "./GlassOrb";
 
 type Phase = "activating" | "listening" | "thinking" | "speaking" | "dismissing";
 type Config = { style: string; intensity: number; speed: number; orbSize: number; reduceMotion: boolean; phase: Phase };
 
 const query = new URLSearchParams(location.search);
 const config: Config = {
-	style: query.get("style") === "orb" ? "orb" : "edgeGlow",
+	style: query.get("style") === "edgeGlow" ? "edgeGlow" : "orb",
 	intensity: Math.max(10, Math.min(100, Number(query.get("intensity") || 65))),
 	speed: Math.max(10, Math.min(100, Number(query.get("speed") || 50))),
 	orbSize: Math.max(140, Math.min(520, Number(query.get("orbSize") || 280))),
@@ -16,7 +18,78 @@ const config: Config = {
 		: "activating") as Phase,
 };
 
+function useTransparentSurface() {
+	useEffect(() => {
+		const elements = [document.documentElement, document.body, document.getElementById("root")];
+		const originals = elements.map((element) => element?.getAttribute("style"));
+		for (const element of elements) {
+			if (!element) continue;
+			element.style.backgroundColor = "transparent";
+			element.style.margin = "0";
+			element.style.overflow = "hidden";
+		}
+		return () => {
+			elements.forEach((element, index) => {
+				const original = originals[index];
+				if (original == null) element?.removeAttribute("style");
+				else element?.setAttribute("style", original);
+			});
+		};
+	}, []);
+}
+
+function OrbOverlay() {
+	const [phase, setPhase] = useState<Phase>(config.phase);
+	const [audio, setAudio] = useState({ level: 0, time: 0 });
+	useEffect(() => {
+		let live = true;
+		const cleanup: (() => void)[] = [];
+		const retain = (off: () => void) => {
+			if (live) cleanup.push(off);
+			else off();
+		};
+		void listen<number>("island-intelligence://audio-level", ({ payload }) => {
+			if (live && Number.isFinite(payload))
+				setAudio({ level: Math.max(0, Math.min(1, payload)), time: performance.now() });
+		})
+			.then(retain)
+			.catch(() => {});
+		void listen<Phase>("island-intelligence://state", ({ payload }) => {
+			if (live) setPhase(payload);
+		})
+			.then(retain)
+			.catch(() => {});
+		return () => {
+			live = false;
+			for (const off of cleanup) off();
+		};
+	}, []);
+	return (
+		<GlassOrb
+			phase={phase}
+			level={audio.level}
+			levelAt={audio.time}
+			intensity={config.intensity}
+			speed={config.speed}
+			reduceMotion={config.reduceMotion}
+			className="fixed"
+			style={{
+				top: "32vh",
+				left: "50%",
+				transform: "translate(-50%, -50%)",
+				width: `min(${config.orbSize}px, 54vw, 70vh)`,
+				aspectRatio: "1.29",
+			}}
+		/>
+	);
+}
+
 export function IslandIntelligenceOverlay() {
+	useTransparentSurface();
+	return config.style === "orb" ? <OrbOverlay /> : <EdgeGlowOverlay />;
+}
+
+function EdgeGlowOverlay() {
 	const canvasRef = useRef<HTMLCanvasElement>(null);
 
 	useEffect(() => {
@@ -48,25 +121,6 @@ export function IslandIntelligenceOverlay() {
 			canvas.style.height = `${displayHeight}px`;
 		};
 		resize();
-		const root = document.documentElement;
-		const body = document.body;
-		const appRoot = document.getElementById("root");
-		const savedStyles = [root, body, appRoot].map((element) =>
-			element
-				? {
-						element,
-						backgroundColor: element.style.backgroundColor,
-						margin: element.style.margin,
-						overflow: element.style.overflow,
-					}
-				: undefined,
-		);
-		for (const element of [root, body, appRoot]) {
-			if (!element) continue;
-			element.style.backgroundColor = "transparent";
-			element.style.margin = "0";
-			element.style.overflow = "hidden";
-		}
 		window.addEventListener("resize", resize);
 		let stopAudio: (() => void) | undefined;
 		let paint = () => {};
@@ -179,98 +233,6 @@ export function IslandIntelligenceOverlay() {
 			});
 		}
 
-		function glassOrb(now: number) {
-			const cx = displayWidth / 2;
-			const cy = Math.min(displayHeight * 0.32, displayHeight / 2);
-			const radius = Math.min(config.orbSize / 2, displayWidth * 0.22, displayHeight * 0.34);
-			const strength = config.intensity / 100;
-			const motion =
-				phase === "listening" || phase === "speaking"
-					? audioLevel
-					: phase === "thinking"
-						? 0.18 + Math.sin(now / 440) * 0.08
-						: 0.08;
-			const exit = phase === "dismissing" ? Math.max(0, 1 - (now - startedAt) / 420) : 1;
-			ctx.save();
-			ctx.globalAlpha = Math.min(1, (now - startedAt) / 500) * exit;
-			ctx.shadowColor = "rgba(130,160,255,.48)";
-			ctx.shadowBlur = radius * (0.28 + motion * 0.8);
-			const shell = ctx.createRadialGradient(cx - radius * 0.32, cy - radius * 0.42, radius * 0.06, cx, cy, radius);
-			shell.addColorStop(0, `rgba(255,255,255,${0.19 * strength})`);
-			shell.addColorStop(0.28, `rgba(190,210,255,${0.1 * strength})`);
-			shell.addColorStop(0.68, `rgba(96,107,180,${0.17 * strength})`);
-			shell.addColorStop(0.94, `rgba(198,214,255,${0.38 * strength})`);
-			shell.addColorStop(1, `rgba(255,255,255,${0.16 * strength})`);
-			ctx.fillStyle = shell;
-			ctx.beginPath();
-			ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-			ctx.fill();
-			ctx.save();
-			ctx.beginPath();
-			ctx.arc(cx, cy, radius * 0.94, 0, Math.PI * 2);
-			ctx.clip();
-			for (let i = 0; i < 4; i++) {
-				const angle = now / (4500 - config.speed * 27) + (i * Math.PI) / 2;
-				const fx = cx + Math.cos(angle) * radius * (0.21 + motion * 0.12);
-				const fy = cy + Math.sin(angle * 0.83) * radius * (0.18 + motion * 0.12);
-				const fluid = ctx.createRadialGradient(fx, fy, 0, fx, fy, radius * 0.92);
-				const colors = [
-					[90, 148, 255],
-					[168, 106, 255],
-					[255, 118, 190],
-					[115, 225, 218],
-				];
-				const [r, g, b] = colors[i];
-				fluid.addColorStop(0, `rgba(${r},${g},${b},${0.25 * strength})`);
-				fluid.addColorStop(0.55, `rgba(${r},${g},${b},${0.11 * strength})`);
-				fluid.addColorStop(1, "rgba(0,0,0,0)");
-				ctx.fillStyle = fluid;
-				ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2);
-			}
-			ctx.globalCompositeOperation = "screen";
-			ctx.lineWidth = Math.max(2, radius * 0.018);
-			ctx.shadowBlur = radius * 0.16;
-			for (let index = 0; index < 3; index++) {
-				const shift = now / (1200 - config.speed * 4) + index * 2;
-				ctx.strokeStyle = `rgba(220,235,255,${(0.2 + motion * 0.24) * strength})`;
-				ctx.shadowColor = "rgba(160,190,255,.7)";
-				ctx.beginPath();
-				ctx.moveTo(cx - radius, cy + Math.sin(shift) * radius * 0.3);
-				ctx.bezierCurveTo(
-					cx - radius * 0.32,
-					cy - radius * 0.48 + Math.cos(shift) * radius * 0.15,
-					cx + radius * 0.25,
-					cy + radius * 0.46 + Math.sin(shift) * radius * 0.14,
-					cx + radius,
-					cy + Math.cos(shift + 1) * radius * 0.26,
-				);
-				ctx.stroke();
-			}
-			ctx.restore();
-			ctx.shadowBlur = 0;
-			const highlight = ctx.createRadialGradient(
-				cx - radius * 0.4,
-				cy - radius * 0.48,
-				0,
-				cx - radius * 0.4,
-				cy - radius * 0.48,
-				radius * 0.66,
-			);
-			highlight.addColorStop(0, "rgba(255,255,255,.34)");
-			highlight.addColorStop(0.25, "rgba(255,255,255,.12)");
-			highlight.addColorStop(1, "rgba(255,255,255,0)");
-			ctx.fillStyle = highlight;
-			ctx.beginPath();
-			ctx.arc(cx, cy, radius * 0.94, 0, Math.PI * 2);
-			ctx.fill();
-			ctx.strokeStyle = `rgba(255,255,255,${0.55 * strength})`;
-			ctx.lineWidth = Math.max(1.5, radius * 0.012);
-			ctx.beginPath();
-			ctx.arc(cx, cy, radius * 0.96, -2.5, 2.1);
-			ctx.stroke();
-			ctx.restore();
-		}
-
 		const render = (now: number) => {
 			if (!live) return;
 			if (!config.reduceMotion && now - lastDraw < 32) {
@@ -280,8 +242,7 @@ export function IslandIntelligenceOverlay() {
 			lastDraw = now;
 			ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
 			ctx.clearRect(0, 0, displayWidth, displayHeight);
-			if (config.style === "orb") glassOrb(now);
-			else edgeGlow(now);
+			edgeGlow(now);
 			if (!config.reduceMotion) frame = requestAnimationFrame(render);
 		};
 		paint = () => {
@@ -295,12 +256,6 @@ export function IslandIntelligenceOverlay() {
 			stopAudio?.();
 			stopState?.();
 			ctx.clearRect(0, 0, canvas.width, canvas.height);
-			for (const saved of savedStyles) {
-				if (!saved) continue;
-				saved.element.style.backgroundColor = saved.backgroundColor;
-				saved.element.style.margin = saved.margin;
-				saved.element.style.overflow = saved.overflow;
-			}
 		};
 	}, []);
 

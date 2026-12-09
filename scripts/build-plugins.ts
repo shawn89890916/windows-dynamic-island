@@ -28,6 +28,9 @@ async function buildPluginCss(widget: string) {
 			...(widget === "ScheduleAssistantWidget"
 				? [{ base: root, pattern: "src/core/plugins/widgets/schedule/**/*.tsx", negated: false }]
 				: []),
+			...(widget === "IslandIntelligenceWidget"
+				? [{ base: root, pattern: "src/modules/island-intelligence/GlassOrb.tsx", negated: false }]
+				: []),
 			{ base: root, pattern: "src/core/plugins/widgets/NeedsConfigCard.tsx", negated: false },
 			{ base: root, pattern: "src/components/ui/**/*.{ts,tsx}", negated: false },
 			{ base: root, pattern: "src/settings/components/Toggle.tsx", negated: false },
@@ -217,7 +220,12 @@ for (const source of MARKETPLACE_CATALOG.filter((plugin) => !selectedId || plugi
 	const code = await result.outputs.find((file) => file.path.endsWith(".js"))?.text();
 	if (!code) throw Error("No plugin script emitted");
 	const content = JSON.stringify({ formatVersion: 1, manifest, code, css });
-	const filename = ["com.island.vpn", "com.island.obsidian", "com.island.smooth-tabs"].includes(source.id)
+	const filename = [
+		"com.island.vpn",
+		"com.island.obsidian",
+		"com.island.smooth-tabs",
+		"com.island.island-intelligence",
+	].includes(source.id)
 		? `${source.id}-${manifest.version}.island-plugin.json`
 		: `${source.id}.island-plugin.json`;
 	await writeFile(join(output, filename), content);
