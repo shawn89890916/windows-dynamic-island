@@ -173,12 +173,12 @@ export function GlassOrb({
 					<path
 						d="M30 67c25 1 38-16 51-16 18 0 25 17 49 16"
 						fill="none"
-						stroke={phase === "thinking" ? "#a5b6fa" : "#82d7ff"}
+						stroke={phase === "thinking" ? "#dce1e9" : "#f5f7fc"}
 						strokeWidth="3"
 						strokeLinecap="round"
 						strokeOpacity=".9"
 					/>
-					<path d="M38 66c25-1 30 7 42 7s29-7 43-7" fill="none" stroke="#fbaac9" strokeOpacity=".82" />
+					<path d="M38 66c25-1 30 7 42 7s29-7 43-7" fill="none" stroke="#d3dbe6" strokeOpacity=".43" />
 				</svg>
 			)}
 			<canvas

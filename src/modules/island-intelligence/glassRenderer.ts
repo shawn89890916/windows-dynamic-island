@@ -76,11 +76,11 @@ const floats = {
 	fillOpacity: 1,
 };
 
-const colors = [0x002fff, 0x00ffde, 0xfa1f1f, 0xff930d, 0x9900ff, 0x00ff88].flatMap((color) => [
-	((color >> 16) & 255) / 255,
-	((color >> 8) & 255) / 255,
-	(color & 255) / 255,
-]);
+// Near-neutral bands add up to a white core. Their small warm/cool offsets
+// are only apparent where a band separates at the edges of the source wave.
+const colors = [
+	0.43, 0.49, 0.57, 0.54, 0.6, 0.61, 0.62, 0.55, 0.51, 0.62, 0.57, 0.51, 0.57, 0.54, 0.58, 0.54, 0.59, 0.57,
+];
 
 export function createGlassRenderer(canvas: HTMLCanvasElement) {
 	const gl = canvas.getContext("webgl", {
