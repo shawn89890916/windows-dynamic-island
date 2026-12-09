@@ -20,6 +20,7 @@ import { logFileOperation, pickLocalFile } from "../../../core/filePicker";
 import { useT } from "../../../core/i18n";
 import { useIsland } from "../../../core/island";
 import type { MessageKey } from "../../../locales/keys.gen";
+import { GlassOrb } from "../../../modules/island-intelligence/GlassOrb";
 
 type Role = "user" | "assistant";
 type ChatMessage = {
@@ -92,7 +93,7 @@ export function IslandIntelligenceWidget({ settings }: { settings: Record<string
 	providerRef.current = provider;
 	const modelKey = `${provider}ChatModel`;
 	const model = str(settings, modelKey, defaultModels[provider] ?? "");
-	const style = str(settings, "animationStyle", "edgeGlow");
+	const style = str(settings, "animationStyle", "orb");
 	const reduceMotion = on(settings, "reduceMotion");
 	const language = str(settings, "responseLanguage", "auto");
 	const historyEnabled = on(settings, "conversationHistory");
@@ -512,16 +513,25 @@ export function IslandIntelligenceWidget({ settings }: { settings: Record<string
 			</header>
 			{messages.length === 0 ? (
 				<div className="relative flex flex-col items-center justify-center overflow-hidden rounded-2xl bg-white/[0.04] px-5 py-4 text-center">
-					<div
-						className={`pointer-events-none absolute inset-0 opacity-60 ${style === "edgeGlow" ? "bg-[radial-gradient(ellipse_at_50%_120%,rgba(144,126,255,.24),transparent_65%)]" : "bg-[radial-gradient(circle_at_50%_48%,rgba(142,160,255,.24),transparent_32%)]"}`}
-					/>
-					<motion.div
-						animate={reduceMotion ? undefined : { scale: [1, 1.06, 1], opacity: [0.75, 1, 0.75] }}
-						transition={{ duration: Math.max(1.2, Number(settings.animationSpeed ?? 50) / 20), repeat: Infinity }}
-						className={`relative mb-3 grid size-16 place-items-center rounded-full border border-white/15 bg-white/8 text-accent shadow-[0_0_40px_rgba(137,126,255,.24)] ${style === "orb" ? "backdrop-blur-xl" : ""}`}
-					>
-						<BotIcon size={28} />
-					</motion.div>
+					{style === "orb" ? (
+						<GlassOrb
+							phase={listening ? "listening" : "idle"}
+							intensity={Number(settings.animationIntensity ?? 65)}
+							reduceMotion={reduceMotion}
+							className="relative mb-3 h-16 w-[84px]"
+						/>
+					) : (
+						<>
+							<div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_120%,rgba(144,126,255,.24),transparent_65%)] opacity-60" />
+							<motion.div
+								animate={reduceMotion ? undefined : { scale: [1, 1.06, 1], opacity: [0.75, 1, 0.75] }}
+								transition={{ duration: Math.max(1.2, Number(settings.animationSpeed ?? 50) / 20), repeat: Infinity }}
+								className="relative mb-3 grid size-16 place-items-center rounded-full border border-white/15 bg-white/8 text-accent shadow-[0_0_40px_rgba(137,126,255,.24)]"
+							>
+								<BotIcon size={28} />
+							</motion.div>
+						</>
+					)}
 					<p className="relative max-w-md text-xs text-text-dim">{t("pluginQuality.islandIntelligence.welcome")}</p>
 					<div className="relative mt-3 flex flex-wrap justify-center gap-1.5">
 						{["summarize", "translate", "proofread"].map((action) => (
@@ -758,7 +768,7 @@ export function IslandIntelligenceConfigure({
 	const [preview, setPreview] = useState(false);
 	const provider = str(settings, "provider", "openai") as Provider;
 	const modelKey = `${provider}ChatModel`;
-	const style = str(settings, "animationStyle", "edgeGlow");
+	const style = str(settings, "animationStyle", "orb");
 	const reduceMotion = on(settings, "reduceMotion");
 	const pages = ["general", "provider", "appearance", "voice", "permissions", "privacy"];
 	useEffect(() => {
@@ -1024,8 +1034,8 @@ export function IslandIntelligenceConfigure({
 						<h3 className="text-sm font-semibold">{t("pluginQuality.islandIntelligence.section.appearance")}</h3>
 						<div className="grid grid-cols-2 gap-2">
 							{[
-								["edgeGlow", t("pluginQuality.islandIntelligence.edgeGlow")],
 								["orb", t("pluginQuality.islandIntelligence.liquidOrb")],
+								["edgeGlow", t("pluginQuality.islandIntelligence.edgeGlow")],
 							].map(([value, label]) => (
 								<button
 									key={value}
@@ -1033,9 +1043,11 @@ export function IslandIntelligenceConfigure({
 									onClick={() => onChange("animationStyle", value)}
 									className={`rounded-xl border p-3 text-left text-xs transition ${style === value ? "border-accent bg-accent/10" : "border-white/8 bg-white/3"}`}
 								>
-									<span
-										className={`mb-2 block h-10 rounded-lg ${value === "edgeGlow" ? "bg-[radial-gradient(ellipse_at_50%_120%,#8175ff55,transparent_70%)]" : "bg-[radial-gradient(circle_at_50%_50%,#a7bcff66,#6959ad22_40%,transparent_65%)]"}`}
-									/>
+									{value === "orb" ? (
+										<GlassOrb phase="idle" className="relative mx-auto mb-2 h-10 w-[52px]" reduceMotion />
+									) : (
+										<span className="mb-2 block h-10 rounded-lg bg-[radial-gradient(ellipse_at_50%_120%,#8175ff55,transparent_70%)]" />
+									)}
 									{label}
 								</button>
 							))}
