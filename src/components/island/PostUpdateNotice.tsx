@@ -8,6 +8,18 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.26": {
+		en: [
+			"The main and side islands now align and share the same finish. The rim can appear only when expanded.",
+			"Notifications no longer linger; automatic reminders hide the toolbar.",
+			"New quick hints for input and network changes, plus brightness in both styles.",
+		],
+		zh: [
+			"主岛和分岛齐平，样式一致。描边可设为仅展开时显示。",
+			"通知只弹一次，不占后台；自动提醒不显示工具栏。",
+			"新增输入、联网状态提示，两种外观都能显示亮度变化。",
+		],
+	},
 	"0.9.25": {
 		en: [
 			"Automatic notifications and reminders no longer show the toolbar.",
