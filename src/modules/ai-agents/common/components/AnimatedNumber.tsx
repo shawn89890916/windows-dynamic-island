@@ -158,11 +158,14 @@ function RollingDigit({
 	return (
 		<span
 			aria-hidden="true"
-			className="relative inline-block h-[1em] w-[0.62em] flex-none overflow-hidden align-[-0.08em] leading-none"
+			className="relative inline-grid h-[1em] w-[0.62em] flex-none overflow-hidden leading-[1em]"
 		>
+			<span aria-hidden="true" className="invisible col-start-1 row-start-1 text-center">
+				{digit}
+			</span>
 			<motion.span
 				style={{ y, height: `${DIGIT_ROWS}em`, lineHeight: "1em", whiteSpace: "pre" }}
-				className="absolute inset-x-0 top-0 block text-center"
+				className="absolute inset-x-0 top-0 block text-center leading-[1em]"
 			>
 				{DIGIT_STRIP}
 			</motion.span>
