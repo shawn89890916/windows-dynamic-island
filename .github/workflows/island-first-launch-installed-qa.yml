@@ -8,6 +8,7 @@ concurrency:
   cancel-in-progress: true
 permissions:
   contents: read
+  actions: read
 jobs:
   installed:
     runs-on: windows-latest
@@ -22,16 +23,9 @@ jobs:
           git fetch --no-tags --depth=1 origin 2a3f75d9a5ce7acfc45cbcbb329e2e44db4f8e9b
           git diff --exit-code FETCH_HEAD HEAD -- src src-tauri package.json bun.lock scripts vite.config.ts
           if ($LASTEXITCODE -ne 0) { throw 'Candidate app source drift' }
-      - uses: oven-sh/setup-bun@v2
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - name: Install pinned Rust toolchain
-        working-directory: src-tauri
-        run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
       - name: Verify standard-user Windows test launcher
         shell: pwsh
         run: |
@@ -52,15 +46,13 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or !($groups -match 'S-1-16-8192(\s|$)')) { throw 'Could not obtain a standard-user integrity token on the test runner' }
           'Verified Medium integrity (S-1-16-8192)'
           "ISLAND_QA_GSUDO=$($launcher.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-      - run: bun install --frozen-lockfile
-      - name: Prepare verified NSIS tools
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: ./scripts/prepare-nsis.ps1
-      - name: Build unsigned NSIS package without publishing
-        run: bun run app:build:local --bundles nsis
-
+      - name: Download verified exact-source installer from the completed Windows build
+        uses: actions/download-artifact@v4
+        with:
+          name: island-first-launch-installed-proof
+          path: frozen-build
+          run-id: 48254126589
+          github-token: ${{ github.token }}
       - name: Verify clean install and the real NSIS upgrade path
         shell: pwsh
         run: |
@@ -68,8 +60,13 @@ jobs:
           $repo = 'https://github.com/shawn89890916/windows-dynamic-island'
           $evidence = (New-Item -ItemType Directory -Force island-popup-proof).FullName
           '2a3f75d9a5ce7acfc45cbcbb329e2e44db4f8e9b' | Set-Content (Join-Path $evidence 'app-source.txt')
-          $installer = Get-ChildItem 'src-tauri/target/release/bundle/nsis/*setup.exe' | Select-Object -First 1
-          if (!$installer) { throw 'Missing candidate NSIS setup' }
+          $sourceProof = Get-ChildItem frozen-build -Recurse -Filter 'app-source.txt' -File | Select-Object -First 1
+          $hashProof = Get-ChildItem frozen-build -Recurse -Filter 'candidate-installer-sha256.txt' -File | Select-Object -First 1
+          $installer = Get-ChildItem frozen-build -Recurse -Filter '*setup.exe' -File | Select-Object -First 1
+          if (!$sourceProof -or !$hashProof -or !$installer) { throw 'Frozen installer or provenance missing' }
+          if ((Get-Content -Raw $sourceProof.FullName).Trim() -ne '2a3f75d9a5ce7acfc45cbcbb329e2e44db4f8e9b') { throw 'Frozen installer source mismatch' }
+          $oldProof = (Get-Content -Raw $hashProof.FullName)
+          if ($oldProof -notmatch '[A-Fa-f0-9]{64}' -or (Get-FileHash $installer.FullName -Algorithm SHA256).Hash -ne $Matches[0]) { throw 'Frozen candidate installer hash mismatch' }
           Get-FileHash $installer.FullName -Algorithm SHA256 | Out-String | Set-Content (Join-Path $evidence 'candidate-installer-sha256.txt')
           $manifestFile = Join-Path $env:RUNNER_TEMP 'stable-0924-latest.json'
           Invoke-WebRequest "$repo/releases/download/v0.9.24/latest.json" -OutFile $manifestFile
@@ -120,6 +117,5 @@ jobs:
           name: island-first-launch-installed-proof
           path: |
             island-popup-proof/
-            src-tauri/target/release/bundle/nsis/*setup.exe
           if-no-files-found: warn
           retention-days: 5
