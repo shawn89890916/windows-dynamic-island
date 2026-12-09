@@ -1,0 +1,95 @@
+import { XIcon } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import { command, isTauri } from "../../core/bridge";
+import { useLocale } from "../../core/i18n";
+
+const NOTICE_MS = 10_000;
+
+// Add the next version's localized highlights here before its release. Do not
+// show a different release's summary when the running version has no entry.
+const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.25": {
+		en: [
+			"Automatic notifications and reminders no longer show the toolbar.",
+			"See a short release summary the first time you open after updating.",
+		],
+		zh: ["通知和提醒自动弹出时隐藏工具栏。", "更新后首次打开，会看到本次更新要点。"],
+	},
+};
+
+let startupCheck: Promise<string | null | undefined> | undefined;
+let presented = false;
+
+export function usePostUpdateNotice(onClose: () => void) {
+	const [notice, setNotice] = useState<{ version: string; deadline: number } | null>(null);
+	const dismiss = useCallback(() => {
+		setNotice(null);
+		onClose();
+	}, [onClose]);
+
+	useEffect(() => {
+		if (!isTauri) return;
+		let mounted = true;
+		startupCheck ??= command<string | null>("take_update_notice").catch(() => null);
+		void startupCheck.then((version) => {
+			if (mounted && !presented && version && Object.hasOwn(summaries, version)) {
+				presented = true;
+				setNotice({ version, deadline: performance.now() + NOTICE_MS });
+			}
+		});
+		return () => {
+			mounted = false;
+		};
+	}, []);
+
+	useEffect(() => {
+		if (!notice) return;
+		const timer = window.setTimeout(dismiss, Math.max(0, notice.deadline - performance.now()));
+		const onKey = (event: KeyboardEvent) => {
+			if (event.key === "Escape") dismiss();
+		};
+		window.addEventListener("keydown", onKey);
+		return () => {
+			window.clearTimeout(timer);
+			window.removeEventListener("keydown", onKey);
+		};
+	}, [notice, dismiss]);
+
+	return { version: notice?.version ?? null, dismiss };
+}
+
+export function PostUpdateNotice({ version, onClose }: { version: string; onClose: () => void }) {
+	const zh = useLocale().startsWith("zh");
+	const close = zh ? "关闭更新摘要" : "Close update summary";
+	const highlights = summaries[version]?.[zh ? "zh" : "en"] ?? [];
+
+	return (
+		<section
+			className="group relative h-full min-h-0 text-white"
+			aria-labelledby="island-post-update-title"
+			data-post-update-notice
+		>
+			<div className="h-full overflow-y-auto px-5 pt-3.5 pb-3" data-scroll>
+				<h2 id="island-post-update-title" className="pr-8 text-sm font-semibold">
+					{zh ? "更新完成" : "Updated"} · v{version}
+				</h2>
+				<ul className="mt-2 list-disc space-y-1 pl-4 text-xs leading-relaxed text-white/85">
+					{highlights.slice(0, 3).map((item) => (
+						<li key={item}>{item}</li>
+					))}
+				</ul>
+			</div>
+			<button
+				type="button"
+				data-hit
+				data-no-drag
+				aria-label={close}
+				title={close}
+				onClick={onClose}
+				className="absolute top-2 right-2 grid size-8 place-items-center rounded-full bg-black/40 text-white/80 opacity-0 transition-opacity hover:text-white focus-visible:opacity-100 focus-visible:outline focus-visible:outline-white group-hover:opacity-100 pointer-coarse:opacity-100"
+			>
+				<XIcon aria-hidden size={16} />
+			</button>
+		</section>
+	);
+}
