@@ -8,6 +8,16 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.27": {
+		en: [
+			"Island Intelligence has a white-core glass orb that responds while you listen, think, and speak.",
+			"Edge Glow is still available in the plugin's appearance settings.",
+		],
+		zh: [
+			"Island Intelligence 新增白芯玻璃球，随聆听、思考和说话状态变化。",
+			"原有的边缘发光仍可在插件外观设置中选择。",
+		],
+	},
 	"0.9.26": {
 		en: [
 			"The main and side islands now align and share the same finish. The rim can appear only when expanded.",
