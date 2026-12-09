@@ -19,7 +19,7 @@ jobs:
       - name: Pin the release application sources
         shell: pwsh
         run: |
-          git fetch --no-tags --depth=1 origin 245b131d93be3eeb2fa92196652061b82458a66b
+          git fetch --no-tags --depth=1 origin 2a3f75d9a5ce7acfc45cbcbb329e2e44db4f8e9b
           git diff --exit-code FETCH_HEAD HEAD -- src src-tauri package.json bun.lock scripts vite.config.ts
           if ($LASTEXITCODE -ne 0) { throw 'Candidate app source drift' }
       - uses: oven-sh/setup-bun@v2
@@ -67,7 +67,7 @@ jobs:
           $ErrorActionPreference = 'Stop'
           $repo = 'https://github.com/shawn89890916/windows-dynamic-island'
           $evidence = (New-Item -ItemType Directory -Force island-popup-proof).FullName
-          '245b131d93be3eeb2fa92196652061b82458a66b' | Set-Content (Join-Path $evidence 'app-source.txt')
+          '2a3f75d9a5ce7acfc45cbcbb329e2e44db4f8e9b' | Set-Content (Join-Path $evidence 'app-source.txt')
           $installer = Get-ChildItem 'src-tauri/target/release/bundle/nsis/*setup.exe' | Select-Object -First 1
           if (!$installer) { throw 'Missing candidate NSIS setup' }
           Get-FileHash $installer.FullName -Algorithm SHA256 | Out-String | Set-Content (Join-Path $evidence 'candidate-installer-sha256.txt')
