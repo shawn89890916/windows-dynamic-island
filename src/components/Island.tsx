@@ -40,6 +40,7 @@ import {
 import { launcherSize } from "./island/Launcher";
 import { MacCamera } from "./island/MacCamera";
 import { NotchEars } from "./island/NotchEars";
+import { PostUpdateNotice, usePostUpdateNotice } from "./island/PostUpdateNotice";
 import { AmbientGlow, AttachedNotchRim, Rim } from "./island/Rim";
 import { StatusRing } from "./island/StatusRing";
 import { Surface, surfaceTint } from "./island/Surface";
@@ -54,7 +55,10 @@ export function Island() {
 	const statusReading = islandStatusRing.use();
 	const navigation = tabNavigation.use();
 	const ctl = useIslandController(builtinModules);
-	const { mode, primary, focused } = ctl;
+	const { primary, focused } = ctl;
+	const updateNotice = usePostUpdateNotice(ctl.collapse);
+	const updateVersion = ctl.mode === "hidden" || ctl.mode === "swallowed" ? null : updateNotice.version;
+	const mode = updateVersion ? "expanded" : ctl.mode;
 	const reducedMotion = useReducedMotion();
 	const prevMode = useRef<IslandMode | null>(null);
 	useEffect(() => {
@@ -165,15 +169,17 @@ export function Island() {
 			<StatusRing reading={statusReading} size={24} onClick={() => ctl.expand(STATUS_RING_PLUGIN)} />
 		) : null;
 	const layout = splitIslandTasks(ctl.activeTasks, taskCount, (entry) => entry.view.sideEligible !== false);
-	const standalonePanel = big && !ctl.launcher && focused?.view.standalonePanel === true;
+	const standalonePanel = Boolean(updateVersion) || (big && !ctl.launcher && focused?.view.standalonePanel === true);
 	const omitToolbar = standalonePanel || ctl.hidePopupToolbar;
-	const activePanelKey = !big ? null : ctl.launcher ? "launcher" : (focused?.module.id ?? null);
+	const activePanelKey = updateVersion ? "post-update" : !big ? null : ctl.launcher ? "launcher" : (focused?.module.id ?? null);
 	const [measuredHeight, setMeasuredHeight] = useState<{ key: string; height: number | null } | null>(null);
 	const handlePanelMeasure = useCallback((key: string, height: number | null) => {
 		setMeasuredHeight((prev) => (prev?.key === key && prev?.height === height ? prev : { key, height }));
 	}, []);
 	const sideStatus = windows && resting && !(macCompact && macCompactHidden) ? status : null;
-	const panelSize = (ctl.launcher ? launcherSize(ctl.entries.length) : focused?.view.expandedSize) ?? v.expanded;
+	const panelSize = updateVersion
+		? { width: 510, height: 138 }
+		: ((ctl.launcher ? launcherSize(ctl.entries.length) : focused?.view.expandedSize) ?? v.expanded);
 	// A shared width keeps the top bar steady for ordinary modules without stretching narrow panels to 640px plugins.
 	const sharedTopWidth = ctl.entries.reduce((widest, { view }) => {
 		const width = view.expandedSize?.width ?? 0;
@@ -186,7 +192,9 @@ export function Island() {
 					width: Math.max(panelSize.width, sharedTopWidth),
 				}
 			: panelSize;
-	const content = islandContent(ctl, look, v, macCompact, navigation, toolbarStatus, handlePanelMeasure);
+	const content = updateVersion
+		? { key: "post-update", node: <PostUpdateNotice version={updateVersion} onClose={updateNotice.dismiss} /> }
+		: islandContent(ctl, look, v, macCompact, navigation, toolbarStatus, handlePanelMeasure);
 	useEffect(() => {
 		if (!macCompact || mode !== "compact") return;
 		let element: HTMLElement | null = null;
@@ -468,7 +476,7 @@ export function Island() {
 						onKeyDown={(event) => {
 							if (event.key === "Escape" && big && !event.defaultPrevented) ctl.collapse();
 						}}
-						onWheel={ctl.onWheel}
+						onWheel={updateVersion ? undefined : ctl.onWheel}
 						initial={false}
 						animate={{
 							width: displayGeo.width,
