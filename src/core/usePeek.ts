@@ -8,14 +8,14 @@ const PEEK_DURATION = 3800;
  * changes), or on demand with `peek`.
  */
 export function usePeek(entries: ModuleEntry[]) {
-	const [notice, setNotice] = useState<{ id: string; takesOver: boolean } | null>(null);
+	const [notice, setNotice] = useState<{ id: string; takesOver: boolean; automatic: boolean } | null>(null);
 	const timer = useRef<number | undefined>(undefined);
 	const noticeRef = useRef(false);
 
-	const peek = useCallback((moduleId: string, duration?: number) => {
+	const peek = useCallback((moduleId: string, duration?: number, automatic = false) => {
 		if (!duration && noticeRef.current) return;
 		noticeRef.current = Boolean(duration);
-		setNotice({ id: moduleId, takesOver: Boolean(duration) });
+		setNotice({ id: moduleId, takesOver: Boolean(duration), automatic });
 		window.clearTimeout(timer.current);
 		timer.current = window.setTimeout(
 			() => {
@@ -43,8 +43,8 @@ export function usePeek(entries: ModuleEntry[]) {
 			const prev = lastKeys.current.get(module.id);
 			lastKeys.current.set(module.id, view.activityKey);
 			if (view.activityKey && view.activityKey !== prev && (seen || view.peekDuration))
-				peek(module.id, view.peekDuration);
-			if (prev && !view.activityKey && notice?.id === module.id && notice.takesOver) endPeek();
+				peek(module.id, view.peekDuration, true);
+			if (prev && !view.activityKey && notice?.id === module.id && notice.automatic) endPeek();
 		}
 	}, [keySignature]);
 
@@ -52,5 +52,11 @@ export function usePeek(entries: ModuleEntry[]) {
 		if (notice && !entries.some((entry) => entry.module.id === notice.id)) endPeek();
 	}, [notice, entries, endPeek]);
 
-	return { peekId: notice?.id ?? null, timedPeek: notice?.takesOver ?? false, peek, endPeek };
+	return {
+		peekId: notice?.id ?? null,
+		timedPeek: notice?.takesOver ?? false,
+		automaticPeek: notice?.automatic ?? false,
+		peek,
+		endPeek,
+	};
 }

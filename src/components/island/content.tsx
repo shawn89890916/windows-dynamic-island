@@ -126,7 +126,7 @@ export function IslandExpandedShell({
 		);
 	}
 
-	const tabs = (
+	const tabs = !ctl.hidePopupToolbar && (
 		<Tabs
 			entries={ctl.tabs}
 			current={ctl.tab}
@@ -152,7 +152,7 @@ export function IslandExpandedShell({
 			className={cn("flex h-full flex-col px-5 pt-3.5 pb-3.5 overflow-hidden", v.tabsAtBottom && "pb-2.5")}
 			data-music-panel-shell={!ctl.launcher && focused?.module.id === "music" ? true : undefined}
 		>
-			{!v.tabsAtBottom && (
+			{tabs && !v.tabsAtBottom && (
 				<div ref={navRef} className="contents" data-music-panel-nav>
 					{tabs}
 				</div>
@@ -161,13 +161,13 @@ export function IslandExpandedShell({
 				key={panelKey}
 				panelKey={panelKey}
 				shellRef={shellRef}
-				navRef={navRef}
+				navRef={tabs ? navRef : undefined}
 				onMeasure={onMeasure}
 				duration={navigation?.fadeDurationMs ?? 0}
 			>
 				{ctl.launcher ? <Launcher entries={ctl.entries} onSelect={ctl.setTab} /> : focused?.view.expanded}
 			</Panel>
-			{v.tabsAtBottom && (
+			{tabs && v.tabsAtBottom && (
 				<div ref={navRef} className="contents" data-music-panel-nav>
 					{tabs}
 				</div>

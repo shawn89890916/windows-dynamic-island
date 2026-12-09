@@ -51,7 +51,7 @@ export function useIslandController(modules: IslandModule[]) {
 	// Keep compact activities available to grab when the swipe gesture is enabled.
 	const expandOnHover = readSetting(settings, generalSettings.expandOnHover) && !swipeEnabled;
 	const shortcutModule = useRef<string | null>(null);
-	const { peekId, timedPeek, peek, endPeek } = usePeek(entries);
+	const { peekId, timedPeek, automaticPeek, peek, endPeek } = usePeek(entries);
 	const hover = useIslandHover({
 		expandOnHover,
 		onOpen: tabMemory.onIslandOpen,
@@ -204,6 +204,7 @@ export function useIslandController(modules: IslandModule[]) {
 		reorderTabs,
 		launcher: mode === "expanded" && focusedId === LAUNCHER,
 		mode,
+		hidePopupToolbar: mode === "peek" && automaticPeek,
 		primary,
 		secondary,
 		focused,

@@ -166,6 +166,7 @@ export function Island() {
 		) : null;
 	const layout = splitIslandTasks(ctl.activeTasks, taskCount, (entry) => entry.view.sideEligible !== false);
 	const standalonePanel = big && !ctl.launcher && focused?.view.standalonePanel === true;
+	const omitToolbar = standalonePanel || ctl.hidePopupToolbar;
 	const activePanelKey = !big ? null : ctl.launcher ? "launcher" : (focused?.module.id ?? null);
 	const [measuredHeight, setMeasuredHeight] = useState<{ key: string; height: number | null } | null>(null);
 	const handlePanelMeasure = useCallback((key: string, height: number | null) => {
@@ -179,7 +180,7 @@ export function Island() {
 		return Number.isFinite(width) ? Math.max(widest, Math.min(580, width)) : widest;
 	}, v.expanded.width);
 	const bigSize =
-		big && !v.tabsAtBottom && !standalonePanel
+		big && !v.tabsAtBottom && !omitToolbar
 			? {
 					height: panelSize.height,
 					width: Math.max(panelSize.width, sharedTopWidth),
@@ -209,7 +210,7 @@ export function Island() {
 			mutations.disconnect();
 		};
 	}, [macCompact, mode]);
-	const baseGeometry = geometry(v, look, mode, bigSize, primary, macCompact, macCompactWidth, standalonePanel);
+	const baseGeometry = geometry(v, look, mode, bigSize, primary, macCompact, macCompactWidth, omitToolbar);
 	const visibleAmbientEntries = resting
 		? ctl.entries.filter(
 				(entry) =>
@@ -275,7 +276,7 @@ export function Island() {
 					fitted,
 					measuredHeight.height + (macCompact ? MAC_CAMERA_BAND : 0),
 					attachedNotch,
-					standalonePanel ? 88 : 112,
+					omitToolbar ? 88 : 112,
 				)
 			: fitted;
 	const leftSpace = Math.max(0, (viewport.width - 24 - g.width) / 2 - ambientLeftExtra);
