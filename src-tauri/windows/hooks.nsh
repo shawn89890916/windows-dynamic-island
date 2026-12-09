@@ -11,9 +11,31 @@
   Pop $0
 !macroend
 
+; Read the old installation before the NSIS updater replaces the executable.
+Var DI_UPDATE_FROM
 ; Repairs installations already broken by an earlier uninstall.
 !macro NSIS_HOOK_PREINSTALL
+  StrCpy $DI_UPDATE_FROM ""
+  IfFileExists "$INSTDIR\${MAINBINARYNAME}.exe" 0 +2
+    ReadRegStr $DI_UPDATE_FROM SHCTX "${UNINSTKEY}" "DisplayVersion"
   !insertmacro DI_REMOVE_BROKEN_PACKAGE
+!macroend
+
+!macro NSIS_HOOK_POSTINSTALL
+  ; Use the same app config directory as the runtime’s persisted settings.
+  ${If} $DI_UPDATE_FROM == ""
+    Delete "$APPDATA\${BUNDLEID}\update-notice.pending"
+  ${ElseIf} $DI_UPDATE_FROM != "${VERSION}"
+    Push $0
+    CreateDirectory "$APPDATA\${BUNDLEID}"
+    ClearErrors
+    FileOpen $0 "$APPDATA\${BUNDLEID}\update-notice.pending" w
+    ${IfNot} ${Errors}
+      FileWrite $0 "$DI_UPDATE_FROM|${VERSION}"
+      FileClose $0
+    ${EndIf}
+    Pop $0
+  ${EndIf}
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
