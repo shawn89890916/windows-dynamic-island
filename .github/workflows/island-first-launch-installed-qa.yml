@@ -1,0 +1,125 @@
+name: Island first-launch update installed QA
+on:
+  push:
+    branches: ['qa/island-0925-first-launch']
+  workflow_dispatch:
+concurrency:
+  group: island-first-launch-qa-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  installed:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Pin the release application sources
+        shell: pwsh
+        run: |
+          git fetch --no-tags --depth=1 origin 245b131d93be3eeb2fa92196652061b82458a66b
+          git diff --exit-code FETCH_HEAD HEAD -- src src-tauri package.json bun.lock scripts vite.config.ts
+          if ($LASTEXITCODE -ne 0) { throw 'Candidate app source drift' }
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install pinned Rust toolchain
+        working-directory: src-tauri
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - name: Verify standard-user Windows test launcher
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # WebView2 150+ drops debugger environment arguments from elevated hosts.
+          # Test the unmodified installer with a normal desktop user's privileges.
+          $zip = Join-Path $env:RUNNER_TEMP 'island-qa-gsudo.zip'
+          Invoke-WebRequest 'https://github.com/gerardog/gsudo/releases/download/v2.6.1/gsudo.portable.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '21130bf178d7b9891207f00bff56f05b6b363ce9cec7b2d084e45fb12ee51f44') { throw 'gsudo checksum mismatch' }
+          $folder = Join-Path $env:RUNNER_TEMP 'island-qa-gsudo'
+          Expand-Archive -Path $zip -DestinationPath $folder
+          $launchers = @(Get-ChildItem $folder -Recurse -Filter gsudo.exe -File)
+          $launcher = if ($launchers.Count -eq 1) { $launchers[0] } else {
+            $launchers | Where-Object { $_.DirectoryName -match '[\\/]x64($|[\\/])' } | Select-Object -First 1
+          }
+          if (!$launcher) { throw 'gsudo x64 launcher missing from verified archive' }
+          $groups = & $launcher.FullName --integrity Medium --direct whoami.exe /groups
+          if ($LASTEXITCODE -ne 0 -or !($groups -match 'S-1-16-8192(\s|$)')) { throw 'Could not obtain a standard-user integrity token on the test runner' }
+          'Verified Medium integrity (S-1-16-8192)'
+          "ISLAND_QA_GSUDO=$($launcher.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - run: bun install --frozen-lockfile
+      - name: Prepare verified NSIS tools
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/prepare-nsis.ps1
+      - name: Build unsigned NSIS package without publishing
+        run: bun run app:build:local --bundles nsis
+
+      - name: Verify clean install and the real NSIS upgrade path
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $repo = 'https://github.com/shawn89890916/windows-dynamic-island'
+          $evidence = (New-Item -ItemType Directory -Force island-popup-proof).FullName
+          '245b131d93be3eeb2fa92196652061b82458a66b' | Set-Content (Join-Path $evidence 'app-source.txt')
+          $installer = Get-ChildItem 'src-tauri/target/release/bundle/nsis/*setup.exe' | Select-Object -First 1
+          if (!$installer) { throw 'Missing candidate NSIS setup' }
+          Get-FileHash $installer.FullName -Algorithm SHA256 | Out-String | Set-Content (Join-Path $evidence 'candidate-installer-sha256.txt')
+          $manifestFile = Join-Path $env:RUNNER_TEMP 'stable-0924-latest.json'
+          Invoke-WebRequest "$repo/releases/download/v0.9.24/latest.json" -OutFile $manifestFile
+          if ((Get-FileHash $manifestFile -Algorithm SHA256).Hash -ne 'ca43ce67b67ec4d0c6579f7a48fc623b677fecd03fd9e254c66c693404c94f8b') { throw 'Stable updater manifest hash mismatch' }
+          $manifest = Get-Content -Raw $manifestFile | ConvertFrom-Json
+          $platform = $manifest.platforms.'windows-x86_64'
+          if ($manifest.version -ne '0.9.24' -or !$platform.signature -or $platform.url -notmatch 'Dynamic\.Island_0\.9\.24_x64-setup\.exe$') { throw "Default Windows updater does not select signed NSIS: $($platform.url)" }
+          "v$($manifest.version) default windows-x86_64: $($platform.url)" | Set-Content (Join-Path $evidence 'stable-updater-platform.txt')
+          $old = Join-Path $env:RUNNER_TEMP 'Island-0.9.24-setup.exe'
+          Invoke-WebRequest "$repo/releases/download/v0.9.24/Dynamic.Island_0.9.24_x64-setup.exe" -OutFile $old
+          if ((Get-FileHash $old -Algorithm SHA256).Hash -ne 'f7f2029d9645d86fc8454e331a2fde33e75c108832b063709b5b89e725bca3ec') { throw 'Stable NSIS digest mismatch' }
+          $target = Join-Path $env:RUNNER_TEMP 'IslandPostUpdateCandidate'
+          $env:ISLAND_QA_EXE = Join-Path $target 'dynamic-island.exe'
+          $env:ISLAND_QA_PLAYWRIGHT = Join-Path $env:RUNNER_TEMP 'island-playwright'
+          npm install --prefix $env:ISLAND_QA_PLAYWRIGHT playwright-core@1.58.2 --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Playwright installation failed' }
+          function Install-Island([string]$Installer, [bool]$Upgrade = $false) {
+            $installArgs = @('/S')
+            if ($Upgrade) { $installArgs += '/UPDATE' }
+            $installArgs += "/D=$target"
+            $process = Start-Process -FilePath $Installer -ArgumentList $installArgs -Wait -PassThru
+            if ($process.ExitCode -ne 0 -or !(Test-Path $env:ISLAND_QA_EXE)) { throw "Installer failed: $($process.ExitCode)" }
+          }
+          function Run-IslandTest([string]$Phase) {
+            $env:ISLAND_QA_PHASE = $Phase
+            & $env:ISLAND_QA_GSUDO --integrity Medium --direct node.exe .github/qa/island-first-launch-installed.mjs
+            if ($LASTEXITCODE -ne 0) { throw "Installed summary proof $Phase failed" }
+          }
+          Install-Island $installer.FullName
+          Run-IslandTest 'clean'
+          $uninstaller = Join-Path $target 'uninstall.exe'
+          $uninstall = Start-Process $uninstaller -ArgumentList '/S' -Wait -PassThru
+          if ($uninstall.ExitCode -ne 0) { throw 'Could not restore clean baseline' }
+          $appData = Join-Path $env:APPDATA 'com.heyyczer.dynamicisland'
+          foreach ($name in @('update-notice.pending', 'update-last-launched', 'update-notice-seen-0.9.25')) {
+            $file = Join-Path $appData $name
+            if (Test-Path $file) { Remove-Item $file -Force }
+          }
+          Install-Island $old
+          $registry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Dynamic Island'
+          if ((Get-ItemProperty $registry).DisplayVersion -ne '0.9.24') { throw 'Unexpected old install registry version' }
+          Install-Island $installer.FullName $true
+          if ((Get-ItemProperty $registry).DisplayVersion -ne '0.9.25') { throw 'Unexpected new install registry version' }
+          Run-IslandTest 'upgrade'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: island-first-launch-installed-proof
+          path: |
+            island-popup-proof/
+            src-tauri/target/release/bundle/nsis/*setup.exe
+          if-no-files-found: warn
+          retention-days: 5
