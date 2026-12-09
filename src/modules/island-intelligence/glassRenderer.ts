@@ -1,97 +1,86 @@
-// Spindle envelope, layered light and white core adapted from Neel Dedkawala's
-// ios-siri-animation (MIT), see docs/third-party/ios-siri-animation-MIT.txt.
-// This target is transparent. It refracts its procedural light field only;
-// Windows desktop pixels are not available to a WebView canvas.
-const fragment = `
-/*
-MIT License
+import { referenceFragment, referenceLicense } from "./referenceShader";
 
-Copyright (c) 2026 Neel Dedkawala
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
-*/
-precision highp float;
-uniform vec2 u_size;
-uniform float u_time, u_level, u_phase, u_strength, u_opacity;
-const float PI = 3.14159265;
-float lens(vec2 p) {
-	vec2 q = abs(p / vec2(.87,.79));
-	return 1.0 - pow(pow(q.x,2.50) + pow(q.y,2.50), .4);
-}
-vec3 ribbonColor(int i) {
-	if (i == 0) return vec3(.24,.42,1.);
-	if (i == 1) return vec3(.09,.92,.90);
-	if (i == 2) return vec3(.73,.33,1.);
-	return vec3(1.,.35,.29);
-}
-void main() {
-	vec2 p = (2.0 * gl_FragCoord.xy - u_size) / u_size;
-	float d = lens(p);
-	float aa = max(.003, 1.55/u_size.y);
-	float mask = smoothstep(-aa, aa, d);
-	if (mask < .001 || u_opacity < .001) { gl_FragColor = vec4(0.); return; }
-	vec2 inward = normalize(vec2(lens(p+vec2(.005,0.))-d, lens(p+vec2(0.,.005))-d)+vec2(.000001));
-	float bevel = 1.0 - smoothstep(0.,.32,d);
-	vec3 bend = refract(vec3(0.,0.,-1.), normalize(vec3(inward * bevel * 1.65,1.)), .61);
-	vec2 throughGlass = p - bend.xy * bevel * .58;
-	float lower = smoothstep(.09,.81,-p.y);
-	float rim = exp(-abs(d-.023)*34.);
-	float glint = rim * (.12 + pow(lower,1.4)*.82);
-	glint += .17 * exp(-abs(d-.085)*31.) * lower;
-	glint += .16 * rim * smoothstep(.42,.82,p.y) * (1.-smoothstep(-.69,.24,p.x));
-	float edgeColor = exp(-abs(d-.046)*16.) * lower * pow(abs(p.x),.6);
-	float topInk = smoothstep(-.54,.78,throughGlass.y);
-	float thickness = pow(max(d,0.),.7);
-	vec3 ink = mix(vec3(.12,.14,.21),vec3(.022,.025,.048),topInk);
-	ink += edgeColor * mix(vec3(.19,.31,.73),vec3(.66,.28,.32),smoothstep(-.50,.48,p.x));
-	float deposition = 0.;
-	vec3 wave = vec3(0.);
-	float thinking = step(.5,u_phase) * (1.-step(1.5,u_phase));
-	float talking = step(1.5,u_phase);
-	float energy = .72 + u_level * 1.12 + talking * .11;
-	for (int i=0;i<4;i++) {
-		float j = float(i);
-		vec2 q = throughGlass + bend.xy * (j-1.5)*.10*bevel;
-		float nx = clamp(q.x/(1.64-thinking*.39)+.5,0.,1.);
-		float taper = pow(max(0.,sin(nx*PI)),2.35);
-		float spine = -.07 + taper * energy * (1.-thinking*.48)
-			* (.118 * sin(q.x * 2.18 + u_time * 2.7 + j*1.21)
-				+ .043 * sin(q.x * 4.8 - u_time * 1.65 + j*1.72));
-		float dist = abs(q.y - spine);
-		float width = max(.002,.049 * taper * (1.+u_level*.34));
-		float strand = exp(-pow(dist/width,1.52)) * taper;
-		float bloom = exp(-dist/(width*4.1)) * taper;
-		wave += ribbonColor(i) * (strand*.64+bloom*.18);
-		deposition += strand;
-	}
-	float whiteCore = smoothstep(1.65,3.4,deposition) * .64;
-	float luminosity = .50 + u_strength * .92;
-	vec3 rgb = ink + (wave * luminosity) + vec3(.79,.87,1.) * glint + whiteCore;
-	float alpha = (.35 + topInk*.30 + thickness*.13 + glint*.25 + min(.53, deposition*.23)) * mask * u_opacity;
-	gl_FragColor = vec4(clamp(rgb,0.,1.),clamp(alpha,0.,1.));
-}
-`;
-
+// Keep the reference shader in its original phone coordinate system. Only the
+// settled glass is drawn here; the source demo's phone shell/spring is not run.
 const vertex = `
 attribute vec2 a_position;
-void main() { gl_Position = vec4(a_position,0.,1.); }
+uniform float u_canvasAspect;
+varying vec2 vUv;
+void main() {
+	const float referenceAspect = 132.0 / 102.0;
+	vec2 span = vec2(132.0, 102.0) * max(vec2(u_canvasAspect/referenceAspect,referenceAspect/u_canvasAspect),1.0);
+	vUv = vec2(137.0/275.0, 1.0-54.5/567.0) + a_position*.5*span/vec2(275.0,567.0);
+	gl_Position = vec4(a_position,0.,1.);
+}
 `;
+
+const fragment = `
+#extension GL_OES_standard_derivatives : enable
+/*
+${referenceLicense}
+*/
+#define main referenceMain
+${referenceFragment}
+#undef main
+
+uniform float u_windowOpacity;
+uniform float u_hasBackdrop;
+void main() {
+	referenceMain();
+	vec4 glass = gl_FragColor;
+	if (u_hasBackdrop > .5) {
+		gl_FragColor = vec4(glass.rgb,glass.a*u_windowOpacity);
+		return;
+	}
+	// A transparent WebView does not have desktop pixels to sample. Preserve
+	// the reference emission while letting the real desktop show through the
+	// glass's transmissive lower half. Do not capture or replace the desktop.
+	float localY = (1.0-vUv.y)*u_resolution.y-54.5;
+	float yRatio = clamp((localY+41.0*.15)/(41.0*1.15),0.0,1.0);
+	float transmittance = smoothstep(.18,.92,yRatio);
+	float radiance = max(glass.r,max(glass.g,glass.b));
+	float coverage = max(1.0-transmittance*.96,radiance);
+	gl_FragColor = vec4(glass.rgb/max(.001,coverage),glass.a*coverage*u_windowOpacity);
+}
+`;
+
+const floats = {
+	u_progress: 1,
+	u_introStartAmp: 0.2,
+	u_bgCrossFade: 0,
+	u_scaleRatio: 3.8,
+	u_bezelWidth: 58,
+	u_glassThickness: 31,
+	u_ior: 3.05,
+	u_dispersionScale: 2,
+	u_surfaceCurvature: 8,
+	u_absorption: 0,
+	u_topMorphUp: 4.5,
+	u_waveRefract: 6.3,
+	u_waveDispersion: 15,
+	u_waveEdgeBand: 4.5,
+	u_wavePower: 1.55,
+	u_bottomRimIntensity: 0.97,
+	u_bottomRimWidth: 1.4,
+	xScale: 1.6,
+	yScale: 0.11,
+	phaseDistance: -4.1,
+	lineThickness: 0.056,
+	pinTaper: 2.8,
+	spindleWidth: 2.3,
+	glowFalloff: 1.5,
+	glowIntensity: 1.15,
+	edgeFade: 0.42,
+	hotCoreThreshold: 7.2,
+	hotCoreIntensity: 3.2,
+	fillOpacity: 1,
+};
+
+const colors = [0x002fff, 0x00ffde, 0xfa1f1f, 0xff930d, 0x9900ff, 0x00ff88].flatMap((color) => [
+	((color >> 16) & 255) / 255,
+	((color >> 8) & 255) / 255,
+	(color & 255) / 255,
+]);
 
 export function createGlassRenderer(canvas: HTMLCanvasElement) {
 	const gl = canvas.getContext("webgl", {
@@ -102,7 +91,7 @@ export function createGlassRenderer(canvas: HTMLCanvasElement) {
 		stencil: false,
 		powerPreference: "low-power",
 	});
-	if (!gl) return;
+	if (!gl?.getExtension("OES_standard_derivatives")) return;
 	const compile = (kind: number, source: string) => {
 		const shader = gl.createShader(kind);
 		if (!shader) return null;
@@ -116,13 +105,15 @@ export function createGlassRenderer(canvas: HTMLCanvasElement) {
 	const fs = compile(gl.FRAGMENT_SHADER, fragment);
 	const program = gl.createProgram();
 	const quad = gl.createBuffer();
+	const texture = gl.createTexture();
 	const dispose = () => {
+		gl.deleteTexture(texture);
 		gl.deleteBuffer(quad);
 		gl.deleteProgram(program);
 		gl.deleteShader(vs);
 		gl.deleteShader(fs);
 	};
-	if (!vs || !fs || !program || !quad) {
+	if (!vs || !fs || !program || !quad || !texture) {
 		dispose();
 		return;
 	}
@@ -140,18 +131,60 @@ export function createGlassRenderer(canvas: HTMLCanvasElement) {
 	const position = gl.getAttribLocation(program, "a_position");
 	gl.enableVertexAttribArray(position);
 	gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
-	const uniforms = ["u_size", "u_time", "u_level", "u_phase", "u_strength", "u_opacity"].map((name) =>
-		gl.getUniformLocation(program, name),
+	const loc = (name: string) => gl.getUniformLocation(program, name);
+	for (const [name, value] of Object.entries(floats)) gl.uniform1f(loc(name), value);
+	gl.uniform2f(loc("u_resolution"), 275, 567);
+	gl.uniform4f(loc("u_shapeParams"), 53, 41, 0.01, 0);
+	gl.uniform3f(loc("u_glassTint"), 0.94, 0.96, 1);
+	gl.uniform1i(loc("activeWaves"), 4);
+	gl.uniform3fv(loc("uColors[0]"), colors);
+	for (const suffix of ["", "Next"]) {
+		gl.uniform2f(loc(`u_bg${suffix}Scale`), 1, 1);
+		gl.uniform2f(loc(`u_bg${suffix}Offset`), 0, 0);
+		gl.uniform1i(loc(`u_bgTexture${suffix}`), 0);
+	}
+	gl.activeTexture(gl.TEXTURE0);
+	gl.bindTexture(gl.TEXTURE_2D, texture);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+	gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+	gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+	gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+	const uniforms = Object.fromEntries(
+		[
+			"u_canvasAspect",
+			"u_time",
+			"u_waveIntro",
+			"u_waveFade",
+			"u_windowOpacity",
+			"u_hasBackdrop",
+			"u_showBackground",
+			"glowIntensity",
+			"yScale",
+		].map((name) => [name, loc(name)]),
 	);
 	return {
-		draw(time: number, level: number, phase: number, strength: number, opacity: number) {
+		// Affordance for in-app mock scenes/test fixtures that own their own backdrop.
+		// Never capture another application or load a remote texture.
+		setBackdrop(source: HTMLCanvasElement) {
+			gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+			gl.uniform1f(uniforms.u_hasBackdrop, 1);
+			gl.uniform1f(uniforms.u_showBackground, 1);
+		},
+		clearBackdrop() {
+			gl.uniform1f(uniforms.u_hasBackdrop, 0);
+			gl.uniform1f(uniforms.u_showBackground, 0);
+		},
+		draw(time: number, level: number, strength: number, opacity: number, waveFade = 1, waveIntro = 1) {
 			gl.viewport(0, 0, canvas.width, canvas.height);
-			gl.uniform2f(uniforms[0], canvas.width, canvas.height);
-			gl.uniform1f(uniforms[1], time);
-			gl.uniform1f(uniforms[2], level);
-			gl.uniform1f(uniforms[3], phase);
-			gl.uniform1f(uniforms[4], strength);
-			gl.uniform1f(uniforms[5], opacity);
+			gl.uniform1f(uniforms.u_canvasAspect, canvas.width / canvas.height);
+			gl.uniform1f(uniforms.u_time, time);
+			gl.uniform1f(uniforms.u_waveIntro, waveIntro);
+			gl.uniform1f(uniforms.u_waveFade, waveFade);
+			gl.uniform1f(uniforms.u_windowOpacity, opacity);
+			gl.uniform1f(uniforms.glowIntensity, floats.glowIntensity * (0.35 + strength));
+			gl.uniform1f(uniforms.yScale, floats.yScale * (1 + level * 0.77));
 			gl.drawArrays(gl.TRIANGLES, 0, 3);
 		},
 		dispose,

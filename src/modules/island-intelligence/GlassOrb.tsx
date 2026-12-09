@@ -45,7 +45,8 @@ export function GlassOrb({
 		let frame = 0;
 		let previous = 0;
 		let started = performance.now();
-		let clock = 0.72;
+		let clock: number | undefined;
+		let waveStarted: number | undefined;
 		let smoothed = 0;
 		let state: GlassOrbPhase | undefined;
 		let visible = true;
@@ -68,23 +69,29 @@ export function GlassOrb({
 			if (changed) {
 				state = current.phase;
 				started = now;
+				if (waveStarted === undefined || state === "activating") {
+					waveStarted = state === "activating" ? now : now - 1_150;
+					clock = state === "activating" ? 0 : -1.35;
+				}
 			}
 			const dt = previous ? Math.min(64, now - previous) : 32;
 			previous = now;
 			const voice = state === "listening" || state === "speaking";
 			const target = voice && now - current.levelAt < 300 ? unit(current.level) : 0;
 			smoothed += (target - smoothed) * (1 - Math.exp(-dt / (target > smoothed ? 60 : 190)));
-			const rate = state === "thinking" ? 0.53 : state === "speaking" ? 1.28 : 0.96;
-			if (!reduced) clock += (dt / 1000) * rate * (0.28 + unit(current.speed / 100) * 1.38);
+			const rate = state === "thinking" ? 0.55 : state === "speaking" ? 1.23 : 1;
+			if (!reduced && state !== "idle")
+				clock = (clock ?? 0) - (dt / 1000) * 2.7 * rate * (0.3 + unit(current.speed / 100) * 1.4);
 			const elapsed = now - started;
 			const entrance = state === "activating" && !reduced ? easing(unit(elapsed / 420)) : 1;
 			const exit = state === "dismissing" ? (reduced ? 0 : 1 - easing(unit(elapsed / 175))) : 1;
 			renderer.draw(
-				reduced ? 0.72 : clock,
+				reduced ? -1.35 : (clock ?? 0),
 				reduced ? 0 : smoothed,
-				state === "thinking" ? 1 : state === "speaking" ? 2 : 0,
 				unit(current.intensity / 100),
 				entrance * exit,
+				reduced ? 1 : easing(unit((now - (waveStarted ?? now)) / 500)),
+				reduced ? 1 : unit((now - (waveStarted ?? now) - 500) / 650),
 			);
 			if (!reduced && state !== "idle" && exit > 0) request();
 		};
