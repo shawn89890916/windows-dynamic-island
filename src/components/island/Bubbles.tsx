@@ -7,6 +7,7 @@ import { Marquee } from "../Marquee";
 import { cornerRadius, fitSideIslandIcon, SIDE_ICON_BASE_SIZE, type sideIslandLayout } from "./geometry";
 import { NotchEars } from "./NotchEars";
 import { AttachedNotchRim, Rim } from "./Rim";
+import { surfacePaint } from "./Surface";
 
 const MAX_AMBIENT_BUBBLES = 2;
 const PILL_RING_R = 9.5;
@@ -14,8 +15,8 @@ const PILL_RING_C = 2 * Math.PI * PILL_RING_R;
 
 interface BubbleProps {
 	transition: Transition;
-	/** The rim drawn around each bubble (Windows Island style). */
-	rim: ReactNode;
+	look: Appearance;
+	showRim: boolean;
 	onOpen: (moduleId: string) => void;
 	hoverEnabled?: boolean;
 }
@@ -117,7 +118,6 @@ export function AmbientBubbles({
 	entries,
 	excludeIds,
 	visible,
-	shrunk,
 	height,
 	offsetExtra = 0,
 	hoverEnabled = true,
@@ -126,7 +126,6 @@ export function AmbientBubbles({
 	entries: ModuleEntry[];
 	excludeIds?: (string | undefined)[];
 	visible: boolean;
-	shrunk: boolean;
 	height: number;
 	offsetExtra?: number;
 }) {
@@ -155,16 +154,16 @@ export function AmbientBubbles({
 							data-no-drag
 							data-hit
 							data-island-bubble-backdrop
-							className="pointer-events-auto relative grid flex-none origin-top cursor-pointer place-items-center rounded-full bg-black"
+							className="pointer-events-auto relative grid flex-none origin-top cursor-pointer place-items-center rounded-full"
 							style={{
 								width: height,
 								height,
-								boxShadow: bubbleShadow(scale),
+								...surfacePaint(bubble.look.blurEffect, false, false, false),
 							}}
 							initial={{ opacity: 0, scale: 0.72, x: 18 }}
 							animate={{
 								opacity: 1,
-								scale: shrunk ? 0.84 : 1,
+								scale: 1,
 								x: 0,
 								transition: { type: "spring", stiffness: 420, damping: 32, mass: 0.8, delay: 0.12 },
 							}}
@@ -182,7 +181,7 @@ export function AmbientBubbles({
 							}}
 						>
 							{view.ambient}
-							{bubble.rim}
+							{bubble.showRim && <Rim look={bubble.look} thicknessScale={0.75} />}
 						</motion.button>
 					))}
 			</AnimatePresence>
@@ -190,15 +189,12 @@ export function AmbientBubbles({
 	);
 }
 
-function bubbleShadow(scale: number, notch = false) {
-	return `0 ${12 * scale}px ${28 * scale}px -${10 * scale}px rgba(0,0,0,.85)${notch ? "" : `, 0 0 0 ${scale}px rgba(255,255,255,.10)`}`;
-}
-
 /** Detached side-island pills on the left or right edge of the main island. Coordinates are relative to the shell's edge. */
 export function SideBubbles({
 	row,
 	side = "right",
 	look,
+	showRim,
 	tint,
 	status,
 	statusId,
@@ -207,10 +203,9 @@ export function SideBubbles({
 	hoverEnabled = true,
 	transition,
 	onOpen,
-}: Omit<BubbleProps, "rim"> & {
+}: BubbleProps & {
 	row: ReturnType<typeof sideIslandLayout<ModuleEntry>>;
 	side?: "left" | "right";
-	look: Appearance;
 	tint: string;
 	status?: ReactNode;
 	statusId?: string;
@@ -302,25 +297,23 @@ export function SideBubbles({
 							<span
 								data-island-bubble-backdrop
 								className="pointer-events-none absolute inset-0 -z-1 rounded-[inherit]"
-								style={{
-									background: role === "status" ? "rgb(0 0 0 / 75%)" : tint,
-									boxShadow: bubbleShadow(scale, notch),
-								}}
+								style={surfacePaint(look.blurEffect, notch, false, false)}
 							/>
-							{notch ? (
-								<AttachedNotchRim
-									look={look}
-									width={width}
-									height={height}
-									ear={ear}
-									earHeight={earHeight}
-									radius={radius ?? 0}
-									radiusY={radiusY ?? 0}
-									thicknessScale={scale}
-								/>
-							) : (
-								<Rim look={look} thicknessScale={scale} />
-							)}
+							{showRim &&
+								(notch ? (
+									<AttachedNotchRim
+										look={look}
+										width={width}
+										height={height}
+										ear={ear}
+										earHeight={earHeight}
+										radius={radius ?? 0}
+										radiusY={radiusY ?? 0}
+										thicknessScale={scale}
+									/>
+								) : (
+									<Rim look={look} thicknessScale={0.75} />
+								))}
 							{role === "status" ? (
 								status
 							) : role === "overflow" ? (

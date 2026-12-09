@@ -22,3 +22,12 @@ export function resolveActivityTag(
 	if (!compact && activity.source === "api" && apiPort) return `:${apiPort}`;
 	return null;
 }
+
+/** Windows toasts belong to the transient peek and notification history, never a compact slot. */
+export function pickActivitySlots<T extends Pick<Activity, "source" | "expiresAt" | "expand">>(items: readonly T[]) {
+	const ongoing = items.filter((item) => item.expiresAt == null && item.source !== "notification");
+	const alert =
+		items.find((item) => item.expiresAt != null && item.expand) ?? items.find((item) => item.expiresAt != null);
+	const compactAlert = items.find((item) => item.expiresAt != null && item.source !== "notification");
+	return { alert, ongoing, top: compactAlert ?? ongoing[0] };
+}

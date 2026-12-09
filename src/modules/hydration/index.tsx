@@ -116,7 +116,6 @@ export const hydrationModule: IslandModule = {
 	settings: Object.values(hydrationSettings),
 	SettingsSection: HydrationSettings,
 	useView(): ModuleView {
-		const t = useT();
 		const enabled = useSetting(moduleEnabled(hydrationModule));
 		const autoStart = useSetting(hydrationSettings.autoStart);
 		const interval = useSetting(hydrationInterval);
@@ -134,7 +133,8 @@ export const hydrationModule: IslandModule = {
 		);
 
 		return {
-			active: timer.due,
+			active: false,
+			standalonePanel: timer.due,
 			sideEligible: false,
 			priority: 65,
 			accent: "#45c4e6",
@@ -148,18 +148,6 @@ export const hydrationModule: IslandModule = {
 							pulse: timer.due,
 						}
 					: undefined,
-			compact: timer.due
-				? {
-						left: (
-							<span className="flex items-center gap-2 text-[13px] font-[650]">
-								<DropletIcon size={15} color="#45c4e6" />
-								{t("hydration.titleDue")}
-							</span>
-						),
-						right: null,
-						width: 280,
-					}
-				: undefined,
 			expanded: (
 				<HydrationPanel
 					deadline={timer.deadline}
@@ -172,10 +160,7 @@ export const hydrationModule: IslandModule = {
 					onPause={timer.pause}
 				/>
 			),
-			expandedSize: { width: 560, height: 152 },
-			// This changes exactly once per reminder and lets the shared controller
-			// expand the module without changing any other island interaction.
-			activityKey: timer.due ? `due:${timer.deadline}` : undefined,
+			expandedSize: timer.due ? { width: 480, height: 104 } : { width: 560, height: 152 },
 			attention: timer.due,
 			forceExpanded: timer.due,
 		};

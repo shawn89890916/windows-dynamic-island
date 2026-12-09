@@ -65,6 +65,7 @@ export interface Appearance {
 	animate: boolean;
 	glow: boolean;
 	compactRim: boolean;
+	rimExpandedOnly: boolean;
 	idleClock: boolean;
 	blurEffect: BlurEffect;
 }
@@ -89,6 +90,7 @@ export function useAppearance(): Appearance {
 		animate: readSetting(s, appearanceSettings.animate),
 		glow: readSetting(s, appearanceSettings.glow),
 		compactRim: readSetting(s, appearanceSettings.compactRim),
+		rimExpandedOnly: readSetting(s, appearanceSettings.rimExpandedOnly),
 		idleClock: readSetting(s, appearanceSettings.idleClock),
 		blurEffect,
 	};

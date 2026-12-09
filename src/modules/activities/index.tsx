@@ -16,6 +16,7 @@ import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
 import { useAvailableCommunityPlugins } from "../../core/plugins/registry";
 import { moduleEnabled, readSetting, useSettings } from "../../core/settings";
 import type { IslandModule, ModuleView } from "../../core/types";
+import { pickActivitySlots } from "./activityHelpers";
 import { ActivityCard } from "./components/ActivityCard";
 import { ActivityCompactLeft, ActivityCompactLevel, ActivityCompactRight } from "./components/ActivityCompact";
 import { ApiSettings } from "./components/ApiSettings";
@@ -40,11 +41,7 @@ export const activitiesModule: IslandModule = {
 	SettingsSection: ApiSettings,
 	useHiddenSettings() {
 		const state = useProvider<ActivitiesState>(ACTIVITIES_PROVIDER);
-		const macCompact = macAppearanceEnabled(useAvailableCommunityPlugins());
-		return [
-			...(state?.hasBattery === false ? [activitySettings.battery.key] : []),
-			...(!macCompact ? [activitySettings.brightness.key] : []),
-		];
+		return state?.hasBattery === false ? [activitySettings.battery.key] : [];
 	},
 	useView(): ModuleView {
 		const state = useProvider<ActivitiesState>(ACTIVITIES_PROVIDER);
@@ -52,20 +49,17 @@ export const activitiesModule: IslandModule = {
 		const macCompact = macAppearanceEnabled(useAvailableCommunityPlugins());
 
 		const shown = (a: Activity) => {
-			if (a.source === "brightness" && !macCompact) return false;
 			const owner = MODULE_SOURCES[a.source];
 			if (owner) return readSetting(settings, moduleEnabled({ id: owner, title: "activities.title" }));
 			return readSetting(settings, SOURCE_SETTING[a.source] ?? activitySettings.api);
 		};
 		const items = (state?.items ?? []).filter(shown);
-		const alert = items.find((a) => a.expiresAt != null);
-		const ongoing = items.filter((a) => a.expiresAt == null);
-		const top = alert ?? ongoing[0];
+		const { alert, ongoing, top } = pickActivitySlots(items);
 
 		return {
 			active: !!top,
 			priority: top?.priority ?? 0,
-			sideEligible: !alert,
+			sideEligible: top?.expiresAt == null,
 			hidden: !top,
 			accent: top?.color ?? undefined,
 			icon: top ? (
@@ -109,7 +103,7 @@ export const activitiesModule: IslandModule = {
 				</div>
 			),
 			expandedSize: alert
-				? { width: 560, height: alert.subtitle ? 104 : 84 }
+				? { width: 560, height: alert.subtitle ? 96 : 80 }
 				: { width: 560, height: 28 + Math.min(Math.max(ongoing.length, 1), MAX_ROWS) * ROW },
 			// Alerts that ask for it (notifications, low battery, "Claude answered") open the island.
 			activityKey: alert?.expand ? `${alert.id}:${alert.updatedAt}` : undefined,

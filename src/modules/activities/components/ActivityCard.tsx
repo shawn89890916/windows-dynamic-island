@@ -112,14 +112,15 @@ export function ActivityCard({
 			icon={interactiveVolume ? (shownMuted || shownLevel <= 0.001 ? "mute" : "volume") : a.icon}
 			image={a.image}
 			color={color}
-			size={compact ? 34 : 46}
+			size={compact ? 34 : 40}
+			radius={12}
 		/>
 	);
 
 	return (
 		<div
 			className={cn(
-				"relative flex items-center gap-3.5 rounded-[14px] px-1 py-1.5",
+				"relative flex min-h-12 items-center gap-3 rounded-[14px] px-1 py-1",
 				compact && "gap-3 px-2",
 				clickable && "cursor-pointer hover:bg-white/5",
 			)}

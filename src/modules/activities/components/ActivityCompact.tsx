@@ -8,8 +8,8 @@ export function ActivityCompactLevel({ activity: a }: { activity: Activity }) {
 	const color = a.color ?? "#ffffff";
 	const level = Math.min(1, Math.max(0, a.progress ?? 0));
 	return (
-		<div className="flex h-full w-full min-w-0 items-center gap-2 px-1">
-			<Badge icon={a.icon} image={a.image} color={color} size={22} glyphSize={11} />
+		<div className="flex h-full w-full min-w-0 items-center gap-2">
+			<Badge icon={a.icon} image={a.image} color={color} size={24} glyphSize={12} />
 			<div data-activity-level-bar className="relative h-1.5 min-w-8 flex-1 overflow-hidden rounded-full bg-white/14">
 				<motion.div
 					className="absolute inset-0 origin-left rounded-[inherit]"

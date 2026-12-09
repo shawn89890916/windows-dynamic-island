@@ -12,6 +12,7 @@ pub(crate) mod battery;
 mod ble_battery;
 mod bluetooth;
 mod brightness;
+mod system_status;
 mod volume;
 
 use std::collections::HashMap;
@@ -287,6 +288,12 @@ impl Provider for ActivitiesProvider {
         std::thread::spawn(move || volume::watch(watcher));
         let watcher = activities.clone();
         std::thread::spawn(move || brightness::watch(watcher));
+        let watcher = activities.clone();
+        std::thread::spawn(move || system_status::watch_input(watcher));
+        let watcher = activities.clone();
+        std::thread::spawn(move || system_status::watch_caps_lock(watcher));
+        let watcher = activities.clone();
+        std::thread::spawn(move || system_status::watch_network(watcher));
         let watcher = activities.clone();
         std::thread::spawn(move || battery::watch(watcher));
         std::thread::spawn(move || bluetooth::watch(activities));

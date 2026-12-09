@@ -137,6 +137,25 @@ describe("shared side-island layout", () => {
 		}
 	});
 
+	it("keeps detached tasks and the status capsule flush with the main capsule", () => {
+		const framed = { ...main, height: 68, radius: 28, radiusY: 25 };
+		const { rects } = sideIslandLayout({
+			tasks: [{ item: "music", label: "Music" }],
+			notch: false,
+			widthPercent: 100,
+			heightPercent: 100,
+			main: framed,
+			space: 500,
+			status: true,
+		});
+		expect(rects).toHaveLength(2);
+		for (const rect of rects) {
+			expect(rect.y).toBe(0);
+			expect(rect.height).toBe(68);
+		}
+		expect(rects[0]).toMatchObject({ radius: framed.radius, radiusY: framed.radiusY });
+	});
+
 	it("fits custom sports scoreboard capsules in the configured multitask shapes", () => {
 		const tasks = [{ item: "sports", label: "Live Sports", width: 84, shape: "pill" as const }];
 		const dynamic = sideIslandLayout({

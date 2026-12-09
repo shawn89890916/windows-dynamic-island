@@ -504,6 +504,11 @@ export const appearanceSettings = {
 		description: "appearance.compactRim.desc",
 		default: false,
 	} satisfies SettingDef,
+	rimExpandedOnly: {
+		key: "appearance.rimExpandedOnly",
+		label: "appearance.rimExpandedOnly.label",
+		default: false,
+	} satisfies SettingDef,
 	idleClock: {
 		key: "appearance.idleClock",
 		label: "appearance.idleClock.label",

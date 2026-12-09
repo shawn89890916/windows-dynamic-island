@@ -123,9 +123,14 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 				<ToggleRow def={appearanceSettings.animate} value={readSetting(values, appearanceSettings.animate)} />
 				<ToggleRow def={appearanceSettings.glow} value={readSetting(values, appearanceSettings.glow)} />
 				<ToggleRow
+					def={appearanceSettings.rimExpandedOnly}
+					value={readSetting(values, appearanceSettings.rimExpandedOnly)}
+					disabled={!rim.length}
+				/>
+				<ToggleRow
 					def={appearanceSettings.compactRim}
 					value={readSetting(values, appearanceSettings.compactRim)}
-					disabled={!windows || !rim.length}
+					disabled={!windows || !rim.length || readSetting(values, appearanceSettings.rimExpandedOnly)}
 				/>
 				<ToggleRow def={appearanceSettings.idleClock} value={readSetting(values, appearanceSettings.idleClock)} />
 				<Row

@@ -16,6 +16,18 @@ export function surfaceTint(effect: Appearance["blurEffect"]) {
 	return tints[effect];
 }
 
+/** Use the same paint for the main capsule and its detached capsules. */
+export function surfacePaint(effect: Appearance["blurEffect"], notch = false, expanded = false, hasNativeBlur = true) {
+	return {
+		backgroundColor: hasNativeBlur || effect === "none" ? surfaceTint(effect) : "rgb(0 0 0 / 80%)",
+		boxShadow: expanded
+			? notch
+				? "0 18px 44px -14px rgba(0,0,0,.58), 0 6px 18px -6px rgba(0,0,0,.32)"
+				: "0 18px 44px -14px rgba(0,0,0,.58), 0 6px 18px -6px rgba(0,0,0,.32), inset 0 1px 1px rgba(255,255,255,.14), 0 0 0 1px rgba(255,255,255,.1)"
+			: "0 12px 30px -10px rgba(0,0,0,.68)",
+	};
+}
+
 /** The island's black body; its content blurs out and in whenever `contentKey` changes. */
 export function Surface({
 	g,
@@ -52,17 +64,8 @@ export function Surface({
 	return (
 		<motion.div
 			data-island-surface
-			className={cn(
-				"absolute inset-0 overflow-hidden",
-				attachedNotch
-					? expandedShadow
-						? "shadow-[0_18px_44px_-14px_rgba(0,0,0,0.58),0_6px_18px_-6px_rgba(0,0,0,0.32)]"
-						: "shadow-[0_12px_30px_-10px_rgba(0,0,0,0.68)]"
-					: expandedShadow
-						? "shadow-[0_18px_44px_-14px_rgba(0,0,0,0.58),0_6px_18px_-6px_rgba(0,0,0,0.32),inset_0_1px_1px_0_rgba(255,255,255,0.14),0_0_0_1px_rgba(255,255,255,0.1)]"
-						: "shadow-[0_12px_30px_-10px_rgba(0,0,0,0.68),0_0_0_1px_rgba(255,255,255,0.08)]",
-			)}
-			style={{ backgroundColor: surfaceTint(look.blurEffect) }}
+			className="absolute inset-0 overflow-hidden"
+			style={surfacePaint(look.blurEffect, attachedNotch, expandedShadow)}
 			initial={false}
 			animate={cornerRadius(g, windows)}
 			transition={transition}

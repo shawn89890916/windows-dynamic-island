@@ -99,7 +99,7 @@ export function useIslandController(modules: IslandModule[]) {
 	const mode = islandMode({
 		swallowed: settings[ISLAND_HIDDEN_KEY] === true,
 		hidden: fullscreen && readSetting(settings, generalSettings.hideInFullscreen),
-		expanded: hover.open && !timedPeek,
+		expanded: hover.open && !timedPeek && !automaticPeek,
 		forceExpanded,
 		peeking: peekId !== null,
 		busy: primary !== undefined,
@@ -204,7 +204,7 @@ export function useIslandController(modules: IslandModule[]) {
 		reorderTabs,
 		launcher: mode === "expanded" && focusedId === LAUNCHER,
 		mode,
-		hidePopupToolbar: mode === "peek" && automaticPeek,
+		hidePopupToolbar: forceExpanded || (mode === "peek" && automaticPeek),
 		primary,
 		secondary,
 		focused,

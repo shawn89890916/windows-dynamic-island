@@ -1691,6 +1691,10 @@
       label: "光晕效果",
       desc: "在边框颜色周围显示一层柔和的晕光。",
     },
+    rimExpandedOnly: {
+      label: "仅展开时显示描边",
+      desc: "收起时隐藏主岛和分岛的描边。",
+    },
     compactRim: {
       label: "收起态流光边框",
       desc: "灵动岛收起时也保留柔和的彩色边框与微光。",
@@ -1730,6 +1734,14 @@
     brightness: {
       label: "屏幕亮度",
       desc: "调节屏幕亮度时显示电平指示条。",
+    },
+    systemInput: {
+      label: "键盘与输入提示",
+      desc: "提示大写锁定和受支持的输入模式切换。",
+    },
+    systemNetwork: {
+      label: "网络提示",
+      desc: "提示网络连接或断开。",
     },
     battery: {
       label: "电池状态",
@@ -2106,6 +2118,17 @@
     },
     brightness: {
       title: "亮度",
+    },
+    input: {
+      capsChanged: "大写锁定",
+      chinese: "中文输入",
+      english: "英文输入",
+      chineseLayout: "中文键盘",
+      englishLayout: "英文键盘",
+    },
+    network: {
+      connected: "网络已连接",
+      disconnected: "网络已断开",
     },
     battery: {
       charging: "充电中",

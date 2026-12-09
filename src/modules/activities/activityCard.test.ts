@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { resolveActivityTag, shouldRenderBatteryRing } from "./activityHelpers";
+import { pickActivitySlots, resolveActivityTag, shouldRenderBatteryRing } from "./activityHelpers";
 
 describe("activity card rich layout helpers", () => {
 	test("enables battery ring for bluetooth, headphones, and battery with progress", () => {
@@ -15,4 +15,14 @@ describe("activity card rich layout helpers", () => {
 		expect(resolveActivityTag({ tag: null, source: "api" }, 5199, true)).toBeNull();
 		expect(resolveActivityTag({ tag: "  ", source: "bluetooth" }, 5199, false)).toBeNull();
 	});
+});
+
+test("Windows notifications peek once without displacing an ongoing compact activity", () => {
+	const notification = { id: "toast", source: "notification", expiresAt: 6000, expand: true };
+	const ongoing = { id: "download", source: "api", expiresAt: null, expand: false };
+	const brightness = { id: "brightness", source: "brightness", expiresAt: 2000, expand: false };
+	expect(pickActivitySlots([notification]).top).toBeUndefined();
+	expect(pickActivitySlots([notification, ongoing])).toEqual({ alert: notification, ongoing: [ongoing], top: ongoing });
+	expect(pickActivitySlots([brightness, notification, ongoing]).alert).toBe(notification);
+	expect(pickActivitySlots([brightness, ongoing]).top).toBe(brightness);
 });

@@ -14,6 +14,18 @@ export const activitySettings = {
 		description: "activities.brightness.desc",
 		default: true,
 	},
+	systemInput: {
+		key: "activities.systemInput",
+		label: "activities.systemInput.label",
+		description: "activities.systemInput.desc",
+		default: true,
+	},
+	systemNetwork: {
+		key: "activities.systemNetwork",
+		label: "activities.systemNetwork.label",
+		description: "activities.systemNetwork.desc",
+		default: true,
+	},
 	battery: {
 		key: "activities.battery",
 		label: "activities.battery.label",
@@ -38,6 +50,8 @@ export const activitySettings = {
 export const SOURCE_SETTING: Record<string, SettingDef> = {
 	volume: activitySettings.volume,
 	brightness: activitySettings.brightness,
+	systemInput: activitySettings.systemInput,
+	systemNetwork: activitySettings.systemNetwork,
 	battery: activitySettings.battery,
 	bluetooth: activitySettings.bluetooth,
 };

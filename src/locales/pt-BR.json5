@@ -1058,6 +1058,10 @@
       label: "Brilho na borda",
       desc: "Um halo suave na cor da borda.",
     },
+    rimExpandedOnly: {
+      label: "Mostrar borda só ao expandir",
+      desc: "Oculta a borda da ilha principal e da secundária quando recolhidas.",
+    },
     compactRim: {
       label: "Borda no modo compacto",
       desc: "Mantém uma borda colorida e brilho sutis quando a ilha está recolhida.",
@@ -1092,6 +1096,14 @@
     volume: {
       label: "Volume",
       desc: "Uma barra de nível quando o volume muda.",
+    },
+    systemInput: {
+      label: "Alertas de teclado e entrada",
+      desc: "Avisa sobre Caps Lock e mudanças de modo de entrada compatíveis.",
+    },
+    systemNetwork: {
+      label: "Alertas de rede",
+      desc: "Avisa ao conectar ou desconectar a rede.",
     },
     battery: {
       label: "Bateria",
@@ -1417,6 +1429,17 @@
     volume: {
       title: "Volume",
       muted: "Mudo",
+    },
+    input: {
+      capsChanged: "Caps Lock",
+      chinese: "Entrada em chinês",
+      english: "Entrada em inglês",
+      chineseLayout: "Teclado chinês",
+      englishLayout: "Teclado inglês",
+    },
+    network: {
+      connected: "Rede conectada",
+      disconnected: "Rede desconectada",
     },
     battery: {
       charging: "Carregando",

@@ -415,12 +415,20 @@ export function Island() {
 		[mode, ctl.tab, ctl.expand, ctl.collapse, ctl.keepOpen],
 	);
 
-	const showCompactRim = windows && look.compactRim && look.rim.length > 0 && resting && !hidden && !swallowed;
+	const showCompactRim =
+		windows &&
+		!macCompact &&
+		!look.rimExpandedOnly &&
+		look.compactRim &&
+		look.rim.length > 0 &&
+		resting &&
+		!hidden &&
+		!swallowed;
 	const rim =
 		!macCompact && !attachedNotch && (big || showCompactRim) ? (
 			<Rim look={look} openTop={!windows} thicknessScale={big ? 1 : 0.75} />
 		) : null;
-	const bubble = { transition: v.shellSpring, rim, onOpen: ctl.expand };
+	const bubble = { transition: v.shellSpring, look: islandLook, showRim: showCompactRim, onOpen: ctl.expand };
 
 	return (
 		<IslandContext.Provider value={api}>
@@ -524,7 +532,7 @@ export function Island() {
 									windows &&
 									islandLook.glow &&
 									islandLook.rim.length > 0 &&
-									(big || islandLook.compactRim) &&
+									(big || showCompactRim) &&
 									!hidden &&
 									!swallowed
 								}
@@ -566,7 +574,6 @@ export function Island() {
 								mode === "compact" ? [primary?.module.id, ...sideTasks.map((st) => st.item.module.id)] : undefined
 							}
 							visible={resting && !anim.isRetracting}
-							shrunk={mode === "idle" && !windows}
 							height={g.height}
 							offsetExtra={leftTaskExtra}
 							hoverEnabled={!isTauri || ctl.pointerHoverArmed}
@@ -575,8 +582,9 @@ export function Island() {
 						<SideBubbles
 							row={anim.isRetracting ? { ...leftSide, rects: [] } : leftSide}
 							side="left"
-							look={look}
-							tint={islandLook.blurEffect === "none" ? tint : "rgb(0 0 0 / 80%)"}
+							look={islandLook}
+							showRim={showCompactRim}
+							tint={tint}
 							swipeEnabled={ctl.swipeEnabled}
 							hoverEnabled={!isTauri || ctl.pointerHoverArmed}
 							transition={v.shellSpring}
@@ -585,8 +593,9 @@ export function Island() {
 						<SideBubbles
 							row={anim.isRetracting ? { ...side, rects: [] } : side}
 							side="right"
-							look={look}
-							tint={islandLook.blurEffect === "none" ? tint : "rgb(0 0 0 / 80%)"}
+							look={islandLook}
+							showRim={showCompactRim}
+							tint={tint}
 							status={sideStatus}
 							statusId={STATUS_RING_PLUGIN}
 							statusLabel={t("statusRing.name")}

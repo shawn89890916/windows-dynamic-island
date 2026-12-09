@@ -326,7 +326,7 @@ export function sideIslandLayout<T>({
 					? Math.max(iconWidth, separatedTaskWidth(label, notch, widthPercent))
 					: iconWidth,
 	);
-	const statusWidth = status ? Math.min(main.height, size.statusDiameter) : 0;
+	const statusWidth = status ? main.height : 0;
 	const fit = fitSeparatedCapsules(
 		tasks.length,
 		space - offset,
@@ -346,17 +346,17 @@ export function sideIslandLayout<T>({
 		const h = isStatus ? statusWidth : height;
 		const e = isStatus ? 0 : ear;
 		const earHeight = e ? main.earHeight : 0;
-		const radius = Math.min(width / 2, h / 2);
+		const radius = Math.min(width / 2, h / 2, isStatus ? h / 2 : main.radius);
 		rects.push({
 			...task,
 			x: x + e,
-			y: notch ? 0 : (main.height - h) / 2,
+			y: 0,
 			width,
 			height: h,
 			ear: e,
 			earHeight,
 			radius,
-			radiusY: Math.min(radius, h - earHeight),
+			radiusY: Math.min(radius, h - earHeight, isStatus ? h / 2 : main.radiusY),
 			shape: isStatus
 				? "circle"
 				: role === "overflow" && !notch

@@ -3,7 +3,6 @@
 
 use std::time::{Duration, Instant};
 
-use tauri::Manager;
 use windows::Win32::System::Com::{
     CLSCTX_ALL, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx, CoSetProxyBlanket,
     EOAC_NONE, RPC_C_AUTHN_LEVEL_CALL, RPC_C_IMP_LEVEL_IMPERSONATE,
@@ -18,7 +17,6 @@ use windows::core::{BSTR, PCWSTR, w};
 
 use super::{Activities, Activity, Style};
 use crate::i18n;
-use crate::settings::Settings;
 
 const POLL: Duration = Duration::from_millis(300);
 const RETRY: Duration = Duration::from_secs(5);
@@ -35,7 +33,7 @@ pub fn watch(activities: Activities) {
     let mut last = None;
 
     loop {
-        if !mac_appearance_enabled(activities.app()) {
+        if !super::system_status::enabled(&activities, "activities.brightness") {
             last = None;
             std::thread::sleep(Duration::from_secs(1));
             continue;
@@ -56,7 +54,11 @@ pub fn watch(activities: Activities) {
                     }
                     last = Some(level);
                 }
-                Ok(None) => {}
+                Ok(None) => {
+                    // Most external monitors do not expose this WMI class.
+                    last = None;
+                    std::thread::sleep(RETRY);
+                }
                 Err(error) => {
                     log::debug!("brightness: WMI read failed: {error}");
                     services = None;
@@ -68,10 +70,6 @@ pub fn watch(activities: Activities) {
 
         std::thread::sleep(POLL);
     }
-}
-
-fn mac_appearance_enabled(app: &tauri::AppHandle) -> bool {
-    crate::capture_privacy::mac_appearance_enabled(app.state::<Settings>().inner())
 }
 
 fn connect() -> Option<IWbemServices> {

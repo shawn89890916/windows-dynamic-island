@@ -91,7 +91,13 @@
 
 /* A reminder uses its own text and action columns; neither relies on absolute positioning. */
 .hydration-panel[data-due] .hydration-layout {
-	grid-template-columns: max-content minmax(0, 1fr) max-content;
+	grid-template-columns: minmax(92px, 1fr) minmax(0, 2fr) minmax(92px, 1fr);
+	gap: 12px;
+	padding-inline: clamp(16px, 5cqw, 28px);
+}
+
+.hydration-panel[data-due] .hydration-icon {
+	justify-self: start;
 }
 
 .hydration-panel[data-due] .hydration-actions {
@@ -131,12 +137,14 @@
 
 @container (max-width: 429px) {
 	.hydration-panel[data-due] .hydration-layout {
-		grid-template-columns: minmax(0, 1fr) max-content;
+		grid-template-columns: 20px minmax(0, 1fr) max-content;
 		gap: 8px;
+		padding-inline: 12px;
 	}
 
 	.hydration-panel[data-due] .hydration-icon {
-		display: none;
+		display: block;
+		width: 18px;
 	}
 
 	.hydration-panel[data-due] .hydration-display {
@@ -199,7 +207,9 @@
 	}
 
 	.hydration-panel[data-due] .hydration-layout {
-		grid-template-columns: minmax(0, 1fr) max-content;
+		grid-template-columns: 18px minmax(0, 1fr) max-content;
+		gap: 4px;
+		padding-inline: 7px;
 	}
 
 	.hydration-panel[data-due] .hydration-display {

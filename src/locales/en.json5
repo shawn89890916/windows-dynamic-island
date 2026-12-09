@@ -1695,6 +1695,10 @@
       label: "Glow",
       desc: "A soft halo in the rim's color.",
     },
+    rimExpandedOnly: {
+      label: "Show rim only when expanded",
+      desc: "Hide the rim on both islands while compact.",
+    },
     compactRim: {
       label: "Compact rim",
       desc: "Keep a subtle colored rim and glow when the island is collapsed.",
@@ -1734,6 +1738,14 @@
     brightness: {
       label: "Screen brightness",
       desc: "A level bar when the screen brightness changes.",
+    },
+    systemInput: {
+      label: "Keyboard and input alerts",
+      desc: "Show Caps Lock and supported input-mode changes.",
+    },
+    systemNetwork: {
+      label: "Network alerts",
+      desc: "Show when a network connects or disconnects.",
     },
     battery: {
       label: "Battery",
@@ -2110,6 +2122,17 @@
     },
     brightness: {
       title: "Brightness",
+    },
+    input: {
+      capsChanged: "Caps Lock",
+      chinese: "Chinese input",
+      english: "English input",
+      chineseLayout: "Chinese keyboard",
+      englishLayout: "English keyboard",
+    },
+    network: {
+      connected: "Network connected",
+      disconnected: "Network disconnected",
     },
     battery: {
       charging: "Charging",
