@@ -172,7 +172,7 @@ export const hydrationModule: IslandModule = {
 					onPause={timer.pause}
 				/>
 			),
-			expandedSize: { width: 560, height: 128 },
+			expandedSize: { width: 560, height: 152 },
 			// This changes exactly once per reminder and lets the shared controller
 			// expand the module without changing any other island interaction.
 			activityKey: timer.due ? `due:${timer.deadline}` : undefined,
