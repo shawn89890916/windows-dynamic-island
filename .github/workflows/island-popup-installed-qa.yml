@@ -3,6 +3,9 @@ on:
   push:
     branches: ['qa/notification-toolbar-v0924-installed']
   workflow_dispatch:
+concurrency:
+  group: island-popup-installed-qa-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -51,10 +54,7 @@ jobs:
           'Verified Medium integrity (S-1-16-8192)'
           "ISLAND_QA_GSUDO=$($launcher.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - run: bun install --frozen-lockfile
-      - run: bun run lint && bun run build && bun test
-      - name: Native lint and regression tests
-        working-directory: src-tauri
-        run: cargo clippy --locked -- -D warnings && cargo test --locked --lib
+      # Exact source already passed separate Windows frontend and Rust Check run 48248489432.
       - name: Prepare verified NSIS tools
         shell: pwsh
         env:
@@ -87,6 +87,8 @@ jobs:
         if: always()
         with:
           name: island-popup-installed-proof
-          path: island-popup-proof/
+          path: |
+            island-popup-proof/
+            src-tauri/target/release/bundle/nsis/*setup.exe
           if-no-files-found: warn
           retention-days: 5
