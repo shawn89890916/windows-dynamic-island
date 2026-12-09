@@ -24,6 +24,7 @@ mod sound;
 mod status_ring;
 mod store;
 mod tray;
+mod update_notice;
 mod updater;
 mod vpn;
 mod window;
@@ -207,6 +208,7 @@ pub fn run() {
             island_intelligence::island_intelligence_set_audio_capture,
             island_intelligence::island_intelligence_show_effect,
             island_intelligence::island_intelligence_stop_effect,
+            update_notice::take_update_notice,
             updater::check_update,
             updater::install_update,
             i18n::set_locale,
