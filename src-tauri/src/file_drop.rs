@@ -186,6 +186,7 @@ mod imp {
             }
             match paths(data) {
                 Some(paths) if !paths.is_empty() => {
+                    crate::island_drop::remember_drop(&self.app, &paths);
                     self.emit(DropEvent::Drop { paths });
                     unsafe { *effect = DROPEFFECT_COPY };
                 }

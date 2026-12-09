@@ -2,6 +2,33 @@ import type { PluginManifest } from "../src/core/plugins/types";
 
 export const MARKETPLACE_CATALOG: PluginManifest[] = [
 	{
+		id: "com.island.island-drop",
+		name: "Island Drop",
+		version: "1.0.0",
+		description: "Send files directly to nearby Windows devices over your local network, with encrypted transfers and explicit receiver approval.",
+		author: { name: "Island Community", url: "https://github.com/shawn89890916" },
+		category: "tools",
+		icon: "RadioTower",
+		accentColor: "#65B9FF",
+		license: "GPL-3.0-or-later",
+		compatibility: "Island for Windows 0.9.28+ (Windows)",
+		configure: "custom",
+		tags: ["files", "local network", "transfer", "LAN"],
+		permissions: ["Discover and connect to devices on the local network", "Read only files selected for sending", "Save approved transfers in the chosen folder"],
+		expandedSize: { width: 560, height: 278 },
+		settings: [
+			{ key: "deviceName", label: "Device Name", type: "text", default: "" },
+			{ key: "receiveFiles", label: "Receive Files", type: "boolean", default: false },
+			{ key: "visibility", label: "Device Visibility", type: "select", default: "hidden", options: [
+				{ label: "Everyone on Local Network", value: "everyone" },
+				{ label: "Trusted Devices Only", value: "trusted" },
+				{ label: "Hidden", value: "hidden" },
+			] },
+			{ key: "completionSound", label: "Completion Sound", type: "boolean", default: false },
+			{ key: "defaultDrag", label: "Use Island Drop for file drops", type: "boolean", default: true },
+		],
+	},
+	{
 		id: "com.island.island-intelligence",
 		name: "Island Intelligence",
 		titleKey: "pluginQuality.islandIntelligence.title",

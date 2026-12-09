@@ -152,6 +152,9 @@ for (const source of MARKETPLACE_CATALOG.filter((plugin) => !selectedId || plugi
 	};
 	const diagnose = diagnosticNames[source.id];
 	let background = "";
+	if (source.id === "com.island.island-drop")
+		background =
+			"import {IslandDropBackground as Background,IslandDropConfigure} from '../../src/core/plugins/widgets/IslandDropWidget';";
 	if (source.id === "com.island.live-sports")
 		background = "import {SportsBackground as Background} from '../../src/core/plugins/widgets/LiveSportsWidget';";
 	if (source.id === "com.island.vpn")
@@ -200,7 +203,9 @@ for (const source of MARKETPLACE_CATALOG.filter((plugin) => !selectedId || plugi
 				? ",Configure:ScheduleAssistantConfigure"
 				: source.id === "com.island.island-intelligence"
 					? ",Configure:IslandIntelligenceConfigure,dispose:IslandIntelligenceDispose"
-					: "";
+					: source.id === "com.island.island-drop"
+						? ",Configure:IslandDropConfigure"
+						: "";
 	const intelligenceExports =
 		source.id === "com.island.island-intelligence" ? ",IslandIntelligenceConfigure,IslandIntelligenceDispose" : "";
 	const credentialPolicy = source.id === "com.island.island-intelligence" ? ",resolveCredentials:false" : "";

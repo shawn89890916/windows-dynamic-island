@@ -85,6 +85,7 @@ jobs:
           bun run plugins:build --only=com.island.ai-hub
           bun run plugins:build --only=com.island.im-notifications
           bun run plugins:build --only=com.island.music-story
+          bun run plugins:build --only=com.island.island-drop
 
       - name: Stage only Island Intelligence against the live marketplace catalog
         if: github.ref_name == 'release/island-0.9.27-intelligence'

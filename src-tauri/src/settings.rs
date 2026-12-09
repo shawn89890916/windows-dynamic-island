@@ -258,6 +258,7 @@ pub(crate) fn save_plugins(
         data.clone()
     };
     crate::providers::credentials::delete_replaced_plugin_credentials(&previous_plugins, &value);
+    crate::island_drop::sync(app);
     let _ = app.emit(CHANGED_EVENT, public_settings(snapshot));
     Ok(value)
 }

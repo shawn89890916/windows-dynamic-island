@@ -10,6 +10,7 @@ mod file_drop;
 mod hub;
 mod i18n;
 mod island_intelligence;
+mod island_drop;
 mod navopath;
 mod uniscout;
 mod sports;
@@ -71,6 +72,7 @@ pub fn run() {
         )
         .manage(status_ring::TaskbarRing::default())
         .manage(island_intelligence::Requests::default())
+        .manage(island_drop::DropHost::default())
         .manage(island_intelligence::EffectWindows::default())
         .manage(window::HitState::default())
         .manage(window::DragState::default())
@@ -144,6 +146,7 @@ pub fn run() {
             tray::setup(&handle)?;
             tray::enable_autostart_on_first_run(&handle);
             updater::spawn(handle.clone());
+            island_drop::sync(&handle);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -193,6 +196,10 @@ pub fn run() {
             plugins::plugin_download,
             plugins::plugin_import,
             file_picker::pick_file,
+            island_drop::island_drop_state,
+            island_drop::island_drop_pick,
+            island_drop::island_drop_download_folder,
+            island_drop::island_drop_action,
             plugins::plugin_load,
             plugins::plugin_remove,
             plugins::plugin_rollback,

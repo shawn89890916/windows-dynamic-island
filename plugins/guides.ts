@@ -1,6 +1,19 @@
 import type { PluginGuide } from "../src/core/plugins/types";
 
 export const PLUGIN_GUIDES: Record<string, PluginGuide> = {
+	"com.island.island-drop": {
+		summary: "在同一局域网的 Windows 设备之间直接传文件。文件使用加密连接传输，双方核对连接码，接收方确认后才会开始。",
+		prerequisites: ["两端均启用 Island Drop", "Windows 设备之间能够通过 IPv4 局域网互相访问"],
+		steps: [
+			{ title: "允许接收", desc: "在接收方的插件设置里开启接收，并选择局域网可见性或仅信任的设备。" },
+			{ title: "选择文件与设备", desc: "拖入文件，或点击添加文件，然后点选附近设备。" },
+			{ title: "核对连接码", desc: "确认两端显示的连接码相同后，发送方确认连接码，接收方点击接收。" },
+		],
+		features: ["多个文件流式加密传输", "手动确认接收，可中途取消", "可信设备管理、下载位置和传输记录"],
+		faq: [
+			{ q: "为什么找不到设备？", a: "检查对方是否可见、是否允许接收，以及当前 Wi-Fi 是否启用了设备隔离。也请检查 Windows 防火墙是否允许专用网络上的 Island 局域网通信。" },
+		],
+	},
 	"com.island.mini-games": {
 		summary: "从插件市场单独安装的离线小游戏合集，游戏时间与访问限制由全局童锁设置统一管理。",
 		steps: [
