@@ -10,7 +10,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		description: "A powerful AI assistant for your Island, featuring immersive visual effects, voice interaction, and customizable AI providers.",
 		author: { name: "Island Community", url: "https://github.com/shawn89890916" },
 		category: "productivity",
-		icon: "Sparkles",
+		icon: "IslandIntelligence",
 		accentColor: "#A5B4FC",
 		homepage: "https://github.com/shawn89890916/windows-dynamic-island",
 		tags: ["AI", "assistant", "productivity", "voice"],

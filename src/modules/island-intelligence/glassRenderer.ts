@@ -1,15 +1,16 @@
 import { referenceFragment, referenceLicense } from "./referenceShader";
 
 // Keep the reference shader in its original phone coordinate system. Only the
-// settled glass is drawn here; the source demo's phone shell/spring is not run.
+// native surface provides alpha compositing; the source phone assets are not bundled.
 const vertex = `
 attribute vec2 a_position;
 uniform float u_canvasAspect;
+uniform float u_frameCenterY;
 varying vec2 vUv;
 void main() {
 	const float referenceAspect = 132.0 / 102.0;
 	vec2 span = vec2(132.0, 102.0) * max(vec2(u_canvasAspect/referenceAspect,referenceAspect/u_canvasAspect),1.0);
-	vUv = vec2(137.0/275.0, 1.0-54.5/567.0) + a_position*.5*span/vec2(275.0,567.0);
+	vUv = vec2(137.0/275.0, 1.0-u_frameCenterY/567.0) + a_position*.5*span/vec2(275.0,567.0);
 	gl_Position = vec4(a_position,0.,1.);
 }
 `;
@@ -45,7 +46,6 @@ void main() {
 `;
 
 const floats = {
-	u_progress: 1,
 	u_introStartAmp: 0.2,
 	u_bgCrossFade: 0,
 	u_scaleRatio: 3.8,
@@ -79,10 +79,10 @@ const floats = {
 // Near-neutral bands add up to a white core. Their small warm/cool offsets
 // are only apparent where a band separates at the edges of the source wave.
 const colors = [
-	0.43, 0.49, 0.57, 0.54, 0.6, 0.61, 0.62, 0.55, 0.51, 0.62, 0.57, 0.51, 0.57, 0.54, 0.58, 0.54, 0.59, 0.57,
+	0.39, 0.51, 0.78, 0.47, 0.72, 0.76, 0.79, 0.48, 0.43, 0.8, 0.64, 0.42, 0.57, 0.54, 0.58, 0.54, 0.59, 0.57,
 ];
 
-export function createGlassRenderer(canvas: HTMLCanvasElement) {
+export function createGlassRenderer(canvas: HTMLCanvasElement, alignTop = false) {
 	const gl = canvas.getContext("webgl", {
 		alpha: true,
 		antialias: false,
@@ -132,6 +132,9 @@ export function createGlassRenderer(canvas: HTMLCanvasElement) {
 	gl.enableVertexAttribArray(position);
 	gl.vertexAttribPointer(position, 2, gl.FLOAT, false, 0, 0);
 	const loc = (name: string) => gl.getUniformLocation(program, name);
+	// The original settled dome starts at y=29.5+(41-11.5-4.5)-41=13.5.
+	// Move only the viewport used in the Island, not the shader or its motion.
+	gl.uniform1f(loc("u_frameCenterY"), alignTop ? 13.5 + 102 / 2 : 54.5);
 	for (const [name, value] of Object.entries(floats)) gl.uniform1f(loc(name), value);
 	gl.uniform2f(loc("u_resolution"), 275, 567);
 	gl.uniform4f(loc("u_shapeParams"), 53, 41, 0.01, 0);
@@ -154,6 +157,7 @@ export function createGlassRenderer(canvas: HTMLCanvasElement) {
 	const uniforms = Object.fromEntries(
 		[
 			"u_canvasAspect",
+			"u_progress",
 			"u_time",
 			"u_waveIntro",
 			"u_waveFade",
@@ -176,10 +180,11 @@ export function createGlassRenderer(canvas: HTMLCanvasElement) {
 			gl.uniform1f(uniforms.u_hasBackdrop, 0);
 			gl.uniform1f(uniforms.u_showBackground, 0);
 		},
-		draw(time: number, level: number, strength: number, opacity: number, waveFade = 1, waveIntro = 1) {
+		draw(time: number, level: number, strength: number, opacity: number, waveFade = 1, waveIntro = 1, morph = 1) {
 			gl.viewport(0, 0, canvas.width, canvas.height);
 			gl.uniform1f(uniforms.u_canvasAspect, canvas.width / canvas.height);
 			gl.uniform1f(uniforms.u_time, time);
+			gl.uniform1f(uniforms.u_progress, morph);
 			gl.uniform1f(uniforms.u_waveIntro, waveIntro);
 			gl.uniform1f(uniforms.u_waveFade, waveFade);
 			gl.uniform1f(uniforms.u_windowOpacity, opacity);

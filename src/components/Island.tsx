@@ -12,7 +12,7 @@ import { ExternalPluginAppearance, PluginBackgrounds } from "../core/plugins/run
 import { islandStatusRing, STATUS_RING_PLUGIN } from "../core/plugins/statusRing";
 import type { IslandOverlayLayout, IslandOverlayRect } from "../core/plugins/types";
 import { readIslandSize, readNumberSetting, taskCountSetting, topMarginSetting, useSettings } from "../core/settings";
-import { moduleShortcutFocus } from "../core/shortcuts";
+import { INTELLIGENCE_MODULE_ID, moduleShortcutFocus } from "../core/shortcuts";
 import { playIslandSound, resolveTransitionSound } from "../core/sound";
 import type { IslandMode } from "../core/types";
 import { useActivitySwipe } from "../core/useActivitySwipe";
@@ -372,7 +372,8 @@ export function Island() {
 	const swallowed = !macCompact && mode === "swallowed";
 	const anchorOnly = macCompact && (mode === "hidden" || mode === "swallowed");
 	const macMusic = macCompact && mode === "compact" && primary?.module.id === "music";
-	const contentTop = macCompact && big ? MAC_CAMERA_BAND : 0;
+	const intelligencePanel = mode === "expanded" && !ctl.launcher && focused?.module.id === INTELLIGENCE_MODULE_ID;
+	const contentTop = macCompact && big && !intelligencePanel ? MAC_CAMERA_BAND : 0;
 	const anim = useIslandTransition(mode, g, attachedNotch, windows, Boolean(reducedMotion));
 	const displayGeo = anim.displayGeo;
 	const transition = reducedMotion
@@ -397,10 +398,33 @@ export function Island() {
 	useTauriEvent<string>("island://toggle-module", (id) => {
 		const opened = ctl.toggleShortcut(id);
 		moduleShortcutFocus.set(opened ? id : null);
+		if (id === INTELLIGENCE_MODULE_ID) {
+			const marker = document.documentElement.dataset;
+			if (opened) {
+				// A keyboard entry stays open while the module loads and takes focus,
+				// even if the pointer remains outside the island.
+				ctl.keepOpen(true, "island-intelligence-entry");
+				marker.islandIntelligenceShortcut = "1";
+				window.dispatchEvent(new Event("island-intelligence-text-entry"));
+			} else {
+				delete marker.islandIntelligenceShortcut;
+			}
+		} else {
+			delete document.documentElement.dataset.islandIntelligenceShortcut;
+		}
 		if (!opened) return;
 		if (id === "ask") requestAskFocus();
 		if (id === "find") requestFindFocus();
 	});
+	useEffect(() => {
+		if (!intelligencePanel) return;
+		const release = () => ctl.keepOpen(false, "island-intelligence-entry");
+		window.addEventListener("blur", release);
+		return () => {
+			window.removeEventListener("blur", release);
+			release();
+		};
+	}, [intelligencePanel, ctl.keepOpen]);
 	useTauriEvent("island://toggle-mac-compact-visibility", () => {
 		if (macCompact) setMacCompactHidden((hidden) => !hidden);
 	});
@@ -520,15 +544,18 @@ export function Island() {
 							data-swipe-surface
 							{...(hidden || swallowed || anchorOnly || hideMacCompact ? {} : { "data-hit": true })}
 							data-hit-module={mode === "compact" ? primary?.module.id : undefined}
-							data-blur={islandLook.blurEffect !== "none"}
+							data-blur={!intelligencePanel && islandLook.blurEffect !== "none"}
 						>
-							{attachedNotch && <NotchEars {...displayGeo} tint={tint} transition={transition} hit />}
+							{attachedNotch && !intelligencePanel && (
+								<NotchEars {...displayGeo} tint={tint} transition={transition} hit />
+							)}
 							<AmbientGlow
 								look={islandLook}
 								g={displayGeo}
 								transition={transition}
 								visible={
 									!macCompact &&
+									!intelligencePanel &&
 									windows &&
 									islandLook.glow &&
 									islandLook.rim.length > 0 &&
@@ -547,14 +574,15 @@ export function Island() {
 								transition={transition}
 								contentKey={content.key}
 								contentTop={contentTop}
+								unpainted={intelligencePanel}
 								fluidContent={fluidPanel}
 								macCompact={macCompact}
 								macCompactInline={macCompact && mode === "compact"}
-								rim={rim}
+								rim={intelligencePanel ? null : rim}
 							>
 								{content.node}
 							</Surface>
-							{attachedNotch && !macCompact && big && !anim.isRetracting && (
+							{attachedNotch && !intelligencePanel && !macCompact && big && !anim.isRetracting && (
 								<AttachedNotchRim
 									look={look}
 									width={displayGeo.width}
@@ -565,7 +593,7 @@ export function Island() {
 									radiusY={displayGeo.radiusY}
 								/>
 							)}
-							{macCompact && macCameraVisible && <MacCamera />}
+							{macCompact && macCameraVisible && !intelligencePanel && <MacCamera />}
 						</div>
 
 						<AmbientBubbles

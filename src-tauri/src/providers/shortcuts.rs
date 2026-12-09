@@ -19,6 +19,24 @@ use crate::settings::{self, Settings};
 pub const ID: &str = "shortcuts";
 
 const MODULE_PREFIX: &str = "shortcut.module.";
+const INTELLIGENCE_ID: &str = "com.island.island-intelligence";
+const INTELLIGENCE_ACTION: &str = "module:com.island.island-intelligence";
+const INTELLIGENCE_DEFAULT: &str = "Alt+I";
+
+fn intelligence_available(installed: Option<Value>, restricted: bool) -> bool {
+	!restricted && installed.as_ref().and_then(Value::as_array).is_some_and(|items| {
+		items.iter().any(|item| {
+			item["manifest"]["id"] == INTELLIGENCE_ID
+				&& item["enabled"] == true
+				&& item["customSettings"]["enabled"] != false
+		})
+	})
+}
+
+pub fn can_open_module(settings: &Settings, id: &str) -> bool {
+	id != INTELLIGENCE_ID
+		|| intelligence_available(settings.get("plugins.installed"), settings.community_plugins_restricted())
+}
 
 struct Action {
 	id: &'static str,
@@ -148,12 +166,14 @@ struct DesiredShortcut {
 	default: Option<String>,
 	fallback: Option<String>,
 	chosen: Option<String>,
+	reserved_default: bool,
 }
 
 fn desired_shortcuts(settings: &Settings) -> Vec<DesiredShortcut> {
 	let mut actions = BUILTIN_ACTIONS
 		.iter()
 		.map(|action| DesiredShortcut {
+			reserved_default: false,
 			id: action.id.to_string(),
 			default: Some(action.default.to_string()),
 			fallback: action.fallback.map(str::to_string),
@@ -167,13 +187,36 @@ fn desired_shortcuts(settings: &Settings) -> Vec<DesiredShortcut> {
 		let Some(module_id) = key.strip_prefix(MODULE_PREFIX).filter(|id| !id.is_empty()) else {
 			continue;
 		};
+		if module_id == INTELLIGENCE_ID {
+			continue;
+		}
 		actions.push(DesiredShortcut {
+			reserved_default: false,
 			id: format!("module:{module_id}"),
 			default: None,
 			fallback: None,
 			chosen: value.as_str().map(str::to_string),
 		});
 	}
+	// Register the new default after existing settings. Never take an
+	// explicitly assigned Alt+I from another action.
+	let available = can_open_module(settings, INTELLIGENCE_ID);
+	let default = INTELLIGENCE_DEFAULT.parse::<Shortcut>().ok();
+	let reserved = default.is_some_and(|default| actions.iter().any(|action| {
+		action.chosen.as_deref().and_then(|keys| keys.parse::<Shortcut>().ok()) == Some(default)
+	}));
+	actions.push(DesiredShortcut {
+		id: INTELLIGENCE_ACTION.into(),
+		reserved_default: available && reserved,
+		default: (available && !reserved).then(|| INTELLIGENCE_DEFAULT.into()),
+		fallback: None,
+		chosen: if available {
+			settings.get(&format!("{MODULE_PREFIX}{INTELLIGENCE_ID}"))
+				.and_then(|value| value.as_str().map(str::to_string))
+		} else {
+			None
+		},
+	});
 	actions
 }
 
@@ -182,11 +225,23 @@ fn sync(hub: &Hub, paused: bool) {
 	let settings = app.state::<Settings>();
 	let global = app.global_shortcut();
 	let avoidance_enabled = settings.get("island.avoidance.enabled").and_then(|v| v.as_bool()).unwrap_or(false);
-	let previous = REGISTERED.lock().unwrap().clone();
+	let mut previous = REGISTERED.lock().unwrap().clone();
+	let actions = desired_shortcuts(&settings);
+	// Release the old default before registering a change that may use it.
+	if let Some(action) = actions.last() {
+		let selected = action.chosen.as_ref().or(action.default.as_ref());
+		previous.retain(|entry| {
+			if entry.id != INTELLIGENCE_ACTION || selected == Some(&entry.keys) {
+				return true;
+			}
+			let _ = global.unregister(entry.shortcut);
+			false
+		});
+	}
 	let mut registered = Vec::new();
 	let mut state = Map::new();
 
-	for action in desired_shortcuts(&settings) {
+	for action in actions {
 		let uses_default = action.chosen.is_none();
 		let mut candidates = match action.chosen {
 			Some(keys) => vec![keys],
@@ -202,6 +257,9 @@ fn sync(hub: &Hub, paused: bool) {
 		}
 
 		let mut status = Status::default();
+		if uses_default && action.reserved_default {
+			status.taken = Some(INTELLIGENCE_DEFAULT.into());
+		}
 		let existing = previous.iter().find(|entry| entry.id == action.id);
 		if let Some(entry) = existing.filter(|entry| candidates.contains(&entry.keys)) {
 			status.keys = Some(entry.keys.clone());

@@ -155,8 +155,39 @@ try {
 		assert.equal(imported.sha256, createHash("sha256").update(packageBytes).digest("hex"));
 		await invoke(settings, "plugin_save_settings", { expected: previous, plugins: [
 			...previous, { manifest: imported.manifest, packageSha256: imported.sha256, enabled: true, source: "local",
-				installedAt: Date.now(), customSettings: { enabled: true, animationStyle: "orb" } }
+				installedAt: Date.now(), customSettings: { enabled: true, animationStyle: "orb", provider: "deepseek", deepseekChatModel: "qa-preserved-model" } }
 		] });
+
+		// Use the operating system, not CDP, to invoke the global shortcut.
+		await sleep(850);
+		const pressAltI = () => {
+			const result = spawnSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-STA", "-Command",
+				"$shell = New-Object -ComObject WScript.Shell; $shell.SendKeys('%i')"
+			], { encoding: "utf8", timeout: 5000 });
+			assert.equal(result.status, 0, result.error?.message || result.stderr);
+		};
+		pressAltI();
+		const surface = island.locator("[data-siri-shared-surface]");
+		const integratedCanvas = surface.locator('[data-intelligence-glass="webgl"] canvas');
+		await integratedCanvas.waitFor({ state: "visible", timeout: 15000 });
+		await until(async () => surface.getByRole("textbox").evaluate((el) => document.activeElement === el && document.hasFocus()), "ALT+I did not focus the native WebView editor");
+		await sleep(400);
+		assert.ok(await integratedCanvas.evaluate((el) => Math.abs(el.getBoundingClientRect().top - el.closest("[data-island-surface]").getBoundingClientRect().top) <= 1), "Orb starts at the exact top of the island");
+		await screenshot(island, "spotlight-orb");
+		const field = surface.getByRole("textbox");
+		await field.evaluate((el) => el.dispatchEvent(new CompositionEvent("compositionstart", { bubbles: true })));
+		await island.keyboard.insertText("中文输入检查");
+		await field.evaluate((el) => el.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", isComposing: true, bubbles: true, cancelable: true })));
+		assert.equal(await field.inputValue(), "中文输入检查");
+		await field.evaluate((el) => el.dispatchEvent(new CompositionEvent("compositionend", { bubbles: true, data: "中文输入检查" })));
+		await island.waitForFunction(() => document.querySelector("[data-siri-shared-surface]")?.style.getPropertyValue("--siri-shape") === "1");
+		assert.equal(await island.locator("[data-siri-stage]").getAttribute("data-siri-stage"), "typing");
+		assert.equal(await surface.locator("button[type=submit]").count(), 0);
+		await screenshot(island, "spotlight-typing");
+		pressAltI();
+		await surface.waitFor({ state: "hidden", timeout: 10000 });
+		const after = await invoke(island, "get_settings", {});
+		assert.equal(after["plugins.installed"].find((entry) => entry.manifest.id === imported.manifest.id).customSettings.deepseekChatModel, "qa-preserved-model");
 		const options = { style: "orb", intensity: 65, speed: 50, orbSize: 280, display: "current", phase: "listening", reduceMotion: false };
 		await invoke(settings, "island_intelligence_show_effect", options);
 		const overlay = await byLabel("island-intelligence-overlay-0");
@@ -215,3 +246,4 @@ try {
 	app?.unref();
 }
 process.exit(failures.length ? 1 : 0);
+
