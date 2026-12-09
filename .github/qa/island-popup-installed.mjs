@@ -76,7 +76,7 @@ try {
 		const result = await fetch(api + "/notify", { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({title,subtitle:"Native local activities provider",icon:"bell",duration:5,expand:true}), signal:AbortSignal.timeout(2000) });
 		assert.ok(result.ok, "Native notify API failed: " + result.status + " " + await result.text());
 		await island.locator(".island-panel").getByText(title,{exact:true}).waitFor({state:"visible", timeout:3100});
-		assert.equal(await mode(), "peek");
+		await until(async () => (await mode()) === "peek", "Native diagnostics did not report peek");
 		assert.equal(await bar.count(),0,"Navigation leaked into automatic notification DOM");
 		await island.screenshot({path:path.join(evidence,style + "-automatic-no-toolbar.png"),timeout:2500});
 		await until(async () => ["idle","compact"].includes(await mode()) && !(await bar.count()), style + " notification did not expire",7500);
@@ -86,7 +86,7 @@ try {
 		const dpr = await island.evaluate(() => window.devicePixelRatio);
 		move(Math.round(origin.x + (box.x+box.width/2)*dpr),Math.round(origin.y + (box.y+box.height/2)*dpr));
 		await bar.waitFor({state:"visible",timeout:6000});
-		assert.equal(await mode(),"expanded");
+		await until(async () => (await mode()) === "expanded", "Native diagnostics did not report expanded");
 		await island.screenshot({path:path.join(evidence,style + "-native-hover-toolbar.png"),timeout:2500});
 		proof.push({style,installedWindows:true,activityProvider:"localhost /notify",automaticMode:"peek",toolbarDuringPopup:0,restoredBy:"native pointer hover after notification expiry"});
 	}
