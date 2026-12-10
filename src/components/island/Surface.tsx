@@ -40,6 +40,7 @@ export function Surface({
 	contentTop = 0,
 	unpainted = false,
 	fluidContent = false,
+	density = 1,
 	macCompact = false,
 	macCompactInline = false,
 	rim,
@@ -55,6 +56,7 @@ export function Surface({
 	contentTop?: number;
 	unpainted?: boolean;
 	fluidContent?: boolean;
+	density?: number;
 	macCompact?: boolean;
 	macCompactInline?: boolean;
 	rim: ReactNode;
@@ -141,7 +143,13 @@ export function Surface({
 								: { opacity: 0, scale: 0.92, transition: { duration: 0.075, ease: "easeIn" } },
 					}}
 				>
-					{retracting ? null : children}
+					{retracting ? null : density === 1 ? (
+						children
+					) : (
+						<div className="h-full" style={{ zoom: density }} data-island-density={density}>
+							{children}
+						</div>
+					)}
 				</motion.div>
 			</AnimatePresence>
 			{rim}

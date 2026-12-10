@@ -82,7 +82,7 @@ const WINDOWS: Variant = {
 	collapseSpring: { type: "spring", stiffness: 410, damping: 31, mass: 0.84 },
 };
 /** Windows Island at rest without the clock: a small, empty pill. */
-export const WINDOWS_BARE_IDLE_HEIGHT = 24;
+export const WINDOWS_BARE_IDLE_HEIGHT = 30;
 const WINDOWS_BARE_IDLE: Geo = {
 	width: 110,
 	height: WINDOWS_BARE_IDLE_HEIGHT,
@@ -179,6 +179,16 @@ export function fitMeasuredHeight(
 		radius: geo.ear > 0 ? Math.min(geo.radius, geo.width / 2) : radiusY,
 		radiusY,
 	};
+}
+
+/** The compact design is shown as 100% in Settings, regardless of the legacy geometry. */
+export function windowsPanelDensity(apply: boolean, alreadyCompact: boolean, percent: number) {
+	return apply ? ((alreadyCompact ? 1 : 0.85) * percent) / 100 : 1;
+}
+
+export function scalePanelGeometry(geo: Geo, density: number): Geo {
+	if (density === 1) return geo;
+	return { ...geo, width: geo.width * density, height: geo.height * density, radius: geo.radius * density };
 }
 
 /** Center the resting island in the top taskbar once, before opening down from that edge. */

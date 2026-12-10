@@ -17,6 +17,9 @@ use crate::avoidance::{self, Bounds};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
+#[cfg(windows)]
+mod touch_region;
+
 pub const ISLAND_LABEL: &str = "island";
 pub const HOVER_EVENT: &str = "island://hover";
 pub const FULLSCREEN_EVENT: &str = "island://fullscreen";
@@ -268,6 +271,10 @@ mod drop_overlay_tests {
 pub fn spawn_hit_test(app: AppHandle) {
     std::thread::spawn(move || {
         let mut ignoring: Option<bool> = None;
+        #[cfg(windows)]
+        let mut touch_region = touch_region::TouchRegion::default();
+        #[cfg(windows)]
+        let mut touch_available = false;
         let mut hovering = false;
         let mut hovered_module: Option<String> = None;
         let mut last_cursor = None;
@@ -303,6 +310,8 @@ pub fn spawn_hit_test(app: AppHandle) {
             let mut fullscreen_left = false;
             let poll_window_state = tick.is_multiple_of(12);
             if poll_window_state {
+                #[cfg(windows)]
+                { touch_available = touch_region::available(); }
                 let settings = app.state::<crate::settings::Settings>();
                 hide_in_fullscreen = settings
                     .get("island.hideInFullscreen")
@@ -458,7 +467,21 @@ pub fn spawn_hit_test(app: AppHandle) {
                 set_file_drag(&win, file_drag);
             }
 
-            let ignore = !inside && !drop_zone;
+            // A finger can land without moving the hardware mouse. On touch-capable
+            // systems let Windows route the first press using an explicit native region,
+            // rather than making the complete overlay transparent until a hover.
+            #[cfg(windows)]
+            let touch_owns_hit_test = touch_region.sync(
+                &app,
+                &win,
+                touch_available,
+                island_interactive && !avoided,
+                dragging,
+                drop_zone,
+            );
+            #[cfg(not(windows))]
+            let touch_owns_hit_test = false;
+            let ignore = !touch_owns_hit_test && !inside && !drop_zone;
             if ignoring != Some(ignore) && win.set_ignore_cursor_events(ignore).is_ok() {
                 ignoring = Some(ignore);
             }

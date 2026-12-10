@@ -1,3 +1,4 @@
+import { ChevronUp } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppearance } from "../core/appearance";
@@ -11,7 +12,14 @@ import { useAvailableCommunityPlugins, useInstalledPlugins } from "../core/plugi
 import { ExternalPluginAppearance, PluginBackgrounds } from "../core/plugins/runtime";
 import { islandStatusRing, STATUS_RING_PLUGIN } from "../core/plugins/statusRing";
 import type { IslandOverlayLayout, IslandOverlayRect } from "../core/plugins/types";
-import { readIslandSize, readNumberSetting, taskCountSetting, topMarginSetting, useSettings } from "../core/settings";
+import {
+	readIslandSize,
+	readNumberSetting,
+	taskCountSetting,
+	topMarginSetting,
+	useSettings,
+	windowsExpandedScaleSetting,
+} from "../core/settings";
 import { INTELLIGENCE_MODULE_ID, moduleShortcutFocus } from "../core/shortcuts";
 import { playIslandSound, resolveTransitionSound } from "../core/sound";
 import type { IslandMode } from "../core/types";
@@ -33,10 +41,12 @@ import {
 	fitTaskBubbleSize,
 	geometry,
 	MAC_CAMERA_BAND,
+	scalePanelGeometry,
 	sideIslandLayout,
 	splitIslandTasks,
 	uniformSidePillWidth,
 	variantOf,
+	windowsPanelDensity,
 } from "./island/geometry";
 import { launcherSize } from "./island/Launcher";
 import { MacCamera } from "./island/MacCamera";
@@ -57,6 +67,16 @@ export function Island() {
 	const navigation = tabNavigation.use();
 	const ctl = useIslandController(builtinModules);
 	const { primary, focused } = ctl;
+	const [touchOpen, setTouchOpen] = useState(false);
+	const releaseTouch = () => {
+		setTouchOpen(false);
+		ctl.keepOpen(false, "touch");
+	};
+	useEffect(() => {
+		if (!touchOpen || ctl.mode === "expanded" || ctl.mode === "peek") return;
+		setTouchOpen(false);
+		if (ctl.mode === "hidden" || ctl.mode === "swallowed") ctl.collapse();
+	}, [ctl.mode, ctl.collapse, touchOpen]);
 	const updateNotice = usePostUpdateNotice(ctl.collapse);
 	const updateVersion = ctl.mode === "hidden" || ctl.mode === "swallowed" ? null : updateNotice.version;
 	const mode = updateVersion ? "expanded" : ctl.mode;
@@ -230,7 +250,17 @@ export function Island() {
 			mutations.disconnect();
 		};
 	}, [macCompact, mode]);
-	const baseGeometry = geometry(v, look, mode, bigSize, primary, macCompact, macCompactWidth, omitToolbar);
+	const musicInFocus = !updateVersion && !ctl.launcher && focused?.module.id === "music" && focused.view.active;
+	const intelligenceInFocus = !updateVersion && !ctl.launcher && focused?.module.id === INTELLIGENCE_MODULE_ID;
+	const panelDensity = windowsPanelDensity(
+		windows && !macCompact && big && !intelligenceInFocus,
+		musicInFocus,
+		readNumberSetting(s, windowsExpandedScaleSetting),
+	);
+	const baseGeometry = scalePanelGeometry(
+		geometry(v, look, mode, bigSize, primary, macCompact, macCompactWidth, omitToolbar),
+		panelDensity,
+	);
 	const visibleAmbientEntries = resting
 		? ctl.entries.filter(
 				(entry) =>
@@ -294,9 +324,9 @@ export function Island() {
 		big && !fluidPanel && activePanelKey && measuredHeight?.key === activePanelKey && measuredHeight.height !== null
 			? fitMeasuredHeight(
 					fitted,
-					measuredHeight.height + (macCompact ? MAC_CAMERA_BAND : 0),
+					measuredHeight.height * panelDensity + (macCompact ? MAC_CAMERA_BAND : 0),
 					attachedNotch,
-					omitToolbar ? 88 : 112,
+					(omitToolbar ? 88 : 112) * panelDensity,
 				)
 			: fitted;
 	const leftSpace = Math.max(0, (viewport.width - 24 - g.width) / 2 - ambientLeftExtra);
@@ -494,7 +524,8 @@ export function Island() {
 					<motion.div
 						ref={swipe.shellRef}
 						className={cn(
-							"pointer-events-auto relative touch-none will-change-[width,height,transform]",
+							"pointer-events-auto relative will-change-[width,height,transform]",
+							resting && "touch-none",
 							(anchorOnly || hideMacCompact) && "pointer-events-none",
 							drag.dragging && "cursor-grabbing **:cursor-grabbing",
 						)}
@@ -509,15 +540,30 @@ export function Island() {
 							marginTop: shellTop,
 						}}
 						onPointerDown={(event) => {
+							if (event.pointerType !== "mouse" && big) return;
 							if (!swipe.onPointerDown(event)) drag.onPointerDown(event);
 						}}
 						onClickCapture={(event) => {
 							swipe.onClickCapture(event);
 							if (!event.defaultPrevented) drag.onClickCapture(event);
+							if (
+								!event.defaultPrevented &&
+								(resting || mode === "peek") &&
+								["touch", "pen"].includes((event.nativeEvent as PointerEvent).pointerType)
+							) {
+								ctl.keepOpen(true, "touch");
+								setTouchOpen(true);
+							}
+						}}
+						onPointerMove={(event) => {
+							if (touchOpen && event.pointerType === "mouse" && (event.movementX || event.movementY)) releaseTouch();
 						}}
 						onUpdate={drag.onShellUpdate}
 						onKeyDown={(event) => {
-							if (event.key === "Escape" && big && !event.defaultPrevented) ctl.collapse();
+							if (event.key === "Escape" && big && !event.defaultPrevented) {
+								releaseTouch();
+								ctl.collapse();
+							}
 						}}
 						onWheel={updateVersion ? undefined : ctl.onWheel}
 						initial={false}
@@ -551,6 +597,13 @@ export function Island() {
 							data-hit-module={mode === "compact" ? primary?.module.id : undefined}
 							data-blur={!intelligencePanel && islandLook.blurEffect !== "none"}
 						>
+							{resting && !anchorOnly && !hideMacCompact && (
+								<div
+									aria-hidden="true"
+									className="pointer-events-none absolute inset-x-0 top-0 h-11 [@media(any-pointer:coarse)]:pointer-events-auto"
+									data-touch-target
+								/>
+							)}
 							{attachedNotch && !intelligencePanel && (
 								<NotchEars {...displayGeo} tint={tint} transition={transition} hit />
 							)}
@@ -581,6 +634,7 @@ export function Island() {
 								contentTop={contentTop}
 								unpainted={intelligencePanel}
 								fluidContent={fluidPanel}
+								density={panelDensity}
 								macCompact={macCompact}
 								macCompactInline={macCompact && mode === "compact"}
 								rim={intelligencePanel ? null : rim}
@@ -597,6 +651,24 @@ export function Island() {
 									radius={displayGeo.radius}
 									radiusY={displayGeo.radiusY}
 								/>
+							)}
+							{touchOpen && mode === "expanded" && !updateVersion && (
+								<button
+									type="button"
+									data-no-drag
+									data-touch-collapse
+									aria-label={t("settings.collapseIsland")}
+									className="absolute -bottom-4 left-1/2 z-40 grid h-11 w-12 -translate-x-1/2 cursor-pointer place-items-center rounded-full touch-manipulation"
+									onClick={(event) => {
+										event.stopPropagation();
+										releaseTouch();
+										ctl.collapse();
+									}}
+								>
+									<span className="mt-3 grid size-6 place-items-center rounded-full bg-neutral-800 text-white">
+										<ChevronUp size={14} aria-hidden />
+									</span>
+								</button>
 							)}
 							{macCompact && macCameraVisible && !intelligencePanel && <MacCamera />}
 						</div>

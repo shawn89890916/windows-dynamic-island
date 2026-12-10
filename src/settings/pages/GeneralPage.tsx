@@ -26,6 +26,7 @@ import {
 	storeIslandSizePercent,
 	taskCountSetting,
 	topMarginSetting,
+	windowsExpandedScaleSetting,
 } from "../../core/settings";
 import { AVOIDANCE_SHORTCUTS } from "../../core/shortcuts";
 import { NOTIFICATIONS_PROVIDER, type NotificationsState } from "../../modules/notifications/types";
@@ -159,6 +160,13 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 									key={mode}
 									className="border-b border-hairline last:border-b-0 [&>[data-row]+[data-row]]:border-t [&>[data-row]+[data-row]]:border-hairline"
 								>
+									{sizeStyle === "windows" && mode === "expanded" && (
+										<NumberSettingRow
+											def={windowsExpandedScaleSetting}
+											value={readNumberSetting(values, windowsExpandedScaleSetting)}
+											unit="%"
+										/>
+									)}
 									<SizeRow def={defs.width} stored={size.width} />
 									<SizeRow def={defs.height} stored={size.height} />
 								</div>
@@ -252,6 +260,7 @@ function IslandShape({ notch, dashed = false }: { notch: boolean; dashed?: boole
 }
 
 async function resetIslandSizes() {
+	await saveSetting(windowsExpandedScaleSetting, windowsExpandedScaleSetting.default);
 	for (const style of sizeStyles) {
 		for (const mode of sizeModes) {
 			const { width, height } = islandSizeSettings(style, mode);

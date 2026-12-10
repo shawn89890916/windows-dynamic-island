@@ -145,6 +145,7 @@
       label: "Voltar depois de",
       desc: "Segundos até a ilha arrastada deslizar de volta ao meio.",
     },
+    expandedUniformScale: "Escala expandida",
     expandedWidth: "Largura expandida",
     expandedHeight: "Altura expandida",
     advanced: "Configurações avançadas",

@@ -653,6 +653,7 @@
     },
     idleWidth: "待机宽度",
     idleHeight: "待机高度",
+    expandedUniformScale: "展开等比缩放",
     expandedWidth: "展开宽度",
     expandedHeight: "展开高度",
     advanced: "进阶设置",

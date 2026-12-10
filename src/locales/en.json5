@@ -657,6 +657,7 @@
     },
     idleWidth: "Idle width",
     idleHeight: "Idle height",
+    expandedUniformScale: "Expanded scale",
     expandedWidth: "Expanded width",
     expandedHeight: "Expanded height",
     advanced: "Advanced settings",

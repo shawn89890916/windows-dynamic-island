@@ -589,6 +589,7 @@ export type MessageKey =
 	| "settings.returnDelay.desc"
 	| "settings.idleWidth"
 	| "settings.idleHeight"
+	| "settings.expandedUniformScale"
 	| "settings.expandedWidth"
 	| "settings.expandedHeight"
 	| "settings.advanced"

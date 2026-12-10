@@ -10,10 +10,12 @@ import {
 	geometry,
 	SEPARATED_NOTCH_WIDTH,
 	SEPARATED_OVERFLOW_WIDTH,
+	scalePanelGeometry,
 	sideIslandLayout,
 	splitIslandTasks,
 	uniformSidePillWidth,
 	variantOf,
+	windowsPanelDensity,
 } from "./geometry";
 
 it("anchors the top-taskbar shell using the idle height, never the current panel height", () => {
@@ -33,7 +35,7 @@ it("keeps a slim Windows music activity level with the empty island", () => {
 			expanded: null,
 			priority: 50,
 			accent: "#fff",
-			compact: { width: 168, height: 24 },
+			compact: { width: 168, height: 30 },
 		},
 	};
 	const fit = (mode: "idle" | "compact" | "expanded", widthPercent: number, heightPercent: number) =>
@@ -44,9 +46,23 @@ it("keeps a slim Windows music activity level with the empty island", () => {
 			maxHeight: 768,
 			attachedNotch: false,
 		});
-	expect(fit("idle", 40, 90)).toMatchObject({ width: 44, height: 22 });
-	expect(fit("compact", 60, 90)).toMatchObject({ width: 101, height: 22 });
+	expect(fit("idle", 40, 90)).toMatchObject({ width: 44, height: 27 });
+	expect(fit("compact", 60, 90)).toMatchObject({ width: 101, height: 27 });
 	expect(fit("expanded", 80, 100)).toMatchObject({ width: 240, height: 126, radius: 22 });
+});
+
+it("scales normal Windows expanded panels proportionally and preserves special appearances", () => {
+	const panel = { width: 400, height: 200, radius: 20, ear: 0 };
+	expect(scalePanelGeometry(panel, windowsPanelDensity(true, false, 100))).toEqual({
+		width: 340,
+		height: 170,
+		radius: 17,
+		ear: 0,
+	});
+	expect(windowsPanelDensity(true, true, 100)).toBe(1);
+	expect(windowsPanelDensity(false, false, 80)).toBe(1);
+	expect(windowsPanelDensity(true, false, 120)).toBeCloseTo(1.02);
+	expect(windowsPanelDensity(true, true, 120)).toBeCloseTo(1.2);
 });
 
 it("standalone reminders use their own height without reserving the module bar", () => {

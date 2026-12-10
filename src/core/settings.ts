@@ -380,6 +380,15 @@ const windowsSizeBaseline = {
 	expanded: { width: 80, height: 100 },
 };
 
+/** The compact expanded layout is the default reference, not a saved user override. */
+export const windowsExpandedScaleSetting = {
+	key: "island.size.windows.expanded.uniformPercent",
+	label: "settings.expandedUniformScale",
+	default: 100,
+	min: 75,
+	max: 140,
+} satisfies NumberSettingDef;
+
 export function islandSizeSettings(style: IslandStyle, mode: IslandSizeMode) {
 	const prefix = `island.size.${style}.${mode}`;
 	return {
