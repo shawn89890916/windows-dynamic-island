@@ -70,9 +70,9 @@ pub struct FileInfo {
 #[derive(Deserialize, Serialize)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Control {
-    Offer { name: String, files: Vec<FileInfo> },
+    Hello { name: String },
+    Offer { files: Vec<FileInfo> },
     Accept,
-    Ready,
     Decline,
     Done,
     Saved,
@@ -145,7 +145,7 @@ async fn read_frame(stream: &mut TcpStream, limit: usize, deadline: Duration) ->
     timeout(deadline, async {
         let size = stream.read_u16().await? as usize;
         if size == 0 || size > limit {
-            return Err(std::io::ErrorKind::InvalidData.into());
+            return Err(std::io::Error::from(std::io::ErrorKind::InvalidData));
         }
         let mut bytes = vec![0; size];
         stream.read_exact(&mut bytes).await?;

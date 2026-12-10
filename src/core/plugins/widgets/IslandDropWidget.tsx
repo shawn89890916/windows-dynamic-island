@@ -21,6 +21,7 @@ const BLUE = "#65B9FF";
 const PHASES = {
 	connecting: ["Connecting…", "正在连接…"],
 	waiting: ["Waiting for approval", "等待对方确认"],
+	verifying: ["Verify incoming connection", "核对接收连接"],
 	request: ["Incoming transfer", "收到文件请求"],
 	sending: ["Sending", "正在发送"],
 	receiving: ["Receiving", "正在接收"],
@@ -65,7 +66,12 @@ type Snapshot = {
 };
 
 const active = (phase?: keyof typeof PHASES) =>
-	phase === "connecting" || phase === "waiting" || phase === "request" || phase === "sending" || phase === "receiving";
+	phase === "connecting" ||
+	phase === "waiting" ||
+	phase === "verifying" ||
+	phase === "request" ||
+	phase === "sending" ||
+	phase === "receiving";
 
 function useDrop() {
 	const [snapshot, setSnapshot] = useState<Snapshot>();
@@ -127,12 +133,12 @@ export function IslandDropBackground() {
 			setPluginActivity(ID, null);
 			return;
 		}
-		const request = row.phase === "request" && Boolean(row.code);
+		const request = (row.phase === "request" || row.phase === "verifying") && Boolean(row.code);
 		const complete = row.phase === "complete";
 		setPluginActivity(ID, {
 			active: true,
 			priority: request ? 110 : 82,
-			activityKey: request || complete ? `drop:${row.id}:${row.phase}` : undefined,
+			activityKey: request || complete ? `drop:${row.id}:${request ? "request" : "complete"}` : undefined,
 			forceExpanded: request,
 			standalonePanel: request,
 			panelSize: request ? { width: 514, height: 214 } : undefined,
@@ -189,9 +195,10 @@ export function IslandDropWidget({ settings }: { settings: Record<string, unknow
 		keepOpen(busy, "island-drop-picker");
 		return () => keepOpen(false, "island-drop-picker");
 	}, [busy, keepOpen]);
-	const devices = snapshot?.devices.filter((device) => device.receive) ?? [];
+	const devices = snapshot?.devices ?? [];
+	const receivers = devices.filter((device) => device.receive).length;
 	const staged = snapshot?.staged ?? [];
-	const request = row?.phase === "request";
+	const request = row?.phase === "request" || row?.phase === "verifying";
 	const finished = row && !active(row.phase);
 	return (
 		<section className="flex min-w-0 flex-col gap-2.5 px-3 py-2 text-sm">
@@ -208,7 +215,7 @@ export function IslandDropWidget({ settings }: { settings: Record<string, unknow
 				<span className="min-w-0 flex-1 truncate">{row ? PHASES[row.phase][zh ? 1 : 0] : "Island Drop"}</span>
 				{!row && (
 					<span className="shrink-0 text-xs tabular-nums text-text-dim">
-						{devices.length} {copy("available", "台可接收")}
+						{receivers} {copy("available", "台可接收")}
 					</span>
 				)}
 			</header>
@@ -220,7 +227,8 @@ export function IslandDropWidget({ settings }: { settings: Record<string, unknow
 			{row ? (
 				<>
 					<p className="min-w-0 truncate text-text-dim" title={row.device}>
-						{row.device} · {size(row.total)}
+						{row.device}
+						{row.phase !== "verifying" ? ` · ${size(row.total)}` : ""}
 					</p>
 					<ul className="min-w-0">
 						{row.files.slice(0, 3).map((file, index) => (
@@ -261,9 +269,11 @@ export function IslandDropWidget({ settings }: { settings: Record<string, unknow
 					<div className="flex flex-wrap items-center gap-1.5">
 						{request ? (
 							<>
-								<Button onClick={() => action("accept", row.id)} disabled={busy || !row.code}>
-									{copy("Code matches · Accept", "连接码一致 · 接收")}
-								</Button>
+								{row.phase === "request" && (
+									<Button onClick={() => action("accept", row.id)} disabled={busy || !row.code || row.confirmed}>
+										{copy("Code matches · Accept", "连接码一致 · 接收")}
+									</Button>
+								)}
 								<Button onClick={() => action("decline", row.id)} disabled={busy}>
 									{copy("Decline", "拒绝")}
 								</Button>
@@ -332,7 +342,7 @@ export function IslandDropWidget({ settings }: { settings: Record<string, unknow
 								<button
 									type="button"
 									key={device.id}
-									disabled={busy || staged.length === 0}
+									disabled={busy || !device.receive || staged.length === 0}
 									onClick={() => action("send", undefined, device.id)}
 									title={`${device.name} · ${device.id.slice(0, 8)}`}
 									className="flex w-22 flex-col items-center gap-1 rounded-xl p-1.5 text-xs hover:bg-white/8 disabled:opacity-55"
@@ -341,7 +351,9 @@ export function IslandDropWidget({ settings }: { settings: Record<string, unknow
 										<LaptopIcon size={18} />
 									</span>
 									<span className="w-full truncate">{device.name}</span>
-									<span className="text-[10px] text-text-dim">{device.id.slice(0, 6)}</span>
+									<span className="text-[10px] text-text-dim">
+										{device.receive ? device.id.slice(0, 6) : copy("Receive off", "接收已关闭")}
+									</span>
 								</button>
 							))}
 						</div>

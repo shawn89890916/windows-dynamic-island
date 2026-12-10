@@ -16,7 +16,11 @@ fn begin(
     phase: Phase,
     files: Vec<FileInfo>,
 ) -> Result<(u64, oneshot::Receiver<()>)> {
-    let total = wire::validate(&files)?;
+    let total = if phase == Phase::Verifying {
+        0
+    } else {
+        wire::validate(&files)?
+    };
     let id = service.sequence();
     let (cancel, canceled) = oneshot::channel();
     service.update(|data| {
@@ -148,26 +152,30 @@ async fn upload(
         }
     });
     service.data.lock().unwrap().verified_key = session.remote_key.clone();
-    session
-        .control(&Control::Offer { name, files: offer })
-        .await?;
+    session.control(&Control::Hello { name }).await?;
+    // Disclose selected filenames only after the local user verifies the code.
+    let verified = tokio::select! {
+        answer = timeout(RESPONSE, decision) => matches!(answer, Ok(Ok(true))),
+        response = session.read_control(RESPONSE) => {
+            return if matches!(response, Ok(Control::Decline)) { Ok(Phase::Declined) }
+                else { Err("The device ended verification".into()) };
+        }
+    };
+    if !verified {
+        return Err("The connection code was not confirmed on the sending device".into());
+    }
+    session.control(&Control::Offer { files: offer }).await?;
     match session.read_control(RESPONSE).await? {
         Control::Accept => {}
         Control::Decline => return Ok(Phase::Declined),
         Control::Error { message } => return Err(device_name(&message)),
         _ => return Err("The peer sent an unexpected response".into()),
     }
-    // The receiver's acceptance and the sender's out-of-band code check
-    // must both have completed before reading or uploading selected files.
-    if !matches!(timeout(RESPONSE, decision).await, Ok(Ok(true))) {
-        return Err("The connection code was not confirmed on the sending device".into());
-    }
     service.update(|data| {
         if let Some(row) = &mut data.transfer {
             row.phase = Phase::Sending;
         }
     });
-    session.control(&Control::Ready).await?;
     let mut progress = Progress::new();
     let mut buffer = vec![0; CHUNK];
     for row in files {
@@ -219,10 +227,7 @@ pub async fn receive(service: &Service, stream: TcpStream) {
     let Ok(mut session) = Session::connect(stream, &service.secret, false).await else {
         return;
     };
-    let Ok(Control::Offer { name, files }) = session.read_control(FRAME).await else {
-        return;
-    };
-    let Ok(total) = wire::validate(&files) else {
+    let Ok(Control::Hello { name }) = session.read_control(FRAME).await else {
         return;
     };
     let config = service.config.lock().unwrap().clone();
@@ -245,8 +250,8 @@ pub async fn receive(service: &Service, stream: TcpStream) {
         name,
         session.remote.clone(),
         true,
-        Phase::Request,
-        files.clone(),
+        Phase::Verifying,
+        Vec::new(),
     ) else {
         return;
     };
@@ -256,6 +261,39 @@ pub async fn receive(service: &Service, stream: TcpStream) {
         data.confirmation = Some(answer);
         if let Some(row) = &mut data.transfer {
             row.code = Some(session.code.clone());
+        }
+    });
+    let offer = tokio::select! {
+        _ = decision => {
+            let _ = session.control(&Control::Decline).await;
+            service.finish(id, Ok(Phase::Declined));
+            return;
+        },
+        offer = session.read_control(RESPONSE) => offer,
+    };
+    let Ok(Control::Offer { files }) = offer else {
+        service.finish(id, Ok(Phase::Canceled));
+        return;
+    };
+    let total = match wire::validate(&files) {
+        Ok(total) => total,
+        Err(error) => {
+            let _ = session
+                .control(&Control::Error {
+                    message: error.clone(),
+                })
+                .await;
+            service.finish(id, Err(error));
+            return;
+        }
+    };
+    let (answer, decision) = oneshot::channel();
+    service.update(|data| {
+        data.confirmation = Some(answer);
+        if let Some(row) = &mut data.transfer {
+            row.phase = Phase::Request;
+            row.files.clone_from(&files);
+            row.total = total;
         }
     });
     let result = tokio::select! {
@@ -313,9 +351,6 @@ async fn download(
     storage::has_space(&folder, total)?;
     let temporary = storage::Scratch::create(&folder)?;
     session.control(&Control::Accept).await?;
-    if !matches!(session.read_control(RESPONSE).await?, Control::Ready) {
-        return Err("The sender did not verify the connection code".into());
-    }
     service.update(|data| {
         if let Some(row) = &mut data.transfer {
             row.phase = Phase::Receiving;

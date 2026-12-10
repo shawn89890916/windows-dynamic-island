@@ -57,6 +57,26 @@ jobs:
       - name: Lockfile up to date
         run: git diff --exit-code -- src-tauri/Cargo.lock
 
+      - name: Build Island Drop Windows test candidate
+        if: github.ref == 'refs/heads/codex/island-drop'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          cargo build --locked --release --manifest-path src-tauri/Cargo.toml
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          bun run plugins:build --only=com.island.island-drop
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $out = New-Item -ItemType Directory -Path island-drop-candidate
+          Copy-Item src-tauri/target/release/dynamic-island.exe,plugins/dist/com.island.island-drop.island-plugin.json $out.FullName
+          New-Item -ItemType File -Path (Join-Path $out.FullName '.portable') | Out-Null
+
+      - uses: actions/upload-artifact@v4
+        if: github.ref == 'refs/heads/codex/island-drop'
+        with:
+          name: island-drop-windows-test
+          path: island-drop-candidate/
+          include-hidden-files: true
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:

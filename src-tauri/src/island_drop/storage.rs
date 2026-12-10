@@ -6,7 +6,7 @@ use std::{
 
 pub fn links() -> Vec<(Ipv4Addr, Ipv4Addr)> {
     use windows::Win32::NetworkManagement::IpHelper::{
-        GetIpAddrTable, MIB_IPADDRROW, MIB_IPADDRTABLE,
+        GetIpAddrTable, MIB_IPADDRROW_XP, MIB_IPADDRTABLE,
     };
     let mut bytes = 0u32;
     // The first call obtains the platform's required buffer size.
@@ -20,12 +20,12 @@ pub fn links() -> Vec<(Ipv4Addr, Ipv4Addr)> {
         return Vec::new();
     }
     let count = buffer[0] as usize;
-    if count > (buffer.len() * 4 - 4) / std::mem::size_of::<MIB_IPADDRROW>() {
+    if count > (buffer.len() * 4 - 4) / std::mem::size_of::<MIB_IPADDRROW_XP>() {
         return Vec::new();
     }
     // MIB_IPADDRTABLE is a count followed by its variable-length array.
     let rows = unsafe {
-        std::slice::from_raw_parts(buffer.as_ptr().add(1).cast::<MIB_IPADDRROW>(), count)
+        std::slice::from_raw_parts(buffer.as_ptr().add(1).cast::<MIB_IPADDRROW_XP>(), count)
     };
     rows.iter()
         .filter_map(|row| {
@@ -111,4 +111,27 @@ pub fn save_without_overwriting(source: &Path, folder: &Path, name: &str) -> Res
         }
     }
     Err("Too many files share this name".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn saves_to_a_new_name_and_cleans_partial_downloads() {
+        let temp = Scratch::create(&std::env::temp_dir()).unwrap();
+        let root = &temp.0;
+        let existing = root.join("test.txt");
+        std::fs::write(&existing, b"existing").unwrap();
+        let download = Scratch::create(root).unwrap();
+        std::fs::write(download.file(0), b"new download").unwrap();
+        std::fs::write(download.file(1), b"interrupted").unwrap();
+        let staged = download.0.clone();
+        let destination = save_without_overwriting(&download.file(0), root, "test.txt").unwrap();
+        assert_eq!(destination.file_name().unwrap(), "test (1).txt");
+        assert_eq!(std::fs::read(destination).unwrap(), b"new download");
+        assert_eq!(std::fs::read(existing).unwrap(), b"existing");
+        drop(download);
+        assert!(!staged.exists());
+    }
 }

@@ -108,6 +108,7 @@ struct Staged {
 enum Phase {
     Connecting,
     Waiting,
+    Verifying,
     Request,
     Sending,
     Receiving,
@@ -243,7 +244,13 @@ impl Service {
 
     fn publish(&self) {
         if !*self.stop.borrow() {
-            let _ = self.app.emit(EVENT, self.snapshot());
+            let snapshot = self.snapshot();
+            let _ = self
+                .app
+                .emit_to(crate::window::ISLAND_LABEL, EVENT, &snapshot);
+            let _ = self
+                .app
+                .emit_to(crate::settings::SETTINGS_LABEL, EVENT, &snapshot);
         }
     }
 
@@ -300,7 +307,7 @@ impl Service {
                 .get(HISTORY)
                 .and_then(|value| value.as_array().cloned())
                 .unwrap_or_default();
-            if let Ok(value) = serde_json::to_value(history) {
+            if let Ok(value) = serde_json::to_value(&history) {
                 rows.insert(0, value);
             }
             rows.truncate(50);
@@ -695,7 +702,11 @@ pub async fn island_drop_action(
                 .take()
                 .filter(|(at, _)| at.elapsed() < Duration::from_secs(5))
                 .ok_or("Drop files directly onto the island")?;
-            stage(&service, offer.1).await
+            let result = stage(&service, offer.1).await;
+            if let Err(error) = &result {
+                service.set_error(error);
+            }
+            result
         }
         "remove" => {
             service.update(|data| data.staged.retain(|row| Some(row.id) != id));
@@ -715,7 +726,9 @@ pub async fn island_drop_action(
                     .filter(|row| Some(row.id) == id)
                     .ok_or("The transfer is no longer current")?;
                 match (action.as_str(), row.phase) {
-                    ("accept" | "decline", Phase::Request) | ("verify", Phase::Waiting) => {
+                    ("accept" | "decline", Phase::Request)
+                    | ("decline", Phase::Verifying)
+                    | ("verify", Phase::Waiting) => {
                         if let Some(answer) = data.confirmation.take() {
                             let confirmed = action != "decline";
                             if let Some(row) = &mut data.transfer {
