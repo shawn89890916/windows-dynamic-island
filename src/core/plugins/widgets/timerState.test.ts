@@ -2,6 +2,8 @@ import { describe, expect, it } from "bun:test";
 import {
 	advanceTimerState,
 	enqueueReminder,
+	formatLiveCountdown,
+	formatTimerTime,
 	normalizeReminderQueue,
 	removeReminder,
 	snoozeDeadline,
@@ -89,5 +91,21 @@ describe("timer deadline and reminder state", () => {
 		const timers = [timer({ completed: true }), timer({ id: "timer-2", completed: true })];
 		expect(normalizeReminderQueue(["timer-1", "timer-1", "missing"], timers)).toEqual(["timer-1"]);
 		expect(removeReminder(["timer-1", "timer-2"], "timer-1")).toEqual(["timer-2"]);
+	});
+});
+
+describe("active countdown readout format", () => {
+	it("uses M:SS below ten minutes without changing other timer renderers", () => {
+		expect(formatLiveCountdown(26)).toBe("0:26");
+		expect(formatLiveCountdown(599)).toBe("9:59");
+		expect(formatLiveCountdown(600)).toBe("10:00");
+		expect(formatTimerTime(26)).toBe("00:26");
+	});
+
+	it("retains hours, rollover padding, and a stable zero", () => {
+		expect(formatLiveCountdown(3600)).toBe("01:00:00");
+		expect(formatLiveCountdown(3599)).toBe("59:59");
+		expect(formatLiveCountdown(360000)).toBe("100:00:00");
+		expect(formatLiveCountdown(-1)).toBe("0:00");
 	});
 });

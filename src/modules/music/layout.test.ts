@@ -30,9 +30,9 @@ describe("music layout within the measured island viewport", () => {
 	});
 
 	it("fits the expanded panel on either axis and uses the single-row layout at smaller sizes", () => {
-		expect(fitExpandedMusic(520, 144)).toEqual({ scale: 1, compact: false });
-		expect(fitExpandedMusic(520, 84)).toEqual({ scale: 0.7, compact: false });
-		expect(fitExpandedMusic(408, 144)).toEqual({ scale: 1, compact: false });
+		expect(fitExpandedMusic(520, 156)).toEqual({ scale: 1, compact: false });
+		expect(fitExpandedMusic(520, 117)).toEqual({ scale: 0.75, compact: false });
+		expect(fitExpandedMusic(408, 156)).toEqual({ scale: 1, compact: false });
 		expect(fitExpandedMusic(200, 144)).toEqual({ scale: 0.5, compact: true });
 		expect(fitExpandedMusic(520, 52).compact).toBe(true);
 	});

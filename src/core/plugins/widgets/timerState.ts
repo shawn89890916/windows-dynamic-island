@@ -113,3 +113,8 @@ export function advanceTimerState(state: TimerState, now: number, enqueueAlerts 
 	if (enqueueAlerts) for (const alert of alerts) reminderQueue = enqueueReminder(reminderQueue, alert.id);
 	return { state: { ...state, timers, reminderQueue }, alerts, changed, persist };
 }
+
+/** Only the active countdown uses the compact M:SS typography; other timer views retain padding. */
+export function formatLiveCountdown(seconds: number) {
+	return formatTimerTime(seconds).replace(/^0(?=\d:\d{2}$)/, "");
+}

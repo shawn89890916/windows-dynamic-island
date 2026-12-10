@@ -6,7 +6,7 @@ name: Release
 on:
   push:
     tags: ["v*"]
-    branches: ["release/island-0.9.29-intelligence"]
+    branches: ["release/island-0.9.30-playback"]
   workflow_dispatch:
     inputs:
       publish_marketplace:
@@ -56,12 +56,12 @@ jobs:
           cargo test --locked --lib
 
       - name: Build Timer marketplace package
-        if: github.ref_name != 'release/island-0.9.29-intelligence' && github.ref_name != 'v0.9.28' && github.ref_name != 'v0.9.8' && github.ref_name != 'v0.9.10' && (github.event_name != 'workflow_dispatch' || inputs.publish_marketplace)
+        if: github.ref_name != 'release/island-0.9.30-playback' && github.ref_name != 'v0.9.28' && github.ref_name != 'v0.9.8' && github.ref_name != 'v0.9.10' && (github.event_name != 'workflow_dispatch' || inputs.publish_marketplace)
         run: bun run plugins:build --only=com.island.timer
 
       - name: Build other marketplace packages
         # v0.9.6 ships a Timer update against the current published catalog.
-        if: github.ref_name != 'release/island-0.9.29-intelligence' && github.ref_name != 'v0.9.28' && github.ref_name != 'v0.9.6' && github.ref_name != 'v0.9.8' && github.ref_name != 'v0.9.10' && (github.event_name != 'workflow_dispatch' || inputs.publish_marketplace)
+        if: github.ref_name != 'release/island-0.9.30-playback' && github.ref_name != 'v0.9.28' && github.ref_name != 'v0.9.6' && github.ref_name != 'v0.9.8' && github.ref_name != 'v0.9.10' && (github.event_name != 'workflow_dispatch' || inputs.publish_marketplace)
         run: |
           bun run plugins:build --only=com.island.schedule-assistant
           bun run plugins:build --only=com.island.pomodoro
@@ -91,26 +91,26 @@ jobs:
         if: github.ref_name == 'v0.9.28'
         run: bun run plugins:build --only=com.island.island-drop
 
-      - name: Stage only Island Intelligence against the live marketplace catalog
-        if: github.ref_name == 'release/island-0.9.29-intelligence'
+      - name: Stage only Timer against the live marketplace catalog
+        if: github.ref_name == 'release/island-0.9.30-playback'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          if ((Get-Content package.json -Raw | ConvertFrom-Json).version -ne '0.9.29') { throw 'Unexpected application version' }
-          $staging = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP 'intelligence-market')
+          if ((Get-Content package.json -Raw | ConvertFrom-Json).version -ne '0.9.30') { throw 'Unexpected application version' }
+          $staging = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP 'timer-market')
           gh release download plugins --pattern catalog.json --dir $staging.FullName
           if ($LASTEXITCODE -ne 0) { throw 'Cannot download the live marketplace catalog' }
-          bun run plugins:build --only=com.island.island-intelligence
-          if ($LASTEXITCODE -ne 0) { throw 'Island Intelligence build failed' }
-          $name = 'com.island.island-intelligence-1.0.3.island-plugin.json'
+          bun run plugins:build --only=com.island.timer
+          if ($LASTEXITCODE -ne 0) { throw 'Timer build failed' }
+          $name = 'com.island.timer-1.1.10.island-plugin.json'
           $file = Get-Item (Join-Path 'plugins/dist' $name)
           $built = Get-Content 'plugins/catalog.json' -Raw | ConvertFrom-Json -AsHashtable
-          $id = 'com.island.island-intelligence'
+          $id = 'com.island.timer'
           $entry = $built.plugins | Where-Object { $_.id -eq $id }
           $sha = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
-          if ($entry.version -ne '1.0.3' -or $entry.sha256 -ne $sha -or $entry.packageSize -ne $file.Length -or !$entry.packageUrl.EndsWith('/' + $name)) {
+          if ($entry.version -ne '1.1.10' -or $entry.sha256 -ne $sha -or $entry.packageSize -ne $file.Length -or !$entry.packageUrl.EndsWith('/' + $name)) {
             throw 'Versioned candidate package does not match the catalog entry'
           }
           $json = Join-Path $staging.FullName 'catalog.json'
@@ -124,7 +124,7 @@ jobs:
           $live.plugins = @($live.plugins | ForEach-Object { if ($_.id -eq $id) { $entry } else { $_ } })
           $live | ConvertTo-Json -Depth 80 | Set-Content -Encoding utf8 $json
           Copy-Item $file.FullName (Join-Path $staging.FullName $name)
-          "INTELLIGENCE_MARKET_STAGE=$($staging.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "TIMER_MARKET_STAGE=$($staging.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       # Release notes: commits pushed straight to main since the previous tag,
       # plus GitHub's generated list of merged pull requests (whose own commits
@@ -163,11 +163,11 @@ jobs:
             echo 'Download **`Dynamic.Island_*_x64-setup.exe`** and run it (installs for the current user, no admin needed).'
             echo 'The `.msi` is there for managed installs.'
             echo 'No install at all? Grab **`Dynamic.Island_*_x64-portable.zip`**, extract it anywhere and run `dynamic-island.exe` (it does not update itself).'
-            if [ "$version" = "0.9.29" ]; then
+            if [ "$version" = "0.9.30" ]; then
               echo
-              echo '## Island Intelligence'
-              echo '- Alt+I 唤起 Island Intelligence。玻璃球连贯展开为输入框，服务商设置更简洁。'
-              echo '- Press Alt+I to open Island Intelligence. The glass orb springs into the search field, with simpler AI provider settings.'
+              echo '## Timer & Music'
+              echo '- 计时器：大号滚动读数，暂停和结束一键可达；音乐：独立进度条、居中播控和播放输出菜单。'
+              echo '- A clearer timer, centered music controls, a full-width seek bar, and Windows playback output settings.'
             fi
             if [ "$version" = "0.9.28" ]; then
               echo
@@ -284,7 +284,7 @@ jobs:
           gh release upload "v$version" $zip --clobber
 
       - name: Publish marketplace packages
-        if: github.ref_name != 'release/island-0.9.29-intelligence' && github.ref_name != 'v0.9.28' && github.ref_name != 'v0.9.8' && github.ref_name != 'v0.9.10' && (github.event_name != 'workflow_dispatch' || inputs.publish_marketplace)
+        if: github.ref_name != 'release/island-0.9.30-playback' && github.ref_name != 'v0.9.28' && github.ref_name != 'v0.9.8' && github.ref_name != 'v0.9.10' && (github.event_name != 'workflow_dispatch' || inputs.publish_marketplace)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
@@ -337,19 +337,19 @@ jobs:
               throw 'The public marketplace catalog does not match the staged catalog.'
           }
 
-      - name: Publish verified Island Intelligence package and catalog only
-        if: github.ref_name == 'release/island-0.9.29-intelligence'
+      - name: Publish verified Timer package and catalog only
+        if: github.ref_name == 'release/island-0.9.30-playback'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          $name = 'com.island.island-intelligence-1.0.3.island-plugin.json'
-          $package = Join-Path $env:INTELLIGENCE_MARKET_STAGE $name
-          $catalog = Join-Path $env:INTELLIGENCE_MARKET_STAGE 'catalog.json'
+          $name = 'com.island.timer-1.1.10.island-plugin.json'
+          $package = Join-Path $env:TIMER_MARKET_STAGE $name
+          $catalog = Join-Path $env:TIMER_MARKET_STAGE 'catalog.json'
           gh release upload plugins $package
           if ($LASTEXITCODE -ne 0) { throw 'Immutable plugin upload failed; public catalog not changed' }
-          $check = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP 'intelligence-verify')
+          $check = New-Item -ItemType Directory -Force (Join-Path $env:RUNNER_TEMP 'timer-verify')
           gh release download plugins --pattern $name --dir $check.FullName
           if ($LASTEXITCODE -ne 0) { throw 'Published package cannot be downloaded; public catalog not changed' }
           if ((Get-FileHash (Join-Path $check.FullName $name)).Hash -ne (Get-FileHash $package).Hash) {
@@ -360,10 +360,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Cannot refresh live marketplace during publication' }
           $current = Get-Content (Join-Path $check.FullName 'catalog.json') -Raw | ConvertFrom-Json -AsHashtable
           $candidate = Get-Content $catalog -Raw | ConvertFrom-Json -AsHashtable
-          $id = 'com.island.island-intelligence'
+          $id = 'com.island.timer'
           $ours = @($candidate.plugins | Where-Object { $_.id -eq $id })
           $prior = @($current.plugins | Where-Object { $_.id -eq $id })
-          if ($ours.Count -ne 1 -or $prior.Count -ne 1 -or [version]$prior[0].version -ge [version]$ours[0].version) { throw 'Intelligence changed during publication' }
+          if ($ours.Count -ne 1 -or $prior.Count -ne 1 -or [version]$prior[0].version -ge [version]$ours[0].version) { throw 'Timer changed during publication' }
           $current.plugins = @($current.plugins | ForEach-Object { if ($_.id -eq $id) { $ours[0] } else { $_ } })
           $current | ConvertTo-Json -Depth 80 | Set-Content -Encoding utf8 $catalog
           gh release upload plugins $catalog --clobber

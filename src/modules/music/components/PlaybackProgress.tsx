@@ -1,0 +1,92 @@
+import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { useLocale } from "../../../core/i18n";
+import { useIsland } from "../../../core/island";
+import { formatTime, type MusicState, musicAction } from "../hooks/useMusic";
+
+/** The native slider owns pointer, keyboard and assistive seeking; the thin bar is only its appearance. */
+export function PlaybackProgress({ music, position }: { music: MusicState; position: number }) {
+	const locale = useLocale();
+	const { keepOpen } = useIsland();
+	const [drag, setDrag] = useState<number | null>(null);
+	const pointer = useRef<number | null>(null);
+	const duration = Math.max(0, music.durationMs);
+	const shown = Math.min(duration, Math.max(0, drag ?? position));
+	const progress = duration ? shown / duration : 0;
+	useEffect(
+		() => () => {
+			if (pointer.current !== null) keepOpen(false, "music-seek");
+		},
+		[keepOpen],
+	);
+	const pointerValue = (event: PointerEvent<HTMLInputElement>) => {
+		const bounds = event.currentTarget.getBoundingClientRect();
+		return Math.round(duration * Math.min(1, Math.max(0, (event.clientX - bounds.left) / (bounds.width || 1))));
+	};
+	const clearDrag = () => {
+		pointer.current = null;
+		setDrag(null);
+		keepOpen(false, "music-seek");
+	};
+
+	return (
+		<div className="flex min-w-0 items-center gap-2.5 text-[11px] text-white/65 tabular-nums" data-music-seek>
+			<span className="shrink-0">{formatTime(duration ? shown : position)}</span>
+			<div
+				className="relative flex h-full min-w-0 flex-1 items-center outline-none focus-within:ring-2 focus-within:ring-white/75"
+				data-no-drag
+			>
+				<div aria-hidden="true" className="relative h-[4px] flex-1 overflow-hidden rounded-full bg-white/20">
+					<div
+						data-playing={music.playing}
+						data-indeterminate={!duration}
+						className="music-progress absolute inset-0 origin-left rounded-[inherit] bg-white"
+						style={duration ? { transform: `scaleX(${progress})` } : undefined}
+					/>
+				</div>
+				{duration > 0 && (
+					<input
+						type="range"
+						min={0}
+						max={duration}
+						step="any"
+						value={shown}
+						aria-label={locale.toLowerCase().startsWith("zh") ? "播放进度" : "Playback position"}
+						aria-valuetext={`${formatTime(shown)} / ${formatTime(duration)}`}
+						className="absolute inset-0 m-0 size-full cursor-pointer touch-none opacity-0"
+						onPointerDown={(event) => {
+							if (event.button !== 0 || pointer.current !== null) return;
+							event.preventDefault();
+							event.currentTarget.focus();
+							pointer.current = event.pointerId;
+							event.currentTarget.setPointerCapture(event.pointerId);
+							setDrag(pointerValue(event));
+							keepOpen(true, "music-seek");
+						}}
+						onPointerMove={(event) => {
+							if (pointer.current === event.pointerId) setDrag(pointerValue(event));
+						}}
+						onChange={(event) => {
+							if (pointer.current === null) void musicAction("seek", Math.round(event.currentTarget.valueAsNumber));
+						}}
+						onPointerUp={(event) => {
+							if (pointer.current !== event.pointerId) return;
+							void musicAction("seek", pointerValue(event));
+							clearDrag();
+						}}
+						onKeyDown={(event) => {
+							const delta = { ArrowRight: 5000, ArrowUp: 5000, ArrowLeft: -5000, ArrowDown: -5000 }[event.key];
+							if (delta === undefined) return;
+							event.preventDefault();
+							event.stopPropagation();
+							void musicAction("seek", Math.round(Math.min(duration, Math.max(0, shown + delta))));
+						}}
+						onPointerCancel={clearDrag}
+						onLostPointerCapture={clearDrag}
+						onClick={(event) => event.stopPropagation()}
+					/>
+				)}
+			</div>
+			<span className="shrink-0 text-right">{duration ? `−${formatTime(duration - shown)}` : "–:––"}</span>
+		</div>
+	);
+}
