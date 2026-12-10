@@ -1,0 +1,93 @@
+name: Publish Island Drop Beta
+
+on:
+  push:
+    branches:
+      - codex/island-drop-beta-marketplace
+    paths:
+      - .github/workflows/publish-island-drop-beta.yml
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Build Island Drop package
+        run: bun run plugins:build --only=com.island.island-drop
+
+      - name: Verify and publish only Island Drop (Beta)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          id='com.island.island-drop'
+          display_name='Island Drop (Beta)'
+          version='1.0.1'
+          package_name="${id}-${version}.island-plugin.json"
+          package="plugins/dist/${package_name}"
+          test -f "$package"
+
+          sha="$(sha256sum "$package" | cut -d ' ' -f 1)"
+          size="$(stat -c '%s' "$package")"
+          entry="$(jq -ce --arg id "$id" '[.plugins[] | select(.id == $id)] | if length == 1 then .[0] else error("expected one built Island Drop catalog entry") end' plugins/catalog.json)"
+          jq -e --arg name "$display_name" --arg version "$version" --arg sha "$sha" --arg size "$size" --arg package "$package_name" '
+            .name == $name and
+            .version == $version and
+            .sha256 == $sha and
+            .packageSize == ($size | tonumber) and
+            (.packageUrl | endswith("/" + $package))
+          ' <<<"$entry" >/dev/null
+
+          stage="$(mktemp -d)"
+          gh release download plugins --pattern catalog.json --dir "$stage"
+          count="$(jq --arg id "$id" '[.plugins[] | select(.id == $id)] | length' "$stage/catalog.json")"
+          if [ "$count" -gt 1 ]; then
+            echo 'Duplicate Island Drop entries in live catalog; stopped without publishing.' >&2
+            exit 1
+          fi
+
+          if gh release view plugins --json assets --jq '.assets[].name' | grep -Fxq "$package_name"; then
+            verify_package="$(mktemp -d)"
+            gh release download plugins --pattern "$package_name" --dir "$verify_package"
+            if [ "$(sha256sum "$verify_package/$package_name" | cut -d ' ' -f 1)" != "$sha" ]; then
+              echo 'Versioned package asset already exists with different content; refusing to replace it.' >&2
+              exit 1
+            fi
+          else
+            gh release upload plugins "$package"
+          fi
+
+          jq --argjson entry "$entry" '
+            if any(.plugins[]; .id == $entry.id) then
+              .plugins |= map(if .id == $entry.id then $entry else . end)
+            else
+              .plugins += [$entry]
+            end
+          ' "$stage/catalog.json" > "$stage/catalog.updated.json"
+          mv "$stage/catalog.updated.json" "$stage/catalog.json"
+
+          verify_package="$(mktemp -d)"
+          gh release download plugins --pattern "$package_name" --dir "$verify_package"
+          if [ "$(sha256sum "$verify_package/$package_name" | cut -d ' ' -f 1)" != "$sha" ]; then
+            echo 'Published package checksum differs; catalog was not changed.' >&2
+            exit 1
+          fi
+
+          gh release upload plugins "$stage/catalog.json" --clobber
+          verify_catalog="$(mktemp -d)"
+          gh release download plugins --pattern catalog.json --dir "$verify_catalog"
+          if ! cmp -s "$stage/catalog.json" "$verify_catalog/catalog.json"; then
+            echo 'Published catalog differs from the verified catalog.' >&2
+            exit 1
+          fi
+          echo "Published $display_name $version; package SHA-256: $sha"
