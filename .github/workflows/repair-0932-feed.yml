@@ -1,0 +1,40 @@
+name: Repair the 0.9.32 updater feed only
+on:
+  push:
+    branches: [repair/island-0.9.32-update-feed]
+permissions:
+  contents: write
+concurrency:
+  group: island-0932-updater-repair
+  cancel-in-progress: false
+jobs:
+  replace-draft-url:
+    if: github.repository == 'shawn89890916/windows-dynamic-island'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Guard the exact existing release and correct one JSON asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag=v0.9.32
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$tag" --jq .object.sha)" = ad95fa1e81e099240570ba56119654f58f4ef99c
+          gh api "repos/$GH_REPO/releases/latest" > release.json
+          jq -e '.id == 476097194 and .tag_name == "v0.9.32" and (.draft|not) and (.prerelease|not)' release.json >/dev/null
+          jq -e --arg n "Dynamic.Island_0.9.32_x64-setup.exe" --arg d "sha256:3bb5475890456896ddebf5826bd5bdc6984603259a91dca0ddd4013941ebb522" '.assets[] | select(.name==$n and .digest==$d)' release.json >/dev/null
+          jq -e --arg n "Dynamic.Island_0.9.32_x64_en-US.msi" --arg d "sha256:ee52651d69c12b8a97ce0331dc8b67ec6b8544c2f0d4284bc01d8efb6d0f46f0" '.assets[] | select(.name==$n and .digest==$d)' release.json >/dev/null
+          jq -e --arg n "Dynamic.Island_0.9.32_x64-portable.zip" --arg d "sha256:f235e86e45c812fa349a6c0002472932340f9bd78ad763fb16804fee63a68406" '.assets[] | select(.name==$n and .digest==$d)' release.json >/dev/null
+          jq -e --arg n "Dynamic.Island_0.9.32_x64-setup.exe.sig" --arg d "sha256:9c9040c318f6437addbb96ad22a98016258b2b68f1162085ba46fb89eb63b90c" '.assets[] | select(.name==$n and .digest==$d)' release.json >/dev/null
+          jq -e --arg n "Dynamic.Island_0.9.32_x64_en-US.msi.sig" --arg d "sha256:9ca445e114bba090a4439dd50a543ae4938dbc916fa9377da52b7759a39106ec" '.assets[] | select(.name==$n and .digest==$d)' release.json >/dev/null
+          gh release download "$tag" -p latest.json -O previous.json
+          test "$(sha256sum previous.json | cut -d' ' -f1)" = be816b2573829c78a155489e1a9689a43cd7230553ce8102c854e734a8d16473
+          jq -e '.version=="0.9.32" and ([.platforms[].url | startswith("https://github.com/shawn89890916/windows-dynamic-island/releases/download/untagged-9522c52993ea8b326a30/")] | all)' previous.json >/dev/null
+          curl -fsSL --max-time 22 https://island.navopath.com/download/latest.json -o latest.json
+          jq -se '.[0].version==.[1].version and (.[0].platforms|keys)==(.[1].platforms|keys) and ((.[0].platforms|to_entries|map([.key,.value.signature]))==(.[1].platforms|to_entries|map([.key,.value.signature]))) and ([.[1].platforms[].url | startswith("https://island.navopath.com/download/Dynamic.Island_0.9.32_x64")] | all)' previous.json latest.json >/dev/null
+          test "$(sha256sum latest.json | cut -d' ' -f1)" = 3c59ae0da945882ef780bfd0deaf0c3b41c8e67942fa72e16f41e3954d4e9817
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .id)" = 476097194
+          gh release upload "$tag" latest.json --clobber
+          gh release download "$tag" -p latest.json -O readback.json
+          cmp latest.json readback.json
