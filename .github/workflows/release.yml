@@ -6,7 +6,7 @@ name: Release
 on:
   push:
     tags: ["v*"]
-    branches: ["release/island-0.9.27-intelligence"]
+    branches: ["release/island-0.9.27-intelligence", "release/island-drop-v0.9.28"]
   workflow_dispatch:
     inputs:
       publish_marketplace:
@@ -21,6 +21,8 @@ concurrency:
 jobs:
   windows:
     runs-on: windows-latest
+    env:
+      ISLAND_DROP_RELEASE: ${{ github.ref_name == 'v0.9.28' || github.ref_name == 'release/island-drop-v0.9.28' }}
     permissions:
       contents: write
     steps:
@@ -28,6 +30,14 @@ jobs:
         with:
           # Tags and full history, so the notes can diff against the last release.
           fetch-depth: 0
+
+      - name: Verify the v0.9.28 release retry
+        if: github.ref_name == 'release/island-drop-v0.9.28'
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = "$(git rev-parse 'v0.9.28^{commit}')"
+          test "$(git diff --name-only 'v0.9.28^{commit}' HEAD)" = ".github/workflows/release.yml"
 
       - uses: oven-sh/setup-bun@v2
 
@@ -56,12 +66,12 @@ jobs:
           cargo test --locked --lib
 
       - name: Build Timer marketplace package
-        if: github.ref_name != 'release/island-0.9.27-intelligence' && github.ref_name != 'v0.9.28' && github.ref_name != 'v0.9.8' && github.ref_name != 'v0.9.10' && (github.event_name != 'workflow_dispatch' || inputs.publish_marketplace)
+        if: github.ref_name != 'release/island-0.9.27-intelligence' && env.ISLAND_DROP_RELEASE != 'true' && github.ref_name != 'v0.9.8' && github.ref_name != 'v0.9.10' && (github.event_name != 'workflow_dispatch' || inputs.publish_marketplace)
         run: bun run plugins:build --only=com.island.timer
 
       - name: Build other marketplace packages
         # v0.9.6 ships a Timer update against the current published catalog.
-        if: github.ref_name != 'release/island-0.9.27-intelligence' && github.ref_name != 'v0.9.28' && github.ref_name != 'v0.9.6' && github.ref_name != 'v0.9.8' && github.ref_name != 'v0.9.10' && (github.event_name != 'workflow_dispatch' || inputs.publish_marketplace)
+        if: github.ref_name != 'release/island-0.9.27-intelligence' && env.ISLAND_DROP_RELEASE != 'true' && github.ref_name != 'v0.9.6' && github.ref_name != 'v0.9.8' && github.ref_name != 'v0.9.10' && (github.event_name != 'workflow_dispatch' || inputs.publish_marketplace)
         run: |
           bun run plugins:build --only=com.island.schedule-assistant
           bun run plugins:build --only=com.island.pomodoro
@@ -88,7 +98,7 @@ jobs:
           bun run plugins:build --only=com.island.island-drop
 
       - name: Validate Island Drop marketplace package
-        if: github.ref_name == 'v0.9.28'
+        if: env.ISLAND_DROP_RELEASE == 'true'
         run: bun run plugins:build --only=com.island.island-drop
 
       - name: Stage only Island Intelligence against the live marketplace catalog
@@ -191,6 +201,29 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: ./scripts/prepare-nsis.ps1
 
+      - name: Create the draft for the existing v0.9.28 tag
+        if: env.ISLAND_DROP_RELEASE == 'true'
+        id: draft
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_NOTES: ${{ steps.notes.outputs.body }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $notes = Join-Path $env:RUNNER_TEMP 'island-v0.9.28-notes.md'
+          $env:RELEASE_NOTES | Set-Content -LiteralPath $notes -Encoding utf8
+          $existing = gh release list --limit 100 --json tagName,isDraft | ConvertFrom-Json |
+              Where-Object tagName -eq 'v0.9.28'
+          if (!$existing) {
+              gh release create v0.9.28 --verify-tag --draft --latest=false --title 'Island for Windows v0.9.28' --notes-file $notes
+          } elseif (!$existing.isDraft) {
+              throw 'The v0.9.28 release is already public.'
+          }
+          $id = gh release view v0.9.28 --json databaseId --jq .databaseId
+          if ($id -notmatch '^\d+$') { throw 'Draft release ID is missing.' }
+          "id=$id" | Out-File -LiteralPath $env:GITHUB_OUTPUT -Append -Encoding utf8
+
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -204,6 +237,7 @@ jobs:
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         with:
           tauriScript: bun tauri
+          releaseId: ${{ steps.draft.outputs.id }}
           releaseCommitish: ${{ github.sha }}
           tagName: v__VERSION__
           releaseName: Island for Windows v__VERSION__
@@ -211,8 +245,20 @@ jobs:
           # `latest.json` is what installed apps poll to find updates.
           uploadUpdaterJson: true
           updaterJsonPreferNsis: true
-          releaseDraft: false
+          releaseDraft: ${{ env.ISLAND_DROP_RELEASE == 'true' }}
           prerelease: ${{ steps.notes.outputs.prerelease == 'true' }}
+
+      - uses: actions/upload-artifact@v4
+        if: failure() && env.ISLAND_DROP_RELEASE == 'true'
+        with:
+          name: island-drop-signed-release-files
+          if-no-files-found: ignore
+          path: |
+            src-tauri/target/release/dynamic-island.exe
+            src-tauri/target/release/bundle/nsis/*-setup.exe*
+            src-tauri/target/release/bundle/msi/*.msi*
+            plugins/dist/com.island.island-drop-1.0.1.island-plugin.json
+            plugins/catalog.json
 
       # Rewrite Tauri's API asset URLs to direct release links. This lets
       # existing installations update without depending on GitHub's REST API
@@ -241,6 +287,13 @@ jobs:
 
           $manifest | ConvertTo-Json -Depth 20 | Set-Content -Path $manifestPath -Encoding utf8
           gh release upload $tag $manifestPath --clobber
+
+      - name: Publish the signed v0.9.28 release
+        if: env.ISLAND_DROP_RELEASE == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: pwsh
+        run: gh release edit v0.9.28 --draft=false --prerelease=false --latest
 
       - name: Verify the stable update channel serves this release
         if: steps.notes.outputs.prerelease != 'true'
@@ -284,7 +337,7 @@ jobs:
           gh release upload "v$version" $zip --clobber
 
       - name: Publish marketplace packages
-        if: github.ref_name != 'release/island-0.9.27-intelligence' && github.ref_name != 'v0.9.28' && github.ref_name != 'v0.9.8' && github.ref_name != 'v0.9.10' && (github.event_name != 'workflow_dispatch' || inputs.publish_marketplace)
+        if: github.ref_name != 'release/island-0.9.27-intelligence' && env.ISLAND_DROP_RELEASE != 'true' && github.ref_name != 'v0.9.8' && github.ref_name != 'v0.9.10' && (github.event_name != 'workflow_dispatch' || inputs.publish_marketplace)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
@@ -293,7 +346,7 @@ jobs:
           gh release upload plugins @packages plugins/catalog.json --clobber
 
       - name: Publish Island Drop (Beta) to the live marketplace
-        if: github.ref_name == 'v0.9.28'
+        if: env.ISLAND_DROP_RELEASE == 'true'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: pwsh
