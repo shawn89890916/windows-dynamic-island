@@ -147,9 +147,6 @@
 	--island-inset-radius: max(0px, calc(var(--island-outer-radius, 32px) - var(--island-inset)));
 	padding: var(--island-inset);
 }
-.island-panel-shell[data-toolbar-bottom] {
-	padding-bottom: 10px;
-}
 /* Keep artwork and glyphs inside the same 22 px slot, with a 3 px optical inset. */
 .island-app-icon {
 	display: grid;

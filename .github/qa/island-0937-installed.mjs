@@ -244,6 +244,32 @@ try {
 		await writeFile(path.join(evidence,"geometry.json"),JSON.stringify({idle,compact,expanded},null,2));
 		return {idle,compact,expanded};
 	},island);
+	await check("toolbar-icons-stay-visible-while-switching", async () => {
+		const toolbar = island.locator("[data-island-toolbar]");
+		await toolbar.getByRole("button", { name: "System monitor", exact: true }).click();
+		await island.locator('[data-island-toolbar="bottom"]').waitFor();
+		const frames = await island.evaluate(async () => {
+			const toolbar = document.querySelector("[data-island-toolbar]");
+			const button = toolbar?.querySelector('button[aria-label="Music"]');
+			if (!(button instanceof HTMLButtonElement)) throw Error("Music tab is missing");
+			button.click();
+			const frames = [];
+			const deadline = performance.now() + 300;
+			do {
+				await new Promise(requestAnimationFrame);
+				if (toolbar.dataset.islandToolbar !== "top") continue;
+				const row = toolbar.querySelector("[data-island-toolbar-tools]")?.getBoundingClientRect();
+				const icon = button.querySelector(".island-app-icon")?.getBoundingClientRect();
+				if (row && icon) frames.push({ top: icon.top - row.top, bottom: row.bottom - icon.bottom });
+			} while (performance.now() < deadline);
+			return frames;
+		});
+		assert.ok(frames.length > 0, "The toolbar never moved above Music");
+		assert.ok(frames.every(({ top, bottom }) => top >= -1 && bottom >= -1), JSON.stringify(frames));
+		await screenshot(island, "toolbar-transition");
+		return { checkedFrames: frames.length };
+	}, island);
+
 	await check("native-expanded-controls",async()=>{
 		const card=island.locator("[data-music-full]");
 		await card.waitFor({state:"visible"});

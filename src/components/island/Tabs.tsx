@@ -165,6 +165,8 @@ export function Tabs({
 				<div className={s.scroll()} data-island-toolbar-tools>
 					{iconsOnly ? (
 						<Reorder.Group
+							layout
+							layoutRoot
 							as="div"
 							axis="x"
 							className="flex shrink-0 items-center gap-1"

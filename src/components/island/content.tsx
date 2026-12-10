@@ -85,7 +85,6 @@ export function IslandExpandedShell({
 		<div
 			className="island-panel-shell flex h-full min-h-0 flex-col overflow-hidden"
 			data-music-panel-shell={music || undefined}
-			data-toolbar-bottom={bottom || undefined}
 		>
 			{tabs && (
 				<div className={cn("shrink-0", bottom && "order-last")} data-music-panel-nav={music || undefined}>
