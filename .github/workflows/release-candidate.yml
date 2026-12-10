@@ -1,0 +1,187 @@
+name: Signed candidate dry run 0.9.32
+
+on:
+  push:
+    branches: [release-candidate/0932-dry-run-a]
+
+permissions:
+  contents: read
+  actions: read
+
+# Only one stable candidate publication can be in progress at a time.
+concurrency:
+  group: island-signed-candidate
+  cancel-in-progress: false
+
+env:
+  VERSION: "0.9.32"
+  ARTIFACT_NAME: island-signed-${{ github.sha }}
+
+jobs:
+  resolve:
+    if: github.ref == 'refs/heads/release-candidate/0932-dry-run-a'
+    runs-on: ubuntu-latest
+    outputs:
+      run_id: ${{ steps.source.outputs.run_id }}
+      reuse: ${{ steps.source.outputs.reuse }}
+    steps:
+      - name: Check sealed-artifact key is configured before any Windows build
+        shell: bash
+        env:
+          CANDIDATE_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          [[ "$CANDIDATE_KEY" =~ ^[0-9a-fA-F]{64}$ ]] || {
+            echo "::error::Configure the dedicated signed-candidate artifact key before dispatch."
+            exit 1
+          }
+      - name: Validate provenance of any reused build
+        id: source
+        shell: bash
+        env:
+          PRIOR_RUN: ""
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          if [[ -z "$PRIOR_RUN" ]]; then
+            printf 'run_id=%s\nreuse=false\n' "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
+            exit
+          fi
+          [[ "$PRIOR_RUN" =~ ^[1-9][0-9]+$ && "$PRIOR_RUN" != "$GITHUB_RUN_ID" ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PRIOR_RUN" |
+            jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
+              .head_sha == $sha and .head_repository.full_name == $repo
+              and (.path | split("@")[0]) == ".github/workflows/release-candidate.yml"
+              and .event == "workflow_dispatch" and .status == "completed"
+            '
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PRIOR_RUN/jobs?filter=latest" |
+            jq -e 'any(.jobs[]; .name == "Build one signed candidate" and .conclusion == "success")'
+          printf 'run_id=%s\nreuse=true\n' "$PRIOR_RUN" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build one signed candidate
+    needs: resolve
+    if: needs.resolve.outputs.reuse == 'false'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - name: Install pinned Rust toolchain
+        working-directory: src-tauri
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: signed-candidate
+          workspaces: src-tauri -> target
+          cache-on-failure: true
+      - run: bun install --frozen-lockfile
+      - name: Validate version, lint and test the frontend
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ((Get-Content package.json -Raw | ConvertFrom-Json).version -ne $env:VERSION) { throw 'Version mismatch' }
+          bun run lint
+          bun test
+      - name: Prove changed bytes are rejected before signing
+        run: node --test scripts/release-candidate.test.mjs
+      - name: Prepare verified NSIS tools
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/prepare-nsis.ps1
+      - name: Build the frontend and both signed Windows installers once
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: bun run app:build --bundles nsis,msi
+      - name: Validate native code once
+        working-directory: src-tauri
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo clippy --locked -- -D warnings
+          cargo test --locked --lib
+          git diff --exit-code -- Cargo.lock
+      - name: Stage the signed candidate, installer hashes and update manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $v = $env:VERSION
+          New-Item -ItemType Directory -Path @('candidate', 'portable/Dynamic Island') -Force | Out-Null
+          $bundle = 'src-tauri/target/release/bundle'
+          foreach ($kind in @('nsis', 'msi')) {
+            if ($kind -eq 'nsis') {
+              $filter = '*-setup.exe'
+              $dest = "Dynamic.Island_${v}_x64-setup.exe"
+            } else {
+              $filter = '*_en-US.msi'
+              $dest = "Dynamic.Island_${v}_x64_en-US.msi"
+            }
+            $files = @(Get-ChildItem "$bundle/$kind" -Filter $filter -File)
+            if ($files.Count -ne 1) { throw "Expected one $kind installer" }
+            Copy-Item -LiteralPath $files[0].FullName -Destination "candidate/$dest"
+            Copy-Item -LiteralPath "$($files[0].FullName).sig" -Destination "candidate/$dest.sig"
+          }
+          Copy-Item src-tauri/target/release/dynamic-island.exe 'portable/Dynamic Island'
+          New-Item -ItemType File 'portable/Dynamic Island/.portable' | Out-Null
+          Compress-Archive -Path 'portable/Dynamic Island' -DestinationPath "candidate/Dynamic.Island_${v}_x64-portable.zip"
+          node scripts/release-candidate.mjs prepare candidate $env:VERSION $env:GITHUB_SHA $env:GITHUB_REPOSITORY
+      # This is a public repo. Encrypt pre-release assets before uploading them to Actions.
+      - name: Seal candidate files
+        shell: pwsh
+        env:
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: node scripts/seal-release-candidate.mjs seal candidate sealed $env:VERSION $env:GITHUB_SHA $env:GITHUB_REPOSITORY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: sealed/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+
+  acceptance:
+    name: Install exact signed candidate
+    needs: [resolve, build]
+    if: >-
+      ${{ !cancelled() && needs.resolve.result == 'success' &&
+          (needs.build.result == 'success' ||
+          (needs.resolve.outputs.reuse == 'true' && needs.build.result == 'skipped')) }}
+    runs-on: windows-latest
+    outputs:
+      digest: ${{ steps.install.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.resolve.outputs.run_id }}
+          name: ${{ env.ARTIFACT_NAME }}
+          path: sealed
+      - name: Open sealed candidate
+        shell: pwsh
+        env:
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: node scripts/seal-release-candidate.mjs unseal sealed candidate $env:VERSION $env:GITHUB_SHA $env:GITHUB_REPOSITORY
+      - name: Check signatures, install, and verify the hash again
+        id: install
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $before = node scripts/release-candidate.mjs verify candidate $env:VERSION $env:GITHUB_SHA $env:GITHUB_REPOSITORY
+          ./.github/qa/release-candidate-install.ps1 -Directory candidate -Version $env:VERSION
+          $after = node scripts/release-candidate.mjs verify candidate $env:VERSION $env:GITHUB_SHA $env:GITHUB_REPOSITORY
+          if ($after -ne $before -or $before -notmatch '^[0-9a-f]{64}$') { throw 'Candidate changed during acceptance' }
+          "digest=$before" >> $env:GITHUB_OUTPUT
+
