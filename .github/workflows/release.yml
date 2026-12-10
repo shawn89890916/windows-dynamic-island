@@ -168,6 +168,8 @@ jobs:
               echo '## Popup motion'
               echo '- 十组系统和应用提示加入各自的微动效，外壳与触发不变。'
               echo '- Ten kinds of popup now have distinct content motion with unchanged shell, timing and triggers.'
+              echo '- 喝水提醒标题居中，两颗操作按钮对齐。'
+              echo '- The hydration prompt stays centered in narrower layouts, with aligned actions.'
             fi
             if [ "$version" = "0.9.28" ]; then
               echo

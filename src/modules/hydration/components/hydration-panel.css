@@ -89,23 +89,43 @@
 	white-space: nowrap;
 }
 
-/* A reminder uses its own text and action columns; neither relies on absolute positioning. */
+/* Matched side rails keep the title on the island's centerline. */
 .hydration-panel[data-due] .hydration-layout {
-	grid-template-columns: minmax(92px, 1fr) minmax(0, 2fr) minmax(92px, 1fr);
-	gap: 12px;
-	padding-inline: clamp(16px, 5cqw, 28px);
+	--hydration-due-rail: clamp(82px, 22cqw, 104px);
+	grid-template-columns: var(--hydration-due-rail) minmax(0, 1fr) var(--hydration-due-rail);
+	gap: clamp(6px, 2cqw, 12px);
+	padding-inline: clamp(10px, 4cqw, 22px);
 }
 
 .hydration-panel[data-due] .hydration-icon {
+	display: block;
+	width: clamp(20px, 6cqw, 25px);
 	justify-self: start;
 }
 
 .hydration-panel[data-due] .hydration-actions {
-	width: max-content;
+	width: 100%;
 	flex-flow: column nowrap;
 	align-items: stretch;
 	justify-self: end;
-	gap: 3px;
+	gap: 2px;
+}
+
+.hydration-panel[data-due] .hydration-actions > button {
+	height: clamp(20px, 29cqh, 32px);
+	min-height: 0;
+	padding-inline: 6px;
+}
+
+.hydration-panel[data-due] .hydration-actions > .hydration-snooze {
+	height: clamp(17px, 23cqh, 24px);
+	color: rgb(255 255 255 / 64%);
+	font-size: 10px;
+	font-weight: 550;
+}
+
+.hydration-panel[data-due] .hydration-actions > .hydration-snooze:hover {
+	color: var(--text);
 }
 
 @container (max-width: 450px) {
@@ -136,44 +156,25 @@
 }
 
 @container (max-width: 429px) {
-	.hydration-panel[data-due] .hydration-layout {
-		grid-template-columns: 20px minmax(0, 1fr) max-content;
-		gap: 8px;
-		padding-inline: 12px;
-	}
-
-	.hydration-panel[data-due] .hydration-icon {
-		display: block;
-		width: 18px;
-	}
-
-	.hydration-panel[data-due] .hydration-display {
-		justify-items: start;
-		text-align: start;
-	}
-
 	.hydration-panel[data-due] .hydration-due {
 		font-size: clamp(18px, 7cqw, 28px);
 	}
 
-	.hydration-panel[data-due] .hydration-actions {
-		gap: 2px;
-	}
-
-	.hydration-panel[data-due] .hydration-actions > button {
-		height: 26px;
-		min-height: 26px;
-		padding-inline: 9px;
-		font-size: 11px;
+	.hydration-panel[data-due] .hydration-due:is(:lang(en), :lang(pt)) {
+		font-size: clamp(17px, 6cqw, 25px);
 	}
 }
 
 @container (max-width: 300px) {
-	.hydration-panel[data-due] .hydration-due {
-		font-size: clamp(16px, 6.5cqw, 20px);
-		white-space: nowrap;
-		text-overflow: ellipsis;
-		overflow: hidden;
+	.hydration-panel[data-due] .hydration-layout {
+		--hydration-due-rail: 75px;
+		gap: 4px;
+		padding-inline: 7px;
+	}
+
+	.hydration-panel[data-due] .hydration-due,
+	.hydration-panel[data-due] .hydration-due:is(:lang(en), :lang(pt)) {
+		font-size: clamp(15px, 6cqw, 18px);
 	}
 }
 
@@ -200,9 +201,11 @@
 	}
 }
 
-@container (max-height: 54px) {
+@container (max-height: 39px) {
 	.hydration-panel[data-due] .hydration-actions {
+		width: max-content;
 		flex-direction: row;
+		align-items: center;
 		gap: 3px;
 	}
 
@@ -210,11 +213,6 @@
 		grid-template-columns: 18px minmax(0, 1fr) max-content;
 		gap: 4px;
 		padding-inline: 7px;
-	}
-
-	.hydration-panel[data-due] .hydration-display {
-		justify-items: start;
-		text-align: start;
 	}
 }
 
