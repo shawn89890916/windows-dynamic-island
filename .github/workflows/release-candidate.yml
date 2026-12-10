@@ -1,0 +1,261 @@
+name: Signed candidate and release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Exact stable app version in package.json"
+        required: true
+        type: string
+      publish:
+        description: "Publish this exact candidate only if the install check passes"
+        default: false
+        type: boolean
+      reuse_build_run:
+        description: "Optional earlier run ID of this workflow for the same commit"
+        required: false
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+# Only one stable candidate publication can be in progress at a time.
+concurrency:
+  group: island-signed-candidate
+  cancel-in-progress: false
+
+env:
+  VERSION: ${{ inputs.version }}
+  ARTIFACT_NAME: island-signed-${{ github.sha }}
+
+jobs:
+  resolve:
+    if: github.ref_type == 'branch' && startsWith(github.ref_name, 'release-candidate/')
+    runs-on: ubuntu-latest
+    outputs:
+      run_id: ${{ steps.source.outputs.run_id }}
+      reuse: ${{ steps.source.outputs.reuse }}
+    steps:
+      - name: Check sealed-artifact key is configured before any Windows build
+        shell: bash
+        env:
+          CANDIDATE_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          [[ "$CANDIDATE_KEY" =~ ^[0-9a-fA-F]{64}$ ]] || {
+            echo "::error::Configure the dedicated signed-candidate artifact key before dispatch."
+            exit 1
+          }
+      - name: Validate provenance of any reused build
+        id: source
+        shell: bash
+        env:
+          PRIOR_RUN: ${{ inputs.reuse_build_run }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
+          if [[ -z "$PRIOR_RUN" ]]; then
+            printf 'run_id=%s\nreuse=false\n' "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
+            exit
+          fi
+          [[ "$PRIOR_RUN" =~ ^[1-9][0-9]+$ && "$PRIOR_RUN" != "$GITHUB_RUN_ID" ]]
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PRIOR_RUN" |
+            jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
+              .head_sha == $sha and .head_repository.full_name == $repo
+              and (.path | split("@")[0]) == ".github/workflows/release-candidate.yml"
+              and .event == "workflow_dispatch" and .status == "completed"
+            '
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PRIOR_RUN/jobs?filter=latest" |
+            jq -e 'any(.jobs[]; .name == "Build one signed candidate" and .conclusion == "success")'
+          printf 'run_id=%s\nreuse=true\n' "$PRIOR_RUN" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build one signed candidate
+    needs: resolve
+    if: needs.resolve.outputs.reuse == 'false'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - name: Install pinned Rust toolchain
+        working-directory: src-tauri
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: signed-candidate
+          workspaces: src-tauri -> target
+          cache-on-failure: true
+      - run: bun install --frozen-lockfile
+      - name: Validate version, lint and test the frontend
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ((Get-Content package.json -Raw | ConvertFrom-Json).version -ne $env:VERSION) { throw 'Version mismatch' }
+          bun run lint
+          bun test
+      - name: Prepare verified NSIS tools
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/prepare-nsis.ps1
+      - name: Build the frontend and both signed Windows installers once
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+          GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+        run: bun run app:build --bundles nsis,msi
+      - name: Validate native code once
+        working-directory: src-tauri
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo clippy --locked -- -D warnings
+          cargo test --locked --lib
+          git diff --exit-code -- Cargo.lock
+      - name: Stage the signed candidate, installer hashes and update manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $v = $env:VERSION
+          New-Item -ItemType Directory -Path @('candidate', 'portable/Dynamic Island') -Force | Out-Null
+          $bundle = 'src-tauri/target/release/bundle'
+          foreach ($kind in @('nsis', 'msi')) {
+            if ($kind -eq 'nsis') {
+              $filter = '*-setup.exe'
+              $dest = "Dynamic.Island_${v}_x64-setup.exe"
+            } else {
+              $filter = '*_en-US.msi'
+              $dest = "Dynamic.Island_${v}_x64_en-US.msi"
+            }
+            $files = @(Get-ChildItem "$bundle/$kind" -Filter $filter -File)
+            if ($files.Count -ne 1) { throw "Expected one $kind installer" }
+            Copy-Item -LiteralPath $files[0].FullName -Destination "candidate/$dest"
+            Copy-Item -LiteralPath "$($files[0].FullName).sig" -Destination "candidate/$dest.sig"
+          }
+          Copy-Item src-tauri/target/release/dynamic-island.exe 'portable/Dynamic Island'
+          New-Item -ItemType File 'portable/Dynamic Island/.portable' | Out-Null
+          Compress-Archive -Path 'portable/Dynamic Island' -DestinationPath "candidate/Dynamic.Island_${v}_x64-portable.zip"
+          node scripts/release-candidate.mjs prepare candidate $env:VERSION $env:GITHUB_SHA $env:GITHUB_REPOSITORY
+      # This is a public repo. Encrypt pre-release assets before uploading them to Actions.
+      - name: Seal candidate files
+        shell: pwsh
+        env:
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: node scripts/seal-release-candidate.mjs seal candidate sealed $env:VERSION $env:GITHUB_SHA $env:GITHUB_REPOSITORY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: sealed/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14
+
+  acceptance:
+    name: Install exact signed candidate
+    needs: [resolve, build]
+    if: >-
+      ${{ !cancelled() && needs.resolve.result == 'success' &&
+          (needs.build.result == 'success' ||
+          (needs.resolve.outputs.reuse == 'true' && needs.build.result == 'skipped')) }}
+    runs-on: windows-latest
+    outputs:
+      digest: ${{ steps.install.outputs.digest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.resolve.outputs.run_id }}
+          name: ${{ env.ARTIFACT_NAME }}
+          path: sealed
+      - name: Open sealed candidate
+        shell: pwsh
+        env:
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: node scripts/seal-release-candidate.mjs unseal sealed candidate $env:VERSION $env:GITHUB_SHA $env:GITHUB_REPOSITORY
+      - name: Check signatures, install, and verify the hash again
+        id: install
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $before = node scripts/release-candidate.mjs verify candidate $env:VERSION $env:GITHUB_SHA $env:GITHUB_REPOSITORY
+          ./.github/qa/release-candidate-install.ps1 -Directory candidate -Version $env:VERSION
+          $after = node scripts/release-candidate.mjs verify candidate $env:VERSION $env:GITHUB_SHA $env:GITHUB_REPOSITORY
+          if ($after -ne $before -or $before -notmatch '^[0-9a-f]{64}$') { throw 'Candidate changed during acceptance' }
+          "digest=$before" >> $env:GITHUB_OUTPUT
+
+  publish:
+    name: Promote verified bytes without rebuilding
+    needs: [resolve, acceptance]
+    if: inputs.publish && needs.acceptance.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ needs.resolve.outputs.run_id }}
+          name: ${{ env.ARTIFACT_NAME }}
+          path: sealed
+      - name: Open sealed candidate
+        env:
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: node scripts/seal-release-candidate.mjs unseal sealed candidate "$VERSION" "$GITHUB_SHA" "$GITHUB_REPOSITORY"
+      - name: Verify the accepted digest and publish through a draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACCEPTED_DIGEST: ${{ needs.acceptance.outputs.digest }}
+        run: |
+          set -euo pipefail
+          digest=$(node scripts/release-candidate.mjs verify candidate "$VERSION" "$GITHUB_SHA" "$GITHUB_REPOSITORY")
+          [[ "$digest" == "$ACCEPTED_DIGEST" ]]
+          tag="v$VERSION"
+          # The predecessor must be observable and strictly older, not a fallback or an unrecognised tag.
+          current=$(gh release view --json tagName --jq .tagName)
+          [[ "$current" =~ ^v[0-9]+[.][0-9]+[.][0-9]+$ && "$current" != "$tag" ]]
+          [[ $(printf '%s\n%s\n' "$current" "$tag" | sort -V | tail -n 1) == "$tag" ]]
+          destination=$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}")
+          [[ -z "$destination" ]]
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::A release for $tag already exists; do not overwrite it."
+            exit 1
+          fi
+          gh release create "$tag" candidate/* --draft --title "Island for Windows $tag" \
+            --target "$GITHUB_SHA" --generate-notes
+          gh release download "$tag" --dir uploaded
+          uploaded_digest=$(node scripts/release-candidate.mjs verify uploaded "$VERSION" "$GITHUB_SHA" "$GITHUB_REPOSITORY")
+          [[ "$uploaded_digest" == "$ACCEPTED_DIGEST" ]]
+          gh release edit "$tag" --draft=false --latest
+      - name: Check the public signed update feed
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..8}; do
+            if curl -fsSL --max-time 25 "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/latest.json" -o live.json &&
+               cmp --silent live.json candidate/latest.json; then
+              url=$(jq -er '.platforms["windows-x86_64"].url' live.json)
+              curl -fsSL --max-time 25 "$url" -o installer.exe
+              cmp --silent installer.exe "candidate/Dynamic.Island_${VERSION}_x64-setup.exe"
+              exit
+            fi
+            sleep 10
+          done
+          echo "::error::The public updater has not reached the accepted installer."
+          exit 1
