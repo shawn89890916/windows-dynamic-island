@@ -172,12 +172,11 @@ fn plugin_shortcuts(installed: &Value, settings: &Map<String, Value>) -> Vec<Des
 		let Some(shortcuts) = plugin.pointer("/manifest/shortcuts").and_then(Value::as_array) else { continue; };
 		for shortcut in shortcuts.iter().take(32) {
 			let Some(action) = shortcut.get("id").and_then(Value::as_str).filter(|id| !id.is_empty() && id.len() <= 40 && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')) else { continue; };
-			if let Some(setting) = shortcut.get("activeWhen").and_then(Value::as_str) {
-				if setting.is_empty()
-					|| plugin.get("customSettings").and_then(|settings| settings.get(setting)).and_then(Value::as_bool) != Some(true)
-				{
-					continue;
-				}
+			if let Some(setting) = shortcut.get("activeWhen").and_then(Value::as_str)
+				&& (setting.is_empty()
+					|| plugin.get("customSettings").and_then(|settings| settings.get(setting)).and_then(Value::as_bool) != Some(true))
+			{
+				continue;
 			}
 			let default = shortcut.get("default").and_then(Value::as_str).filter(|keys| keys.len() <= 64).map(str::to_string);
 			let id = format!("plugin:{plugin_id}:{action}");

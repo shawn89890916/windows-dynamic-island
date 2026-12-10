@@ -186,7 +186,7 @@ jobs:
               echo '- Available as an optional plugin in the Plugin Marketplace. Transfers use an encrypted local connection and require receiver approval.'
               echo '- Island Drop (Beta) 可在插件市场选装。局域网传输采用加密连接，接收方须确认。实体双机验收仍待完成。'
             fi
-            if [ "$version" = "0.9.30" ]; then
+            if [ "$version" = "0.9.31" ]; then
               echo
               echo '## Island Prompter'
               echo '- 新增离线提词插件，支持自动滚动、手动翻句、专注模式、本地稿件和可配置快捷键。'
