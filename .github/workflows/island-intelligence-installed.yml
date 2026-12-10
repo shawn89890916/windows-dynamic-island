@@ -74,23 +74,22 @@ jobs:
           npm install --prefix $env:ISLAND_QA_PLAYWRIGHT playwright-core@1.58.2 --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { throw 'Playwright CDP client installation failed' }
           $base = 'https://github.com/shawn89890916/windows-dynamic-island/releases/download'
-          $old = Join-Path $env:RUNNER_TEMP 'Island-0.9.28-setup.exe'
-          $tag = git ls-remote "https://github.com/shawn89890916/windows-dynamic-island.git" 'refs/tags/v0.9.28^{}'
-          if ($LASTEXITCODE -ne 0 -or $tag -notmatch '^043d5142600b13924c7fbce34ecef12a6526b923\s') { throw 'Released v0.9.28 tag ancestry changed' }
-          $setupName = 'Dynamic.Island_0.9.28_x64-setup.exe'
-          $published = $null
-          for ($i=0; $i -lt 15; $i++) {
-            try {
-              $released = Invoke-RestMethod -Headers @{'User-Agent'='Island Windows upgrade acceptance'} -Uri 'https://api.github.com/repos/shawn89890916/windows-dynamic-island/releases/tags/v0.9.28'
-              $published = $released.assets | Where-Object { $_.name -eq $setupName -and $_.digest -match '^sha256:[a-f0-9]{64}$' } | Select-Object -First 1
-            } catch { Write-Host "Waiting for published 0.9.28 installer" }
-            if ($published) { break }
-            Start-Sleep -Seconds 15
-          }
-          if (!$published) { throw 'Public 0.9.28 installer not available' }
-          Invoke-WebRequest "$base/v0.9.28/$setupName" -OutFile $old
+          $latest = Invoke-RestMethod -Headers @{'User-Agent'='Island Windows upgrade acceptance'} -Uri 'https://api.github.com/repos/shawn89890916/windows-dynamic-island/releases/latest'
+          if ($latest.tag_name -notin @('v0.9.27','v0.9.28')) { throw 'Public stable changed; rebase this candidate before testing' }
+          $baseline = $latest.tag_name.TrimStart('v')
+          $expected = if ($baseline -eq '0.9.28') { '043d5142600b13924c7fbce34ecef12a6526b923' } else { '781807de8a2d7233631f3b3608a34803f1eb0d01' }
+          $tagLines = @(git ls-remote "https://github.com/shawn89890916/windows-dynamic-island.git" "refs/tags/$($latest.tag_name)" "refs/tags/$($latest.tag_name)^{}")
+          $peeled = $tagLines | Where-Object { $_.EndsWith('^{}') } | Select-Object -First 1
+          if (!$peeled) { $peeled = $tagLines | Select-Object -First 1 }
+          if ($LASTEXITCODE -ne 0 -or $peeled -notmatch "^$expected\s") { throw 'Public stable tag ancestry changed' }
+          $setupName = "Dynamic.Island_${baseline}_x64-setup.exe"
+          $published = $latest.assets | Where-Object { $_.name -eq $setupName -and $_.digest -match '^sha256:[a-f0-9]{64}$' } | Select-Object -First 1
+          if (!$published) { throw 'Published stable installer checksum missing' }
+          $old = Join-Path $env:RUNNER_TEMP $setupName
+          Invoke-WebRequest "$base/$($latest.tag_name)/$setupName" -OutFile $old
           $actual = "sha256:" + (Get-FileHash $old -Algorithm SHA256).Hash.ToLowerInvariant()
           if ($actual -ne $published.digest) { throw 'Circulating installer checksum mismatch' }
+          $env:ISLAND_QA_BASELINE = $baseline
           $env:ISLAND_QA_OLD_PLUGIN = Join-Path $env:RUNNER_TEMP 'island-intelligence-1.0.2.json'
           Invoke-WebRequest "$base/plugins/com.island.island-intelligence-1.0.2.island-plugin.json" -OutFile $env:ISLAND_QA_OLD_PLUGIN
           function Install-Island($file) {
@@ -102,11 +101,11 @@ jobs:
           Install-Island $old
           $env:ISLAND_QA_SEED = '1'
           & $env:ISLAND_QA_GSUDO --integrity Medium --direct node.exe .github/qa/island-intelligence-installed.mjs
-          if ($LASTEXITCODE -ne 0) { throw 'Failed to seed settings on released 0.9.28' }
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to seed settings on public stable' }
           Get-ChildItem island-qa-evidence/*.txt | Where-Object Name -ne 'commit.txt' | Rename-Item -NewName { 'baseline-' + $_.Name }
           $before = (Get-FileHash $env:ISLAND_QA_EXE).Hash
           Install-Island $installer.FullName
-          if ((Get-FileHash $env:ISLAND_QA_EXE).Hash -eq $before) { throw 'Candidate did not replace the installed 0.9.28 binary' }
+          if ((Get-FileHash $env:ISLAND_QA_EXE).Hash -eq $before) { throw 'Candidate did not replace the installed stable binary' }
           $env:ISLAND_QA_SEED = '0'
           & $env:ISLAND_QA_GSUDO --integrity Medium --direct node.exe .github/qa/island-intelligence-installed.mjs
           if ($LASTEXITCODE -ne 0) { throw 'One or more installed UI tests did not pass' }
@@ -117,5 +116,6 @@ jobs:
           path: island-qa-evidence/
           if-no-files-found: warn
           retention-days: 5
+
 
 

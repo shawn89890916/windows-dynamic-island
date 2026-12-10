@@ -14,6 +14,8 @@ const port = 9229;
 assert.ok(exe);
 await mkdir(evidence, { recursive: true });
 const seed = process.env.ISLAND_QA_SEED === "1";
+const baseline = process.env.ISLAND_QA_BASELINE;
+assert.ok(baseline === "0.9.27" || baseline === "0.9.28");
 const packageBytes = await readFile(seed ? process.env.ISLAND_QA_OLD_PLUGIN : "plugins/dist/com.island.island-intelligence-1.0.3.island-plugin.json");
 if (seed) assert.equal(createHash("sha256").update(packageBytes).digest("hex"), "7fc71e15304e69ab20a9df7b3b19454d91c3066680402c422ea70ccd5ebbcb21");
 const { manifest } = JSON.parse(packageBytes);
@@ -147,7 +149,7 @@ try {
 		return state && state.mode !== "hidden";
 	}, "Fixture island did not leave fullscreen-hidden mode");
 
-	await check(seed ? "baseline-0.9.28" : "upgrade-0.9.28-to-0.9.29-spotlight", async () => {
+	await check(seed ? `baseline-${baseline}` : `upgrade-${baseline}-to-0.9.29-spotlight`, async () => {
 		await invoke(island, "open_settings", {});
 		const settings = await byLabel("settings");
 		const previous = (await invoke(settings, "get_settings", {}))["plugins.installed"] ?? [];
@@ -274,6 +276,7 @@ try {
 	app?.unref();
 }
 process.exit(failures.length ? 1 : 0);
+
 
 
 
