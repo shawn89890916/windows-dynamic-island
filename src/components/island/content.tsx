@@ -1,8 +1,9 @@
-import { motion, useReducedMotion } from "motion/react";
+import { motion, useIsPresent, useReducedMotion } from "motion/react";
 import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import type { Appearance } from "../../core/appearance";
 import { cn } from "../../core/cn";
 import type { TabNavigationOptions } from "../../core/island";
+import { INTELLIGENCE_MODULE_ID } from "../../core/shortcuts";
 import type { IslandController } from "../../core/useIslandController";
 import { IdleClock } from "../IdleClock";
 import type { Variant } from "./geometry";
@@ -113,12 +114,18 @@ export function IslandExpandedShell({
 	const shellRef = useRef<HTMLDivElement>(null);
 	const navRef = useRef<HTMLDivElement>(null);
 	const { focused } = ctl;
+	const isPresent = useIsPresent();
 	const windows = look.style === "windows";
 	const panelKey = ctl.launcher ? "launcher" : (focused?.module.id ?? "idle");
 
 	if (!ctl.launcher && focused?.view.standalonePanel) {
 		return (
-			<div ref={shellRef} className="flex h-full min-h-0 flex-col overflow-hidden" data-island-standalone-panel>
+			<div
+				ref={shellRef}
+				className="flex h-full min-h-0 flex-col overflow-hidden"
+				data-island-standalone-panel
+				inert={focused.module.id === INTELLIGENCE_MODULE_ID && !isPresent}
+			>
 				<Panel panelKey={panelKey} shellRef={shellRef} onMeasure={onMeasure} duration={navigation?.fadeDurationMs ?? 0}>
 					{focused.view.expanded}
 				</Panel>

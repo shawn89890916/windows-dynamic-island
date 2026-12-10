@@ -8,6 +8,18 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.31": {
+		en: [
+			"Ten kinds of popup now use distinct, short content animations.",
+			"Brightness and volume visuals follow ongoing changes without replaying their entrance.",
+			"Closing Island Intelligence returns to the regular island; hovering no longer brings it back.",
+		],
+		zh: [
+			"10 组自动提示加入各自的内容微动效。",
+			"连续调整亮度或音量时，只更新内容，不重复入场。",
+			"Island Intelligence 收起更连贯，悬停不再重新唤起。",
+		],
+	},
 	"0.9.30": {
 		en: [
 			"A clearer live timer with rolling digits and direct pause and stop controls.",

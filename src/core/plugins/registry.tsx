@@ -38,6 +38,7 @@ import { Marquee } from "../../components/Marquee";
 import { command, isTauri } from "../bridge";
 import { languageSetting, type MessageKey, resolveLocale, type Translate, translator, useT } from "../i18n";
 import { communityPluginsCanRun, getSetting, useCommunityPluginsCanRun } from "../settings";
+import { INTELLIGENCE_MODULE_ID } from "../shortcuts";
 import type { IslandModule, ModuleEntry } from "../types";
 import { pluginActivities, pluginAttentionKey } from "./activity";
 import { isModulePlugin } from "./appearancePlugin";
@@ -544,7 +545,9 @@ function TimerCompletionCompactZero() {
 
 export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): ModuleEntry {
 	const { manifest } = plugin;
-	const activity = pluginActivities.get()[manifest.id];
+	const isIntelligence = manifest.id === INTELLIGENCE_MODULE_ID;
+	// This explicit session never takes over the resting island or a subsequent hover.
+	const activity = isIntelligence ? undefined : pluginActivities.get()[manifest.id];
 	const timerCompletionKey =
 		manifest.id === "com.island.timer" && activity?.activityKey?.startsWith("timer-finished:")
 			? activity.activityKey
@@ -565,7 +568,7 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 	);
 	const view = {
 		active: Boolean(plugin.packageSha256 && activity?.active),
-		defaultTab: manifest.id !== "com.island.pomodoro",
+		defaultTab: !isIntelligence && manifest.id !== "com.island.pomodoro",
 		priority: Math.max(0, Math.min(100, activity?.priority ?? 10)),
 		activityKey: pluginAttentionKey(manifest.id, activity),
 		peekDuration: activity?.peekDuration,
@@ -680,7 +683,7 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 		},
 		expanded: <ExternalPluginPanel plugin={plugin} />,
 		expandedSize: activity?.panelSize ?? manifest.expandedSize ?? { width: 580, height: 210 },
-		standalonePanel: manifest.id === "com.island.island-intelligence" || activity?.standalonePanel,
+		standalonePanel: isIntelligence || activity?.standalonePanel,
 	};
 	const module: IslandModule = {
 		id: manifest.id,
