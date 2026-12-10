@@ -13,7 +13,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		icon: "ScrollText",
 		accentColor: "#B3B5FF",
 		license: "GPL-3.0-or-later",
-		compatibility: "Island for Windows 0.9.29+",
+		compatibility: "Island for Windows 0.9.30+",
 		repository: "https://github.com/shawn89890916/windows-dynamic-island",
 		configure: "custom",
 		tags: ["teleprompter", "presentation", "speech", "offline", "script"],
