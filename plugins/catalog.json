@@ -2651,8 +2651,8 @@
     },
     {
       "id": "com.island.island-drop",
-      "name": "Island Drop",
-      "version": "1.0.0",
+      "name": "Island Drop (Beta)",
+      "version": "1.0.1",
       "description": "Send files directly to nearby Windows devices over your local network, with encrypted transfers and explicit receiver approval.",
       "author": {
         "name": "Island Community",
@@ -2758,9 +2758,9 @@
           }
         ]
       },
-      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.island-drop.island-plugin.json",
-      "sha256": "1c59288c1b09444c10c5675a0dcdc3899dc02b1a3033f57eff46268a2efa2b04",
-      "packageSize": 52652
+      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.island-drop-1.0.1.island-plugin.json",
+      "sha256": "d4b5ca204c14afb891f0476fdf4c297820d8ca83a4e7cdc67e1419515940dafc",
+      "packageSize": 52666
     }
   ]
 }

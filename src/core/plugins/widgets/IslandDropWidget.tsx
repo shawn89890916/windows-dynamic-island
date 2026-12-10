@@ -212,7 +212,7 @@ export function IslandDropWidget({ settings }: { settings: Record<string, unknow
 				) : (
 					<ArrowUpFromLineIcon size={18} color={BLUE} />
 				)}
-				<span className="min-w-0 flex-1 truncate">{row ? PHASES[row.phase][zh ? 1 : 0] : "Island Drop"}</span>
+				<span className="min-w-0 flex-1 truncate">{row ? PHASES[row.phase][zh ? 1 : 0] : "Island Drop (Beta)"}</span>
 				{!row && (
 					<span className="shrink-0 text-xs tabular-nums text-text-dim">
 						{receivers} {copy("available", "台可接收")}

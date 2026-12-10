@@ -3,8 +3,8 @@ import type { PluginManifest } from "../src/core/plugins/types";
 export const MARKETPLACE_CATALOG: PluginManifest[] = [
 	{
 		id: "com.island.island-drop",
-		name: "Island Drop",
-		version: "1.0.0",
+		name: "Island Drop (Beta)",
+		version: "1.0.1",
 		description: "Send files directly to nearby Windows devices over your local network, with encrypted transfers and explicit receiver approval.",
 		author: { name: "Island Community", url: "https://github.com/shawn89890916" },
 		category: "tools",

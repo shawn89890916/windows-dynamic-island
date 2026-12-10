@@ -230,6 +230,7 @@ for (const source of MARKETPLACE_CATALOG.filter((plugin) => !selectedId || plugi
 		"com.island.obsidian",
 		"com.island.smooth-tabs",
 		"com.island.island-intelligence",
+		"com.island.island-drop",
 	].includes(source.id)
 		? `${source.id}-${manifest.version}.island-plugin.json`
 		: `${source.id}.island-plugin.json`;
