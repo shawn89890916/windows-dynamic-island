@@ -1,0 +1,149 @@
+name: Island Intelligence Windows upgrade acceptance
+on:
+  push:
+    branches: ['qa/island-intelligence-white-installed']
+  pull_request:
+    branches: ['feat/island-intelligence-glass-orb']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  installed:
+    if: github.event_name != 'pull_request' || github.head_ref == 'qa/island-intelligence-white-installed'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Install pinned Rust toolchain
+        working-directory: src-tauri
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - name: Verify standard-user Windows test launcher
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # WebView2 150+ drops debugger environment arguments from elevated hosts.
+          # Test the unmodified installer with a normal desktop user's privileges.
+          $zip = Join-Path $env:RUNNER_TEMP 'island-qa-gsudo.zip'
+          Invoke-WebRequest 'https://github.com/gerardog/gsudo/releases/download/v2.6.1/gsudo.portable.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '21130bf178d7b9891207f00bff56f05b6b363ce9cec7b2d084e45fb12ee51f44') { throw 'gsudo checksum mismatch' }
+          $folder = Join-Path $env:RUNNER_TEMP 'island-qa-gsudo'
+          Expand-Archive -Path $zip -DestinationPath $folder
+          $launchers = @(Get-ChildItem $folder -Recurse -Filter gsudo.exe -File)
+          $launcher = if ($launchers.Count -eq 1) { $launchers[0] } else {
+            $launchers | Where-Object { $_.DirectoryName -match '[\\/]x64($|[\\/])' } | Select-Object -First 1
+          }
+          if (!$launcher) { throw 'gsudo x64 launcher missing from verified archive' }
+          $groups = & $launcher.FullName --integrity Medium --direct whoami.exe /groups
+          if ($LASTEXITCODE -ne 0 -or !($groups -match 'S-1-16-8192(\s|$)')) { throw 'Could not obtain a standard-user integrity token on the test runner' }
+          'Verified Medium integrity (S-1-16-8192)'
+          "ISLAND_QA_GSUDO=$($launcher.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - run: bun install --frozen-lockfile
+      - run: bun run lint && bun run build && bun test
+      - name: Native lint and regression tests
+        working-directory: src-tauri
+        run: cargo clippy --locked -- -D warnings && cargo test --locked --lib
+      - name: Prepare verified NSIS tools
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/prepare-nsis.ps1
+      - name: Build unsigned NSIS package without publishing
+        run: bun run app:build:local --bundles nsis
+      - name: Build the Island Intelligence test package before switching to a standard user
+        run: bun run plugins:build --only=com.island.island-intelligence
+      - name: Install and run isolated Windows interaction acceptance
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $evidence = New-Item -ItemType Directory -Force island-qa-evidence
+          git rev-parse HEAD | Set-Content (Join-Path $evidence.FullName 'commit.txt')
+          $installer = Get-ChildItem 'src-tauri/target/release/bundle/nsis/*setup.exe' | Select-Object -First 1
+          if (!$installer) { throw 'Missing NSIS setup' }
+          $target = Join-Path $env:RUNNER_TEMP 'IslandCandidate'
+          $env:ISLAND_QA_EXE = Join-Path $target 'dynamic-island.exe'
+          $env:ISLAND_QA_PLAYWRIGHT = Join-Path $env:RUNNER_TEMP 'island-playwright'
+          npm install --prefix $env:ISLAND_QA_PLAYWRIGHT playwright-core@1.58.2 --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Playwright CDP client installation failed' }
+          $base = 'https://github.com/shawn89890916/windows-dynamic-island/releases/download'
+          $old = Join-Path $env:RUNNER_TEMP 'Island-0.9.28-setup.exe'
+          $tag = git ls-remote "https://github.com/shawn89890916/windows-dynamic-island.git" 'refs/tags/v0.9.28^{}'
+          if ($LASTEXITCODE -ne 0 -or $tag -notmatch '^043d5142600b13924c7fbce34ecef12a6526b923\s') { throw 'Released v0.9.28 tag ancestry changed' }
+          $setupName = 'Dynamic.Island_0.9.28_x64-setup.exe'
+          $published = $null
+          for ($i=0; $i -lt 15; $i++) {
+            try {
+              $released = Invoke-RestMethod -Headers @{'User-Agent'='Island Windows upgrade acceptance'} -Uri 'https://api.github.com/repos/shawn89890916/windows-dynamic-island/releases/tags/v0.9.28'
+              $published = $released.assets | Where-Object { $_.name -eq $setupName -and $_.digest -match '^sha256:[a-f0-9]{64}
+          $env:ISLAND_QA_OLD_PLUGIN = Join-Path $env:RUNNER_TEMP 'island-intelligence-1.0.2.json'
+          Invoke-WebRequest "$base/plugins/com.island.island-intelligence-1.0.2.island-plugin.json" -OutFile $env:ISLAND_QA_OLD_PLUGIN
+          function Install-Island($file) {
+            $setup = Start-Process -FilePath $file -ArgumentList @('/S', "/D=$target") -Wait -PassThru
+            if ($setup.ExitCode -ne 0 -or !(Test-Path $env:ISLAND_QA_EXE)) { throw "Installer exit: $($setup.ExitCode)" }
+            $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($env:ISLAND_QA_EXE)
+            "Installed product $($version.ProductVersion) at $target"
+          }
+          Install-Island $old
+          $env:ISLAND_QA_SEED = '1'
+          & $env:ISLAND_QA_GSUDO --integrity Medium --direct node.exe .github/qa/island-intelligence-installed.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to seed settings on released 0.9.28' }
+          Get-ChildItem island-qa-evidence/*.txt | Where-Object Name -ne 'commit.txt' | Rename-Item -NewName { 'baseline-' + $_.Name }
+          $before = (Get-FileHash $env:ISLAND_QA_EXE).Hash
+          Install-Island $installer.FullName
+          if ((Get-FileHash $env:ISLAND_QA_EXE).Hash -eq $before) { throw 'Candidate did not replace the installed 0.9.28 binary' }
+          $env:ISLAND_QA_SEED = '0'
+          & $env:ISLAND_QA_GSUDO --integrity Medium --direct node.exe .github/qa/island-intelligence-installed.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'One or more installed UI tests did not pass' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: island-installed-ui-${{ github.sha }}
+          path: island-qa-evidence/
+          if-no-files-found: warn
+          retention-days: 5
+
+ } | Select-Object -First 1
+            } catch { Write-Host "Waiting for published 0.9.28 installer" }
+            if ($published) { break }
+            Start-Sleep -Seconds 15
+          }
+          if (!$published) { throw 'Public 0.9.28 installer not available' }
+          Invoke-WebRequest "$base/v0.9.28/$setupName" -OutFile $old
+          $actual = "sha256:" + (Get-FileHash $old -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($actual -ne $published.digest) { throw 'Circulating installer checksum mismatch' }
+          $env:ISLAND_QA_OLD_PLUGIN = Join-Path $env:RUNNER_TEMP 'island-intelligence-1.0.2.json'
+          Invoke-WebRequest "$base/plugins/com.island.island-intelligence-1.0.2.island-plugin.json" -OutFile $env:ISLAND_QA_OLD_PLUGIN
+          function Install-Island($file) {
+            $setup = Start-Process -FilePath $file -ArgumentList @('/S', "/D=$target") -Wait -PassThru
+            if ($setup.ExitCode -ne 0 -or !(Test-Path $env:ISLAND_QA_EXE)) { throw "Installer exit: $($setup.ExitCode)" }
+            $version = [Diagnostics.FileVersionInfo]::GetVersionInfo($env:ISLAND_QA_EXE)
+            "Installed product $($version.ProductVersion) at $target"
+          }
+          Install-Island $old
+          $env:ISLAND_QA_SEED = '1'
+          & $env:ISLAND_QA_GSUDO --integrity Medium --direct node.exe .github/qa/island-intelligence-installed.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to seed settings on released 0.9.27' }
+          Get-ChildItem island-qa-evidence/*.txt | Where-Object Name -ne 'commit.txt' | Rename-Item -NewName { 'baseline-' + $_.Name }
+          $before = (Get-FileHash $env:ISLAND_QA_EXE).Hash
+          Install-Island $installer.FullName
+          if ((Get-FileHash $env:ISLAND_QA_EXE).Hash -eq $before) { throw 'Candidate did not replace the installed 0.9.27 binary' }
+          $env:ISLAND_QA_SEED = '0'
+          & $env:ISLAND_QA_GSUDO --integrity Medium --direct node.exe .github/qa/island-intelligence-installed.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'One or more installed UI tests did not pass' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: island-installed-ui-${{ github.sha }}
+          path: island-qa-evidence/
+          if-no-files-found: warn
+          retention-days: 5
+
+
