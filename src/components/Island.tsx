@@ -399,6 +399,7 @@ export function Island() {
 		const opened = ctl.toggleShortcut(id);
 		moduleShortcutFocus.set(opened ? id : null);
 		if (id === INTELLIGENCE_MODULE_ID) {
+			if (opened && updateNotice.version) updateNotice.clear();
 			const marker = document.documentElement.dataset;
 			if (opened) {
 				// A keyboard entry stays open while the module loads and takes focus,

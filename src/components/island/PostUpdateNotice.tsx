@@ -52,10 +52,11 @@ let presented = false;
 
 export function usePostUpdateNotice(onClose: () => void) {
 	const [notice, setNotice] = useState<{ version: string; deadline: number } | null>(null);
+	const clear = useCallback(() => setNotice(null), []);
 	const dismiss = useCallback(() => {
-		setNotice(null);
+		clear();
 		onClose();
-	}, [onClose]);
+	}, [clear, onClose]);
 
 	useEffect(() => {
 		if (!isTauri) return;
@@ -85,7 +86,7 @@ export function usePostUpdateNotice(onClose: () => void) {
 		};
 	}, [notice, dismiss]);
 
-	return { version: notice?.version ?? null, dismiss };
+	return { version: notice?.version ?? null, clear, dismiss };
 }
 
 export function PostUpdateNotice({ version, onClose }: { version: string; onClose: () => void }) {
