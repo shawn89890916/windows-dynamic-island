@@ -68,15 +68,18 @@ export function Island() {
 	const ctl = useIslandController(builtinModules);
 	const { primary, focused } = ctl;
 	const [touchOpen, setTouchOpen] = useState(false);
+	const touchRequested = useRef(false);
 	const releaseTouch = () => {
+		touchRequested.current = false;
 		setTouchOpen(false);
 		ctl.keepOpen(false, "touch");
 	};
 	useEffect(() => {
-		if (!touchOpen || ctl.mode === "expanded" || ctl.mode === "peek") return;
+		if (!touchRequested.current || ctl.mode === "expanded" || ctl.mode === "peek") return;
+		touchRequested.current = false;
 		setTouchOpen(false);
 		if (ctl.mode === "hidden" || ctl.mode === "swallowed") ctl.collapse();
-	}, [ctl.mode, ctl.collapse, touchOpen]);
+	}, [ctl.mode, ctl.collapse]);
 	const updateNotice = usePostUpdateNotice(ctl.collapse);
 	const updateVersion = ctl.mode === "hidden" || ctl.mode === "swallowed" ? null : updateNotice.version;
 	const mode = updateVersion ? "expanded" : ctl.mode;
@@ -552,6 +555,7 @@ export function Island() {
 								["touch", "pen"].includes((event.nativeEvent as PointerEvent).pointerType)
 							) {
 								ctl.keepOpen(true, "touch");
+								touchRequested.current = true;
 								setTouchOpen(true);
 							}
 						}}
