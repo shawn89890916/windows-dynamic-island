@@ -217,3 +217,77 @@
 		text-align: start;
 	}
 }
+
+/* One-shot reminder content; the alert layout and island shell do not move. */
+.hydration-wave {
+	transform-box: fill-box;
+	transform-origin: center top;
+}
+
+.hydration-droplet {
+	opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.hydration-wave {
+		animation: hydration-wave-fill 480ms cubic-bezier(0.22, 1, 0.36, 1) both;
+	}
+
+	.hydration-droplet {
+		animation: hydration-drop-fall 180ms cubic-bezier(0.55, 0.05, 0.88, 0.52) both;
+	}
+
+	.hydration-panel[data-due] .hydration-actions {
+		animation: hydration-actions-arrive 240ms cubic-bezier(0.22, 1, 0.36, 1) 70ms both;
+	}
+
+	/* Interaction overrides the brief visual offset without restarting its animation. */
+	.hydration-panel[data-due] .hydration-actions:is(:focus-within, :hover) {
+		--hydration-cta-offset: 0px;
+		--hydration-cta-opacity: 1;
+	}
+}
+
+@keyframes hydration-drop-fall {
+	0% {
+		transform: translateY(-5px);
+		opacity: 0;
+	}
+	28% {
+		opacity: 1;
+	}
+	75% {
+		opacity: 1;
+	}
+	100% {
+		transform: translateY(5px);
+		opacity: 0;
+	}
+}
+
+@keyframes hydration-wave-fill {
+	0%,
+	28% {
+		transform: translateY(8px) rotate(0deg);
+	}
+	68% {
+		transform: translateY(-0.45px) rotate(-8deg);
+	}
+	84% {
+		transform: translateY(0.3px) rotate(4deg);
+	}
+	100% {
+		transform: none;
+	}
+}
+
+@keyframes hydration-actions-arrive {
+	from {
+		transform: translateY(var(--hydration-cta-offset, 2px));
+		opacity: var(--hydration-cta-opacity, 0.76);
+	}
+	to {
+		transform: none;
+		opacity: 1;
+	}
+}

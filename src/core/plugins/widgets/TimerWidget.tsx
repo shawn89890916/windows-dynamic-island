@@ -1,5 +1,6 @@
 import {
 	AlarmClockIcon,
+	BellIcon,
 	CheckIcon,
 	ClockIcon,
 	EllipsisIcon,
@@ -19,6 +20,7 @@ import { languageSetting, resolveLocale, translator, useT } from "../../i18n";
 import { useIsland } from "../../island";
 import { getSetting } from "../../settings";
 import { timerClockTarget } from "./timerClock";
+import { useTimerCompletionMotion } from "./timerCompletionMotion";
 import {
 	advanceTimerState,
 	formatLiveCountdown,
@@ -561,9 +563,11 @@ export function TimerBackground({ settings = {} }: { settings?: Record<string, u
 			standalonePanel: Boolean(reminder),
 			swipeActivityKey: timer.id,
 			priority: 86,
-			left: isSnoozed
-				? `${t("pluginQuality.timerUi.snooze")}${title ? ` · ${title}` : ""}`
-				: `${title}${!timer.running && timer.hasStarted && !timer.completed ? " · ⏸" : ""}`,
+			left: reminder
+				? t("pluginQuality.timerUi.completion")
+				: isSnoozed
+					? `${t("pluginQuality.timerUi.snooze")}${title ? ` · ${title}` : ""}`
+					: `${title}${!timer.running && timer.hasStarted && !timer.completed ? " · ⏸" : ""}`,
 			right: time,
 			shortValue: time,
 			pulse: timer.running || Boolean(reminder),
@@ -574,8 +578,8 @@ export function TimerBackground({ settings = {} }: { settings?: Record<string, u
 							Math.max(0, Math.round(100 * (1 - timer.remainingSeconds / Math.max(1, timer.durationSeconds)))),
 						)
 					: undefined,
-			accent: "#A78BFA",
-			icon: isSnoozed ? "AlarmClock" : "Timer",
+			accent: reminder ? "#FCD34D" : "#A78BFA",
+			icon: reminder ? "Bell" : isSnoozed ? "AlarmClock" : "Timer",
 			forceExpanded: timerPreferences.completionAlertEnabled && Boolean(reminder),
 			activityKey: reminder
 				? `timer-finished:${timer.id}:${timer.lastCompletedAt ?? "done"}:${timer.reminderSequence ?? 1}`
@@ -606,13 +610,21 @@ function TimerCompletionView({
 }) {
 	const t = useT();
 	const { keepOpen } = useIsland();
+	const zeroRef = useTimerCompletionMotion<HTMLDivElement>("zero");
+	const haloRef = useTimerCompletionMotion<HTMLSpanElement>("halo");
+	const bellRef = useTimerCompletionMotion<HTMLSpanElement>("bell");
+	const actionsRef = useTimerCompletionMotion<HTMLDivElement>("actions");
 	const [delay, setDelay] = useState(defaultSnoozeMinutes);
 	useEffect(() => setDelay(defaultSnoozeMinutes), [defaultSnoozeMinutes]);
 	useEffect(() => () => keepOpen(false, "timer-snooze"), [keepOpen]);
 	const options = [...new Set([1, 3, 5, 10, defaultSnoozeMinutes, customSnoozeMinutes])];
 	return (
-		<div className="flex flex-col gap-2 px-4 py-2 text-white @max-[360px]:px-3 @max-[250px]:px-2" data-no-drag>
-			<div className="grid min-h-13 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,26%)] items-center gap-3">
+		<div
+			className="flex flex-col gap-2 px-4 py-2 text-white @max-[360px]:px-3 @max-[250px]:px-2"
+			data-no-drag
+			data-timer-completion
+		>
+			<div className="grid min-h-13 flex-1 grid-cols-[minmax(0,1fr)_minmax(0,44%)] items-center gap-3">
 				<div className="min-w-0">
 					<h1 className="text-[clamp(21px,10cqw,60px)] font-bold leading-none tracking-[-0.045em] text-white">
 						{t("pluginQuality.timerUi.timeUp")}
@@ -621,11 +633,35 @@ function TimerCompletionView({
 						{timer.name ? t("pluginQuality.timerDoneBody", { name: timer.name }) : t("pluginQuality.timerDone")}
 					</p>
 				</div>
-				<div className="flex h-12 min-w-0 items-center justify-end text-violet-300">
-					<HydrationReadout layout="stacked" value="00:00" hint="" />
+				<div className="relative flex min-w-0 items-center justify-end gap-[clamp(.2rem,1.8cqw,.65rem)] text-[#fcd34d]">
+					<span
+						ref={haloRef}
+						data-timer-halo
+						aria-hidden="true"
+						className="pointer-events-none absolute -inset-3 opacity-0 [background:radial-gradient(ellipse_at_center,#f59e0b73,transparent_72%)]"
+					/>
+					<span
+						ref={bellRef}
+						data-timer-bell
+						className="z-10 inline-flex shrink-0 [transform-origin:50%_18%]"
+						aria-hidden="true"
+					>
+						<BellIcon className="size-[clamp(.9rem,4cqw,1.4rem)]" />
+					</span>
+					<div
+						ref={zeroRef}
+						data-timer-zero
+						className="z-10 whitespace-nowrap text-[clamp(1.25rem,8.8cqw,3rem)] font-semibold leading-none tracking-[-.055em] tabular-nums"
+					>
+						00:00
+					</div>
 				</div>
 			</div>
-			<div className="flex shrink-0 flex-nowrap items-center justify-end gap-2 @max-[360px]:gap-1">
+			<div
+				ref={actionsRef}
+				data-timer-completion-actions
+				className="flex shrink-0 flex-nowrap items-center justify-end gap-2 @max-[360px]:gap-1"
+			>
 				{snoozeEnabled && (
 					<div className="flex min-w-0 items-center gap-0.5 rounded-full bg-white/8 p-0.5">
 						<button
@@ -987,7 +1023,7 @@ export function TimerWidget({ settings = {} }: { settings?: Record<string, unkno
 		return (
 			<div className="@container min-w-0" data-no-drag onClick={(event) => event.stopPropagation()}>
 				<TimerCompletionView
-					key={currentReminder.id}
+					key={`${currentReminder.id}:${currentReminder.lastCompletedAt}:${currentReminder.reminderSequence}`}
 					timer={currentReminder}
 					defaultSnoozeMinutes={defaultSnoozeMinutes}
 					customSnoozeMinutes={customSnoozeMinutes}

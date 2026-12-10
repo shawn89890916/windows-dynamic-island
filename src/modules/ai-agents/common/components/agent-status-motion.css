@@ -1,0 +1,108 @@
+.agent-permission-card::after {
+	position: absolute;
+	inset: 0;
+	border-radius: inherit;
+	pointer-events: none;
+	content: "";
+}
+
+.agent-permission-actions {
+	--agent-stage-delay: 60ms;
+}
+
+.agent-permission-actions-delayed {
+	--agent-stage-delay: 120ms;
+}
+
+.agent-permission-detail {
+	--agent-stage-delay: 60ms;
+}
+
+.agent-status-wait-ring {
+	position: absolute;
+	inset: -1px;
+	border: 1px solid #ffbd2e66;
+	border-radius: 50%;
+	pointer-events: none;
+}
+
+.agent-status-check-badge,
+.agent-status-check-small {
+	background: #0b2915;
+}
+
+.agent-status-check-path {
+	stroke-dasharray: 1;
+	stroke-dashoffset: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.agent-permission-card::after {
+		animation: agent-permission-edge 360ms ease-out both;
+	}
+
+	.agent-permission-stage {
+		animation: agent-permission-stage 170ms ease-out var(--agent-stage-delay, 0ms) both;
+	}
+
+	.agent-status-wait-ring {
+		animation: agent-wait-edge 360ms ease-out both;
+	}
+
+	.agent-status-check-path {
+		animation: agent-finish-check 240ms ease-out both;
+	}
+}
+
+@keyframes agent-permission-edge {
+	0% {
+		box-shadow:
+			inset 0 0 0 1px #ffbd2e00,
+			0 0 0 #ffbd2e00;
+	}
+	35% {
+		box-shadow:
+			inset 0 0 0 1px #ffbd2eb3,
+			0 0 9px #ffbd2e35;
+	}
+	100% {
+		box-shadow:
+			inset 0 0 0 1px #ffbd2e00,
+			0 0 0 #ffbd2e00;
+	}
+}
+
+@keyframes agent-permission-stage {
+	from {
+		opacity: 0.72;
+		transform: translateY(3px);
+	}
+	to {
+		opacity: 1;
+		transform: translateY(0);
+	}
+}
+
+@keyframes agent-wait-edge {
+	0% {
+		opacity: 0;
+		transform: scale(0.9);
+	}
+	40% {
+		opacity: 1;
+		transform: scale(1.09);
+	}
+	100% {
+		opacity: 0.75;
+		transform: scale(1);
+	}
+}
+
+@keyframes agent-finish-check {
+	from {
+		stroke-dashoffset: 1;
+	}
+	to {
+		stroke-dashoffset: 0;
+	}
+}

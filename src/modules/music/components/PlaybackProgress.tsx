@@ -4,19 +4,33 @@ import { useIsland } from "../../../core/island";
 import { formatTime, type MusicState, musicAction } from "../hooks/useMusic";
 
 /** The native slider owns pointer, keyboard and assistive seeking; the thin bar is only its appearance. */
-export function PlaybackProgress({ music, position }: { music: MusicState; position: number }) {
+export function PlaybackProgress({
+	music,
+	position,
+	trackKey,
+}: {
+	music: MusicState;
+	position: number;
+	trackKey: string;
+}) {
 	const locale = useLocale();
 	const { keepOpen } = useIsland();
-	const [drag, setDrag] = useState<number | null>(null);
+	const [drag, setDragState] = useState<{ key: string; value: number } | null>(null);
+	const setDrag = (value: number | null) => setDragState(value === null ? null : { key: trackKey, value });
+	const dragValue = drag?.key === trackKey ? drag.value : null;
 	const pointer = useRef<number | null>(null);
 	const duration = Math.max(0, music.durationMs);
-	const shown = Math.min(duration, Math.max(0, drag ?? position));
+	const shown = Math.min(duration, Math.max(0, dragValue ?? position));
 	const progress = duration ? shown / duration : 0;
+	// biome-ignore lint/correctness/useExhaustiveDependencies: a track change must release the previous track’s seek capture.
 	useEffect(
 		() => () => {
-			if (pointer.current !== null) keepOpen(false, "music-seek");
+			if (pointer.current !== null) {
+				pointer.current = null;
+				keepOpen(false, "music-seek");
+			}
 		},
-		[keepOpen],
+		[keepOpen, trackKey],
 	);
 	const pointerValue = (event: PointerEvent<HTMLInputElement>) => {
 		const bounds = event.currentTarget.getBoundingClientRect();
@@ -39,7 +53,7 @@ export function PlaybackProgress({ music, position }: { music: MusicState; posit
 					<div
 						data-playing={music.playing}
 						data-indeterminate={!duration}
-						className="music-progress absolute inset-0 origin-left rounded-[inherit] bg-white"
+						className={`music-progress absolute inset-0 origin-left rounded-[inherit] bg-white ${duration && dragValue === null ? "motion-safe:transition-transform motion-safe:duration-180" : ""}`}
 						style={duration ? { transform: `scaleX(${progress})` } : undefined}
 					/>
 				</div>

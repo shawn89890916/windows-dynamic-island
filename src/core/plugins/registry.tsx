@@ -4,6 +4,7 @@ import {
 	AlarmClockIcon,
 	ArrowDownToLineIcon,
 	ArrowUpFromLineIcon,
+	BellIcon,
 	BookOpenIcon,
 	CameraIcon,
 	CircleCheckIcon,
@@ -44,6 +45,7 @@ import { parsePluginPackage } from "./packageInspection";
 import { ExternalPluginPanel, loadPlugin, unloadPlugin } from "./runtime";
 import type { InstalledPlugin, LoadedPluginPackage, PluginManifest, PluginPackage } from "./types";
 import { compactTeamPair } from "./widgets/sportsData";
+import { useTimerCompletionMotion } from "./widgets/timerCompletionMotion";
 
 const STORAGE_KEY = "island_installed_plugins";
 const translate = () => translator(resolveLocale(getSetting(languageSetting)));
@@ -91,6 +93,7 @@ export function renderPluginIcon(iconName: string, size = 14, color?: string): R
 	const icons = {
 		Activity: ActivityIcon,
 		AlarmClock: AlarmClockIcon,
+		Bell: BellIcon,
 		ArrowDownToLine: ArrowDownToLineIcon,
 		ArrowUpFromLine: ArrowUpFromLineIcon,
 		CircleCheck: CircleCheckIcon,
@@ -515,9 +518,37 @@ export async function updatePluginSettings(id: string, settings: Record<string, 
 	);
 }
 
+function TimerCompletionCompact({ label }: { label: string }) {
+	const bell = useTimerCompletionMotion<HTMLSpanElement>("bell");
+	const text = useTimerCompletionMotion<HTMLSpanElement>("compactLabel");
+	return (
+		<span className="flex min-w-0 items-center gap-2 text-xs" data-compact-timer-completion>
+			<span ref={bell} className="inline-flex shrink-0 text-[#fcd34d] [transform-origin:50%_18%]" aria-hidden="true">
+				<BellIcon size={14} />
+			</span>
+			<span ref={text} className="max-w-44 truncate">
+				{label}
+			</span>
+		</span>
+	);
+}
+
+function TimerCompletionCompactZero() {
+	const zero = useTimerCompletionMotion<HTMLSpanElement>("compactZero");
+	return (
+		<span ref={zero} className="inline-block text-[11px] text-[#fcd34d] tabular-nums" data-compact-timer-zero>
+			00:00
+		</span>
+	);
+}
+
 export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): ModuleEntry {
 	const { manifest } = plugin;
 	const activity = pluginActivities.get()[manifest.id];
+	const timerCompletionKey =
+		manifest.id === "com.island.timer" && activity?.activityKey?.startsWith("timer-finished:")
+			? activity.activityKey
+			: undefined;
 	const title = pluginText(t, manifest.titleKey, manifest.name);
 	const activityIcon = activity?.icon ? renderPluginIcon(activity.icon, 14, activity.accent) : undefined;
 	const dynamicScheduleIcon =
@@ -610,6 +641,8 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 						<SportBadge name={sports.away} image={sports.awayBadge} />
 					</span>
 				</div>
+			) : timerCompletionKey ? (
+				<TimerCompletionCompact key={`label:${timerCompletionKey}`} label={t("pluginQuality.timerUi.completion")} />
 			) : (
 				<span className="flex min-w-0 items-center gap-2 text-xs">
 					{manifest.id === "com.island.schedule-assistant" ? (
@@ -634,6 +667,8 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 						{sports.phase || sports.clock}
 					</span>
 				) : null
+			) : timerCompletionKey ? (
+				<TimerCompletionCompactZero key={`zero:${timerCompletionKey}`} />
 			) : (
 				<span className="text-[11px] text-text-dim tabular-nums">
 					{activity?.right || t(!plugin.packageSha256 ? "pluginQuality.downloadRequired" : "pluginQuality.pluginReady")}

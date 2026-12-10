@@ -1,0 +1,123 @@
+.clipboard-copy-stamp {
+	animation: clipboard-stamp 0.31s cubic-bezier(0.22, 0.75, 0.25, 1) backwards;
+}
+.clipboard-copy-title {
+	animation: clipboard-title 0.24s ease-out backwards;
+}
+.clipboard-copy-confirm {
+	animation: clipboard-confirm 0.32s ease-out backwards;
+}
+.clipboard-frame-thumb {
+	animation: clipboard-thumb 0.32s cubic-bezier(0.22, 0.75, 0.25, 1) backwards;
+}
+.clipboard-frame-corners {
+	position: absolute;
+	inset: 1px;
+	pointer-events: none;
+	color: #ffd60a;
+	opacity: 0;
+	animation: clipboard-frame 0.42s cubic-bezier(0.22, 0.75, 0.25, 1) both;
+}
+.clipboard-frame-corners > i {
+	position: absolute;
+	width: 12px;
+	height: 12px;
+	border: 1px solid currentColor;
+}
+.clipboard-frame-corners > i:nth-child(1) {
+	top: 0;
+	left: 0;
+	border-right: 0;
+	border-bottom: 0;
+	border-top-left-radius: 7px;
+}
+.clipboard-frame-corners > i:nth-child(2) {
+	top: 0;
+	right: 0;
+	border-left: 0;
+	border-bottom: 0;
+	border-top-right-radius: 7px;
+}
+.clipboard-frame-corners > i:nth-child(3) {
+	bottom: 0;
+	right: 0;
+	border-top: 0;
+	border-left: 0;
+	border-bottom-right-radius: 7px;
+}
+.clipboard-frame-corners > i:nth-child(4) {
+	bottom: 0;
+	left: 0;
+	border-top: 0;
+	border-right: 0;
+	border-bottom-left-radius: 7px;
+}
+.clipboard-hero-details {
+	animation: clipboard-details 0.3s 0.06s cubic-bezier(0.22, 0.75, 0.25, 1) backwards;
+}
+.clipboard-action-check {
+	stroke-dasharray: 1;
+	animation: clipboard-check 0.24s ease-out backwards;
+}
+@keyframes clipboard-stamp {
+	0% {
+		opacity: 0.45;
+		transform: translateY(-4px) scale(0.9);
+	}
+	65% {
+		transform: translateY(1px) scale(1.035);
+	}
+}
+@keyframes clipboard-title {
+	from {
+		opacity: 0.5;
+		transform: translateY(2px);
+	}
+}
+@keyframes clipboard-confirm {
+	45% {
+		filter: brightness(1.27);
+	}
+}
+@keyframes clipboard-thumb {
+	from {
+		opacity: 0.66;
+		transform: scale(0.94);
+	}
+}
+@keyframes clipboard-frame {
+	0% {
+		opacity: 0.05;
+		transform: scale(1.1);
+	}
+	50% {
+		opacity: 1;
+		transform: scale(1);
+	}
+	100% {
+		opacity: 0;
+		transform: scale(1);
+	}
+}
+@keyframes clipboard-details {
+	from {
+		opacity: 0.35;
+		transform: translateX(-7px);
+	}
+}
+@keyframes clipboard-check {
+	from {
+		stroke-dashoffset: 1;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.clipboard-copy-stamp,
+	.clipboard-copy-title,
+	.clipboard-copy-confirm,
+	.clipboard-frame-thumb,
+	.clipboard-frame-corners,
+	.clipboard-hero-details,
+	.clipboard-action-check {
+		animation: none;
+	}
+}

@@ -1,4 +1,5 @@
 import { DropletIcon } from "lucide-react";
+import { useId } from "react";
 import { useT } from "../../../core/i18n";
 import { useNow } from "../../ai-agents/common/format";
 import { HydrationReadout } from "./HydrationReadout";
@@ -15,6 +16,34 @@ function remainingLabel(deadline: number, now: number) {
 	const minutes = Math.floor((seconds % 3600) / 60);
 	const rest = String(seconds % 60).padStart(2, "0");
 	return hours ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${String(minutes).padStart(2, "0")}:${rest}`;
+}
+
+const dropOutline =
+	"M7 13.5c0 2.76 2.24 5 5 5s5-2.24 5-5c0-2.7-2.2-4.7-3.6-6.3A13 13 0 0 1 12 5a13 13 0 0 1-1.4 2.2C9.2 8.8 7 10.8 7 13.5Z";
+
+function HydrationDueIcon() {
+	const clipId = useId();
+
+	return (
+		<svg className="hydration-icon" viewBox="0 0 24 24" width="25" height="25" aria-hidden="true">
+			<defs>
+				<clipPath id={clipId}>
+					<path d={dropOutline} />
+				</clipPath>
+			</defs>
+			<g clipPath={`url(#${clipId})`}>
+				<g className="hydration-wave">
+					<path d="M4 11.2c3.2-1.35 5.8-1.35 8 0 2.2 1.35 4.8 1.35 8 0V21H4Z" fill="currentColor" fillOpacity=".8" />
+				</g>
+				<path
+					className="hydration-droplet"
+					d="M12 8.7c-.55.9-1.15 1.3-1.15 2.04a1.15 1.15 0 1 0 2.3 0c0-.74-.6-1.14-1.15-2.04Z"
+					fill="currentColor"
+				/>
+			</g>
+			<path d={dropOutline} fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+		</svg>
+	);
 }
 
 export function HydrationPanel({
@@ -52,7 +81,7 @@ export function HydrationPanel({
 			onClick={(e) => e.stopPropagation()}
 		>
 			<div className="hydration-layout">
-				<DropletIcon className="hydration-icon" size={25} aria-hidden="true" />
+				{due ? <HydrationDueIcon /> : <DropletIcon className="hydration-icon" size={25} aria-hidden="true" />}
 				<div className="hydration-display">
 					{due ? (
 						<strong className="hydration-due">{t("hydration.titleDue")}</strong>

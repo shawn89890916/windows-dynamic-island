@@ -4,13 +4,15 @@ import { useSetting } from "../../../core/settings";
 import { useLayoutBox } from "../../../core/useLayoutBox";
 import { type MusicState, musicAction, useLivePosition } from "../hooks/useMusic";
 import { closePip, openPip, usePipOpen } from "../hooks/usePip";
+import { useTrackHandover } from "../hooks/useTrackHandover";
 import { fitExpandedMusic } from "../layout";
 import { musicSettings } from "../settings";
-import { Artwork } from "./Artwork";
+import { TrackArtwork } from "./Artwork";
 import { Controls } from "./Controls";
 import { MusicCompact } from "./MusicCompact";
 import { PlaybackOutput } from "./PlaybackOutput";
 import { PlaybackProgress } from "./PlaybackProgress";
+import { TrackLine } from "./TrackLine";
 import { Visualizer } from "./Visualizer";
 import { useMirrorVideo, YouTubeMirror } from "./YouTubeMirror";
 
@@ -31,6 +33,13 @@ export function MusicPanel({
 	const mirror = useMirrorVideo(music?.youtubeId);
 	const { ref, width, height } = useLayoutBox<HTMLDivElement>();
 	const layout = fitExpandedMusic(width, height);
+	const handover = useTrackHandover({
+		key: JSON.stringify([music?.appId, music?.title, music?.artist, music?.album]),
+		src: music?.thumbnail,
+		title: music?.title || music?.appName,
+		artist: music?.artist || music?.album || music?.appName,
+		accent,
+	});
 	// While pinned, only the pinned window plays the video.
 	const video = videoEnabled && !pinned ? mirror : null;
 
@@ -50,7 +59,6 @@ export function MusicPanel({
 		);
 	}
 
-	const subtitle = music.artist || music.album || music.appName;
 	const openPlayer = (e: React.MouseEvent) => {
 		e.stopPropagation();
 		musicAction("focus");
@@ -124,7 +132,7 @@ export function MusicPanel({
 											closePip();
 										}}
 									>
-										<Artwork src={music.thumbnail} size={72} radius={14} trackKey={music.title} zoom={false} />
+										<TrackArtwork handover={handover} size={72} radius={14} />
 									</button>
 								)}
 							</div>
@@ -133,16 +141,16 @@ export function MusicPanel({
 									type="button"
 									data-no-drag
 									className="block w-full min-w-0 rounded-sm text-left text-white outline-none hover:opacity-85 focus-visible:ring-2 focus-visible:ring-white"
-									title={music.title || music.appName}
+									title={handover.current.title}
 									onClick={openPlayer}
 								>
 									<span className="block truncate text-[22px]/[1.13] font-semibold tracking-[-0.025em]">
-										{music.title || music.appName}
+										<TrackLine handover={handover} field="title" />
 									</span>
 								</button>
-								<div title={[music.artist, music.album].filter(Boolean).join(" — ") || music.appName}>
+								<div title={handover.current.artist}>
 									<span className="block truncate text-[19px]/[1.2] font-normal tracking-[-0.015em] text-white/62">
-										{subtitle}
+										<TrackLine handover={handover} field="artist" />
 									</span>
 								</div>
 							</div>
@@ -157,7 +165,7 @@ export function MusicPanel({
 							)}
 						</div>
 						<PlaybackProgress
-							key={`${music.appId}-${music.title}-${music.durationMs}`}
+							trackKey={`${music.appId}-${music.title}-${music.durationMs}`}
 							music={music}
 							position={position}
 						/>
