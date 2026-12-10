@@ -10,7 +10,7 @@ import type { Variant } from "./geometry";
 import { Launcher } from "./Launcher";
 import { Tabs } from "./Tabs";
 
-/** The module scrolls inside a fixed shell. The toolbar stays mounted on tab changes. */
+/** The module scrolls within the current shell. The toolbar stays mounted on tab changes. */
 function Panel({ children, duration }: { children: ReactNode; duration: number }) {
 	const reducedMotion = useReducedMotion();
 	return (

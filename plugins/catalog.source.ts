@@ -18,7 +18,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		configure: "custom",
 		tags: ["teleprompter", "presentation", "speech", "offline", "script"],
 		permissions: ["Read TXT or Markdown files selected by the user", "Save scripts locally", "Register user-configured global shortcuts while enabled"],
-		expandedSize: { width: 640, height: 360 },
 		settings: [
 			{ key: "scripts", label: "Scripts", type: "text", default: [] },
 			{ key: "activeScriptId", label: "Active script", type: "text", default: "" },
@@ -65,7 +64,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		configure: "custom",
 		tags: ["files", "local network", "transfer", "LAN"],
 		permissions: ["Discover and connect to devices on the local network", "Read only files selected for sending", "Save approved transfers in the chosen folder"],
-		expandedSize: { width: 560, height: 278 },
 		settings: [
 			{ key: "deviceName", label: "Device Name", type: "text", default: "" },
 			{ key: "receiveFiles", label: "Receive Files", type: "boolean", default: false },
@@ -143,7 +141,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 			{ key: "responseLanguage", label: "Response language", type: "text", default: "auto" },
 			{ key: "systemPrompt", label: "Assistant instructions", type: "text", default: "" },
 		],
-		expandedSize: { width: 570, height: 420 },
 	},
 	{
 		id: "com.island.schedule-assistant",
@@ -158,7 +155,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		accentColor: "#A5B4FC",
 		tags: ["schedule", "school", "timetable", "课表"],
 		configure: "custom",
-		expandedSize: { width: 500, height: 262 },
 	},
 	{
 		id: "com.island.mini-games",
@@ -172,7 +168,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		icon: "Gamepad2",
 		accentColor: "#A5B4FC",
 		tags: ["games", "offline", "arcade"],
-		expandedSize: { width: 640, height: 330 },
 	},
 	{
 		id: "com.island.live-sports",
@@ -195,7 +190,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 			{ key: "rotate", label: "Rotate active matches", labelKey: "pluginQuality.copy.rotateActiveMatches", type: "boolean", default: true },
 			{ key: "refreshMinutes", label: "Idle refresh interval (2–60 minutes)", labelKey: "pluginQuality.copy.idleRefreshInterval260Minutes", type: "number", default: 5 },
 		],
-		expandedSize: { width: 575, height: 345 },
 	},
 	{
 		id: "com.island.uniscout",
@@ -214,7 +208,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 			{ key: "defaultPage", label: "Default page", labelKey: "pluginQuality.copy.defaultPage", type: "select", default: "search",
 				options: [{ label: "Search", labelKey: "pluginQuality.copy.search", value: "search" }, { label: "My Choices", labelKey: "pluginQuality.copy.myChoices", value: "choices" }] },
 		],
-		expandedSize: { width: 550, height: 320 },
 	},
 	{
 		id: "com.island.status-ring",
@@ -242,7 +235,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 				],
 			},
 		],
-		expandedSize: { width: 420, height: 148 },
 	},
 	{
 		id: "com.island.smooth-tabs",
@@ -262,7 +254,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 			{ key: "slideDurationMs", labelKey: "pluginQuality.copy.slideDuration", label: "滑块时长（毫秒，100–600）", type: "number", default: 240 },
 			{ key: "fadeDurationMs", labelKey: "pluginQuality.copy.fadeDuration", label: "面板淡入（毫秒，0–400）", type: "number", default: 150 },
 		],
-		expandedSize: { width: 540, height: 152 },
 	},
 	{
 		id: "com.island.mac-compact",
@@ -300,7 +291,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		icon: "Sparkles",
 		accentColor: "#A78BFA",
 		tags: ["毛玻璃", "背景模糊", "外观"],
-		expandedSize: { width: 540, height: 132 },
 	},
 	{
 		id: "com.island.festive-island",
@@ -323,7 +313,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 			{ key: "customEndDate", label: "自定义结束日期", type: "text", default: "" },
 			{ key: "animation", label: "轻量动画", type: "boolean", default: false },
 		],
-		expandedSize: { width: 520, height: 185 },
 	},
 	{
 		id: "com.island.timer",
@@ -348,7 +337,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 			{ key: "volume", label: "提示音音量（0–100）", labelKey: "pluginQuality.copy.alertVolume0100", type: "number", default: 65 },
 			{ key: "soundTone", label: "提示音样式", labelKey: "pluginQuality.copy.alertTone", type: "select", default: "classic", options: [{ label: "经典", labelKey: "pluginQuality.copy.classic", value: "classic" }, { label: "柔和", labelKey: "pluginQuality.copy.soft", value: "soft" }, { label: "清脆", labelKey: "pluginQuality.copy.bright", value: "bright" }] },
 		],
-		expandedSize: { width: 540, height: 170 },
 	},
 	{
 		id: "com.island.pomodoro",
@@ -404,7 +392,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 			{ key: "volume", label: "提示音音量（0–100）", labelKey: "pluginQuality.copy.alertVolume0100", type: "number", default: 65 },
 			{ key: "soundTone", label: "提示音样式", labelKey: "pluginQuality.copy.alertTone", type: "select", default: "classic", options: [{ label: "经典", labelKey: "pluginQuality.copy.classic", value: "classic" }, { label: "柔和", labelKey: "pluginQuality.copy.soft", value: "soft" }, { label: "清脆", labelKey: "pluginQuality.copy.bright", value: "bright" }] },
 		],
-		expandedSize: { width: 520, height: 156 },
 	},
 	{
 		id: "com.island.weather",
@@ -456,7 +443,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 				default: false,
 			},
 		],
-		expandedSize: { width: 560, height: 168 },
 	},
 	{
 		id: "com.island.work-countdown",
@@ -512,7 +498,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 				default: true,
 			},
 		],
-		expandedSize: { width: 580, height: 176 },
 	},
 	{
 		id: "com.island.quick-memo",
@@ -549,7 +534,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 				default: "normal",
 			},
 		],
-		expandedSize: { width: 560, height: 176 },
 	},
 	{
 		id: "com.island.crypto-ticker",
@@ -598,7 +582,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 				default: false,
 			},
 		],
-		expandedSize: { width: 560, height: 132 },
 	},
 	{
 		id: "com.island.steam-friends",
@@ -640,7 +623,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 				default: true,
 			},
 		],
-		expandedSize: { width: 560, height: 184 },
 	},
 	{
 		id: "com.island.music-story",
@@ -660,7 +642,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 			{ key: "apiKey", label: "DeepSeek API Key", labelKey: "marketplace.widgets.pluginExtras.musicStorySettings.apiKey", type: "password", default: "" },
 			{ key: "autoGenerate", label: "新歌播放后自动生成（会调用 API）", labelKey: "marketplace.widgets.pluginExtras.musicStorySettings.autoGenerate", type: "boolean", default: false },
 		],
-		expandedSize: { width: 620, height: 480 },
 	},
 	{
 		id: "com.island.navopath",
@@ -693,7 +674,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 				default: "",
 			},
 		],
-		expandedSize: { width: 580, height: 260 },
 	},
 	{
 		id: "com.island.everything",
@@ -720,7 +700,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 				default: 8080,
 			},
 		],
-		expandedSize: { width: 640, height: 330 },
 	},
 	{
 		id: "com.island.obsidian",
@@ -787,7 +766,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 				advanced: true,
 			},
 		],
-		expandedSize: { width: 580, height: 188 },
 	},
 	{
 		id: "com.island.ai-hub",
@@ -819,7 +797,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 				default: "gemini",
 			},
 		],
-		expandedSize: { width: 580, height: 172 },
 	},
 	{
 		id: "com.island.vpn",
@@ -869,7 +846,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 				advanced: true,
 			},
 		],
-		expandedSize: { width: 620, height: 300 },
 	},
 	{
 		id: "com.island.im-notifications",
@@ -899,7 +875,6 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 				default: "wechat",
 			},
 		],
-		expandedSize: { width: 580, height: 196 },
 	},
 ];
 

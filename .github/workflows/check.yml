@@ -4,7 +4,7 @@ name: Check
 # every push and pull request, so breakage shows up before a release tag.
 on:
   push:
-    branches-ignore: ["main", "release-candidate/island-0.9.33-reviewed", "release-candidate/island-0.9.34-reviewed", "release-candidate/island-0.9.35-reviewed", "release-candidate/island-0.9.36-reviewed", "release-candidate/island-0.9.37-reviewed"]
+    branches-ignore: ["main", "release-candidate/island-0.9.33-reviewed", "release-candidate/island-0.9.34-reviewed", "release-candidate/island-0.9.35-reviewed", "release-candidate/island-0.9.36-reviewed", "release-candidate/island-0.9.37-reviewed", "release-candidate/island-0.9.38-reviewed"]
     paths-ignore:
       - website/**
   pull_request:

@@ -15,6 +15,7 @@ export interface PluginActivity {
 	activityKey?: string;
 	peekDuration?: number;
 	forceExpanded?: boolean;
+	/** @deprecated The host selects a semantic panel preset. */
 	panelSize?: { width: number; height: number };
 	standalonePanel?: boolean;
 	swipeActivityKey?: string;

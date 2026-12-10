@@ -1,6 +1,6 @@
 import { EyeIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
 import { LayoutGroup, motion, Reorder, type Transition, useReducedMotion } from "motion/react";
-import { type PointerEvent, type ReactNode, useCallback, useEffect, useId, useRef } from "react";
+import { type PointerEvent, type ReactNode, useCallback, useEffect, useId, useLayoutEffect, useRef } from "react";
 import { tv } from "tailwind-variants";
 import { command } from "../../core/bridge";
 import { useT } from "../../core/i18n";
@@ -73,6 +73,24 @@ export function Tabs({
 	const pending = useRef<string | null>(null);
 	const dragging = useRef(false);
 	const suppressClick = useRef(false);
+	const scrollRef = useRef<HTMLDivElement>(null);
+	useLayoutEffect(() => {
+		const track = scrollRef.current;
+		if (!track || !current) return;
+		const revealSelected = () => {
+			const selected = track.querySelector('[aria-pressed="true"]');
+			if (!selected || !track.clientWidth || dragging.current) return;
+			const frame = track.getBoundingClientRect();
+			if (!frame.width) return;
+			const item = selected.getBoundingClientRect();
+			const delta = item.left < frame.left ? item.left - frame.left : Math.max(0, item.right - frame.right);
+			if (Math.abs(delta) > 0.5) track.scrollLeft += (delta * track.clientWidth) / frame.width;
+		};
+		revealSelected();
+		const observer = new ResizeObserver(revealSelected);
+		observer.observe(track);
+		return () => observer.disconnect();
+	}, [current]);
 	const latest = useRef({ current, entries, onSelect, hoverDelayMs });
 	latest.current = { current, entries, onSelect, hoverDelayMs };
 	const cancelHover = useCallback(() => {
@@ -162,7 +180,7 @@ export function Tabs({
 					suppressClick.current = false;
 				}}
 			>
-				<div className={s.scroll()} data-island-toolbar-tools>
+				<div ref={scrollRef} className={s.scroll()} data-island-toolbar-tools>
 					{iconsOnly ? (
 						<Reorder.Group
 							layout

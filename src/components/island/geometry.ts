@@ -2,6 +2,7 @@ import type { Transition } from "motion/react";
 import type { Appearance } from "../../core/appearance";
 import type { IslandOverlayRect } from "../../core/plugins/types";
 import type { IslandMode, ModuleEntry } from "../../core/types";
+import { PANEL_PRESETS, type PanelPreset } from "./panelPresets";
 
 export interface Geo {
 	width: number;
@@ -19,7 +20,7 @@ export interface FittedGeo extends Geo {
 export interface Variant {
 	idle: Geo;
 	compact: Geo;
-	expanded: Geo;
+	expanded: Pick<Geo, "radius" | "ear">;
 	/** Gap between the top of the screen and the island. */
 	top: number;
 	tabsAtBottom: boolean;
@@ -27,36 +28,23 @@ export interface Variant {
 	expandSpring: Transition;
 	/** Fast inward anticipation squeeze before expanding. */
 	retractSpring: Transition;
-	/** Staggered width/height under-damped spring for liquid expansion. */
-	expandTransition: Transition;
 	/** Taut snap-back spring when collapsing. */
 	collapseSpring: Transition;
 }
 
-// These are shell dimensions, including the toolbar and the optional camera band.
-const FULL_PANEL_SIZE = { width: 560, height: 280 };
-const NOTICE_PANEL_SIZE = { width: 480, height: 214, radius: 28 };
+/** A single critically damped spring for all expanded shell sizes. */
+export const EXPANDED_PANEL_SPRING: Transition = { type: "spring", stiffness: 420, damping: 37, mass: 0.82 };
 
 /** Hangs from the top edge, notch-like, with concave ears. */
 const DYNAMIC: Variant = {
 	idle: { width: 150, height: 8, radius: 10, ear: 6 },
 	compact: { width: 265, height: 38, radius: 19, ear: 10 },
-	expanded: { ...FULL_PANEL_SIZE, radius: 32, ear: 14 },
+	expanded: { radius: 32, ear: 14 },
 	top: 0,
 	tabsAtBottom: false,
 	shellSpring: { type: "spring", stiffness: 420, damping: 34, mass: 0.9 },
 	expandSpring: { type: "spring", stiffness: 330, damping: 27, mass: 0.9 },
 	retractSpring: { type: "spring", stiffness: 620, damping: 34, mass: 0.72 },
-	expandTransition: {
-		width: { type: "spring", stiffness: 400, damping: 25, mass: 0.85 },
-		height: { type: "spring", stiffness: 330, damping: 23, mass: 0.92 },
-		borderTopLeftRadius: { type: "spring", stiffness: 360, damping: 25, mass: 0.88 },
-		borderTopRightRadius: { type: "spring", stiffness: 360, damping: 25, mass: 0.88 },
-		borderBottomLeftRadius: { type: "spring", stiffness: 360, damping: 25, mass: 0.88 },
-		borderBottomRightRadius: { type: "spring", stiffness: 360, damping: 25, mass: 0.88 },
-		y: { type: "spring", stiffness: 420, damping: 32, mass: 0.85 },
-		opacity: { duration: 0.18 },
-	},
 	collapseSpring: { type: "spring", stiffness: 420, damping: 33, mass: 0.84 },
 };
 
@@ -66,22 +54,12 @@ const WINDOWS_RESTING_RADIUS = WINDOWS_RESTING_HEIGHT / 2;
 const WINDOWS: Variant = {
 	idle: { width: 140, height: WINDOWS_RESTING_HEIGHT, radius: WINDOWS_RESTING_RADIUS, ear: 0 },
 	compact: { width: 265, height: WINDOWS_RESTING_HEIGHT, radius: WINDOWS_RESTING_RADIUS, ear: 0 },
-	expanded: { ...FULL_PANEL_SIZE, radius: 34, ear: 0 },
+	expanded: { radius: 34, ear: 0 },
 	top: 8,
 	tabsAtBottom: true,
 	shellSpring: { type: "spring", stiffness: 380, damping: 29, mass: 0.9 },
 	expandSpring: { type: "spring", stiffness: 300, damping: 20, mass: 0.9 },
 	retractSpring: { type: "spring", stiffness: 620, damping: 34, mass: 0.72 },
-	expandTransition: {
-		width: { type: "spring", stiffness: 380, damping: 22, mass: 0.85 },
-		height: { type: "spring", stiffness: 315, damping: 20, mass: 0.92 },
-		borderTopLeftRadius: { type: "spring", stiffness: 350, damping: 22, mass: 0.88 },
-		borderTopRightRadius: { type: "spring", stiffness: 350, damping: 22, mass: 0.88 },
-		borderBottomLeftRadius: { type: "spring", stiffness: 350, damping: 22, mass: 0.88 },
-		borderBottomRightRadius: { type: "spring", stiffness: 350, damping: 22, mass: 0.88 },
-		y: { type: "spring", stiffness: 400, damping: 28, mass: 0.85 },
-		opacity: { duration: 0.18 },
-	},
 	collapseSpring: { type: "spring", stiffness: 410, damping: 31, mass: 0.84 },
 };
 /** Windows Island at rest without the clock: a small, empty pill. */
@@ -127,7 +105,7 @@ export function geometry(
 	primary: ModuleEntry | undefined,
 	macCompact = false,
 	macCompactWidth = MAC_COMPACT_WIDTH,
-	compactNotice = false,
+	panelPreset: PanelPreset = "standard",
 ): Geo {
 	switch (mode) {
 		case "hidden":
@@ -148,7 +126,7 @@ export function geometry(
 		}
 		case "peek":
 		case "expanded":
-			return compactNotice ? { ...v.expanded, ...NOTICE_PANEL_SIZE } : v.expanded;
+			return { ...v.expanded, ...PANEL_PRESETS[panelPreset] };
 	}
 }
 

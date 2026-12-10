@@ -141,7 +141,6 @@ export function IslandDropBackground() {
 			activityKey: request || complete ? `drop:${row.id}:${request ? "request" : "complete"}` : undefined,
 			forceExpanded: request,
 			standalonePanel: request,
-			panelSize: request ? { width: 514, height: 214 } : undefined,
 			left: complete ? PHASES.complete[zh ? 1 : 0] : row.device,
 			right: request ? PHASES.request[zh ? 1 : 0] : complete ? "" : `${percent(row)}%`,
 			shortValue: `${percent(row)}%`,

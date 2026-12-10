@@ -58,23 +58,31 @@ it("keeps every Windows resting state at the empty island’s fixed height", () 
 	}
 	const notch = { ...look, style: "dynamic" } as const;
 	expect(geometry(variantOf(notch), notch, "compact", entry).height).toBe(12);
-	expect(fit("expanded", 80, 100)).toMatchObject({ width: 448, height: 280, radius: 34 });
+	expect(fit("expanded", 80, 100)).toMatchObject({ width: 448, height: 264, radius: 34 });
 });
 
-it("fits all expanded modules to the same shell, with a smaller shell for notices", () => {
+it("fits the three presets across appearances and the Windows scale setting", () => {
 	for (const style of ["windows", "dynamic"] as const) {
-		for (const tabsPosition of ["top", "bottom"] as const) {
-			const look = { style, tabsPosition, idleClock: true };
-			const variant = variantOf(look);
-			for (const macCompact of [false, true]) {
-				const panel = geometry(variant, look, "expanded", undefined, macCompact);
-				expect(panel).toMatchObject({ width: 560, height: 280 });
-				expect(scalePanelGeometry(panel, 0.75)).toMatchObject({ width: 420, height: 210 });
-				expect(geometry(variant, look, "peek", undefined, macCompact, undefined, true)).toMatchObject({
-					width: 480,
-					height: 214,
+		const look = { style, tabsPosition: "bottom", idleClock: true } as const;
+		const variant = variantOf(look);
+		for (const [preset, width, height] of [
+			["compact", 480, 208],
+			["standard", 560, 264],
+			["spacious", 640, 336],
+		] as const) {
+			const shell = geometry(variant, look, "expanded", undefined, false, undefined, preset);
+			expect(shell).toMatchObject({ width, height, radius: preset === "compact" ? 28 : variant.expanded.radius });
+			const windowFit = (density: number) =>
+				fitGeometry(scalePanelGeometry(shell, density), {
+					widthPercent: 80,
+					heightPercent: 100,
+					maxWidth: 1366,
+					maxHeight: 768,
+					attachedNotch: false,
 				});
-			}
+			expect(windowFit(1)).toMatchObject({ width: width * 0.8, height });
+			expect(windowFit(0.75)).toMatchObject({ width: width * 0.6, height: height * 0.75 });
+			expect(geometry(variant, look, "peek", undefined, true, undefined, preset)).toEqual(shell);
 		}
 	}
 });

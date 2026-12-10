@@ -36,7 +36,6 @@ import {
 const STORAGE_KEY = "island_timer_state";
 const DEFAULT_DURATION = 10 * 60;
 const TIMER_ID = "com.island.timer";
-const COMPLETION_PANEL = { width: 440, height: 148 };
 
 const createTimer = (name = "", durationSeconds = DEFAULT_DURATION, mode: TimerMode = "countdown"): TimerEntry => ({
 	id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -526,16 +525,6 @@ export function TimerBackground({ settings = {} }: { settings?: Record<string, u
 	useEffect(() => {
 		const reminder = snapshot.reminderQueue.map((id) => snapshot.timers.find((timer) => timer.id === id)).find(Boolean);
 		const selected = snapshot.timers.find((item) => item.id === snapshot.selectedId) ?? snapshot.timers[0];
-		const selectedInSession =
-			selected?.running || (selected?.hasStarted && !selected.completed) || selected?.snoozeEndAt != null;
-		const panelSize = reminder
-			? COMPLETION_PANEL
-			: selectedInSession
-				? { width: 500, height: selected?.running && selected.mode === "countdown" ? 104 : 100 }
-				: {
-						width: 540,
-						height: 136 + (selected?.mode === "countdown" ? 24 : 0) + (snapshot.timers.length > 1 ? 22 : 0),
-					};
 		const running = selected?.running ? selected : snapshot.timers.find((item) => item.running);
 		const paused = snapshot.timers.find((item) => item.hasStarted && !item.completed && !item.running);
 		const snoozed = snapshot.timers
@@ -543,7 +532,7 @@ export function TimerBackground({ settings = {} }: { settings?: Record<string, u
 			.sort((a, b) => (a.snoozeEndAt ?? 0) - (b.snoozeEndAt ?? 0))[0];
 		const timer = reminder ?? snoozed ?? running ?? paused;
 		if (!timer) {
-			pluginSdk?.setPluginActivity(TIMER_ID, { active: false, panelSize });
+			pluginSdk?.setPluginActivity(TIMER_ID, { active: false });
 			return;
 		}
 		const isSnoozed = timer.snoozeEndAt != null;
@@ -559,7 +548,6 @@ export function TimerBackground({ settings = {} }: { settings?: Record<string, u
 			);
 		pluginSdk?.setPluginActivity(TIMER_ID, {
 			active: true,
-			panelSize,
 			standalonePanel: Boolean(reminder),
 			swipeActivityKey: timer.id,
 			priority: 86,

@@ -24,7 +24,7 @@ import { playIslandSound, resolveTransitionSound } from "../core/sound";
 import type { IslandMode } from "../core/types";
 import { useActivitySwipe } from "../core/useActivitySwipe";
 import { useHitRects } from "../core/useHitRects";
-import { useIslandController } from "../core/useIslandController";
+import { LAUNCHER, useIslandController } from "../core/useIslandController";
 import { useIslandDrag } from "../core/useIslandDrag";
 import { builtinModules } from "../modules";
 import { requestAskFocus } from "../modules/ask/store";
@@ -35,6 +35,7 @@ import {
 	ambientWidth,
 	anchorIslandTop,
 	balanceSideTasks,
+	EXPANDED_PANEL_SPRING,
 	fitGeometry,
 	fitTaskBubbleSize,
 	geometry,
@@ -48,6 +49,7 @@ import {
 import { MacCamera } from "./island/MacCamera";
 import { NotchEars } from "./island/NotchEars";
 import { PostUpdateNotice, usePostUpdateNotice } from "./island/PostUpdateNotice";
+import { panelPresetFor } from "./island/panelPresets";
 import { AttachedNotchRim, Rim } from "./island/Rim";
 import { StatusRing } from "./island/StatusRing";
 import { Surface, surfaceTint } from "./island/Surface";
@@ -189,7 +191,9 @@ export function Island() {
 			<StatusRing reading={statusReading} size={24} onClick={() => ctl.expand(STATUS_RING_PLUGIN)} />
 		) : null;
 	const layout = splitIslandTasks(ctl.activeTasks, taskCount, (entry) => entry.view.sideEligible !== false);
-	const compactNotice = Boolean(updateVersion) || ctl.hidePopupToolbar;
+	const panelPreset = updateVersion
+		? "compact"
+		: panelPresetFor(ctl.launcher ? LAUNCHER : (focused?.module.id ?? null), ctl.hidePopupToolbar);
 	const sideStatus = windows && resting && !(macCompact && macCompactHidden) ? status : null;
 	const content = updateVersion
 		? { key: "post-update", node: <PostUpdateNotice version={updateVersion} onClose={updateNotice.dismiss} /> }
@@ -219,7 +223,7 @@ export function Island() {
 	}, [macCompact, mode]);
 	const panelDensity = windows && !macCompact && big ? readNumberSetting(s, windowsExpandedScaleSetting) / 100 : 1;
 	const baseGeometry = scalePanelGeometry(
-		geometry(v, look, mode, primary, macCompact, macCompactWidth, compactNotice),
+		geometry(v, look, mode, primary, macCompact, macCompactWidth, panelPreset),
 		panelDensity,
 	);
 	const visibleAmbientEntries = resting
@@ -369,7 +373,7 @@ export function Island() {
 		: anim.phase === "retracting"
 			? v.retractSpring
 			: anim.phase === "open"
-				? v.expandTransition
+				? EXPANDED_PANEL_SPRING
 				: v.collapseSpring;
 
 	const drag = useIslandDrag({
@@ -565,6 +569,7 @@ export function Island() {
 						<div
 							className="absolute inset-0"
 							data-swipe-surface
+							data-panel-preset={big ? panelPreset : undefined}
 							{...(hidden || swallowed || anchorOnly || hideMacCompact ? {} : { "data-hit": true })}
 							data-hit-module={mode === "compact" ? primary?.module.id : undefined}
 							data-blur={!intelligencePanel && islandLook.blurEffect !== "none"}

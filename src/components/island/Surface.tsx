@@ -65,6 +65,7 @@ export function Surface({
 		setPaintState({ wasUnpainted: unpainted, handoff: wasUnpainted && !reduceMotion });
 	}
 	const intelligenceContent = unpainted && !retracting;
+	const fitContentToShell = big || fluidContent;
 	return (
 		<motion.div
 			data-island-surface
@@ -99,8 +100,8 @@ export function Surface({
 						{
 							"--island-outer-radius": `${g.radiusY / density}px`,
 							top: contentTop,
-							width: macCompactInline ? Math.max(0, g.width / 2 - 4) : fluidContent ? "100%" : g.width,
-							height: fluidContent ? `max(0px, calc(100% - ${contentTop}px))` : g.height - contentTop,
+							width: macCompactInline ? Math.max(0, g.width / 2 - 4) : fitContentToShell ? "100%" : g.width,
+							height: fitContentToShell ? `max(0px, calc(100% - ${contentTop}px))` : g.height - contentTop,
 						} as CSSProperties
 					}
 					initial={

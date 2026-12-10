@@ -35,11 +35,11 @@ await writeFile(
 		"island.hideInFullscreen": false,
 		"island.expandOnHover": false,
 		"island.switchPanelsOnHover": false,
-		"island.pinnedAlways": ["music", "clock", "monitor", "clipboard"],
+		"island.pinnedAlways": ["music", "clock", "monitor", "clipboard", "hydration", "ai-agents"],
 		"module.monitor.enabled": true,
 		"module.clipboard.enabled": true,
-		"module.hydration.enabled": false,
-		"hydration.autoStart": true,
+		"module.hydration.enabled": true,
+		"hydration.autoStart": false,
 		"hydration.showBubble": true,
 		"hydration.limitHours": true,
 		"hydration.reminderStart": "07:30",
@@ -220,7 +220,7 @@ try {
 			return rows;
 		});
 		await surface.click();
-		const expanded=await dims(448,280);
+		const expanded=await dims(448,264);
 		for(const row of await samples)top(row.top,idle.y);
 		top(expanded.y,idle.y);
 		const toolbar = island.locator('[data-island-toolbar="top"]');
@@ -233,9 +233,16 @@ try {
 		assert.equal(await island.locator("[data-island-ambient-glow]").count(), 0);
 		const edge = island.locator("[data-island-surface]").first();
 		assert.doesNotMatch(await edge.evaluate(el => getComputedStyle(el).boxShadow), /inset|255, 255, 255/);
-		for (const module of ["System monitor", "All modules", "Music"]) {
+		for (const [module, width, height] of [
+			["System monitor", 448, 264],
+			["Hydration reminder", 384, 208],
+			["AI Agents", 512, 336],
+			["Clipboard", 512, 336],
+			["All modules", 512, 336],
+			["Music", 448, 264],
+		]) {
 			await island.locator("[data-island-toolbar]").getByRole("button", { name: module, exact: true }).click();
-			top((await dims(448, 280)).y, idle.y);
+			top((await dims(width, height)).y, idle.y);
 		}
 		const icons = await toolbar.locator(".island-app-icon").evaluateAll(els => els.map(el => [el.offsetWidth, el.offsetHeight]));
 		assert.ok(icons.length >= 4);
@@ -246,26 +253,37 @@ try {
 	},island);
 	await check("toolbar-icons-stay-visible-while-switching", async () => {
 		const toolbar = island.locator("[data-island-toolbar]");
-		await toolbar.getByRole("button", { name: "System monitor", exact: true }).click();
+		await toolbar.getByRole("button", { name: "Hydration reminder", exact: true }).click();
 		await island.locator('[data-island-toolbar="bottom"]').waitFor();
+		await dims(384, 208);
 		const frames = await island.evaluate(async () => {
 			const toolbar = document.querySelector("[data-island-toolbar]");
 			const button = toolbar?.querySelector('button[aria-label="Music"]');
 			if (!(button instanceof HTMLButtonElement)) throw Error("Music tab is missing");
 			button.click();
 			const frames = [];
+			const surface = document.querySelector("[data-swipe-surface]");
 			const deadline = performance.now() + 300;
 			do {
 				await new Promise(requestAnimationFrame);
 				if (toolbar.dataset.islandToolbar !== "top") continue;
 				const row = toolbar.querySelector("[data-island-toolbar-tools]")?.getBoundingClientRect();
 				const icon = button.querySelector(".island-app-icon")?.getBoundingClientRect();
-				if (row && icon) frames.push({ top: icon.top - row.top, bottom: row.bottom - icon.bottom });
+				const bounds = surface?.getBoundingClientRect();
+				const bar = toolbar.getBoundingClientRect();
+				if (row && icon && bounds) frames.push({
+					top: icon.top - row.top,
+					bottom: row.bottom - icon.bottom,
+					left: icon.left - row.left,
+					right: row.right - icon.right,
+					center: (bar.left + bar.right - bounds.left - bounds.right) / 2,
+				});
 			} while (performance.now() < deadline);
 			return frames;
 		});
 		assert.ok(frames.length > 0, "The toolbar never moved above Music");
-		assert.ok(frames.every(({ top, bottom }) => top >= -1 && bottom >= -1), JSON.stringify(frames));
+		assert.ok(frames.every(({ top, bottom, left, right, center }) =>
+			Math.min(top, bottom, left, right) >= -1 && Math.abs(center) < 1), JSON.stringify(frames));
 		await screenshot(island, "toolbar-transition");
 		return { checkedFrames: frames.length };
 	}, island);
@@ -324,18 +342,18 @@ try {
 
 	await check("installed-expanded-scale",async()=>{
 		const key="island.size.windows.expanded.uniformPercent";
-		const baseline=await dims(448,280);
+		const baseline=await dims(448,264);
 		assert.equal((await invoke(island,"get_settings",{}))[key] ?? 100,100);
 		await settingsValue(island,key,120);
 		try {
 			assert.equal((await invoke(island,"get_settings",{}))[key],120);
-			const larger=await dims(538,336);
+			const larger=await dims(538,317);
 			top(larger.y,baseline.y);
 			await screenshot(island,"scale-120");
 			return {baseline,larger};
 		} finally {
 			await settingsValue(island,key,100);
-			await dims(448,280);
+			await dims(448,264);
 		}
 	},island);
 
@@ -347,18 +365,18 @@ try {
 			await updateTrack("Manual music remains open");
 			await island.getByText("Manual music remains open", { exact: true }).first().waitFor();
 			await toolbar.waitFor();
-			await dims(448, 280);
+			await dims(448, 264);
 			await island.locator("[data-music-controls] button").nth(1).focus();
 			await island.keyboard.press("Escape");
 			await toolbar.waitFor({ state: "hidden" });
 			await updateTrack("Automatic track preview");
-			const preview = await dims(384, 214);
+			const preview = await dims(384, 208);
 			assert.equal(await toolbar.count(), 0);
 			await screenshot(island, "automatic-track-preview");
 			await surface.click({ position: { x: 34, y: 28 } });
 			await toolbar.waitFor();
 			assert.equal(await toolbar.getAttribute("data-island-toolbar"), "top");
-			await dims(448, 280);
+			await dims(448, 264);
 			return { preview, toolbarRestored: true };
 		} finally {
 			await settingsValue(island, "music.autoExpand.label", false);

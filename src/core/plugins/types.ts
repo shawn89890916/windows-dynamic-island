@@ -63,6 +63,7 @@ export interface PluginManifest {
 	shortcuts?: PluginShortcutDefinition[];
 	permissions?: string[];
 	tags?: string[];
+	/** @deprecated Retained for existing plugin manifests. The host selects a preset. */
 	expandedSize?: {
 		width: number;
 		height: number;

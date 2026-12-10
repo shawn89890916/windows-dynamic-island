@@ -118,7 +118,6 @@ export function IslandPrompterBackground({ settings }: { settings: PrompterSetti
 									: compactControl,
 							forceExpanded: focus,
 							standalonePanel: focus,
-							panelSize: { width: focus ? 660 : 640, height: focus ? 300 : 360 },
 							activityKey:
 								settings.autoExpand === false
 									? undefined
