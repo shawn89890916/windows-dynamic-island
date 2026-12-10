@@ -160,7 +160,6 @@ export const hydrationModule: IslandModule = {
 					onPause={timer.pause}
 				/>
 			),
-			expandedSize: timer.due ? { width: 480, height: 104 } : { width: 560, height: 152 },
 			attention: timer.due,
 			forceExpanded: timer.due,
 		};

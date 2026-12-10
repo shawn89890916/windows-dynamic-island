@@ -11,7 +11,7 @@ export function Artwork({
 }: {
 	src: string | null | undefined;
 	size: number;
-	radius: number;
+	radius: number | string;
 	trackKey?: string;
 	glow?: string;
 	zoom?: boolean;
@@ -28,7 +28,7 @@ export function TrackArtwork({
 }: {
 	handover: TrackHandover;
 	size: number;
-	radius: number;
+	radius: number | string;
 	zoom?: boolean;
 }) {
 	const { current, previous, serial, duration } = handover;
@@ -55,15 +55,7 @@ export function TrackArtwork({
 		: [{ track: current, outgoing: false, id: serial }];
 	return (
 		<div className="relative flex-none" style={{ width: size, height: size }} data-track-artwork>
-			<motion.div
-				className="absolute inset-0"
-				style={{ borderRadius: radius }}
-				initial={false}
-				animate={{
-					boxShadow: current.accent ? `0 5px 16px -7px ${current.accent}` : "0 5px 16px -7px rgba(0, 0, 0, 0)",
-				}}
-				transition={{ duration }}
-			>
+			<div className="absolute inset-0">
 				<div ref={cover} className="relative size-full overflow-hidden bg-[#1c1c1f]" style={{ borderRadius: radius }}>
 					{layers.map(({ track, outgoing, id }) => (
 						<motion.div
@@ -82,7 +74,7 @@ export function TrackArtwork({
 						</motion.div>
 					))}
 				</div>
-			</motion.div>
+			</div>
 		</div>
 	);
 }

@@ -5,6 +5,7 @@ import { useT } from "../../core/i18n";
 import type { ModuleEntry, SplitDetail } from "../../core/types";
 import { Marquee } from "../Marquee";
 import { cornerRadius, fitSideIslandIcon, SIDE_ICON_BASE_SIZE, type sideIslandLayout } from "./geometry";
+import { IslandIcon } from "./IslandIcon";
 import { NotchEars } from "./NotchEars";
 import { AttachedNotchRim, Rim } from "./Rim";
 import { surfacePaint } from "./Surface";
@@ -78,16 +79,16 @@ function SidePill({
 								className="absolute top-1/2 left-1/2 grid size-max place-items-center opacity-85"
 								style={{ transform: `translate(-50%, -50%) scale(${0.72 * compactScale})` }}
 							>
-								{detail.icon}
+								<IslandIcon>{detail.icon}</IslandIcon>
 							</span>
 						)}
 					</>
 				) : (
 					<span
-						className="absolute top-1/2 left-1/2 grid size-max place-items-center [&_svg]:size-4"
+						className="absolute top-1/2 left-1/2 grid size-max place-items-center"
 						style={{ transform: `translate(-50%, -50%) scale(${compactScale})` }}
 					>
-						{detail.icon ?? fallbackIcon}
+						<IslandIcon>{detail.icon ?? fallbackIcon}</IslandIcon>
 					</span>
 				)}
 			</span>
@@ -158,7 +159,7 @@ export function AmbientBubbles({
 							style={{
 								width: height,
 								height,
-								...surfacePaint(bubble.look.blurEffect, false, false, false),
+								...surfacePaint(bubble.look.blurEffect, false, false),
 							}}
 							initial={{ opacity: 0, scale: 0.72, x: 18 }}
 							animate={{
@@ -297,7 +298,7 @@ export function SideBubbles({
 							<span
 								data-island-bubble-backdrop
 								className="pointer-events-none absolute inset-0 -z-1 rounded-[inherit]"
-								style={surfacePaint(look.blurEffect, notch, false, false)}
+								style={surfacePaint(look.blurEffect, false, false)}
 							/>
 							{showRim &&
 								(notch ? (
@@ -323,7 +324,7 @@ export function SideBubbles({
 							) : splitDetail ? (
 								<SidePill
 									detail={splitDetail}
-									fallbackIcon={item?.view.compact?.icon ?? item?.view.icon}
+									fallbackIcon=<IslandIcon>{item?.view.compact?.icon ?? item?.view.icon}</IslandIcon>
 									fallbackAccent={item?.view.accent}
 									compactScale={Math.min(scale, width / 52)}
 								/>
@@ -346,7 +347,7 @@ export function SideBubbles({
 									style={{ width: iconFit.viewportSize, height: iconFit.viewportSize }}
 								>
 									<span
-										className="pointer-events-none absolute top-1/2 left-1/2 grid place-items-center [&_img]:size-full [&_svg]:size-full"
+										className="pointer-events-none absolute top-1/2 left-1/2 grid place-items-center"
 										style={{
 											width: SIDE_ICON_BASE_SIZE,
 											height: SIDE_ICON_BASE_SIZE,
@@ -354,7 +355,7 @@ export function SideBubbles({
 											transformOrigin: "center",
 										}}
 									>
-										{item?.view.compact?.icon ?? item?.view.icon}
+										<IslandIcon>{item?.view.compact?.icon ?? item?.view.icon}</IslandIcon>
 									</span>
 								</span>
 							)}

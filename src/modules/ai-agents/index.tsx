@@ -39,11 +39,8 @@ const DONE_VISIBLE_MS = 8_000;
 const SESSION_GAP_GRACE_MS = 2_500;
 const RECENT_MS = 30 * 60_000;
 /** Height of the 7-day usage row. */
-const USAGE_CHART = 74;
 /** The permission request card plus the "Now" heading. */
-const PERMISSION_PROMPT = 196;
 /** The agent tabs, when more than one agent is installed. */
-const AGENT_TABS = 34;
 
 const RANK: Record<AgentStatus, number> = { waiting: 0, limitsReset: 1, working: 2, done: 3, idle: 4 };
 const PRIORITY: Record<AgentStatus, number> = { waiting: 90, limitsReset: 80, done: 70, working: 60, idle: 0 };
@@ -170,9 +167,9 @@ export const aiAgentsModule: IslandModule = {
 			// A permission to answer: opening the island goes straight to it.
 			attention: asking,
 			icon: hot ? (
-				<StatusGlyph agent={hot.agent} status={hot.session.status} size={18} />
+				<StatusGlyph agent={hot.agent} status={hot.session.status} size={16} />
 			) : primary ? (
-				<StatusGlyph agent={primary} status="idle" size={18} />
+				<StatusGlyph agent={primary} status="idle" size={16} />
 			) : (
 				<SparklesIcon size={18} />
 			),
@@ -212,16 +209,6 @@ export const aiAgentsModule: IslandModule = {
 					onPermissionDecided={setPermissionFeedback}
 				/>
 			),
-			expandedSize: asking
-				? { width: 620, height: PERMISSION_PROMPT + Math.max(1, recent.length) * 30 }
-				: {
-						width: 620,
-						height:
-							274 +
-							Math.max(1, recent.length) * 30 +
-							(snapshots.some((s) => s.usage?.daily.length) ? USAGE_CHART : 0) +
-							(visible.length > 1 ? AGENT_TABS : 0),
-					},
 			// Peek when an agent needs you, just finished or its limits reset (each is a setting).
 			activityKey:
 				usageAlert?.id ??

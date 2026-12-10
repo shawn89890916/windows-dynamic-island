@@ -1,16 +1,14 @@
-import { motion, type Transition } from "motion/react";
 import type { CSSProperties } from "react";
 import { tv } from "tailwind-variants";
 import { type Appearance, rimBackground } from "../../core/appearance";
 import { cn } from "../../core/cn";
-import { cornerRadius, type FittedGeo } from "./geometry";
 
 /** A gradient ring masked to the border, inside the parent's rounded shape. */
 const rim = tv({
 	base: "pointer-events-none absolute inset-0 z-2 rounded-[inherit] bg-(image:--rim-bg) p-(--rim-w) [mask-image:linear-gradient(#000_0_0),linear-gradient(#000_0_0)] [mask-clip:content-box,border-box] [mask-composite:exclude]",
 	variants: {
 		classic: { true: "bg-white/9" },
-		animated: { true: "animate-rim-spin" },
+		animated: { true: "motion-safe:animate-rim-spin" },
 	},
 });
 
@@ -128,7 +126,7 @@ export function AttachedNotchRim({
 			className={cn(
 				"pointer-events-none absolute top-0 z-2",
 				background ? "bg-(image:--rim-bg)" : "bg-white/9",
-				background && look.animate && "animate-rim-spin",
+				background && look.animate && "motion-safe:animate-rim-spin",
 			)}
 			style={
 				{
@@ -144,47 +142,6 @@ export function AttachedNotchRim({
 					WebkitMaskSize: "100% 100%",
 				} as CSSProperties
 			}
-		/>
-	);
-}
-
-/** A glow in the rim's middle color, when turned on. */
-export function glowStyle(look: Appearance): CSSProperties | undefined {
-	if (!look.glow || !look.rim.length) return undefined;
-	const color = look.rim[Math.floor(look.rim.length / 2)];
-	return { boxShadow: `0 0 20px -2px ${color}bb, 0 14px 34px -14px rgba(0, 0, 0, 0.7)` };
-}
-
-/** Multi-color blurred conic halo outside `<Surface>` that spins in sync with the rim. */
-export function AmbientGlow({
-	look,
-	g,
-	transition,
-	visible,
-	compact = false,
-}: {
-	look: Appearance;
-	g: FittedGeo;
-	transition: Transition;
-	visible: boolean;
-	compact?: boolean;
-}) {
-	if (!visible || !look.glow || !look.rim.length) return null;
-	const background = rimBackground(look.rim);
-	if (!background) return null;
-	return (
-		<motion.span
-			data-island-ambient-glow
-			aria-hidden="true"
-			className={cn(
-				"pointer-events-none absolute -z-1 bg-(image:--rim-bg)",
-				compact ? "-inset-1 blur-[12px] opacity-45" : "-inset-1.5 blur-[18px] opacity-60",
-				look.animate && "animate-rim-spin",
-			)}
-			style={{ "--rim-bg": background } as CSSProperties}
-			initial={false}
-			animate={cornerRadius(g, true)}
-			transition={transition}
 		/>
 	);
 }

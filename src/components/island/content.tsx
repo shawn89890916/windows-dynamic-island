@@ -1,5 +1,5 @@
 import { motion, useIsPresent, useReducedMotion } from "motion/react";
-import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
+import type { ReactNode } from "react";
 import type { Appearance } from "../../core/appearance";
 import { cn } from "../../core/cn";
 import type { TabNavigationOptions } from "../../core/island";
@@ -8,78 +8,11 @@ import type { IslandController } from "../../core/useIslandController";
 import { IdleClock } from "../IdleClock";
 import type { Variant } from "./geometry";
 import { Launcher } from "./Launcher";
-import { fillsIslandPanel } from "./panelLayout";
 import { Tabs } from "./Tabs";
 
-export type PanelHeightReport = (key: string, height: number | null) => void;
-
-function readChromeHeight(shell: HTMLElement | null, nav: HTMLElement | null) {
-	if (!shell) return 0;
-	const shellStyle = getComputedStyle(shell);
-	const padding = (Number.parseFloat(shellStyle.paddingTop) || 0) + (Number.parseFloat(shellStyle.paddingBottom) || 0);
-	const bar = nav?.firstElementChild as HTMLElement | null;
-	if (!bar) return padding;
-	const barStyle = getComputedStyle(bar);
-	return (
-		padding +
-		bar.offsetHeight +
-		(Number.parseFloat(barStyle.marginTop) || 0) +
-		(Number.parseFloat(barStyle.marginBottom) || 0)
-	);
-}
-
-/** 内容单独淡入，导航栏和共享滑块在切换时保持挂载。 */
-function Panel({
-	panelKey,
-	shellRef,
-	navRef,
-	onMeasure,
-	children,
-	duration,
-}: {
-	panelKey: string;
-	shellRef: RefObject<HTMLDivElement | null>;
-	navRef?: RefObject<HTMLDivElement | null>;
-	onMeasure?: PanelHeightReport;
-	children: ReactNode;
-	duration: number;
-}) {
+/** The module scrolls inside a fixed shell. The toolbar stays mounted on tab changes. */
+function Panel({ children, duration }: { children: ReactNode; duration: number }) {
 	const reducedMotion = useReducedMotion();
-	const measureRef = useRef<HTMLDivElement>(null);
-
-	useLayoutEffect(() => {
-		if (!onMeasure) return;
-		const el = measureRef.current;
-		if (!el) return;
-		let last: number | null | undefined;
-		const update = () => {
-			const firstChild = el.firstElementChild;
-			const next = fillsIslandPanel(firstChild)
-				? null
-				: Math.ceil(el.offsetHeight + readChromeHeight(shellRef.current, navRef?.current ?? null));
-			if (next === last) return;
-			if (typeof next === "number" && typeof last === "number" && Math.abs(next - last) <= 1) return;
-			last = next;
-			onMeasure(panelKey, next);
-		};
-		update();
-		const observer = new ResizeObserver(update);
-		observer.observe(el);
-		const mutationObserver = new MutationObserver(update);
-		mutationObserver.observe(el, {
-			childList: true,
-			subtree: true,
-			attributes: true,
-			attributeFilter: ["data-panel-fill"],
-		});
-		const bar = navRef?.current?.firstElementChild;
-		if (bar) observer.observe(bar);
-		return () => {
-			observer.disconnect();
-			mutationObserver.disconnect();
-		};
-	}, [panelKey, shellRef, navRef, onMeasure]);
-
 	return (
 		<motion.div
 			className="island-panel min-h-0 flex-1 overflow-y-auto no-scrollbar select-none"
@@ -88,9 +21,7 @@ function Panel({
 			animate={{ opacity: 1 }}
 			transition={{ duration: duration / 1000 }}
 		>
-			<div ref={measureRef} className="island-panel-measure">
-				{children}
-			</div>
+			<div className="island-panel-body">{children}</div>
 		</motion.div>
 	);
 }
@@ -102,31 +33,29 @@ export function IslandExpandedShell({
 	v,
 	navigation,
 	status,
-	onMeasure,
 }: {
 	ctl: IslandController;
 	look: Appearance;
 	v: Variant;
 	navigation: TabNavigationOptions | null;
 	status: ReactNode;
-	onMeasure?: PanelHeightReport;
 }) {
-	const shellRef = useRef<HTMLDivElement>(null);
-	const navRef = useRef<HTMLDivElement>(null);
 	const { focused } = ctl;
 	const isPresent = useIsPresent();
 	const windows = look.style === "windows";
+	const music = !ctl.launcher && focused?.module.id === "music";
+	const bottom = v.tabsAtBottom && !music;
+	const duration = navigation?.fadeDurationMs ?? 0;
 	const panelKey = ctl.launcher ? "launcher" : (focused?.module.id ?? "idle");
 
 	if (!ctl.launcher && focused?.view.standalonePanel) {
 		return (
 			<div
-				ref={shellRef}
 				className="flex h-full min-h-0 flex-col overflow-hidden"
 				data-island-standalone-panel
 				inert={focused.module.id === INTELLIGENCE_MODULE_ID && !isPresent}
 			>
-				<Panel panelKey={panelKey} shellRef={shellRef} onMeasure={onMeasure} duration={navigation?.fadeDurationMs ?? 0}>
+				<Panel key={panelKey} duration={duration}>
 					{focused.view.expanded}
 				</Panel>
 			</div>
@@ -143,42 +72,29 @@ export function IslandExpandedShell({
 			}}
 			onReorder={ctl.reorderTabs}
 			iconsOnly={windows}
-			bottom={v.tabsAtBottom}
+			bottom={bottom}
 			transition={v.shellSpring}
 			navigation={navigation}
 			extra={ctl.launcher ? undefined : focused?.view.tabBarExtra}
 			status={status}
 			restoreHidden={ctl.hiddenTaskCount ? ctl.restoreHiddenTasks : undefined}
-			backdropBlurred={look.blurEffect !== "none"}
 		/>
 	);
 
 	return (
 		<div
-			ref={shellRef}
-			className={cn("flex h-full flex-col px-5 pt-3.5 pb-3.5 overflow-hidden", v.tabsAtBottom && "pb-2.5")}
-			data-music-panel-shell={!ctl.launcher && focused?.module.id === "music" ? true : undefined}
+			className="island-panel-shell flex h-full min-h-0 flex-col overflow-hidden"
+			data-music-panel-shell={music || undefined}
+			data-toolbar-bottom={bottom || undefined}
 		>
-			{tabs && !v.tabsAtBottom && (
-				<div ref={navRef} className="contents" data-music-panel-nav>
+			{tabs && (
+				<div className={cn("shrink-0", bottom && "order-last")} data-music-panel-nav={music || undefined}>
 					{tabs}
 				</div>
 			)}
-			<Panel
-				key={panelKey}
-				panelKey={panelKey}
-				shellRef={shellRef}
-				navRef={tabs ? navRef : undefined}
-				onMeasure={onMeasure}
-				duration={navigation?.fadeDurationMs ?? 0}
-			>
+			<Panel key={panelKey} duration={duration}>
 				{ctl.launcher ? <Launcher entries={ctl.entries} onSelect={ctl.setTab} /> : focused?.view.expanded}
 			</Panel>
-			{tabs && v.tabsAtBottom && (
-				<div ref={navRef} className="contents" data-music-panel-nav>
-					{tabs}
-				</div>
-			)}
 		</div>
 	);
 }
@@ -191,7 +107,6 @@ export function islandContent(
 	macCompact = false,
 	navigation: TabNavigationOptions | null = null,
 	status: ReactNode = null,
-	onMeasure?: PanelHeightReport,
 ): { key: string; node: ReactNode } {
 	const { mode, primary, focused } = ctl;
 	const windows = look.style === "windows";
@@ -244,16 +159,7 @@ export function islandContent(
 		return {
 			// Keep the toolbar mounted while the panel content changes underneath it.
 			key: !ctl.launcher && focused?.view.standalonePanel ? `reminder:${focused.module.id}` : "big",
-			node: (
-				<IslandExpandedShell
-					ctl={ctl}
-					look={look}
-					v={v}
-					navigation={navigation}
-					status={status}
-					onMeasure={onMeasure}
-				/>
-			),
+			node: <IslandExpandedShell ctl={ctl} look={look} v={v} navigation={navigation} status={status} />,
 		};
 	}
 

@@ -1554,8 +1554,6 @@ export type MessageKey =
 	| "appearance.thickness.label"
 	| "appearance.animate.label"
 	| "appearance.animate.desc"
-	| "appearance.glow.label"
-	| "appearance.glow.desc"
 	| "appearance.rimExpandedOnly.label"
 	| "appearance.rimExpandedOnly.desc"
 	| "appearance.compactRim.label"

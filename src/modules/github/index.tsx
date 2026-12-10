@@ -15,9 +15,6 @@ import { freshIssue } from "./repo";
 import { githubSettings } from "./settings";
 import type { GithubState } from "./types";
 
-const ROW = 42;
-const MAX_VISIBLE_ROWS = 5;
-
 export const githubModule: IslandModule = {
 	id: "github",
 	title: "github.title",
@@ -34,7 +31,6 @@ export const githubModule: IslandModule = {
 		const total = repos.reduce((n, r) => n + (r.openIssues ?? 0), 0);
 		const loaded = repos.some((r) => r.openIssues != null);
 		const fresh = !!freshIssue(state, now);
-		const rows = Math.min(Math.max(repos.length, 1), MAX_VISIBLE_ROWS);
 
 		return {
 			active: false,
@@ -42,7 +38,6 @@ export const githubModule: IslandModule = {
 			icon: <GitHubIcon size={16} />,
 			ambient: showBubble && loaded ? <GithubBubble count={total} fresh={fresh} /> : undefined,
 			expanded: <GithubPanel state={state} />,
-			expandedSize: { width: 560, height: 70 + rows * ROW },
 			activityKey: peekOnNew && state?.newIssue ? `${state.newIssue.repo}#${state.newIssue.issue.number}` : undefined,
 		};
 	},

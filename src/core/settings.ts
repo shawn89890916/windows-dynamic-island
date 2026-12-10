@@ -505,12 +505,6 @@ export const appearanceSettings = {
 		description: "appearance.animate.desc",
 		default: false,
 	} satisfies SettingDef,
-	glow: {
-		key: "appearance.glow",
-		label: "appearance.glow.label",
-		description: "appearance.glow.desc",
-		default: true,
-	} satisfies SettingDef,
 	compactRim: {
 		key: "appearance.compactRim",
 		label: "appearance.compactRim.label",

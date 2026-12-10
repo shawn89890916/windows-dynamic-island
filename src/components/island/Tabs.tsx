@@ -1,6 +1,6 @@
 import { EyeIcon, LayoutGridIcon, SettingsIcon } from "lucide-react";
 import { LayoutGroup, motion, Reorder, type Transition, useReducedMotion } from "motion/react";
-import { type CSSProperties, type PointerEvent, type ReactNode, useCallback, useEffect, useId, useRef } from "react";
+import { type PointerEvent, type ReactNode, useCallback, useEffect, useId, useRef } from "react";
 import { tv } from "tailwind-variants";
 import { command } from "../../core/bridge";
 import { useT } from "../../core/i18n";
@@ -8,43 +8,33 @@ import type { TabNavigationOptions } from "../../core/island";
 import { generalSettings, useSetting } from "../../core/settings";
 import type { ModuleEntry } from "../../core/types";
 import { LAUNCHER } from "../../core/useIslandController";
+import { IslandIcon } from "./IslandIcon";
 
 const tabs = tv({
 	slots: {
 		base: "mb-2.5 flex max-w-full shrink-0 items-center gap-1",
 		scroll: "flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overflow-y-hidden no-scrollbar",
-		tab: "relative flex h-7.5 w-8 shrink-0 items-center justify-center rounded-[15px] text-text-dim transition-colors duration-200 hover:text-text",
+		tab: "relative flex size-8 shrink-0 items-center justify-center rounded-full text-text-dim outline-none transition-colors duration-200 hover:text-text focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white",
 		pill: "absolute inset-0 rounded-[inherit] bg-white/10",
-		part: "relative flex shrink-0 items-center justify-center whitespace-nowrap",
 		dot: "absolute top-0.75 right-0.75 size-1.25 rounded-full bg-ok",
 		extra: "flex shrink-0 items-center gap-1.5",
 		actions: "flex shrink-0 items-center gap-1",
-		gear: "grid size-7.5 shrink-0 place-items-center rounded-full text-text-faint transition-colors duration-200 hover:bg-white/8 hover:text-text",
+		gear: "grid size-8 shrink-0 place-items-center rounded-full text-text-dim transition-colors duration-200 hover:bg-white/8 hover:text-text focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white",
 	},
 	variants: {
 		active: { true: { tab: "text-text" } },
 		/** The launcher's grid button, pushed right with the gear. */
-		launcher: { true: { tab: "w-7.5 shrink-0 justify-center p-0" } },
-		/** Windows Island: round icon tabs, ringed in the module's color. */
+		launcher: { true: { tab: "shrink-0 justify-center p-0" } },
 		iconsOnly: {
 			true: {
-				tab: "w-8 shrink-0 justify-center rounded-full p-0 opacity-55 transition-opacity hover:opacity-100",
-				pill: "shadow-[inset_0_0_0_1.5px_color-mix(in_srgb,var(--tab-accent)_70%,transparent)]",
-				dot: "shadow-[0_0_0_1.5px_#000]",
+				tab: "shrink-0 justify-center p-0 opacity-75 transition-opacity hover:opacity-100",
 			},
 		},
 		bottom: {
 			true: { base: "m-0 mt-2", extra: "ml-1.5" },
 		},
-		glass: {
-			true: { tab: "bg-black/55 opacity-80 shadow-[inset_0_0_0_1px_rgba(255,255,255,0.08)] hover:opacity-100" },
-		},
 	},
-	compoundVariants: [
-		{ iconsOnly: true, active: true, class: { tab: "opacity-100" } },
-		{ iconsOnly: true, glass: true, active: true, class: { tab: "opacity-100" } },
-		{ iconsOnly: true, launcher: true, class: { tab: "w-8 [--tab-accent:#fff]" } },
-	],
+	compoundVariants: [{ iconsOnly: true, active: true, class: { tab: "opacity-100" } }],
 });
 
 export function Tabs({
@@ -59,7 +49,6 @@ export function Tabs({
 	extra,
 	status,
 	restoreHidden,
-	backdropBlurred,
 }: {
 	entries: ModuleEntry[];
 	current: string | null;
@@ -74,10 +63,9 @@ export function Tabs({
 	extra?: ReactNode;
 	status?: ReactNode;
 	restoreHidden?: () => void;
-	backdropBlurred: boolean;
 }) {
 	const t = useT();
-	const s = tabs({ iconsOnly, bottom, glass: backdropBlurred && iconsOnly });
+	const s = tabs({ iconsOnly, bottom });
 	const groupId = useId();
 	const reducedMotion = useReducedMotion();
 	const hoverDelayMs = useSetting(generalSettings.switchPanelsOnHover) ? navigation?.hoverDelayMs : undefined;
@@ -137,26 +125,20 @@ export function Tabs({
 	);
 	const renderTab = ({ module, view }: ModuleEntry, draggable = false) => {
 		const selected = current === module.id;
-		const className = `${s.tab({ active: selected, glass: backdropBlurred && iconsOnly })}${draggable ? " cursor-grab touch-none active:cursor-grabbing" : ""}`;
+		const className = `${s.tab({ active: selected })}${draggable ? " cursor-grab touch-none active:cursor-grabbing" : ""}`;
 		return (
 			<button
 				type="button"
 				key={module.id}
 				className={className}
+				aria-pressed={selected}
 				title={t(module.title)}
-				style={{ "--tab-accent": view.accent ?? "#fff" } as CSSProperties}
 				onPointerMove={(event) => hover(module.id, event)}
 				onPointerLeave={cancelHover}
 				onClick={() => select(module.id)}
 			>
 				{selected && pill}
-				<span
-					className={s.part({
-						class: backdropBlurred && iconsOnly ? "drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]" : undefined,
-					})}
-				>
-					{view.icon}
-				</span>
+				<IslandIcon>{view.icon}</IslandIcon>
 				{view.active && !selected && <span className={s.dot()} />}
 			</button>
 		);
@@ -165,7 +147,7 @@ export function Tabs({
 		<LayoutGroup id={groupId}>
 			<div
 				className={s.base()}
-				data-island-toolbar
+				data-island-toolbar={bottom ? "bottom" : "top"}
 				data-no-drag
 				data-hit
 				onPointerLeave={cancelHover}
@@ -195,9 +177,10 @@ export function Tabs({
 									type="button"
 									key={module.id}
 									value={module.id}
-									className={`${s.tab({ active: current === module.id, glass: backdropBlurred && iconsOnly })} cursor-grab touch-none active:cursor-grabbing`}
+									className={`${s.tab({ active: current === module.id })} cursor-grab touch-none active:cursor-grabbing`}
+									aria-label={t(module.title)}
+									aria-pressed={current === module.id}
 									title={`${t(module.title)} · ${t("layout.drag")}`}
-									style={{ "--tab-accent": view.accent ?? "#fff" } as CSSProperties}
 									whileDrag={{ scale: 1.12, zIndex: 1, boxShadow: "0 8px 18px -8px rgba(0,0,0,0.65)" }}
 									onPointerMove={(event) => hover(module.id, event)}
 									onPointerLeave={cancelHover}
@@ -212,13 +195,7 @@ export function Tabs({
 									onClick={() => select(module.id)}
 								>
 									{current === module.id && pill}
-									<span
-										className={s.part({
-											class: backdropBlurred && iconsOnly ? "drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)]" : undefined,
-										})}
-									>
-										{view.icon}
-									</span>
+									<IslandIcon>{view.icon}</IslandIcon>
 									{view.active && current !== module.id && <span className={s.dot()} />}
 								</Reorder.Item>
 							))}
@@ -240,15 +217,17 @@ export function Tabs({
 							aria-label={t("settings.swipeToHide.restore")}
 							onClick={restoreHidden}
 						>
-							<EyeIcon size={15} />
+							<IslandIcon>
+								<EyeIcon />
+							</IslandIcon>
 						</button>
 					)}
 				</div>
-				{status && <div className="grid size-7.5 shrink-0 place-items-center">{status}</div>}
+				{status && <div className="grid size-8 shrink-0 place-items-center">{status}</div>}
 				<div className={s.actions()} data-island-toolbar-actions>
 					<button
 						type="button"
-						className={s.tab({ active: current === LAUNCHER, launcher: true, glass: backdropBlurred && iconsOnly })}
+						className={s.tab({ active: current === LAUNCHER, launcher: true })}
 						title={t("layout.launcher")}
 						onPointerMove={(event) => hover(LAUNCHER, event)}
 						onPointerLeave={cancelHover}
@@ -258,9 +237,9 @@ export function Tabs({
 						}}
 					>
 						{current === LAUNCHER && pill}
-						<span className={s.part()}>
-							<LayoutGridIcon size={14} />
-						</span>
+						<IslandIcon>
+							<LayoutGridIcon />
+						</IslandIcon>
 					</button>
 					<motion.button
 						type="button"
@@ -274,7 +253,9 @@ export function Tabs({
 							command("open_settings");
 						}}
 					>
-						<SettingsIcon size={16} />
+						<IslandIcon>
+							<SettingsIcon />
+						</IslandIcon>
 					</motion.button>
 				</div>
 			</div>

@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useAppearance } from "../core/appearance";
 import { command, isTauri, useTauriEvent } from "../core/bridge";
 import { cn } from "../core/cn";
@@ -36,7 +36,6 @@ import {
 	anchorIslandTop,
 	balanceSideTasks,
 	fitGeometry,
-	fitMeasuredHeight,
 	fitTaskBubbleSize,
 	geometry,
 	MAC_CAMERA_BAND,
@@ -45,13 +44,11 @@ import {
 	splitIslandTasks,
 	uniformSidePillWidth,
 	variantOf,
-	windowsPanelDensity,
 } from "./island/geometry";
-import { launcherSize } from "./island/Launcher";
 import { MacCamera } from "./island/MacCamera";
 import { NotchEars } from "./island/NotchEars";
 import { PostUpdateNotice, usePostUpdateNotice } from "./island/PostUpdateNotice";
-import { AmbientGlow, AttachedNotchRim, Rim } from "./island/Rim";
+import { AttachedNotchRim, Rim } from "./island/Rim";
 import { StatusRing } from "./island/StatusRing";
 import { Surface, surfaceTint } from "./island/Surface";
 import { useIslandFileDrop } from "./island/useIslandFileDrop";
@@ -167,9 +164,7 @@ export function Island() {
 	const taskbarAligned = windows && taskbarCenter !== null;
 	const attachedNotch = !taskbarAligned && !windows && effectiveTop <= 0;
 	const idleSize = readIslandSize(s, look.style, "idle");
-	const idleHeight = Math.round(
-		(geometry(v, look, "idle", undefined, undefined, macCompact).height * idleSize.height) / 100,
-	);
+	const idleHeight = Math.round((geometry(v, look, "idle", undefined, macCompact).height * idleSize.height) / 100);
 	const shellTop = anchorIslandTop(effectiveTop, taskbarAligned ? taskbarCenter : null, Math.max(1, idleHeight));
 	useSyncLocale();
 	useIslandFileDrop(ctl);
@@ -194,38 +189,11 @@ export function Island() {
 			<StatusRing reading={statusReading} size={24} onClick={() => ctl.expand(STATUS_RING_PLUGIN)} />
 		) : null;
 	const layout = splitIslandTasks(ctl.activeTasks, taskCount, (entry) => entry.view.sideEligible !== false);
-	const standalonePanel = Boolean(updateVersion) || (big && !ctl.launcher && focused?.view.standalonePanel === true);
-	const omitToolbar = standalonePanel || ctl.hidePopupToolbar;
-	const activePanelKey = updateVersion
-		? "post-update"
-		: !big
-			? null
-			: ctl.launcher
-				? "launcher"
-				: (focused?.module.id ?? null);
-	const [measuredHeight, setMeasuredHeight] = useState<{ key: string; height: number | null } | null>(null);
-	const handlePanelMeasure = useCallback((key: string, height: number | null) => {
-		setMeasuredHeight((prev) => (prev?.key === key && prev?.height === height ? prev : { key, height }));
-	}, []);
+	const compactNotice = Boolean(updateVersion) || ctl.hidePopupToolbar;
 	const sideStatus = windows && resting && !(macCompact && macCompactHidden) ? status : null;
-	const panelSize = updateVersion
-		? { width: 510, height: 138 }
-		: ((ctl.launcher ? launcherSize(ctl.entries.length) : focused?.view.expandedSize) ?? v.expanded);
-	// A shared width keeps the top bar steady for ordinary modules without stretching narrow panels to 640px plugins.
-	const sharedTopWidth = ctl.entries.reduce((widest, { view }) => {
-		const width = view.expandedSize?.width ?? 0;
-		return Number.isFinite(width) ? Math.max(widest, Math.min(580, width)) : widest;
-	}, v.expanded.width);
-	const bigSize =
-		big && !v.tabsAtBottom && !omitToolbar
-			? {
-					height: panelSize.height,
-					width: Math.max(panelSize.width, sharedTopWidth),
-				}
-			: panelSize;
 	const content = updateVersion
 		? { key: "post-update", node: <PostUpdateNotice version={updateVersion} onClose={updateNotice.dismiss} /> }
-		: islandContent(ctl, look, v, macCompact, navigation, toolbarStatus, handlePanelMeasure);
+		: islandContent(ctl, look, v, macCompact, navigation, toolbarStatus);
 	useEffect(() => {
 		if (!macCompact || mode !== "compact") return;
 		let element: HTMLElement | null = null;
@@ -249,15 +217,9 @@ export function Island() {
 			mutations.disconnect();
 		};
 	}, [macCompact, mode]);
-	const musicInFocus = !updateVersion && !ctl.launcher && focused?.module.id === "music" && focused.view.active;
-	const intelligenceInFocus = !updateVersion && !ctl.launcher && focused?.module.id === INTELLIGENCE_MODULE_ID;
-	const panelDensity = windowsPanelDensity(
-		windows && !macCompact && big && !intelligenceInFocus,
-		musicInFocus,
-		readNumberSetting(s, windowsExpandedScaleSetting),
-	);
+	const panelDensity = windows && !macCompact && big ? readNumberSetting(s, windowsExpandedScaleSetting) / 100 : 1;
 	const baseGeometry = scalePanelGeometry(
-		geometry(v, look, mode, bigSize, primary, macCompact, macCompactWidth, omitToolbar),
+		geometry(v, look, mode, primary, macCompact, macCompactWidth, compactNotice),
 		panelDensity,
 	);
 	const visibleAmbientEntries = resting
@@ -314,20 +276,11 @@ export function Island() {
 	const ambientLeftExtra = ambientWidth(ambientCount, main.height / 38, main.height);
 	const viewportWidth = Math.max(1, viewport.width - 24 - ambientLeftExtra);
 	const mainReserve = Math.min(desiredRight.rightExtra + (desiredLeft?.rightExtra ?? 0), viewportWidth * 0.58);
-	const fitted = fitGeometry(baseGeometry, {
+	const g = fitGeometry(baseGeometry, {
 		...fitOptions,
 		maxWidth: viewportWidth - (attachedNotch ? main.ear : 0) - mainReserve,
 	});
 	const fluidPanel = !ctl.launcher && (resting ? primary : focused)?.module.id === "music";
-	const g =
-		big && !fluidPanel && activePanelKey && measuredHeight?.key === activePanelKey && measuredHeight.height !== null
-			? fitMeasuredHeight(
-					fitted,
-					measuredHeight.height * panelDensity + (macCompact ? MAC_CAMERA_BAND : 0),
-					attachedNotch,
-					(omitToolbar ? 88 : 112) * panelDensity,
-				)
-			: fitted;
 	const leftSpace = Math.max(0, (viewport.width - 24 - g.width) / 2 - ambientLeftExtra);
 	const leftSide = leftSideTasks.length
 		? sideIslandLayout({
@@ -576,7 +529,7 @@ export function Island() {
 						transition={transition}
 						onClick={(event) => {
 							if (resting || mode === "peek") {
-								ctl.expand(clickMusic ? "music" : undefined);
+								ctl.expand(mode === "peek" ? focused?.module.id : clickMusic ? "music" : undefined);
 								return;
 							}
 							// A second tap on the panel background dismisses touch-open
@@ -626,27 +579,10 @@ export function Island() {
 							{attachedNotch && !intelligencePanel && (
 								<NotchEars {...displayGeo} tint={tint} transition={transition} hit />
 							)}
-							<AmbientGlow
-								look={islandLook}
-								g={displayGeo}
-								transition={transition}
-								visible={
-									!macCompact &&
-									!intelligencePanel &&
-									windows &&
-									islandLook.glow &&
-									islandLook.rim.length > 0 &&
-									(big || showCompactRim) &&
-									!hidden &&
-									!swallowed
-								}
-								compact={!big}
-							/>
 							<Surface
 								g={displayGeo}
 								big={big}
 								retracting={anim.isRetracting}
-								attachedNotch={attachedNotch}
 								look={islandLook}
 								transition={transition}
 								contentKey={content.key}

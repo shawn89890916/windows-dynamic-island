@@ -11,7 +11,7 @@ import { useT } from "../../core/i18n";
 import type { IslandModule, ModuleView } from "../../core/types";
 import { ClaudeIcon } from "../ai-agents/claude/ClaudeIcon";
 import { AskPanel, statusText } from "./components/AskPanel";
-import { ASK_PROVIDER, type AskState, CLAUDE_ORANGE, pendingAttachments } from "./store";
+import { ASK_PROVIDER, type AskState, CLAUDE_ORANGE } from "./store";
 
 export const askModule: IslandModule = {
 	id: "ask",
@@ -24,10 +24,8 @@ export const askModule: IslandModule = {
 	),
 	useView(): ModuleView {
 		const state = useProvider<AskState>(ASK_PROVIDER);
-		const attachments = pendingAttachments.use();
 		const t = useT();
 		const running = !!state?.running;
-		const messages = state?.messages.length ?? 0;
 
 		const glyph = (size: number) => (
 			<motion.span
@@ -62,7 +60,6 @@ export const askModule: IslandModule = {
 					}
 				: undefined,
 			expanded: <AskPanel state={state} />,
-			expandedSize: { width: 560, height: messages ? 340 : attachments.length ? 164 : 118 },
 		};
 	},
 };

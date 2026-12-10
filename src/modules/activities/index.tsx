@@ -8,7 +8,7 @@ import { RefreshCwIcon } from "lucide-react";
  * An alert (with an expiry) takes over the compact island until it runs out;
  * ongoing activities stay until removed and are listed in the panel.
  */
-import { Badge } from "../../components/Glyph";
+import { Glyph } from "../../components/Glyph";
 import { Empty } from "../../components/ui/text";
 import { useProvider } from "../../core/bridge";
 import { useT } from "../../core/i18n";
@@ -23,7 +23,6 @@ import { ApiSettings } from "./components/ApiSettings";
 import { activitySettings, SOURCE_SETTING } from "./settings";
 import { ACTIVITIES_PROVIDER, type ActivitiesState, type Activity } from "./types";
 
-const ROW = 58;
 const MAX_ROWS = 4;
 
 /** Sources owned by other modules: shown only while that module is on. */
@@ -56,20 +55,23 @@ export const activitiesModule: IslandModule = {
 		const items = (state?.items ?? []).filter(shown);
 		const { alert, ongoing, top } = pickActivitySlots(items);
 
+		const icon = top?.image ? (
+			<img src={top.image} alt="" draggable={false} />
+		) : top ? (
+			<Glyph name={top.icon} size={16} color={top.color ?? "#fff"} />
+		) : (
+			<RefreshCwIcon size={16} />
+		);
 		return {
 			active: !!top,
 			priority: top?.priority ?? 0,
 			sideEligible: top?.expiresAt == null,
 			hidden: !top,
 			accent: top?.color ?? undefined,
-			icon: top ? (
-				<Badge icon={top.icon} image={top.image} color={top.color ?? "#fff"} size={22} glyphSize={11} />
-			) : (
-				<RefreshCwIcon size={14} />
-			),
+			icon,
 			split: top
 				? {
-						icon: <Badge icon={top.icon} image={top.image} color={top.color ?? "#fff"} size={20} glyphSize={10} />,
+						icon,
 						value: top.progress != null ? `${Math.round(top.progress * 100)}%` : top.title,
 						progress: top.progress != null ? Math.round(top.progress * 100) : undefined,
 						accent: top.color ?? undefined,
@@ -102,9 +104,6 @@ export const activitiesModule: IslandModule = {
 					{!ongoing.length && <NothingYet />}
 				</div>
 			),
-			expandedSize: alert
-				? { width: 560, height: alert.subtitle ? 96 : 80 }
-				: { width: 560, height: 28 + Math.min(Math.max(ongoing.length, 1), MAX_ROWS) * ROW },
 			// Alerts that ask for it (notifications, low battery, "Claude answered") open the island.
 			activityKey: alert?.expand ? `${alert.id}:${alert.updatedAt}` : undefined,
 		};

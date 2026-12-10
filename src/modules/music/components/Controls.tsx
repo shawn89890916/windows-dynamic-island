@@ -107,7 +107,7 @@ function CtrlButton({
 			title={label}
 			className={cn(
 				"grid place-items-center rounded-full text-white outline-none hover:bg-white/8 focus-visible:ring-2 focus-visible:ring-white active:scale-95 disabled:pointer-events-none disabled:opacity-30 motion-safe:transition-[background,transform]",
-				compact ? "size-8" : "size-11",
+				compact ? "size-8" : "size-12",
 			)}
 			data-no-drag
 			disabled={disabled}

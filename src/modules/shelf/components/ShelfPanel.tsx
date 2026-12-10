@@ -31,7 +31,7 @@ export function ShelfPanel({ state }: { state: ShelfState | undefined }) {
 			</div>
 			<div
 				className={cn(
-					"flex min-h-0 flex-1 flex-wrap content-start gap-1 overflow-y-auto rounded-[14px] transition-[background,box-shadow] duration-200 [scrollbar-width:none]",
+					"flex min-h-0 flex-1 flex-wrap content-start gap-1 overflow-y-auto rounded-[var(--island-inset-radius,14px)] transition-[background,box-shadow] duration-200 [scrollbar-width:none]",
 					dragging && "bg-[rgba(100,210,255,0.06)] shadow-[inset_0_0_0_1.5px_rgba(100,210,255,0.45)]",
 				)}
 				data-scroll

@@ -1059,10 +1059,6 @@
       label: "Degradê em movimento",
       desc: "As cores giram devagar em volta da ilha. Usa um pouco mais de CPU.",
     },
-    glow: {
-      label: "Brilho na borda",
-      desc: "Um halo suave na cor da borda.",
-    },
     rimExpandedOnly: {
       label: "Mostrar borda só ao expandir",
       desc: "Oculta a borda da ilha principal e da secundária quando recolhidas.",

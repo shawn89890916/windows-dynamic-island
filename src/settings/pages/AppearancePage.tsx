@@ -121,7 +121,6 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 					/>
 				</Row>
 				<ToggleRow def={appearanceSettings.animate} value={readSetting(values, appearanceSettings.animate)} />
-				<ToggleRow def={appearanceSettings.glow} value={readSetting(values, appearanceSettings.glow)} />
 				<ToggleRow
 					def={appearanceSettings.rimExpandedOnly}
 					value={readSetting(values, appearanceSettings.rimExpandedOnly)}

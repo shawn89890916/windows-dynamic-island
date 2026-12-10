@@ -20,8 +20,6 @@ import { CLIPBOARD_PROVIDER, CLIPBOARD_YELLOW, type ClipboardState } from "./typ
 const FLASH_MS = 3000;
 /** A fresh picture is shown big in the panel for this long. */
 const HERO_MS = 20_000;
-const ROW = 48;
-const MAX_ROWS = 4;
 
 function ClipboardSettings() {
 	const t = useT();
@@ -51,8 +49,6 @@ export const clipboardModule: IslandModule = {
 
 		const flashing = showOnCopy && !!latest && !latest.quiet && age < FLASH_MS;
 		const hero = !!latest && latest.kind === "image" && !latest.quiet && age < HERO_MS;
-		const listed = hero ? items.length - 1 : items.length;
-		const rows = hero ? Math.min(listed, 1) : Math.min(Math.max(listed, 1), MAX_ROWS);
 
 		return {
 			active: flashing,
@@ -69,7 +65,6 @@ export const clipboardModule: IslandModule = {
 				width: 320,
 			},
 			expanded: <ClipboardPanel state={state} hero={hero} />,
-			expandedSize: { width: 560, height: 46 + (hero ? 124 : 0) + rows * ROW },
 			activityKey:
 				peekOnScreenshot && latest?.screenshot && !latest.quiet ? `shot:${latest.id}:${latest.copiedAt}` : undefined,
 		};

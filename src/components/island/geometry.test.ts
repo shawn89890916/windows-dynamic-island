@@ -15,7 +15,6 @@ import {
 	splitIslandTasks,
 	uniformSidePillWidth,
 	variantOf,
-	windowsPanelDensity,
 } from "./geometry";
 
 it("anchors the top-taskbar shell using the idle height, never the current panel height", () => {
@@ -39,7 +38,7 @@ it("keeps every Windows resting state at the empty island’s fixed height", () 
 		},
 	};
 	const fit = (mode: "idle" | "compact" | "expanded", widthPercent: number, heightPercent: number) =>
-		fitGeometry(geometry(v, look, mode, { width: 300, height: 126, radius: 22 }, entry, false, undefined, true), {
+		fitGeometry(geometry(v, look, mode, entry), {
 			widthPercent,
 			heightPercent,
 			maxWidth: 1366,
@@ -51,38 +50,32 @@ it("keeps every Windows resting state at the empty island’s fixed height", () 
 	for (const idleClock of [false, true]) {
 		for (const macCompact of [false, true]) {
 			const appearance = { ...look, idleClock };
-			expect(geometry(v, appearance, "idle", undefined, undefined, macCompact).height).toBe(27);
+			expect(geometry(v, appearance, "idle", undefined, macCompact).height).toBe(27);
 			for (const activity of [undefined, entry]) {
-				expect(geometry(v, appearance, "compact", undefined, activity, macCompact).height).toBe(27);
+				expect(geometry(v, appearance, "compact", activity, macCompact).height).toBe(27);
 			}
 		}
 	}
 	const notch = { ...look, style: "dynamic" } as const;
-	expect(geometry(variantOf(notch), notch, "compact", undefined, entry).height).toBe(12);
-	expect(fit("expanded", 80, 100)).toMatchObject({ width: 240, height: 126, radius: 22 });
+	expect(geometry(variantOf(notch), notch, "compact", entry).height).toBe(12);
+	expect(fit("expanded", 80, 100)).toMatchObject({ width: 448, height: 280, radius: 34 });
 });
 
-it("scales normal Windows expanded panels proportionally and preserves special appearances", () => {
-	const panel = { width: 400, height: 200, radius: 20, ear: 0 };
-	expect(scalePanelGeometry(panel, windowsPanelDensity(true, false, 100))).toEqual({
-		width: 340,
-		height: 170,
-		radius: 17,
-		ear: 0,
-	});
-	expect(windowsPanelDensity(true, true, 100)).toBe(1);
-	expect(windowsPanelDensity(false, false, 80)).toBe(1);
-	expect(windowsPanelDensity(true, false, 120)).toBeCloseTo(1.02);
-	expect(windowsPanelDensity(true, true, 120)).toBeCloseTo(1.2);
-});
-
-it("standalone reminders use their own height without reserving the module bar", () => {
+it("fits all expanded modules to the same shell, with a smaller shell for notices", () => {
 	for (const style of ["windows", "dynamic"] as const) {
-		const look = { style, tabsPosition: "bottom", idleClock: true } as const;
-		const variant = variantOf(look);
-		const size = { width: 440, height: 162 };
-		expect(geometry(variant, look, "expanded", size, undefined).height).toBe(size.height + variant.tabBar);
-		expect(geometry(variant, look, "expanded", size, undefined, false, undefined, true)).toMatchObject(size);
+		for (const tabsPosition of ["top", "bottom"] as const) {
+			const look = { style, tabsPosition, idleClock: true };
+			const variant = variantOf(look);
+			for (const macCompact of [false, true]) {
+				const panel = geometry(variant, look, "expanded", undefined, macCompact);
+				expect(panel).toMatchObject({ width: 560, height: 280 });
+				expect(scalePanelGeometry(panel, 0.75)).toMatchObject({ width: 420, height: 210 });
+				expect(geometry(variant, look, "peek", undefined, macCompact, undefined, true)).toMatchObject({
+					width: 480,
+					height: 214,
+				});
+			}
+		}
 	}
 });
 

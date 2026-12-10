@@ -63,7 +63,6 @@ export interface Appearance {
 	rim: string[];
 	thickness: number;
 	animate: boolean;
-	glow: boolean;
 	compactRim: boolean;
 	rimExpandedOnly: boolean;
 	idleClock: boolean;
@@ -88,7 +87,6 @@ export function useAppearance(): Appearance {
 		rim: borderColors(readSetting(s, appearanceSettings.border), readSetting(s, appearanceSettings.customColors)),
 		thickness: Math.min(3, Math.max(1, Number(readSetting(s, appearanceSettings.thickness)) || 2)),
 		animate: readSetting(s, appearanceSettings.animate),
-		glow: readSetting(s, appearanceSettings.glow),
 		compactRim: readSetting(s, appearanceSettings.compactRim),
 		rimExpandedOnly: readSetting(s, appearanceSettings.rimExpandedOnly),
 		idleClock: readSetting(s, appearanceSettings.idleClock),

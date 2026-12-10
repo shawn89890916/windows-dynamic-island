@@ -31,9 +31,20 @@ export function MusicCompactArtwork({
 			style={rotateArtwork ? { animationPlayState: music.playing ? "running" : "paused" } : undefined}
 		>
 			{handover ? (
-				<TrackArtwork handover={handover} size={size} radius={size / 2} zoom={zoom} />
+				<TrackArtwork
+					handover={handover}
+					size={size}
+					radius={rotateArtwork ? size / 2 : Math.min(4, size / 4)}
+					zoom={zoom}
+				/>
 			) : (
-				<Artwork src={music.thumbnail} size={size} radius={size / 2} trackKey={music.title} zoom={zoom} />
+				<Artwork
+					src={music.thumbnail}
+					size={size}
+					radius={rotateArtwork ? size / 2 : Math.min(4, size / 4)}
+					trackKey={music.title}
+					zoom={zoom}
+				/>
 			)}
 		</span>
 	);
@@ -42,7 +53,7 @@ export function MusicCompactArtwork({
 export function MusicCover({ music }: { music: MusicState }) {
 	return (
 		<>
-			<MusicCompactArtwork music={music} size={20} />
+			<MusicCompactArtwork music={music} size={16} />
 			<span className="sr-only">{[music.title, music.artist].filter(Boolean).join(" · ")}</span>
 		</>
 	);
@@ -82,7 +93,7 @@ export function MusicEdges({
 		artist: music.artist,
 		accent,
 	});
-	const art = Math.min(18, height * 0.76, Math.max(0, width * 0.28));
+	const art = Math.min(16, height * 0.76, Math.max(0, width * 0.28));
 	return (
 		<div ref={ref} className="flex h-full min-w-0 flex-1 items-center justify-between" data-music-edges>
 			{art > 0 && (

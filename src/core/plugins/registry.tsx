@@ -89,7 +89,7 @@ export function renderPluginIcon(iconName: string, size = 14, color?: string): R
 					animate={{ opacity: 1, scale: 1 }}
 					exit={{ opacity: 0, scale: 0.88 }}
 					transition={{ duration: 0.16 }}
-					style={{ width: size, height: size, borderRadius: "50%", objectFit: "cover" }}
+					style={{ width: size, height: size, borderRadius: Math.min(4, size / 4), objectFit: "cover" }}
 				/>
 			</AnimatePresence>
 		);
@@ -557,10 +557,10 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 			? activity.activityKey
 			: undefined;
 	const title = pluginText(t, manifest.titleKey, manifest.name);
-	const activityIcon = activity?.icon ? renderPluginIcon(activity.icon, 14, activity.accent) : undefined;
+	const activityIcon = activity?.icon ? renderPluginIcon(activity.icon, 16, activity.accent) : undefined;
 	const dynamicScheduleIcon =
 		manifest.id === "com.island.schedule-assistant" && activity?.useActivityIconInTabs ? activityIcon : undefined;
-	const staticIcon = renderPluginIcon(manifest.icon, 14, manifest.accentColor);
+	const staticIcon = renderPluginIcon(manifest.icon, 16, manifest.accentColor);
 	const sports = manifest.id === "com.island.live-sports" ? activity?.sports : undefined;
 	const shortTeams = sports ? compactTeamPair(sports.home, sports.away, sports.homeShort, sports.awayShort) : undefined;
 	const secondaryScore = sports ? (sports.state === "scheduled" ? "VS" : sports.score || "—") : "";
@@ -714,7 +714,6 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 				: 300,
 		},
 		expanded: <ExternalPluginPanel plugin={plugin} />,
-		expandedSize: activity?.panelSize ?? manifest.expandedSize ?? { width: 580, height: 210 },
 		standalonePanel: isIntelligence || activity?.standalonePanel,
 	};
 	const module: IslandModule = {

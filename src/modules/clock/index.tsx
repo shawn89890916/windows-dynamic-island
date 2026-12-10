@@ -31,7 +31,6 @@ import {
 import { CALENDAR_PROVIDER, type CalEvent, type CalendarState, CLOCK_RED } from "./types";
 
 /** Panel height with the day's event list under the date. */
-const HEIGHT_WITH_EVENTS = 236;
 
 function countdownText(seconds: number) {
 	const parts = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60];
@@ -157,7 +156,6 @@ export const clockModule: IslandModule = {
 							width: 320,
 						},
 			expanded: <ClockPanel calendar={calendar} highlight={due?.id} timer={timer} />,
-			expandedSize: { width: 580, height: HEIGHT_WITH_EVENTS },
 			// Peeks at each reminder, and again when the event starts.
 			activityKey,
 		};

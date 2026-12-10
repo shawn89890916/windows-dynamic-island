@@ -51,7 +51,6 @@ export function useIslandController(modules: IslandModule[]) {
 	// Keep compact activities available to grab when the swipe gesture is enabled.
 	const expandOnHover = readSetting(settings, generalSettings.expandOnHover) && !swipeEnabled;
 	const shortcutModule = useRef<string | null>(null);
-	const { peekId, timedPeek, automaticPeek, peek, endPeek } = usePeek(entries);
 	const hover = useIslandHover({
 		expandOnHover,
 		onOpen: tabMemory.onIslandOpen,
@@ -96,6 +95,18 @@ export function useIslandController(modules: IslandModule[]) {
 	};
 	const forceExpanded = forcedId !== null;
 	const enabled = useCallback((id: string) => entries.some((e) => e.module.id === id), [entries]);
+	// A remembered tab whose module was turned off meanwhile does not count.
+	const { tab } = tabMemory;
+	const openTab = tab === LAUNCHER || entries.some((e) => e.module.id === tab) ? tab : null;
+	const defaultEntry =
+		activeTasks.find((e) => e.view.defaultTab !== false) ??
+		entries.find((e) => !e.view.hidden && e.view.defaultTab !== false);
+	const openFocusedId = openTab ?? defaultEntry?.module.id ?? LAUNCHER;
+	// A new track should update a music panel the user is already viewing.
+	const { peekId, timedPeek, automaticPeek, peek, endPeek } = usePeek(
+		entries,
+		hover.open && openFocusedId === "music" ? "music" : null,
+	);
 	const mode = islandMode({
 		swallowed: settings[ISLAND_HIDDEN_KEY] === true,
 		hidden: fullscreen && readSetting(settings, generalSettings.hideInFullscreen),
@@ -105,13 +116,7 @@ export function useIslandController(modules: IslandModule[]) {
 		busy: primary !== undefined,
 	});
 
-	// A remembered tab whose module was turned off meanwhile doesn't count.
-	const { tab } = tabMemory;
-	const openTab = tab === LAUNCHER || entries.some((e) => e.module.id === tab) ? tab : null;
-	const defaultEntry =
-		activeTasks.find((e) => e.view.defaultTab !== false) ??
-		entries.find((e) => !e.view.hidden && e.view.defaultTab !== false);
-	const focusedId = forcedId ?? (mode === "peek" ? peekId : (openTab ?? defaultEntry?.module.id ?? LAUNCHER));
+	const focusedId = forcedId ?? (mode === "peek" ? peekId : openFocusedId);
 	const focused = entries.find((e) => e.module.id === focusedId);
 	const tabs = tabBar(entries, settings, focusedId);
 	const reorderTabs = (ids: string[]) => {

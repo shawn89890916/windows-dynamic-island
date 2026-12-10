@@ -12,8 +12,6 @@ import { SHELF_PROVIDER, type ShelfState } from "./actions";
 import { ShelfPanel } from "./components/ShelfPanel";
 
 const SHELF_BLUE = "#64D2FF";
-const PER_ROW = 5;
-const ROW = 100;
 
 export const shelfModule: IslandModule = {
 	id: "shelf",
@@ -23,7 +21,6 @@ export const shelfModule: IslandModule = {
 		const state = useProvider<ShelfState>(SHELF_PROVIDER);
 		const dragging = draggingFiles.use();
 		const count = state?.items.length ?? 0;
-		const rows = Math.min(2, Math.max(1, Math.ceil(count / PER_ROW)));
 
 		return {
 			active: false,
@@ -33,7 +30,6 @@ export const shelfModule: IslandModule = {
 			accent: SHELF_BLUE,
 			icon: <FolderIcon size={14} color={SHELF_BLUE} />,
 			expanded: <ShelfPanel state={state} />,
-			expandedSize: { width: 560, height: 54 + rows * ROW },
 		};
 	},
 };

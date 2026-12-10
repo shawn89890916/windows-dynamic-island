@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, type Transition, useReducedMotion } from "motion/react";
-import { type ReactNode, useState } from "react";
+import { type CSSProperties, type ReactNode, useState } from "react";
 import type { Appearance } from "../../core/appearance";
 import { cn } from "../../core/cn";
 import { cornerRadius, type FittedGeo } from "./geometry";
@@ -17,14 +17,10 @@ export function surfaceTint(effect: Appearance["blurEffect"]) {
 }
 
 /** Use the same paint for the main capsule and its detached capsules. */
-export function surfacePaint(effect: Appearance["blurEffect"], notch = false, expanded = false, hasNativeBlur = true) {
+export function surfacePaint(effect: Appearance["blurEffect"], expanded = false, hasNativeBlur = true) {
 	return {
 		backgroundColor: hasNativeBlur || effect === "none" ? surfaceTint(effect) : "rgb(0 0 0 / 80%)",
-		boxShadow: expanded
-			? notch
-				? "0 18px 44px -14px rgba(0,0,0,.58), 0 6px 18px -6px rgba(0,0,0,.32)"
-				: "0 18px 44px -14px rgba(0,0,0,.58), 0 6px 18px -6px rgba(0,0,0,.32), inset 0 1px 1px rgba(255,255,255,.14), 0 0 0 1px rgba(255,255,255,.1)"
-			: "0 12px 30px -10px rgba(0,0,0,.68)",
+		boxShadow: expanded ? "0 10px 28px -10px rgba(0,0,0,.46)" : "0 5px 16px -6px rgba(0,0,0,.48)",
 	};
 }
 
@@ -33,7 +29,6 @@ export function Surface({
 	g,
 	big,
 	retracting = false,
-	attachedNotch,
 	look,
 	transition,
 	contentKey,
@@ -49,7 +44,6 @@ export function Surface({
 	g: FittedGeo;
 	big: boolean;
 	retracting?: boolean;
-	attachedNotch: boolean;
 	look: Appearance;
 	transition: Transition;
 	contentKey: string;
@@ -79,7 +73,7 @@ export function Surface({
 				unpainted
 					? { backgroundColor: "transparent" }
 					: {
-							...surfacePaint(look.blurEffect, attachedNotch, expandedShadow),
+							...surfacePaint(look.blurEffect, expandedShadow),
 							transition: handoff ? "background-color 170ms 40ms ease-out, box-shadow 170ms 40ms ease-out" : undefined,
 						}
 			}
@@ -101,11 +95,14 @@ export function Surface({
 					data-fluid-island-content={fluidContent || undefined}
 					data-intelligence-surface={intelligenceContent || undefined}
 					className={cn("absolute top-0 origin-top", macCompactInline ? "left-1/2 ml-1" : "left-1/2 -translate-x-1/2")}
-					style={{
-						top: contentTop,
-						width: macCompactInline ? Math.max(0, g.width / 2 - 4) : fluidContent ? "100%" : g.width,
-						height: fluidContent ? `max(0px, calc(100% - ${contentTop}px))` : g.height - contentTop,
-					}}
+					style={
+						{
+							"--island-outer-radius": `${g.radiusY / density}px`,
+							top: contentTop,
+							width: macCompactInline ? Math.max(0, g.width / 2 - 4) : fluidContent ? "100%" : g.width,
+							height: fluidContent ? `max(0px, calc(100% - ${contentTop}px))` : g.height - contentTop,
+						} as CSSProperties
+					}
 					initial={
 						retracting ? { opacity: 0 } : big ? { opacity: 0, scale: 0.94, y: -5 } : { opacity: 0, scale: 0.94, y: 0 }
 					}

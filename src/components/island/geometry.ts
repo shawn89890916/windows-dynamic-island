@@ -20,7 +20,6 @@ export interface Variant {
 	idle: Geo;
 	compact: Geo;
 	expanded: Geo;
-	tabBar: number;
 	/** Gap between the top of the screen and the island. */
 	top: number;
 	tabsAtBottom: boolean;
@@ -34,12 +33,15 @@ export interface Variant {
 	collapseSpring: Transition;
 }
 
+// These are shell dimensions, including the toolbar and the optional camera band.
+const FULL_PANEL_SIZE = { width: 560, height: 280 };
+const NOTICE_PANEL_SIZE = { width: 480, height: 214, radius: 28 };
+
 /** Hangs from the top edge, notch-like, with concave ears. */
 const DYNAMIC: Variant = {
 	idle: { width: 150, height: 8, radius: 10, ear: 6 },
 	compact: { width: 265, height: 38, radius: 19, ear: 10 },
-	expanded: { width: 560, height: 190, radius: 32, ear: 14 },
-	tabBar: 46,
+	expanded: { ...FULL_PANEL_SIZE, radius: 32, ear: 14 },
 	top: 0,
 	tabsAtBottom: false,
 	shellSpring: { type: "spring", stiffness: 420, damping: 34, mass: 0.9 },
@@ -64,8 +66,7 @@ const WINDOWS_RESTING_RADIUS = WINDOWS_RESTING_HEIGHT / 2;
 const WINDOWS: Variant = {
 	idle: { width: 140, height: WINDOWS_RESTING_HEIGHT, radius: WINDOWS_RESTING_RADIUS, ear: 0 },
 	compact: { width: 265, height: WINDOWS_RESTING_HEIGHT, radius: WINDOWS_RESTING_RADIUS, ear: 0 },
-	expanded: { width: 560, height: 190, radius: 34, ear: 0 },
-	tabBar: 44,
+	expanded: { ...FULL_PANEL_SIZE, radius: 34, ear: 0 },
 	top: 8,
 	tabsAtBottom: true,
 	shellSpring: { type: "spring", stiffness: 380, damping: 29, mass: 0.9 },
@@ -123,11 +124,10 @@ export function geometry(
 	v: Variant,
 	look: Pick<Appearance, "style" | "idleClock">,
 	mode: IslandMode,
-	bigSize: { width: number; height: number; radius?: number } | undefined,
 	primary: ModuleEntry | undefined,
 	macCompact = false,
 	macCompactWidth = MAC_COMPACT_WIDTH,
-	standalonePanel = false,
+	compactNotice = false,
 ): Geo {
 	switch (mode) {
 		case "hidden":
@@ -147,44 +147,9 @@ export function geometry(
 			};
 		}
 		case "peek":
-		case "expanded": {
-			const size = bigSize ?? v.expanded;
-			const extra = standalonePanel ? 0 : v.tabBar;
-			return {
-				...v.expanded,
-				width: size.width,
-				radius: size.radius ?? v.expanded.radius,
-				height: size.height + extra + (macCompact ? MAC_CAMERA_BAND : 0),
-			};
-		}
+		case "expanded":
+			return compactNotice ? { ...v.expanded, ...NOTICE_PANEL_SIZE } : v.expanded;
 	}
-}
-
-export function fitMeasuredHeight(
-	geo: FittedGeo,
-	measuredHeight: number,
-	attachedNotch: boolean,
-	minHeight = 96,
-): FittedGeo {
-	if (!Number.isFinite(measuredHeight) || measuredHeight <= 0) return geo;
-	const height = Math.min(geo.height, Math.max(Math.min(geo.height, minHeight), Math.ceil(measuredHeight)));
-	if (height === geo.height) return geo;
-	const ear = Math.min(geo.ear, height);
-	const earHeight = attachedNotch ? Math.min(ear, height / 2) : 0;
-	const radiusY = Math.min(geo.radiusY, geo.width / 2, height - earHeight);
-	return {
-		...geo,
-		height,
-		ear,
-		earHeight,
-		radius: geo.ear > 0 ? Math.min(geo.radius, geo.width / 2) : radiusY,
-		radiusY,
-	};
-}
-
-/** The compact design is shown as 100% in Settings, regardless of the legacy geometry. */
-export function windowsPanelDensity(apply: boolean, alreadyCompact: boolean, percent: number) {
-	return apply ? ((alreadyCompact ? 1 : 0.85) * percent) / 100 : 1;
 }
 
 export function scalePanelGeometry(geo: Geo, density: number): Geo {

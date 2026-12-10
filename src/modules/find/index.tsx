@@ -26,7 +26,6 @@ export const findModule: IslandModule = {
 			accent: FIND_YELLOW,
 			icon: <SearchIcon size={14} color={FIND_YELLOW} />,
 			expanded: <FindPanel state={state} />,
-			expandedSize: { width: 540, height: 84 },
 		};
 	},
 };

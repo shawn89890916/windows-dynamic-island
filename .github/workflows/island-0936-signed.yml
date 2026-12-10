@@ -1,8 +1,8 @@
-name: Island 0.9.35 · signed Windows release
+name: Island 0.9.36 · signed Windows release
 
 on:
   push:
-    branches: [release-candidate/island-0.9.35-reviewed]
+    branches: [release-candidate/island-0.9.36-reviewed]
 
 permissions:
   contents: read
@@ -10,16 +10,16 @@ permissions:
 
 # Only one stable candidate publication can be in progress at a time.
 concurrency:
-  group: island-0935-stable-only
+  group: island-0936-stable-only
   cancel-in-progress: false
 
 env:
-  VERSION: "0.9.35"
+  VERSION: "0.9.36"
   ARTIFACT_NAME: island-signed-${{ github.sha }}
 
 jobs:
   resolve:
-    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/release-candidate/island-0.9.35-reviewed'
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/release-candidate/island-0.9.36-reviewed'
     runs-on: ubuntu-latest
     outputs:
       run_id: ${{ steps.source.outputs.run_id }}
@@ -40,7 +40,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          [[ "$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)" == "v0.9.34" ]]
+          [[ "$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)" == "v0.9.35" ]]
           tag="v$VERSION"
           [[ -z "$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$tag" "refs/tags/$tag^{}")" ]]
       - name: Validate provenance of any reused build
@@ -216,7 +216,7 @@ jobs:
           $installer = (Resolve-Path "candidate/Dynamic.Island_${env:VERSION}_x64-setup.exe").Path
           $setup = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$target") -Wait -PassThru
           if ($setup.ExitCode -ne 0 -or !(Test-Path $env:ISLAND_QA_EXE)) { throw "Installer exit: $($setup.ExitCode)" }
-          & $env:ISLAND_QA_GSUDO --integrity Medium --direct node.exe .github/qa/island-0935-installed.mjs
+          & $env:ISLAND_QA_GSUDO --integrity Medium --direct node.exe .github/qa/island-0936-installed.mjs
           if ($LASTEXITCODE -ne 0) { throw 'Windows installed acceptance failed; do not publish' }
           $after = node scripts/release-candidate.mjs verify candidate $env:VERSION $env:GITHUB_SHA $env:GITHUB_REPOSITORY
           if ($after -ne $before -or $before -notmatch '^[0-9a-f]{64}$') { throw 'Candidate changed during acceptance' }
@@ -225,7 +225,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: island-0935-installer-acceptance
+          name: island-0936-installer-acceptance
           path: island-qa-evidence/
           if-no-files-found: warn
           retention-days: 5
@@ -264,7 +264,7 @@ jobs:
           tag="v$VERSION"
           # Never publish over a concurrently reserved tag or underneath a newer stable release.
           current=$(gh release view --json tagName --jq .tagName)
-          [[ "$current" == "v0.9.34" ]]
+          [[ "$current" == "v0.9.35" ]]
           [[ -z "$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}")" ]]
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "::error::The version already has a release. Refusing to replace it."
@@ -274,11 +274,13 @@ jobs:
           [[ "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" == "$GITHUB_SHA" ]]
           cat > release-notes.md <<'EOF'
           ## 中文
-          - Windows 默认外观的收起高度统一为 27 px，播放音乐时不再变薄。
-          - 点开后不再显示收起按钮；触屏轻点面板空白处即可收回。
+          - 移除岛边额外的外发光与叠加描边，恢复柔和阴影。
+          - 手动打开音乐时显示顶部工具栏，切歌自动提醒保持简洁。
+          - 统一展开面板尺寸与应用图标，长内容可在面板内滚动。
           ## English
-          - The default Windows island keeps a consistent 27 px height when collapsed, including during music playback.
-          - The expanded island no longer shows a collapse button. Tap empty space in the panel to close it on a touchscreen.
+          - Restore the soft island shadow and remove the extra halo.
+          - Show the top toolbar when opening Music manually. Automatic track previews keep the toolbar hidden.
+          - Standardize panel and app icon sizes, with scrolling inside longer panels.
           EOF
           gh release create "$tag" candidate/* --verify-tag --draft --latest=false --title "Island for Windows $tag" --notes-file release-notes.md
           draft=$(gh release view "$tag" --json databaseId,isDraft --jq 'select(.isDraft).databaseId')

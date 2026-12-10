@@ -28,8 +28,6 @@ export const musicModule: IslandModule = {
 		const macCompact = macAppearanceEnabled(useAvailableCommunityPlugins());
 		const look = useAppearance();
 		const slim = look.style === "windows" && !macCompact;
-		const videoEnabled = useSetting(musicSettings.video);
-		const musicCard = slim && Boolean(music?.available) && !(videoEnabled && music?.youtubeId);
 		const accent = useAccentColor(music?.thumbnail);
 		const autoExpand = useSetting(musicSettings.autoExpand);
 		const showVisualizer = useSetting(musicSettings.visualizer);
@@ -39,10 +37,10 @@ export const musicModule: IslandModule = {
 			swipeActivityKey: music ? JSON.stringify([music.appId, music.title, music.artist]) : undefined,
 			priority: music?.playing ? 50 : 10,
 			accent,
-			icon: <Artwork src={music?.thumbnail} size={22} radius={11} />,
+			icon: <MusicIcon size={16} />,
 			split: music
 				? {
-						icon: <Artwork src={music.thumbnail} size={20} radius={10} />,
+						icon: <Artwork src={music.thumbnail} size={16} radius={4} />,
 						value: music.title || music.appName,
 						accent,
 						pulse: music.playing,
@@ -50,7 +48,7 @@ export const musicModule: IslandModule = {
 					}
 				: undefined,
 			compact: music && {
-				icon: <MusicCompactArtwork music={music} size={22} />,
+				icon: <MusicCompactArtwork music={music} size={16} />,
 				sideLabel: music.title.trim() || undefined,
 				content: macCompact ? undefined : slim ? (
 					<MusicEdges music={music} accent={accent} showVisualizer={showVisualizer} />
@@ -61,13 +59,7 @@ export const musicModule: IslandModule = {
 				right: macCompact ? <MusicWaveform music={music} accent={accent} showVisualizer={showVisualizer} /> : undefined,
 				width: slim ? 168 : 320,
 			},
-			expanded: <MusicPanel music={music} accent={accent} showVisualizer={showVisualizer} compactCard={musicCard} />,
-			expandedSize: musicCard
-				? { width: 300, height: 126, radius: 22 }
-				: music?.available
-					? { width: 560, height: 220 }
-					: { width: 560, height: 96 },
-			standalonePanel: musicCard,
+			expanded: <MusicPanel music={music} accent={accent} showVisualizer={showVisualizer} />,
 			activityKey: autoExpand && music?.playing ? `${music.title}|${music.artist}` : undefined,
 		};
 	},

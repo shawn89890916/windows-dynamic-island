@@ -10,8 +10,6 @@ import { NotificationsPanel } from "./components/NotificationsPanel";
 import { NotificationsSettings } from "./components/NotificationsSettings";
 import { NOTIFICATION_BLUE, NOTIFICATIONS_PROVIDER, type NotificationsState } from "./types";
 
-const ROW = 52;
-
 export const notificationsModule: IslandModule = {
 	id: "notifications",
 	title: "notifications.title",
@@ -29,7 +27,6 @@ export const notificationsModule: IslandModule = {
 			accent: NOTIFICATION_BLUE,
 			icon: <BellIcon size={14} color={NOTIFICATION_BLUE} />,
 			expanded: <NotificationsPanel state={state} />,
-			expandedSize: { width: 560, height: 66 + Math.min(Math.max(items.length, 1), 4) * ROW },
 		};
 	},
 };

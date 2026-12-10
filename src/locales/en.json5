@@ -1698,10 +1698,6 @@
       label: "Moving gradient",
       desc: "The colors slowly turn around the island. Uses a little more CPU.",
     },
-    glow: {
-      label: "Glow",
-      desc: "A soft halo in the rim's color.",
-    },
     rimExpandedOnly: {
       label: "Show rim only when expanded",
       desc: "Hide the rim on both islands while compact.",

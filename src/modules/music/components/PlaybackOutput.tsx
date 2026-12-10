@@ -75,7 +75,7 @@ export function PlaybackOutput({ music, compact = false }: { music: MusicState; 
 					data-scroll={compact || undefined}
 					onWheel={compact ? (event) => event.stopPropagation() : undefined}
 					className={cn(
-						"absolute right-0 bottom-full z-20 mb-1.5 grid w-46 gap-1.5 rounded-xl bg-[#17171b] p-2 text-white shadow-[0_4px_18px_#0009] ring-1 ring-white/15",
+						"absolute right-0 bottom-full z-20 mb-1.5 grid w-46 gap-1.5 rounded-[var(--island-inset-radius,12px)] bg-[#17171b] p-2 text-white shadow-[0_4px_18px_#0009] ring-1 ring-white/15",
 						compact && "max-h-[var(--music-menu-height,66px)] overflow-y-auto overscroll-contain",
 					)}
 				>

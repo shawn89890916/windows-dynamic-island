@@ -21,6 +21,9 @@ await writeFile(
 		"app.automaticUpdates": false,
 		"appearance.style": "windows",
 		"appearance.idleClock": false,
+		"appearance.tabsPosition": "bottom",
+		"appearance.border": "none",
+		"appearance.glow": true,
 		"module.music.enabled": true,
 		"island.taskCount": 3,
 		"island.mainTaskCount": 1,
@@ -32,7 +35,9 @@ await writeFile(
 		"island.hideInFullscreen": false,
 		"island.expandOnHover": false,
 		"island.switchPanelsOnHover": false,
-		"island.pinnedAlways": ["music"],
+		"island.pinnedAlways": ["music", "clock", "monitor", "clipboard"],
+		"module.monitor.enabled": true,
+		"module.clipboard.enabled": true,
 		"module.hydration.enabled": false,
 		"hydration.autoStart": true,
 		"hydration.showBubble": true,
@@ -171,7 +176,7 @@ try {
 			const y=Math.min(area.y+area.height-2,idle.y+idle.height+5);
 			assert.ok(y>idle.y+idle.height);
 			await tap(idle.x+idle.width/2,y);
-			const panel=island.locator('[data-island-density="0.85"]').first();
+			const panel=island.locator("[data-island-toolbar]").first();
 			await panel.waitFor();
 			await emit(island,"island://hover",{inside:false,cursorMoved:true});
 			await sleep(400);
@@ -215,16 +220,32 @@ try {
 			return rows;
 		});
 		await surface.click();
-		const expanded=await dims(240,126);
+		const expanded=await dims(448,280);
 		for(const row of await samples)top(row.top,idle.y);
 		top(expanded.y,idle.y);
-		assert.equal(await island.locator("[data-music-panel-nav]").count(),0);
+		const toolbar = island.locator('[data-island-toolbar="top"]');
+		await toolbar.waitFor();
+		const track = island.locator("[data-music-track]");
+		const seek = island.locator("[data-music-seek]");
+		const transport = island.locator("[data-music-transport]");
+		const [nav, meta, progress, controls] = await Promise.all([toolbar, track, seek, transport].map(el => el.boundingBox()));
+		assert.ok(nav.y + nav.height <= meta.y && meta.y + meta.height <= progress.y && progress.y + progress.height <= controls.y);
+		assert.equal(await island.locator("[data-island-ambient-glow]").count(), 0);
+		const edge = island.locator("[data-island-surface]").first();
+		assert.doesNotMatch(await edge.evaluate(el => getComputedStyle(el).boxShadow), /inset|255, 255, 255/);
+		for (const module of ["System monitor", "All modules", "Music"]) {
+			await island.locator("[data-island-toolbar]").getByRole("button", { name: module, exact: true }).click();
+			top((await dims(448, 280)).y, idle.y);
+		}
+		const icons = await toolbar.locator(".island-app-icon").evaluateAll(els => els.map(el => [el.offsetWidth, el.offsetHeight]));
+		assert.ok(icons.length >= 4);
+		for (const icon of icons) assert.deepEqual(icon, [22, 22]);
 		await screenshot(island,"expanded-music");
 		await writeFile(path.join(evidence,"geometry.json"),JSON.stringify({idle,compact,expanded},null,2));
 		return {idle,compact,expanded};
 	},island);
-	await check("native-compact-controls",async()=>{
-		const card=island.locator("[data-music-card]");
+	await check("native-expanded-controls",async()=>{
+		const card=island.locator("[data-music-full]");
 		await card.waitFor({state:"visible"});
 		// Tauri's production invoke is non-writable. Observe its function, without replacing it or mocking native calls.
 		const cdp=await island.context().newCDPSession(island);
@@ -277,20 +298,46 @@ try {
 
 	await check("installed-expanded-scale",async()=>{
 		const key="island.size.windows.expanded.uniformPercent";
-		const baseline=await dims(240,126);
+		const baseline=await dims(448,280);
 		assert.equal((await invoke(island,"get_settings",{}))[key] ?? 100,100);
 		await settingsValue(island,key,120);
 		try {
 			assert.equal((await invoke(island,"get_settings",{}))[key],120);
-			const larger=await dims(288,151.2);
+			const larger=await dims(538,336);
 			top(larger.y,baseline.y);
 			await screenshot(island,"scale-120");
 			return {baseline,larger};
 		} finally {
 			await settingsValue(island,key,100);
-			await dims(240,126);
+			await dims(448,280);
 		}
 	},island);
+
+	await check("music-automatic-and-manual-toolbar", async () => {
+		const toolbar = island.locator("[data-island-toolbar]");
+		const updateTrack = (title) => emit(island, "provider://update", { id: "music", data: { ...seededMusic, title } });
+		await settingsValue(island, "music.autoExpand.label", true);
+		try {
+			await updateTrack("Manual music remains open");
+			await island.getByText("Manual music remains open", { exact: true }).first().waitFor();
+			await toolbar.waitFor();
+			await dims(448, 280);
+			await island.locator("[data-music-controls] button").nth(1).focus();
+			await island.keyboard.press("Escape");
+			await toolbar.waitFor({ state: "hidden" });
+			await updateTrack("Automatic track preview");
+			const preview = await dims(384, 214);
+			assert.equal(await toolbar.count(), 0);
+			await screenshot(island, "automatic-track-preview");
+			await surface.click({ position: { x: 34, y: 28 } });
+			await toolbar.waitFor();
+			assert.equal(await toolbar.getAttribute("data-island-toolbar"), "top");
+			await dims(448, 280);
+			return { preview, toolbarRestored: true };
+		} finally {
+			await settingsValue(island, "music.autoExpand.label", false);
+		}
+	}, island);
 
 } catch (error) {
 	failures.push(String(error));

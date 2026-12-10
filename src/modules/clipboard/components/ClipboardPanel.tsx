@@ -221,11 +221,15 @@ function Hero({ item }: { item: ClipItem }) {
 	const screenshot = item.screenshot;
 
 	return (
-		<div className="flex h-29 flex-none cursor-grab gap-3.5 rounded-[14px] bg-card p-1.5" data-no-drag {...drag}>
+		<div
+			className="flex h-29 flex-none cursor-grab gap-3.5 rounded-[var(--island-inset-radius,14px)] bg-card p-1.5"
+			data-no-drag
+			{...drag}
+		>
 			{item.thumb && (
 				<span className={cn("relative h-fit max-w-47.5 flex-none", screenshot && "clipboard-frame-thumb")}>
 					<img
-						className="block h-26 max-w-full rounded-[9px] bg-white/4 object-contain"
+						className="block h-26 max-w-full rounded-[max(0px,calc(var(--island-inset-radius,14px)_-_6px))] bg-white/4 object-contain"
 						src={item.thumb}
 						alt=""
 						draggable={false}

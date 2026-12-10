@@ -133,27 +133,42 @@
 	}
 }
 
-/* Short panels shrink-wrap to their natural content height; panels with
-   `data-panel-fill` keep full flex height for their internal scroll lists. */
-.island-panel > * {
-	min-height: min-content;
-}
-.island-panel-measure:has(> [data-panel-fill]),
-.island-panel-measure:has(> .h-full) {
-	min-height: 0;
-}
-.island-panel-measure {
+/* Widgets with internal scrolling use the full body height. */
+.island-panel-body {
 	width: 100%;
 	min-height: min-content;
 }
-.island-panel-measure:has(> [data-panel-fill]),
-.island-panel-measure:has(> .h-full),
-.island-panel-measure:has(> [data-music-panel]) {
+.island-panel-body:has(> :is([data-panel-fill], .h-full)) {
 	height: 100%;
+	min-height: 0;
 }
-
-/* Keep the music viewport tied to the actual shell. The ordinary module bars
-   remain in place until they would leave too little room for playback. */
+.island-panel-shell {
+	--island-inset: 16px;
+	--island-inset-radius: max(0px, calc(var(--island-outer-radius, 32px) - var(--island-inset)));
+	padding: var(--island-inset);
+}
+.island-panel-shell[data-toolbar-bottom] {
+	padding-bottom: 10px;
+}
+/* Keep artwork and glyphs inside the same 22 px slot, with a 3 px optical inset. */
+.island-app-icon {
+	display: grid;
+	flex: none;
+	width: 22px;
+	height: 22px;
+	place-items: center;
+}
+.island-app-icon > :is(svg, img) {
+	width: 16px;
+	height: 16px;
+	object-fit: contain;
+}
+.island-app-icon > img {
+	border-radius: 4px;
+}
+[data-music-full] {
+	--music-art-radius: min(32px, var(--island-inset-radius, 16px));
+}
 [data-fluid-island-content] {
 	container: music-surface / size;
 }
@@ -162,14 +177,9 @@
 		padding-block: min(7px, 5cqh);
 	}
 }
-@container music-surface (max-height: 88px) {
-	[data-music-panel-shell] [data-music-panel-nav] {
-		display: none;
-	}
-}
 @container music-surface (max-width: 360px) {
 	[data-music-panel-shell] {
-		padding-inline: min(10px, 4cqw);
+		--island-inset: min(10px, 4cqw);
 	}
 }
 @container music-surface (max-width: 120px) {
@@ -177,10 +187,6 @@
 		gap: min(4px, 3cqw);
 		padding-inline: min(8px, 6cqw);
 	}
-}
-.island-panel-measure:has(> [data-music-panel]),
-.island-panel-measure > [data-music-panel] {
-	min-height: 0;
 }
 
 /* The PiP and settings windows are opaque. */

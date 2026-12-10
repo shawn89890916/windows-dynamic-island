@@ -62,8 +62,6 @@ export interface ModuleView {
 	split?: SplitDetail;
 	/** Full panel shown on hover / peek. */
 	expanded: ReactNode;
-	/** Panel size in px (default 560×190). */
-	expandedSize?: { width: number; height: number; radius?: number };
 	/** Render this self-contained panel without the standard module bars. */
 	standalonePanel?: boolean;
 	/** Small controls in the tab bar, next to the gear, while this tab is open (e.g. volume). */
