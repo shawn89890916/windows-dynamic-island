@@ -2,8 +2,11 @@ import { listen } from "@tauri-apps/api/event";
 import {
 	ActivityIcon,
 	AlarmClockIcon,
+	ArrowDownToLineIcon,
+	ArrowUpFromLineIcon,
 	BookOpenIcon,
 	CameraIcon,
+	CircleCheckIcon,
 	ClipboardCheckIcon,
 	CloudSunIcon,
 	CoffeeIcon,
@@ -16,6 +19,7 @@ import {
 	MoonIcon,
 	PaletteIcon,
 	PuzzleIcon,
+	RadioTowerIcon,
 	SearchIcon,
 	ShieldCheckIcon,
 	SparklesIcon,
@@ -26,6 +30,7 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import intelligenceLogo from "../../assets/island-intelligence.svg?inline";
 import navopathLogo from "../../assets/navopath.png";
 import { ObsidianIconSvg } from "../../assets/ObsidianIcon";
 import { Marquee } from "../../components/Marquee";
@@ -55,6 +60,17 @@ export function pluginText(t: Translate, key: MessageKey | undefined, fallback: 
 }
 
 export function renderPluginIcon(iconName: string, size = 14, color?: string): ReactNode {
+	if (iconName === "IslandIntelligence")
+		return (
+			<img
+				src={intelligenceLogo}
+				alt=""
+				width={size}
+				height={size}
+				draggable={false}
+				className="shrink-0 object-contain"
+			/>
+		);
 	if (/^data:image\/webp;base64,[a-z\d+/=]+$/i.test(iconName))
 		return (
 			<AnimatePresence initial={false} mode="wait">
@@ -75,6 +91,10 @@ export function renderPluginIcon(iconName: string, size = 14, color?: string): R
 	const icons = {
 		Activity: ActivityIcon,
 		AlarmClock: AlarmClockIcon,
+		ArrowDownToLine: ArrowDownToLineIcon,
+		ArrowUpFromLine: ArrowUpFromLineIcon,
+		CircleCheck: CircleCheckIcon,
+		RadioTower: RadioTowerIcon,
 		Camera: CameraIcon,
 		Timer: TimerIcon,
 		CloudSun: CloudSunIcon,
@@ -625,7 +645,7 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 		},
 		expanded: <ExternalPluginPanel plugin={plugin} />,
 		expandedSize: activity?.panelSize ?? manifest.expandedSize ?? { width: 580, height: 210 },
-		standalonePanel: activity?.standalonePanel,
+		standalonePanel: manifest.id === "com.island.island-intelligence" || activity?.standalonePanel,
 	};
 	const module: IslandModule = {
 		id: manifest.id,

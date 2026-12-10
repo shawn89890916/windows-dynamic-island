@@ -35,6 +35,7 @@ import { getPluginSetupStatus } from "../../core/plugins/setupStatus";
 import type { PluginSettingField } from "../../core/plugins/types";
 import { pluginSettings, useSetting } from "../../core/settings";
 import { ParentalControls } from "../../modules/games/ParentalControls";
+import { GlassOrb } from "../../modules/island-intelligence/GlassOrb";
 import { NOTIFICATIONS_PROVIDER, type NotificationsState } from "../../modules/notifications/types";
 import { BackLink } from "../components/Heading";
 import { PlacementSelect } from "../components/PlacementSelect";
@@ -93,6 +94,7 @@ export function PluginPage({
 	}
 
 	const settingsManifest = catalogItem || manifest;
+	const intelligenceSettings = Boolean(plugin && manifest.id === "com.island.island-intelligence");
 	const title = pluginText(t, settingsManifest.titleKey, settingsManifest.name);
 	const desc = pluginText(t, settingsManifest.descKey, settingsManifest.description);
 	const guide = settingsManifest.guide || catalogItem?.guide;
@@ -113,7 +115,7 @@ export function PluginPage({
 
 	const handleSettingChange = (key: string, value: unknown) => {
 		void handleBatchSettingChange({ [key]: value }).then(() => {
-			if (plugin) notify({ message: t("marketplace.ui.autoSaved") });
+			if (plugin && !intelligenceSettings) notify({ message: t("marketplace.ui.autoSaved") });
 		});
 	};
 
@@ -168,26 +170,51 @@ export function PluginPage({
 	const backTo = plugin ? "/community-plugins" : "/marketplace";
 	const backLabel = t(plugin ? "pluginSettings.community" : "marketplace.title");
 
+	const hostPluginControls = plugin && (
+		<>
+			<Row as="label" label={t("marketplace.ui.enablePlugin")}>
+				<Toggle
+					checked={plugin.enabled}
+					label={t("marketplace.ui.enablePlugin")}
+					disabled={restricted}
+					onChange={(value) => togglePlugin(manifest.id, value)}
+				/>
+			</Row>
+
+			{hasPluginPlacement(manifest) && (
+				<Row label={t("layout.place")} disabled={restricted || !plugin.enabled}>
+					<PlacementSelect moduleId={manifest.id} disabled={restricted || !plugin.enabled} />
+				</Row>
+			)}
+		</>
+	);
+
 	return (
 		<div className="flex flex-col gap-4 select-text">
 			<BackLink to={backTo}>{backLabel}</BackLink>
-			<div className="flex items-start gap-4">
-				<div
-					className="flex size-14 shrink-0 items-center justify-center rounded-2xl shadow-lg ring-1 ring-white/10"
-					style={{
-						backgroundColor: `${manifest.accentColor || "#6366F1"}20`,
-						color: manifest.accentColor || "#6366F1",
-					}}
-				>
-					{renderPluginIcon(manifest.icon, 28, manifest.accentColor)}
-				</div>
+			<div className={intelligenceSettings ? "flex items-center gap-3" : "flex items-start gap-4"}>
+				{intelligenceSettings ? (
+					<GlassOrb phase="idle" className="relative h-9 w-11 shrink-0" reduceMotion />
+				) : (
+					<div
+						className="flex size-14 shrink-0 items-center justify-center rounded-2xl shadow-lg ring-1 ring-white/10"
+						style={{
+							backgroundColor: `${manifest.accentColor || "#6366F1"}20`,
+							color: manifest.accentColor || "#6366F1",
+						}}
+					>
+						{renderPluginIcon(manifest.icon, 28, manifest.accentColor)}
+					</div>
+				)}
 
 				<div className="min-w-0 flex-1">
 					<div className="flex flex-wrap items-center gap-2">
 						<h1 className="text-xl font-bold tracking-tight text-text">{title}</h1>
-						<span className="rounded-full bg-white/8 px-2 py-0.5 text-[11px] font-medium text-text-dim">
-							v{plugin?.manifest.version ?? manifest.version}
-						</span>
+						{!intelligenceSettings && (
+							<span className="rounded-full bg-white/8 px-2 py-0.5 text-[11px] font-medium text-text-dim">
+								v{plugin?.manifest.version ?? manifest.version}
+							</span>
+						)}
 						{updateAvailable && (
 							<button
 								type="button"
@@ -199,40 +226,46 @@ export function PluginPage({
 								{t(updating ? "marketplace.ui.updatingPlugin" : "marketplace.ui.update")}
 							</button>
 						)}
-						<span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-medium text-text-faint">
-							{t(plugin?.source === "local" ? "marketplace.ui.sourceLocalPlugin" : "marketplace.ui.sourceOfficial")}
-						</span>
-					</div>
-
-					<p className="mt-1 text-xs text-text-dim leading-relaxed">{desc}</p>
-
-					<div className="mt-2.5 flex flex-wrap items-center gap-3 text-[11.5px] text-text-faint">
-						<span>
-							{t("marketplace.ui.developer")}{" "}
-							{manifest.author.url ? (
-								<a
-									href={manifest.author.url}
-									target="_blank"
-									rel="noreferrer"
-									className="inline-flex items-center gap-1 text-accent hover:underline font-medium"
-								>
-									<span>{manifest.author.name}</span>
-									<ExternalLinkIcon size={10} />
-								</a>
-							) : (
-								<strong className="text-text-dim font-medium">{manifest.author.name}</strong>
-							)}
-						</span>
-						{manifest.tags && manifest.tags.length > 0 && (
-							<div className="flex flex-wrap items-center gap-1">
-								{manifest.tags.map((tag) => (
-									<span key={tag} className="rounded bg-white/4 px-1.5 py-0.5 text-[10px] text-text-faint">
-										#{tag}
-									</span>
-								))}
-							</div>
+						{!intelligenceSettings && (
+							<span className="rounded-full bg-white/5 px-2 py-0.5 text-[11px] font-medium text-text-faint">
+								{t(plugin?.source === "local" ? "marketplace.ui.sourceLocalPlugin" : "marketplace.ui.sourceOfficial")}
+							</span>
 						)}
 					</div>
+
+					{!intelligenceSettings && (
+						<>
+							<p className="mt-1 text-xs text-text-dim leading-relaxed">{desc}</p>
+
+							<div className="mt-2.5 flex flex-wrap items-center gap-3 text-[11.5px] text-text-faint">
+								<span>
+									{t("marketplace.ui.developer")}{" "}
+									{manifest.author.url ? (
+										<a
+											href={manifest.author.url}
+											target="_blank"
+											rel="noreferrer"
+											className="inline-flex items-center gap-1 text-accent hover:underline font-medium"
+										>
+											<span>{manifest.author.name}</span>
+											<ExternalLinkIcon size={10} />
+										</a>
+									) : (
+										<strong className="text-text-dim font-medium">{manifest.author.name}</strong>
+									)}
+								</span>
+								{manifest.tags && manifest.tags.length > 0 && (
+									<div className="flex flex-wrap items-center gap-1">
+										{manifest.tags.map((tag) => (
+											<span key={tag} className="rounded bg-white/4 px-1.5 py-0.5 text-[10px] text-text-faint">
+												#{tag}
+											</span>
+										))}
+									</div>
+								)}
+							</div>
+						</>
+					)}
 				</div>
 			</div>
 
@@ -274,24 +307,9 @@ export function PluginPage({
 				</Card>
 			) : (
 				<>
-					{/* Card 1: Core Switch & Placement Controls */}
-					<Card>
-						<Row as="label" label={t("marketplace.ui.enablePlugin")}>
-							<Toggle
-								checked={plugin.enabled}
-								disabled={restricted}
-								onChange={(value) => togglePlugin(manifest.id, value)}
-							/>
-						</Row>
+					{!intelligenceSettings && <Card>{hostPluginControls}</Card>}
 
-						{hasPluginPlacement(manifest) && (
-							<Row label={t("layout.place")} disabled={restricted || !plugin.enabled}>
-								<PlacementSelect moduleId={manifest.id} disabled={restricted || !plugin.enabled} />
-							</Row>
-						)}
-					</Card>
-
-					{!restricted && (
+					{!restricted && !intelligenceSettings && (
 						<PluginSetupAssistant
 							plugin={plugin}
 							formValues={formValues}
@@ -309,16 +327,21 @@ export function PluginPage({
 
 					{/* Card 2: Parameters & Settings Form */}
 					{!restricted && targetId === "com.island.mini-games" && <ParentalControls values={values} />}
-					{!restricted && settingsManifest.configure === "custom" && plugin && (
-						<div className="flex flex-col gap-1.5">
-							<h2 className="px-1 text-xs font-bold tracking-wider text-text-faint uppercase">
-								{t("marketplace.ui.parameters")}
-							</h2>
-							<Card className="p-4">
-								<ExternalPluginConfigure plugin={plugin} settings={formValues} onChange={handleSettingChange} />
-							</Card>
-						</div>
-					)}
+					{!restricted &&
+						settingsManifest.configure === "custom" &&
+						(intelligenceSettings ? (
+							<ExternalPluginConfigure plugin={plugin} settings={formValues} onChange={handleSettingChange} />
+						) : (
+							<div className="flex flex-col gap-1.5">
+								<h2 className="px-1 text-xs font-bold tracking-wider text-text-faint uppercase">
+									{t("marketplace.ui.parameters")}
+								</h2>
+								<Card className="p-4">
+									<ExternalPluginConfigure plugin={plugin} settings={formValues} onChange={handleSettingChange} />
+								</Card>
+							</div>
+						))}
+
 					{!restricted &&
 						settingsManifest.configure !== "custom" &&
 						settingsManifest.settings &&
@@ -369,6 +392,7 @@ export function PluginPage({
 							heading={t("marketplace.ui.setupGuide")}
 							collapsible
 							defaultOpen={
+								!intelligenceSettings &&
 								getPluginSetupStatus({ ...plugin, customSettings: formValues }, notifState?.access).needsSetup
 							}
 						>
@@ -488,12 +512,25 @@ export function PluginPage({
 
 					{/* Card 4: Danger Zone & Uninstallation */}
 					<div className="flex flex-col gap-1.5 mt-2">
-						<h2 className="text-xs font-bold tracking-wider text-text-faint uppercase px-1">
-							{t("marketplace.ui.management")}
-						</h2>
-						<Card>
+						{!intelligenceSettings && (
+							<h2 className="text-xs font-bold tracking-wider text-text-faint uppercase px-1">
+								{t("marketplace.ui.management")}
+							</h2>
+						)}
+						<Card
+							heading={intelligenceSettings ? t("marketplace.modern.manage") : undefined}
+							collapsible={intelligenceSettings}
+							defaultOpen={!intelligenceSettings}
+							className={intelligenceSettings ? "shadow-none" : undefined}
+						>
+							{intelligenceSettings && hostPluginControls}
+							{intelligenceSettings && (
+								<Row label={t("marketplace.modern.version")}>
+									<span className="text-xs text-text-dim">v{plugin.manifest.version}</span>
+								</Row>
+							)}
 							<Row label={t("marketplace.ui.packageId")}>
-								<span className="font-mono text-xs text-text-dim select-all bg-white/4 px-2 py-1 rounded">
+								<span className="font-mono text-xs text-text-dim select-all bg-white/4 px-2 py-1 rounded wrap-anywhere">
 									{manifest.id}
 								</span>
 							</Row>

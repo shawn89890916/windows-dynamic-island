@@ -29,7 +29,10 @@ async function buildPluginCss(widget: string) {
 				? [{ base: root, pattern: "src/core/plugins/widgets/schedule/**/*.tsx", negated: false }]
 				: []),
 			...(widget === "IslandIntelligenceWidget"
-				? [{ base: root, pattern: "src/modules/island-intelligence/GlassOrb.tsx", negated: false }]
+				? [
+						{ base: root, pattern: "src/modules/island-intelligence/GlassOrb.tsx", negated: false },
+						{ base: root, pattern: "src/core/plugins/widgets/siri/**/*.tsx", negated: false },
+					]
 				: []),
 			{ base: root, pattern: "src/core/plugins/widgets/NeedsConfigCard.tsx", negated: false },
 			{ base: root, pattern: "src/components/ui/**/*.{ts,tsx}", negated: false },
@@ -152,6 +155,9 @@ for (const source of MARKETPLACE_CATALOG.filter((plugin) => !selectedId || plugi
 	};
 	const diagnose = diagnosticNames[source.id];
 	let background = "";
+	if (source.id === "com.island.island-drop")
+		background =
+			"import {IslandDropBackground as Background,IslandDropConfigure} from '../../src/core/plugins/widgets/IslandDropWidget';";
 	if (source.id === "com.island.live-sports")
 		background = "import {SportsBackground as Background} from '../../src/core/plugins/widgets/LiveSportsWidget';";
 	if (source.id === "com.island.vpn")
@@ -200,7 +206,9 @@ for (const source of MARKETPLACE_CATALOG.filter((plugin) => !selectedId || plugi
 				? ",Configure:ScheduleAssistantConfigure"
 				: source.id === "com.island.island-intelligence"
 					? ",Configure:IslandIntelligenceConfigure,dispose:IslandIntelligenceDispose"
-					: "";
+					: source.id === "com.island.island-drop"
+						? ",Configure:IslandDropConfigure"
+						: "";
 	const intelligenceExports =
 		source.id === "com.island.island-intelligence" ? ",IslandIntelligenceConfigure,IslandIntelligenceDispose" : "";
 	const credentialPolicy = source.id === "com.island.island-intelligence" ? ",resolveCredentials:false" : "";
@@ -225,6 +233,7 @@ for (const source of MARKETPLACE_CATALOG.filter((plugin) => !selectedId || plugi
 		"com.island.obsidian",
 		"com.island.smooth-tabs",
 		"com.island.island-intelligence",
+		"com.island.island-drop",
 	].includes(source.id)
 		? `${source.id}-${manifest.version}.island-plugin.json`
 		: `${source.id}.island-plugin.json`;

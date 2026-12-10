@@ -1,4 +1,5 @@
 export const widgetEntries: Record<string, string> = {
+	"com.island.island-drop": "IslandDropWidget",
 	"com.island.island-intelligence": "IslandIntelligenceWidget",
 	"com.island.live-sports": "LiveSportsWidget",
 	"com.island.uniscout": "UniScoutWidget",

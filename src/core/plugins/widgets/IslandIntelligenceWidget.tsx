@@ -1,26 +1,14 @@
 import { emit } from "@tauri-apps/api/event";
-import {
-	BotIcon,
-	CheckIcon,
-	CopyIcon,
-	ImagePlusIcon,
-	MicIcon,
-	SendIcon,
-	SparklesIcon,
-	SquareIcon,
-	Trash2Icon,
-	VolumeXIcon,
-	XIcon,
-} from "lucide-react";
+import { CheckIcon, CopyIcon, ImagePlusIcon, MicIcon, SearchIcon, SquareIcon, Trash2Icon, XIcon } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { type FormEvent, useCallback, useEffect, useRef, useState } from "react";
-import { Button, IconButton } from "../../../components/ui/button";
+import { type CSSProperties, type FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import { command, isTauri } from "../../../core/bridge";
 import { logFileOperation, pickLocalFile } from "../../../core/filePicker";
 import { useT } from "../../../core/i18n";
 import { useIsland } from "../../../core/island";
-import type { MessageKey } from "../../../locales/keys.gen";
 import { GlassOrb } from "../../../modules/island-intelligence/GlassOrb";
+
+import { useSurfaceMotion } from "./siri/SurfaceMotion";
 
 type Role = "user" | "assistant";
 type ChatMessage = {
@@ -34,21 +22,13 @@ type ChatMessage = {
 type StreamEvent = { requestId: string; delta?: string; error?: string; done: boolean; latencyMs?: number };
 type Provider = "openai" | "gemini" | "qwen" | "deepseek" | "custom";
 const HISTORY_KEY = "island.island-intelligence.history.v1";
-const defaultModels: Record<Provider, string> = {
-	openai: "gpt-4.1-mini",
-	gemini: "gemini-2.5-flash",
-	qwen: "qwen-plus",
-	deepseek: "deepseek-flash",
-	custom: "",
-};
-
 const str = (settings: Record<string, unknown>, key: string, fallback = "") => String(settings[key] ?? fallback);
 const on = (settings: Record<string, unknown>, key: string, fallback = false) =>
 	settings[key] === true || (settings[key] === undefined && fallback);
 
 export function IslandIntelligenceWidget({ settings }: { settings: Record<string, unknown> }) {
 	const t = useT();
-	const { keepOpen } = useIsland();
+	const { keepOpen, collapse } = useIsland();
 	const scrollRef = useRef<HTMLDivElement>(null);
 	useEffect(() => () => keepOpen(false, "island-intelligence"), [keepOpen]);
 	const [messages, setMessages] = useState<ChatMessage[]>(() => {
@@ -61,12 +41,11 @@ export function IslandIntelligenceWidget({ settings }: { settings: Record<string
 		}
 	});
 	const [draft, setDraft] = useState("");
+	const [entry, setEntry] = useState<"orb" | "typing" | "answer">("orb");
 	const [image, setImage] = useState<{ dataUrl: string; name: string }>();
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState("");
-	const [latency, setLatency] = useState<number>();
 	const [copied, setCopied] = useState("");
-	const [preview, setPreview] = useState(false);
 	const [listening, setListening] = useState(false);
 	const [speaking, setSpeaking] = useState(false);
 	const [voiceLevel, setVoiceLevel] = useState(0);
@@ -88,16 +67,45 @@ export function IslandIntelligenceWidget({ settings }: { settings: Record<string
 	const settingsRef = useRef(settings);
 	settingsRef.current = settings;
 	const inputRef = useRef<HTMLTextAreaElement>(null);
+	useEffect(() => {
+		const activate = () => {
+			if (document.documentElement.dataset.islandIntelligenceShortcut !== "1") return;
+			delete document.documentElement.dataset.islandIntelligenceShortcut;
+			setEntry("orb");
+			inputRef.current?.focus();
+		};
+		window.addEventListener("island-intelligence-text-entry", activate);
+		activate();
+		return () => window.removeEventListener("island-intelligence-text-entry", activate);
+	}, []);
 	const provider = str(settings, "provider", "openai") as Provider;
 	const providerRef = useRef(provider);
 	providerRef.current = provider;
-	const modelKey = `${provider}ChatModel`;
-	const model = str(settings, modelKey, defaultModels[provider] ?? "");
-	const style = str(settings, "animationStyle", "orb");
-	const reduceMotion = on(settings, "reduceMotion");
-	const language = str(settings, "responseLanguage", "auto");
+	const [systemReduceMotion, setSystemReduceMotion] = useState(
+		() => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+	);
+	useEffect(() => {
+		const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+		const sync = () => setSystemReduceMotion(media.matches);
+		media.addEventListener("change", sync);
+		sync();
+		return () => media.removeEventListener("change", sync);
+	}, []);
+	const reduceMotion = on(settings, "reduceMotion") || Boolean(systemReduceMotion);
 	const historyEnabled = on(settings, "conversationHistory");
 	const voiceSupported = provider === "openai";
+	const orbUsesVoice =
+		str(settings, "defaultInputMethod") === "voice" &&
+		voiceSupported &&
+		on(settings, "voiceInput") &&
+		on(settings, "allowMicrophone");
+	const orbLabel = t(
+		listening
+			? "pluginQuality.islandIntelligence.stopListening"
+			: orbUsesVoice && !busy && !speaking
+				? "pluginQuality.islandIntelligence.voiceInput"
+				: "pluginQuality.islandIntelligence.promptPlaceholder",
+	);
 
 	useEffect(() => {
 		if (!historyEnabled) {
@@ -170,7 +178,6 @@ export function IslandIntelligenceWidget({ settings }: { settings: Record<string
 		if (dismissTimer.current) clearTimeout(dismissTimer.current);
 		void emit("island-intelligence://state", "dismissing").catch(() => {});
 		dismissTimer.current = setTimeout(() => {
-			setPreview(false);
 			void command("island_intelligence_stop_effect").catch(() => {});
 		}, delay);
 	}
@@ -190,6 +197,7 @@ export function IslandIntelligenceWidget({ settings }: { settings: Record<string
 		if (speechUrl.current) URL.revokeObjectURL(speechUrl.current);
 		speechUrl.current = undefined;
 		setSpeaking(false);
+		setVoiceLevel(0);
 		if (isTauri) void emit("island-intelligence://audio-level", 0).catch(() => {});
 	}
 
@@ -225,9 +233,7 @@ export function IslandIntelligenceWidget({ settings }: { settings: Record<string
 				for (const value of values) sum += (value - 128) ** 2;
 				if (now - lastEmit > 80) {
 					lastEmit = now;
-					void emit("island-intelligence://audio-level", Math.min(1, Math.sqrt(sum / values.length) / 38)).catch(
-						() => {},
-					);
+					setVoiceLevel(Math.min(1, Math.sqrt(sum / values.length) / 38));
 				}
 				speechFrame.current = requestAnimationFrame(meter);
 			};
@@ -269,50 +275,29 @@ export function IslandIntelligenceWidget({ settings }: { settings: Record<string
 			if (!on(settingsRef.current, "voiceResponse") || providerRef.current !== "openai" || event.error) setBusy(false);
 			else void playResponseAudioRef.current(responseText.current);
 			requestId.current = "";
-			if (event.latencyMs !== undefined) setLatency(event.latencyMs);
 		}
 	}, []);
 
 	useEffect(() => {
 		let unlisten: (() => void) | undefined;
 		let live = true;
+		if (!isTauri) return;
 		streamReady.current = import("@tauri-apps/api/event").then(({ listen }) =>
 			listen<StreamEvent>("island-intelligence://stream", (event) => receiveChunk(event.payload)),
 		);
-		void streamReady.current.then((fn) => {
-			if (live) unlisten = fn;
-			else fn();
-		});
+		void streamReady.current
+			.then((fn) => {
+				if (live) unlisten = fn;
+				else fn();
+			})
+			.catch(() => {
+				/* send reports a failed native stream setup */
+			});
 		return () => {
 			live = false;
 			unlisten?.();
 		};
 	}, [receiveChunk]);
-
-	const startEffect = useCallback(
-		async (phase: "activating" | "thinking" = "activating") => {
-			setError("");
-			setPreview(true);
-			try {
-				await command("island_intelligence_show_effect", {
-					style,
-					intensity: Number(settings.animationIntensity ?? 65),
-					speed: Number(settings.animationSpeed ?? 50),
-					orbSize: Number(settings.orbSize ?? 280),
-					display: str(settings, "displaySelection", "current"),
-					reduceMotion,
-					phase,
-				});
-				if (phase !== "activating") void emit("island-intelligence://state", phase).catch(() => {});
-			} catch (cause) {
-				setPreview(false);
-				setError(String(cause));
-			}
-		},
-		[settings, style, reduceMotion],
-	);
-
-	const stopEffect = () => finishEffect(180);
 
 	async function send(event?: FormEvent) {
 		event?.preventDefault();
@@ -331,6 +316,7 @@ export function IslandIntelligenceWidget({ settings }: { settings: Record<string
 		const answerId = crypto.randomUUID();
 		const next = [...messages, user, { id: answerId, role: "assistant" as const, text: "", streaming: true }];
 		setMessages(next);
+		setEntry("answer");
 		setDraft("");
 		setImage(undefined);
 		setError("");
@@ -339,7 +325,7 @@ export function IslandIntelligenceWidget({ settings }: { settings: Record<string
 		responseText.current = "";
 		try {
 			await streamReady.current;
-			await startEffect("thinking");
+			void emit("island-intelligence://state", "thinking").catch(() => {});
 			await command("island_intelligence_chat", {
 				request: {
 					requestId: answerId,
@@ -458,6 +444,7 @@ export function IslandIntelligenceWidget({ settings }: { settings: Record<string
 					});
 					void emit("island-intelligence://state", "thinking").catch(() => {});
 					setDraft((current) => `${current}${current ? " " : ""}${transcript}`);
+					setEntry("typing");
 					inputRef.current?.focus();
 				} catch (cause) {
 					setError(String(cause));
@@ -477,118 +464,85 @@ export function IslandIntelligenceWidget({ settings }: { settings: Record<string
 
 	function clearConversation() {
 		setMessages([]);
+		setEntry("orb");
 		setError("");
 		localStorage.removeItem(HISTORY_KEY);
 	}
 
+	const latest = messages.at(-1);
+	const older = messages.slice(0, -1);
+	const showAnswer = entry === "answer" && !!latest?.text;
+	const showOrb = listening || (entry !== "typing" && !showAnswer);
+	const shellRef = useRef<HTMLDivElement>(null);
+	useSurfaceMotion(shellRef, !showOrb, reduceMotion);
+	const orbPhase = listening ? "listening" : speaking ? "speaking" : busy ? "thinking" : "activating";
+
 	return (
 		<section
-			className={`flex flex-col gap-3 overflow-hidden text-text ${messages.length > 0 ? "h-full min-h-0" : ""}`}
+			className="flex min-h-0 flex-col gap-2 text-text"
+			data-siri-stage={showAnswer ? "answer" : showOrb ? "orb" : "typing"}
 			data-no-drag
-			data-panel-fill={messages.length > 0 ? "" : undefined}
+			data-panel-fill={showAnswer ? "" : undefined}
 		>
-			<header className="flex shrink-0 items-center gap-2 border-b border-white/8 pb-2">
-				<div className="grid size-8 place-items-center rounded-xl bg-accent/15 text-accent">
-					<SparklesIcon size={17} />
-				</div>
-				<div className="min-w-0 flex-1">
-					<h2 className="truncate text-sm font-semibold">{t("pluginQuality.islandIntelligence.title")}</h2>
-					<p className="truncate text-[10px] text-text-dim">
-						{providerLabel(provider)} · {model || t("pluginQuality.islandIntelligence.noModel")}
-					</p>
-				</div>
-				{latency !== undefined && <span className="text-[10px] tabular-nums text-text-dim">{latency} ms</span>}
-				{preview ? (
-					<IconButton title={t("pluginQuality.islandIntelligence.hideEffect")} onClick={stopEffect}>
-						<XIcon size={14} />
-					</IconButton>
-				) : (
-					<IconButton title={t("pluginQuality.islandIntelligence.previewEffect")} onClick={() => void startEffect()}>
-						<SparklesIcon size={14} />
-					</IconButton>
-				)}
-				<IconButton title={t("pluginQuality.islandIntelligence.clearConversation")} onClick={clearConversation}>
-					<Trash2Icon size={14} />
-				</IconButton>
-			</header>
-			{messages.length === 0 ? (
-				<div className="relative flex flex-col items-center justify-center overflow-hidden rounded-2xl bg-white/[0.04] px-5 py-4 text-center">
-					{style === "orb" ? (
-						<GlassOrb
-							phase={listening ? "listening" : "idle"}
-							intensity={Number(settings.animationIntensity ?? 65)}
-							reduceMotion={reduceMotion}
-							className="relative mb-3 h-16 w-[84px]"
-						/>
-					) : (
-						<>
-							<div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_120%,rgba(144,126,255,.24),transparent_65%)] opacity-60" />
-							<motion.div
-								animate={reduceMotion ? undefined : { scale: [1, 1.06, 1], opacity: [0.75, 1, 0.75] }}
-								transition={{ duration: Math.max(1.2, Number(settings.animationSpeed ?? 50) / 20), repeat: Infinity }}
-								className="relative mb-3 grid size-16 place-items-center rounded-full border border-white/15 bg-white/8 text-accent shadow-[0_0_40px_rgba(137,126,255,.24)]"
-							>
-								<BotIcon size={28} />
-							</motion.div>
-						</>
+			{showAnswer && (
+				<div
+					ref={scrollRef}
+					data-siri-answer
+					className="mx-2 mt-2 min-h-0 flex-1 overflow-y-auto rounded-[26px] bg-[linear-gradient(168deg,#090a0ef5_18%,#151923eb_67%,#283045d9)] p-3 text-white ring-1 ring-inset ring-white/15"
+					aria-live="polite"
+				>
+					{older.length > 1 && (
+						<details className="mb-2 px-3 text-[11px] text-white/65">
+							<summary className="cursor-pointer">{t("pluginQuality.islandIntelligence.earlierMessages")}</summary>
+							{older.map((row) => (
+								<p key={row.id} className="mt-1 whitespace-pre-wrap wrap-anywhere">
+									{row.text}
+								</p>
+							))}
+						</details>
 					)}
-					<p className="relative max-w-md text-xs text-text-dim">{t("pluginQuality.islandIntelligence.welcome")}</p>
-					<div className="relative mt-3 flex flex-wrap justify-center gap-1.5">
-						{["summarize", "translate", "proofread"].map((action) => (
-							<button
-								key={action}
-								type="button"
-								onClick={() => setDraft(`${t(`pluginQuality.islandIntelligence.prompt.${action}` as MessageKey)} `)}
-								className="rounded-full bg-white/7 px-2.5 py-1 text-[10px] text-text-dim transition hover:bg-white/12 hover:text-text"
-							>
-								{t(`pluginQuality.islandIntelligence.action.${action}` as MessageKey)}
-							</button>
-						))}
-					</div>
-				</div>
-			) : (
-				<div ref={scrollRef} className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1" aria-live="polite">
 					<AnimatePresence initial={false}>
-						{messages.map((message) => (
-							<motion.article
-								key={message.id}
-								initial={{ opacity: 0, y: 5 }}
-								animate={{ opacity: 1, y: 0 }}
-								className={`max-w-[92%] rounded-2xl px-3 py-2 text-xs leading-relaxed ${message.role === "user" ? "ml-auto bg-accent/15" : "bg-white/6"}`}
-							>
-								{message.imageDataUrl && (
-									<img
-										src={message.imageDataUrl}
-										alt={t("pluginQuality.islandIntelligence.attachment")}
-										className="mb-2 max-h-32 max-w-full rounded-lg object-contain"
-									/>
-								)}
-								{message.text && <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>}
-								{message.streaming && (
-									<span className="mt-1 inline-flex items-center gap-1 text-accent">
-										<span className="size-1 animate-pulse rounded-full bg-current" />
-										{t("pluginQuality.islandIntelligence.thinking")}
-									</span>
-								)}
-								{message.role === "assistant" && !message.streaming && message.text && (
-									<button
-										type="button"
-										className="mt-1 flex items-center gap-1 text-[10px] text-text-dim hover:text-text"
-										onClick={() => {
-											void navigator.clipboard.writeText(message.text).then(() => {
-												setCopied(message.id);
-												setTimeout(() => setCopied(""), 1200);
-											});
-										}}
-									>
-										{copied === message.id ? <CheckIcon size={11} /> : <CopyIcon size={11} />}
-										{copied === message.id
-											? t("pluginQuality.islandIntelligence.copied")
-											: t("pluginQuality.islandIntelligence.copy")}
-									</button>
-								)}
-							</motion.article>
-						))}
+						{[latest]
+							.filter((message): message is ChatMessage => !!message)
+							.map((message) => (
+								<motion.article
+									key={message.id}
+									initial={reduceMotion ? false : { opacity: 0, y: 4 }}
+									animate={{ opacity: 1, y: 0 }}
+									className="px-3 py-1.5 text-[14px] leading-relaxed"
+								>
+									{message.imageDataUrl && (
+										<img
+											src={message.imageDataUrl}
+											alt={t("pluginQuality.islandIntelligence.attachment")}
+											className="mb-2 max-h-32 max-w-full rounded-lg object-contain"
+										/>
+									)}
+									{message.text && <p className="whitespace-pre-wrap wrap-anywhere">{message.text}</p>}
+									{message.streaming && !message.text && (
+										<span className="mt-1 inline-flex items-center gap-1 text-accent">
+											{t("pluginQuality.islandIntelligence.thinking")}
+										</span>
+									)}
+									{message.role === "assistant" && !message.streaming && message.text && (
+										<button
+											type="button"
+											className="mt-1 flex items-center gap-1 text-[10px] text-text-dim hover:text-text"
+											onClick={() => {
+												void navigator.clipboard.writeText(message.text).then(() => {
+													setCopied(message.id);
+													setTimeout(() => setCopied(""), 1200);
+												});
+											}}
+										>
+											{copied === message.id ? <CheckIcon size={11} /> : <CopyIcon size={11} />}
+											{copied === message.id
+												? t("pluginQuality.islandIntelligence.copied")
+												: t("pluginQuality.islandIntelligence.copy")}
+										</button>
+									)}
+								</motion.article>
+							))}
 					</AnimatePresence>
 				</div>
 			)}
@@ -613,41 +567,125 @@ export function IslandIntelligenceWidget({ settings }: { settings: Record<string
 					</button>
 				</div>
 			)}
-			<form
-				className="shrink-0 rounded-2xl border border-white/10 bg-white/5 p-2 focus-within:border-accent/50"
-				onSubmit={(event) => void send(event)}
+			<div
+				ref={shellRef}
+				data-siri-shared-surface
+				className="relative isolate mx-auto shrink-0"
+				style={
+					{
+						"--siri-orb-width": "clamp(122px, 19vw, 190px)",
+						width:
+							"calc((1 - var(--siri-shape, 0)) * var(--siri-orb-width) + var(--siri-shape, 0) * min(390px, calc(100% - 16px)))",
+						height:
+							"calc((1 - var(--siri-shape, 0)) * var(--siri-orb-width) * 102 / 132 + var(--siri-shape, 0) * 42px)",
+					} as CSSProperties
+				}
 			>
-				<textarea
-					ref={inputRef}
-					value={draft}
-					onChange={(event) => setDraft(event.target.value)}
-					onMouseDown={() => void command("focus_island")}
-					onFocus={() => {
-						keepOpen(true, "island-intelligence");
-						void command("focus_island");
+				<div
+					aria-hidden="true"
+					className="pointer-events-none absolute inset-0 rounded-full"
+					style={{
+						opacity: "var(--siri-glass, 0)",
+						background:
+							"radial-gradient(ellipse at 17% 0%,#a9bdd233,transparent 34%), linear-gradient(173deg,#090c11e8 12%,#11161de9 73%,#252e3bdf)",
+						boxShadow:
+							"inset 0 1px 1px #e2effb6e,inset 0 -1px 1px #a8c0dd48,inset 1px 0 2px #b8c8df30,inset -1px 0 2px #b8c8df24,0 4px 10px #0003",
+						backdropFilter: "blur(12px) saturate(1.45)",
 					}}
-					onBlur={() => keepOpen(false, "island-intelligence")}
-					onKeyDown={(event) => {
-						if (event.key === "Escape") {
-							event.stopPropagation();
-							event.currentTarget.blur();
-							return;
-						}
-						if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
-							event.preventDefault();
-							void send();
-						}
-					}}
-					placeholder={t("pluginQuality.islandIntelligence.promptPlaceholder")}
-					aria-label={t("pluginQuality.islandIntelligence.promptPlaceholder")}
-					className="max-h-24 min-h-8 w-full resize-none bg-transparent px-1 py-1.5 text-xs outline-none placeholder:text-text-dim/70"
-					rows={2}
 				/>
-				<div className="flex items-center gap-1">
+
+				<button
+					type="button"
+					aria-label={orbLabel}
+					title={orbLabel}
+					data-siri-orb-trigger
+					onClick={() => {
+						if (listening || (orbUsesVoice && !busy && !speaking)) void toggleMicrophone();
+						else {
+							setEntry("typing");
+							inputRef.current?.focus();
+						}
+					}}
+					tabIndex={showOrb ? 0 : -1}
+					aria-hidden={!showOrb || undefined}
+					className="absolute left-1/2 top-0 grid place-items-center rounded-[44%] focus-visible:outline-2 focus-visible:outline-accent"
+					style={{
+						width: "var(--siri-orb-width)",
+						aspectRatio: "132 / 102",
+						opacity: "var(--siri-lens, 1)",
+						transformOrigin: "50% 0%",
+						transform:
+							"translateX(-50%) scale(calc(1 + var(--siri-shape, 0) * 1.5), calc(1 - var(--siri-shape, 0) * .67))",
+						pointerEvents: showOrb ? "auto" : "none",
+					}}
+				>
+					<GlassOrb
+						phase={showOrb ? orbPhase : "idle"}
+						alignTop
+						level={voiceLevel}
+						levelAt={performance.now()}
+						intensity={Number(settings.animationIntensity ?? 65)}
+						speed={Number(settings.animationSpeed ?? 50)}
+						reduceMotion={reduceMotion}
+						className="relative h-full w-full"
+					/>
+				</button>
+				<form
+					data-siri-composer
+					className="absolute inset-x-0 top-0 isolate flex h-[42px] items-center gap-2 px-3 text-white"
+					style={{ opacity: "var(--siri-text, 0)", pointerEvents: showOrb ? "none" : "auto" }}
+					onSubmit={(event) => void send(event)}
+				>
+					<span
+						className="pointer-events-none grid size-[18px] shrink-0 place-items-center text-white/56"
+						aria-hidden="true"
+					>
+						<SearchIcon size={15} strokeWidth={1.7} />
+					</span>
+					<textarea
+						ref={inputRef}
+						tabIndex={entry === "orb" ? -1 : undefined}
+						value={draft}
+						onChange={(event) => {
+							setDraft(event.target.value);
+							setEntry("typing");
+						}}
+						onPaste={(event) => {
+							const attachment = Array.from(event.clipboardData.files).find((file) => file.type.startsWith("image/"));
+							if (!attachment || !on(settings, "allowImages", true)) return;
+							event.preventDefault();
+							setEntry("typing");
+							void attachImage(attachment).catch((cause) => setError(String(cause)));
+						}}
+						onMouseDown={() => void command("focus_island")}
+						onFocus={() => {
+							keepOpen(true, "island-intelligence");
+							void command("focus_island");
+						}}
+						onBlur={() => keepOpen(false, "island-intelligence")}
+						onKeyDown={(event) => {
+							if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+								event.stopPropagation();
+								event.currentTarget.blur();
+								collapse();
+								return;
+							}
+							if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && event.keyCode !== 229) {
+								event.preventDefault();
+								void send();
+							}
+						}}
+						placeholder={t("pluginQuality.islandIntelligence.searchOrAsk")}
+						aria-label={t("pluginQuality.islandIntelligence.promptPlaceholder")}
+						className="h-[42px] min-w-0 flex-1 resize-none bg-transparent py-[11px] text-[13px] leading-5 tracking-[-0.015em] text-white outline-none placeholder:text-white/52"
+						rows={1}
+					/>
 					<button
 						type="button"
-						className={`grid size-7 place-items-center rounded-lg text-text-dim hover:bg-white/8 hover:text-text ${on(settings, "allowImages", true) ? "cursor-pointer" : "cursor-not-allowed opacity-40"}`}
+						className={`sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:right-9 focus-visible:top-2 focus-visible:grid focus-visible:size-6 focus-visible:place-items-center focus-visible:rounded-full focus-visible:bg-black focus-visible:text-white ${on(settings, "allowImages", true) ? "cursor-pointer" : "cursor-not-allowed opacity-40"}`}
 						title={t("pluginQuality.islandIntelligence.addImage")}
+						aria-label={t("pluginQuality.islandIntelligence.addImage")}
+						tabIndex={entry === "orb" ? -1 : undefined}
 						disabled={!on(settings, "allowImages", true)}
 						onClick={() => {
 							void pickLocalFile("image", "image/*", 8 * 1024 * 1024)
@@ -674,562 +712,56 @@ export function IslandIntelligenceWidget({ settings }: { settings: Record<string
 								? t("pluginQuality.islandIntelligence.stopListening")
 								: t("pluginQuality.islandIntelligence.voiceInput")
 						}
+						tabIndex={entry === "orb" ? -1 : undefined}
+						style={busy || speaking ? { display: "none" } : undefined}
 						onClick={() => void toggleMicrophone()}
-						className={`grid size-7 place-items-center rounded-lg transition ${listening ? "bg-rose-500/20 text-rose-300" : "text-text-dim hover:bg-white/8 hover:text-text"}`}
+						className={`grid size-7 shrink-0 place-items-center rounded-full focus-visible:outline-2 focus-visible:outline-accent transition ${listening ? "bg-rose-500/20 text-rose-300" : "text-white/65 hover:bg-white/8 hover:text-white"}`}
 					>
-						<MicIcon size={14} />
+						{listening ? <SquareIcon size={14} /> : <MicIcon size={15} strokeWidth={1.6} />}
 					</button>
-					{listening && (
-						<span className="mr-auto flex items-center gap-1 text-[10px] text-rose-300">
-							<span
-								className="size-2 rounded-full bg-rose-400"
-								style={{ transform: `scale(${1 + voiceLevel * 1.4})` }}
-							/>
-							{t("pluginQuality.islandIntelligence.listening")}
-						</span>
-					)}
-					{!listening && (
-						<span className="mr-auto text-[9px] text-text-dim">
-							{language === "auto" ? t("pluginQuality.islandIntelligence.autoLanguage") : language}
-						</span>
-					)}
-					{busy ? (
-						<Button
+					{busy || speaking ? (
+						<button
 							type="button"
-							variant="soft"
-							className="h-7 px-2.5 text-[11px]"
+							className="grid size-9 shrink-0 place-items-center rounded-full bg-white/15 text-text hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-accent"
+							aria-label={t("pluginQuality.islandIntelligence.stop")}
+							title={t("pluginQuality.islandIntelligence.stop")}
 							onClick={() => {
 								if (speaking) {
 									stopSpeech();
 									finishEffect();
-								} else if (requestId.current)
-									void command("island_intelligence_cancel", { requestId: requestId.current });
+								} else if (requestId.current) {
+									void command("island_intelligence_cancel", { requestId: requestId.current }).catch((cause) =>
+										setError(String(cause)),
+									);
+								}
 							}}
 						>
-							<SquareIcon size={12} /> {t("pluginQuality.islandIntelligence.stop")}
-						</Button>
-					) : (
-						<Button type="submit" className="h-7 px-2.5 text-[11px]" disabled={!draft.trim() && !image}>
-							<SendIcon size={12} /> {t("pluginQuality.islandIntelligence.send")}
-						</Button>
-					)}
-					{speaking && (
-						<button
-							type="button"
-							title={t("pluginQuality.islandIntelligence.stopSpeaking")}
-							onClick={() => {
-								stopSpeech();
-								finishEffect();
-							}}
-							className="grid size-7 place-items-center rounded-lg text-accent hover:bg-accent/10"
-						>
-							<VolumeXIcon size={14} />
+							<SquareIcon size={14} />
 						</button>
-					)}
-				</div>
-			</form>
-			<p className="shrink-0 text-center text-[9px] text-text-dim/70">
-				{t("pluginQuality.islandIntelligence.dataNotice")}
-			</p>
+					) : null}
+				</form>
+			</div>
+			{showAnswer && older.length > 1 && (
+				<button type="button" className="sr-only focus-visible:not-sr-only" onClick={clearConversation}>
+					<Trash2Icon size={13} /> {t("pluginQuality.islandIntelligence.clearConversation")}
+				</button>
+			)}
+
+			{listening && (
+				<span role="status" className="text-center text-xs text-text-dim">
+					{t("pluginQuality.islandIntelligence.listening")}
+				</span>
+			)}
+			{image && (
+				<p className="shrink-0 text-center text-[11px] text-text-dim">
+					{t("pluginQuality.islandIntelligence.dataNotice")}
+				</p>
+			)}
 		</section>
 	);
 }
 
-function providerLabel(provider: Provider) {
-	return {
-		openai: "OpenAI",
-		gemini: "Google Gemini",
-		qwen: "Alibaba Cloud Qwen",
-		deepseek: "DeepSeek",
-		custom: "Custom API",
-	}[provider];
-}
-
-const settingClass =
-	"w-full rounded-xl border border-hairline bg-[var(--settings-control)] px-3 py-2 text-xs text-text outline-none focus:border-accent/60";
-const groupClass = "space-y-3 rounded-2xl border border-hairline bg-[var(--settings-surface)] p-4";
-
-export function IslandIntelligenceConfigure({
-	settings,
-	onChange,
-}: {
-	settings: Record<string, unknown>;
-	onChange: (key: string, value: unknown) => void;
-}) {
-	const t = useT();
-	const [page, setPage] = useState("general");
-	const [status, setStatus] = useState("");
-	const [busy, setBusy] = useState(false);
-	const [models, setModels] = useState<{ id: string; displayName: string }[]>([]);
-	const [devices, setDevices] = useState<{ inputs: MediaDeviceInfo[]; outputs: MediaDeviceInfo[] }>({
-		inputs: [],
-		outputs: [],
-	});
-	const [preview, setPreview] = useState(false);
-	const provider = str(settings, "provider", "openai") as Provider;
-	const modelKey = `${provider}ChatModel`;
-	const style = str(settings, "animationStyle", "orb");
-	const reduceMotion = on(settings, "reduceMotion");
-	const pages = ["general", "provider", "appearance", "voice", "permissions", "privacy"];
-	useEffect(() => {
-		if (!navigator.mediaDevices?.enumerateDevices) return;
-		void navigator.mediaDevices.enumerateDevices().then((all) =>
-			setDevices({
-				inputs: all.filter((device) => device.kind === "audioinput"),
-				outputs: all.filter((device) => device.kind === "audiooutput"),
-			}),
-		);
-	}, []);
-	useEffect(
-		() => () => {
-			if (preview && isTauri) void command("island_intelligence_stop_effect").catch(() => {});
-		},
-		[preview],
-	);
-	function field(key: string, label: string, fallback = "", type: "text" | "password" = "text", placeholder = "") {
-		const saved = type === "password" && str(settings, key).startsWith("island:credential");
-		return (
-			<label className="block space-y-1.5 text-xs">
-				<span className="text-text-dim">{label}</span>
-				<input
-					type={type}
-					className={settingClass}
-					defaultValue={type === "password" ? "" : str(settings, key, fallback)}
-					placeholder={saved ? t("pluginQuality.islandIntelligence.keyAlreadySaved") : placeholder}
-					autoComplete={type === "password" ? "new-password" : "off"}
-					onBlur={(event) => {
-						if (event.currentTarget.value) onChange(key, event.currentTarget.value);
-						event.currentTarget.value = "";
-					}}
-				/>
-			</label>
-		);
-	}
-	function toggle(key: string, label: string, defaultValue = false) {
-		return (
-			<label className="flex cursor-pointer items-center justify-between gap-4 text-xs">
-				<span>{label}</span>
-				<input
-					type="checkbox"
-					checked={on(settings, key, defaultValue)}
-					onChange={(event) => onChange(key, event.target.checked)}
-					className="size-4 accent-violet-400"
-				/>
-			</label>
-		);
-	}
-	function select(key: string, label: string, choices: [string, string][], fallback: string) {
-		return (
-			<label className="block space-y-1.5 text-xs">
-				<span className="text-text-dim">{label}</span>
-				<select
-					value={str(settings, key, fallback)}
-					onChange={(event) => onChange(key, event.target.value)}
-					className={settingClass}
-				>
-					{choices.map(([value, text]) => (
-						<option key={value} value={value}>
-							{text}
-						</option>
-					))}
-				</select>
-			</label>
-		);
-	}
-	async function testConnection() {
-		setBusy(true);
-		setStatus("");
-		try {
-			const ms = await command<number>("island_intelligence_test_connection");
-			setStatus(t("pluginQuality.islandIntelligence.connectionOk", { ms }));
-		} catch (cause) {
-			setStatus(String(cause));
-		} finally {
-			setBusy(false);
-		}
-	}
-	async function refreshModels() {
-		setBusy(true);
-		setStatus("");
-		try {
-			setModels(await command("island_intelligence_models"));
-			setStatus(t("pluginQuality.islandIntelligence.modelsUpdated"));
-		} catch (cause) {
-			setStatus(String(cause));
-		} finally {
-			setBusy(false);
-		}
-	}
-	function resetProvider() {
-		for (const key of ["openai", "gemini", "qwen", "deepseek", "custom"] as const) {
-			onChange(`${key}ApiKey`, "");
-			onChange(`${key}ChatModel`, defaultModels[key]);
-		}
-		onChange("deepseekVisionModel", "deepseek-flash");
-		onChange("provider", "openai");
-		onChange("customBaseUrl", "");
-	}
-	return (
-		<div className="flex min-h-[520px] flex-col gap-4 text-text">
-			<nav className="flex flex-wrap gap-1 rounded-xl bg-[var(--settings-control)] p-1">
-				{pages.map((name) => (
-					<button
-						key={name}
-						type="button"
-						onClick={() => setPage(name)}
-						className={`rounded-lg px-3 py-1.5 text-[11px] transition ${page === name ? "bg-accent/15 text-accent" : "text-text-dim hover:bg-[var(--settings-hover)] hover:text-text"}`}
-					>
-						{t(`pluginQuality.islandIntelligence.section.${name}` as MessageKey)}
-					</button>
-				))}
-			</nav>
-			<div className="max-h-[62vh] min-h-0 space-y-3 overflow-y-auto pr-1">
-				{page === "general" && (
-					<section className={groupClass}>
-						<h3 className="text-sm font-semibold">{t("pluginQuality.islandIntelligence.section.general")}</h3>
-						{toggle("enabled", t("pluginQuality.islandIntelligence.enable"), true)}
-						{select(
-							"defaultInputMethod",
-							t("pluginQuality.islandIntelligence.defaultInput"),
-							[
-								["text", t("pluginQuality.islandIntelligence.text")],
-								["voice", t("pluginQuality.islandIntelligence.voice")],
-							],
-							"text",
-						)}
-						{select(
-							"responseLanguage",
-							t("pluginQuality.islandIntelligence.language"),
-							[
-								["auto", t("pluginQuality.islandIntelligence.autoLanguage")],
-								["en", "English"],
-								["zh-CN", "简体中文"],
-								["zh-TW", "繁體中文"],
-								["ja", "日本語"],
-								["ko", "한국어"],
-								["fr", "Français"],
-								["de", "Deutsch"],
-								["es", "Español"],
-							],
-							"auto",
-						)}
-						{field("systemPrompt", t("pluginQuality.islandIntelligence.customInstructions"))}
-						{toggle("conversationHistory", t("pluginQuality.islandIntelligence.history"))}
-						<p className="text-[10px] leading-relaxed text-text-dim">
-							{t("pluginQuality.islandIntelligence.shortcutHint")}
-						</p>
-					</section>
-				)}
-				{page === "provider" && (
-					<>
-						<section className={groupClass}>
-							<h3 className="text-sm font-semibold">{t("pluginQuality.islandIntelligence.section.provider")}</h3>
-							{select(
-								"provider",
-								t("pluginQuality.islandIntelligence.provider"),
-								[
-									["openai", "OpenAI"],
-									["gemini", "Google Gemini"],
-									["qwen", "Alibaba Cloud Qwen"],
-									["deepseek", "DeepSeek"],
-									["custom", "Custom OpenAI-compatible API"],
-								],
-								"openai",
-							)}
-							{provider === "openai" && (
-								<>
-									{field("openaiApiKey", t("pluginQuality.islandIntelligence.apiKey"), "", "password", "sk-…")}
-									{field("openaiChatModel", t("pluginQuality.islandIntelligence.chatModel"), defaultModels.openai)}
-									{field("openaiVisionModel", t("pluginQuality.islandIntelligence.visionModel"), "gpt-4.1-mini")}
-									{field("openaiSpeechModel", t("pluginQuality.islandIntelligence.sttModel"), "gpt-4o-mini-transcribe")}
-									{field("openaiTtsModel", t("pluginQuality.islandIntelligence.ttsModel"), "gpt-4o-mini-tts")}
-								</>
-							)}
-							{provider === "gemini" && (
-								<>
-									{field("geminiApiKey", t("pluginQuality.islandIntelligence.apiKey"), "", "password", "AIza…")}
-									{field("geminiChatModel", t("pluginQuality.islandIntelligence.chatModel"), defaultModels.gemini)}
-									{field("geminiVisionModel", t("pluginQuality.islandIntelligence.visionModel"), "gemini-2.5-flash")}
-									{field(
-										"geminiBaseUrl",
-										t("pluginQuality.islandIntelligence.baseUrl"),
-										"https://generativelanguage.googleapis.com/v1beta",
-									)}
-								</>
-							)}
-							{provider === "qwen" && (
-								<>
-									{field("qwenApiKey", t("pluginQuality.islandIntelligence.apiKey"), "", "password", "sk-…")}
-									{field("qwenChatModel", t("pluginQuality.islandIntelligence.chatModel"), defaultModels.qwen)}
-									{field("qwenVisionModel", t("pluginQuality.islandIntelligence.visionModel"), "qwen-vl-max")}
-									{field(
-										"qwenBaseUrl",
-										t("pluginQuality.islandIntelligence.baseUrl"),
-										"https://dashscope.aliyuncs.com/compatible-mode/v1",
-									)}
-								</>
-							)}
-							{provider === "deepseek" && (
-								<>
-									{field("deepseekApiKey", t("pluginQuality.islandIntelligence.apiKey"), "", "password", "sk-…")}
-									{field("deepseekChatModel", t("pluginQuality.islandIntelligence.chatModel"), defaultModels.deepseek)}
-									{field("deepseekVisionModel", t("pluginQuality.islandIntelligence.visionModel"), "deepseek-flash")}
-								</>
-							)}
-							{provider === "custom" && (
-								<>
-									{field(
-										"customBaseUrl",
-										t("pluginQuality.islandIntelligence.baseUrl"),
-										"",
-										"text",
-										"https://api.example.com/v1",
-									)}
-									{field("customApiKey", t("pluginQuality.islandIntelligence.apiKey"), "", "password")}
-									{field("customChatModel", t("pluginQuality.islandIntelligence.chatModel"))}
-									{field("customVisionModel", t("pluginQuality.islandIntelligence.visionModel"))}
-								</>
-							)}
-							<div className="grid grid-cols-2 gap-2">
-								<Button type="button" variant="soft" disabled={busy} onClick={() => void testConnection()}>
-									{t("pluginQuality.islandIntelligence.testConnection")}
-								</Button>
-								<Button type="button" variant="soft" disabled={busy} onClick={() => void refreshModels()}>
-									{t("pluginQuality.islandIntelligence.refreshModels")}
-								</Button>
-							</div>
-							{field("connectionTimeout", t("pluginQuality.islandIntelligence.timeout"), "45")}
-							{models.length > 0 && (
-								<select
-									className={settingClass}
-									value={str(settings, modelKey)}
-									onChange={(event) => onChange(modelKey, event.target.value)}
-								>
-									{models.map((row) => (
-										<option key={row.id} value={row.id}>
-											{row.displayName} ({row.id})
-										</option>
-									))}
-								</select>
-							)}
-							{status && (
-								<p role="status" className="break-all text-[10px] text-text-dim">
-									{status}
-								</p>
-							)}
-						</section>
-						<section className={groupClass}>
-							<div className="flex items-center justify-between">
-								<span className="text-xs font-medium">{t("pluginQuality.islandIntelligence.configuration")}</span>
-								<button type="button" onClick={resetProvider} className="text-[10px] text-text-dim hover:text-text">
-									{t("pluginQuality.islandIntelligence.reset")}
-								</button>
-							</div>
-							<p className="text-[10px] text-text-dim">{t("pluginQuality.islandIntelligence.keyStorage")}</p>
-						</section>
-					</>
-				)}
-				{page === "appearance" && (
-					<section className={groupClass}>
-						<h3 className="text-sm font-semibold">{t("pluginQuality.islandIntelligence.section.appearance")}</h3>
-						<div className="grid grid-cols-2 gap-2">
-							{[
-								["orb", t("pluginQuality.islandIntelligence.liquidOrb")],
-								["edgeGlow", t("pluginQuality.islandIntelligence.edgeGlow")],
-							].map(([value, label]) => (
-								<button
-									key={value}
-									type="button"
-									onClick={() => onChange("animationStyle", value)}
-									className={`rounded-xl border p-3 text-left text-xs transition ${style === value ? "border-accent bg-accent/10" : "border-white/8 bg-white/3"}`}
-								>
-									{value === "orb" ? (
-										<GlassOrb phase="idle" className="relative mx-auto mb-2 h-10 w-[52px]" reduceMotion />
-									) : (
-										<span className="mb-2 block h-10 rounded-lg bg-[radial-gradient(ellipse_at_50%_120%,#8175ff55,transparent_70%)]" />
-									)}
-									{label}
-								</button>
-							))}
-						</div>
-						<label className="block space-y-1 text-xs">
-							<span>{t("pluginQuality.islandIntelligence.intensity")}</span>
-							<input
-								type="range"
-								min="10"
-								max="100"
-								value={Number(settings.animationIntensity ?? 65)}
-								onChange={(event) => onChange("animationIntensity", Number(event.target.value))}
-								className="w-full accent-violet-400"
-							/>
-						</label>
-						<label className="block space-y-1 text-xs">
-							<span>{t("pluginQuality.islandIntelligence.speed")}</span>
-							<input
-								type="range"
-								min="10"
-								max="100"
-								value={Number(settings.animationSpeed ?? 50)}
-								onChange={(event) => onChange("animationSpeed", Number(event.target.value))}
-								className="w-full accent-violet-400"
-							/>
-						</label>
-						{style === "orb" && (
-							<label className="block space-y-1 text-xs">
-								<span>{t("pluginQuality.islandIntelligence.orbSize")}</span>
-								<input
-									type="range"
-									min="140"
-									max="520"
-									value={Number(settings.orbSize ?? 280)}
-									onChange={(event) => onChange("orbSize", Number(event.target.value))}
-									className="w-full accent-violet-400"
-								/>
-							</label>
-						)}
-						{select(
-							"displaySelection",
-							t("pluginQuality.islandIntelligence.display"),
-							[
-								["current", t("pluginQuality.islandIntelligence.currentDisplay")],
-								["all", t("pluginQuality.islandIntelligence.allDisplays")],
-							],
-							"current",
-						)}
-						{toggle("reduceMotion", t("pluginQuality.islandIntelligence.reduceMotion"))}
-						<Button
-							type="button"
-							variant="soft"
-							onClick={() => {
-								if (preview) {
-									setPreview(false);
-									void command("island_intelligence_stop_effect");
-								} else {
-									setPreview(true);
-									void command("island_intelligence_show_effect", {
-										style,
-										intensity: Number(settings.animationIntensity ?? 65),
-										speed: Number(settings.animationSpeed ?? 50),
-										orbSize: Number(settings.orbSize ?? 280),
-										display: str(settings, "displaySelection", "current"),
-										phase: "activating",
-										reduceMotion,
-									});
-								}
-							}}
-						>
-							{preview
-								? t("pluginQuality.islandIntelligence.hideEffect")
-								: t("pluginQuality.islandIntelligence.previewAnimation")}
-						</Button>
-					</section>
-				)}
-				{page === "voice" && (
-					<section className={groupClass}>
-						<h3 className="text-sm font-semibold">{t("pluginQuality.islandIntelligence.section.voice")}</h3>
-						{toggle("voiceInput", t("pluginQuality.islandIntelligence.voiceInput"))}
-						{select(
-							"microphoneDevice",
-							t("pluginQuality.islandIntelligence.microphone"),
-							[
-								["", t("pluginQuality.islandIntelligence.defaultDevice")],
-								...devices.inputs.map(
-									(device, index) =>
-										[
-											device.deviceId,
-											device.label || `${t("pluginQuality.islandIntelligence.microphone")} ${index + 1}`,
-										] as [string, string],
-								),
-							],
-							"",
-						)}
-						{toggle("voiceResponse", t("pluginQuality.islandIntelligence.voiceResponse"))}
-						{select(
-							"voiceSelection",
-							t("pluginQuality.islandIntelligence.voiceSelection"),
-							[
-								["alloy", "Alloy"],
-								["ash", "Ash"],
-								["ballad", "Ballad"],
-								["coral", "Coral"],
-								["echo", "Echo"],
-								["fable", "Fable"],
-								["nova", "Nova"],
-								["onyx", "Onyx"],
-								["sage", "Sage"],
-								["shimmer", "Shimmer"],
-							],
-							"alloy",
-						)}
-						{select(
-							"audioOutputDevice",
-							t("pluginQuality.islandIntelligence.audioOutput"),
-							[
-								["", t("pluginQuality.islandIntelligence.defaultDevice")],
-								...devices.outputs.map(
-									(device, index) =>
-										[
-											device.deviceId,
-											device.label || `${t("pluginQuality.islandIntelligence.audioOutput")} ${index + 1}`,
-										] as [string, string],
-								),
-							],
-							"",
-						)}
-						{select(
-							"pushToTalk",
-							t("pluginQuality.islandIntelligence.pushToTalk"),
-							[
-								["hold", t("pluginQuality.islandIntelligence.holdToTalk")],
-								["toggle", t("pluginQuality.islandIntelligence.clickToTalk")],
-							],
-							"hold",
-						)}
-						{provider !== "openai" && (
-							<p className="text-[10px] text-text-dim">{t("pluginQuality.islandIntelligence.voiceProviderLimit")}</p>
-						)}
-						<p className="text-[10px] text-text-dim">{t("pluginQuality.islandIntelligence.wakeWordOff")}</p>
-					</section>
-				)}
-				{page === "permissions" && (
-					<section className={groupClass}>
-						<h3 className="text-sm font-semibold">{t("pluginQuality.islandIntelligence.section.permissions")}</h3>
-						{toggle("allowMicrophone", t("pluginQuality.islandIntelligence.permissionMicrophone"))}
-						{toggle("allowImages", t("pluginQuality.islandIntelligence.permissionImages"), true)}
-						{["permissionSelectedText", "permissionPluginActions", "permissionSystemActions"].map((key) => (
-							<label
-								key={key}
-								className="flex cursor-not-allowed items-center justify-between gap-4 text-xs text-text-dim"
-							>
-								<span>{t(`pluginQuality.islandIntelligence.${key}` as MessageKey)}</span>
-								<input type="checkbox" disabled checked={false} className="size-4 accent-violet-400" />
-							</label>
-						))}
-						<p className="text-[10px] leading-relaxed text-text-dim">
-							{t("pluginQuality.islandIntelligence.permissionsNote")}
-						</p>
-						<p className="text-[10px] text-text-faint">{t("pluginQuality.islandIntelligence.permissionUnavailable")}</p>
-					</section>
-				)}
-				{page === "privacy" && (
-					<section className={groupClass}>
-						<h3 className="text-sm font-semibold">{t("pluginQuality.islandIntelligence.section.privacy")}</h3>
-						{toggle("conversationHistory", t("pluginQuality.islandIntelligence.history"))}
-						<Button variant="soft" type="button" onClick={() => localStorage.removeItem(HISTORY_KEY)}>
-							{t("pluginQuality.islandIntelligence.clearHistory")}
-						</Button>
-						<p className="text-[10px] leading-relaxed text-text-dim">
-							{t("pluginQuality.islandIntelligence.privacyNote")}
-						</p>
-						<p className="text-[10px] text-text-dim">
-							{providerLabel(provider)} · {t("pluginQuality.islandIntelligence.apiUsageNotice")}
-						</p>
-					</section>
-				)}
-			</div>
-		</div>
-	);
-}
+export { IslandIntelligenceConfigure } from "./siri/Configure";
 
 export function IslandIntelligenceDispose() {
 	if (isTauri) void command("island_intelligence_stop_effect").catch(() => {});

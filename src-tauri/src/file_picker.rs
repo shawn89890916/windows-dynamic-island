@@ -137,20 +137,56 @@ fn picked_file(path: &std::path::Path, kind: PickerKind, max_bytes: u64) -> Resu
 }
 
 #[cfg(windows)]
-fn pick_and_read(owner: isize, kind: PickerKind, max_bytes: u64, app: AppHandle) -> Result<Option<PickedFile>, String> {
+fn pick_and_read(
+    owner: isize,
+    kind: PickerKind,
+    max_bytes: u64,
+    app: AppHandle,
+) -> Result<Option<PickedFile>, String> {
+    choose_paths(owner, Some(kind), false, app)?
+        .first()
+        .map(|path| picked_file(path, kind, max_bytes))
+        .transpose()
+}
+
+pub async fn pick_paths(
+    window: WebviewWindow,
+    folders: bool,
+) -> Result<Vec<std::path::PathBuf>, String> {
+    use tauri::Manager;
+    let owner = window.hwnd().map_err(|_| "Could not attach file picker")?.0 as isize;
+    let app = window.app_handle().clone();
+    tauri::async_runtime::spawn_blocking(move || choose_paths(owner, None, folders, app))
+        .await
+        .map_err(|_| "File picker worker stopped unexpectedly".to_string())?
+}
+
+#[cfg(windows)]
+fn choose_paths(
+    owner: isize,
+    kind: Option<PickerKind>,
+    folders: bool,
+    app: AppHandle,
+) -> Result<Vec<std::path::PathBuf>, String> {
     use windows::Win32::Foundation::HWND;
     use windows::Win32::System::Com::{
-        CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize,
+        CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+        CoTaskMemFree, CoUninitialize,
     };
-    use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
-    use windows::Win32::UI::Shell::{FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH};
     use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, IsWindowEnabled};
+    use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+    use windows::Win32::UI::Shell::{
+        FOS_ALLOWMULTISELECT, FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog,
+        IFileOpenDialog, SIGDN_FILESYSPATH,
+    };
     use windows::core::{HRESULT, PCWSTR};
 
     struct Apartment(bool);
     impl Drop for Apartment {
         fn drop(&mut self) {
-            if self.0 { unsafe { CoUninitialize() } }
+            if self.0 {
+                unsafe { CoUninitialize() }
+            }
         }
     }
     struct RestoreOwner(HWND, bool, AppHandle);
@@ -164,7 +200,10 @@ fn pick_and_read(owner: isize, kind: PickerKind, max_bytes: u64, app: AppHandle)
                     &self.2,
                     "info",
                     "file-picker",
-                    &format!("Native picker owner enabled after close: {}.", IsWindowEnabled(self.0).as_bool()),
+                    &format!(
+                        "Native picker owner enabled after close: {}.",
+                        IsWindowEnabled(self.0).as_bool()
+                    ),
                 );
             }
         }
@@ -184,29 +223,83 @@ fn pick_and_read(owner: isize, kind: PickerKind, max_bytes: u64, app: AppHandle)
         let restore_owner = RestoreOwner(owner, owner_enabled, app.clone());
         let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)
             .map_err(|_| "Could not create the native file picker")?;
-        let (label, pattern) = kind.filter();
-        let label = windows::core::HSTRING::from(label);
-        let pattern = windows::core::HSTRING::from(pattern);
-        let filters = [COMDLG_FILTERSPEC { pszName: PCWSTR(label.as_ptr()), pszSpec: PCWSTR(pattern.as_ptr()) }];
-        dialog.SetFileTypes(&filters).map_err(|_| "Could not configure the native file picker")?;
-        crate::diagnostics::record(&app, "info", "file-picker", "Native file picker modal state entered.");
+        if let Some(kind) = kind {
+            let (label, pattern) = kind.filter();
+            let label = windows::core::HSTRING::from(label);
+            let pattern = windows::core::HSTRING::from(pattern);
+            let filters = [COMDLG_FILTERSPEC {
+                pszName: PCWSTR(label.as_ptr()),
+                pszSpec: PCWSTR(pattern.as_ptr()),
+            }];
+            dialog
+                .SetFileTypes(&filters)
+                .map_err(|_| "Could not configure the native file picker")?;
+        }
+        let extra = if folders {
+            FOS_PICKFOLDERS
+        } else if kind.is_none() {
+            FOS_ALLOWMULTISELECT
+        } else {
+            Default::default()
+        };
+        let options = dialog
+            .GetOptions()
+            .map_err(|_| "Could not read file picker options")?;
+        dialog
+            .SetOptions(options | FOS_FORCEFILESYSTEM | extra)
+            .map_err(|_| "Could not configure the native file picker")?;
+        crate::diagnostics::record(
+            &app,
+            "info",
+            "file-picker",
+            "Native file picker modal state entered.",
+        );
         if let Err(error) = dialog.Show((!owner.0.is_null()).then_some(owner)) {
-            crate::diagnostics::record(&app, "info", "file-picker", "Native file picker modal state exited.");
+            crate::diagnostics::record(
+                &app,
+                "info",
+                "file-picker",
+                "Native file picker modal state exited.",
+            );
             if error.code() == HRESULT(0x8007_04C7u32 as i32) {
                 drop(restore_owner);
-                return Ok(None);
+                return Ok(Vec::new());
             }
             return Err("The native file picker could not open".into());
         }
-        crate::diagnostics::record(&app, "info", "file-picker", "Native file picker modal state exited.");
-        let item = dialog.GetResult().map_err(|_| "The selected file could not be read")?;
-        let name = item.GetDisplayName(SIGDN_FILESYSPATH).map_err(|_| "The selected file path could not be read")?;
-        let path_string = name.to_string();
-        CoTaskMemFree(Some(name.0 as _));
-        let path = std::path::PathBuf::from(path_string.map_err(|_| "The selected file path was invalid")?);
-        let result = picked_file(&path, kind, max_bytes).map(Some);
+        crate::diagnostics::record(
+            &app,
+            "info",
+            "file-picker",
+            "Native file picker modal state exited.",
+        );
+        let items = dialog
+            .GetResults()
+            .map_err(|_| "The selected files could not be read")?;
+        let count = items
+            .GetCount()
+            .map_err(|_| "The selected files could not be read")?;
+        if count > 64 {
+            return Err("Select at most 64 files at a time".into());
+        }
+        let mut paths = Vec::with_capacity(count as usize);
+        for index in 0..count {
+            let item = items
+                .GetItemAt(index)
+                .map_err(|_| "The selected file could not be read")?;
+            let name = item
+                .GetDisplayName(SIGDN_FILESYSPATH)
+                .map_err(|_| "The selected file path could not be read")?;
+            let path_string = name.to_string();
+            CoTaskMemFree(Some(name.0 as _));
+            paths.push(
+                path_string
+                    .map_err(|_| "The selected file path was invalid")?
+                    .into(),
+            );
+        }
         drop(restore_owner);
-        result
+        Ok(paths)
     }
 }
 
