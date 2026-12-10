@@ -190,6 +190,9 @@ try {
 		const pointer=spawnSync("pwsh",["-NoProfile","-Command",`Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Cursor]::Position = [System.Drawing.Point]::new(${x}, ${y})`],{encoding:"utf8",timeout:5000});
 		assert.equal(pointer.status,0,pointer.error?.message||pointer.stderr);
 		await compact.click();
+		// The generic island click expands the shell but may restore a different tab.
+		// Select Music from the actual toolbar before exercising its controls.
+		await openPinnedTab(island,"Music");
 		const full=island.locator("[data-music-full]");
 		await full.waitFor({state:"visible",timeout:12000});
 		await sleep(350);
