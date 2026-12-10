@@ -1,5 +1,7 @@
 import { describe, expect, it } from "bun:test";
+import type { ModuleEntry } from "../../core/types";
 import {
+	anchorIslandTop,
 	balanceSideTasks,
 	fitGeometry,
 	fitSeparatedCapsuleSize,
@@ -13,6 +15,39 @@ import {
 	uniformSidePillWidth,
 	variantOf,
 } from "./geometry";
+
+it("anchors the top-taskbar shell using the idle height, never the current panel height", () => {
+	expect(anchorIslandTop(4, 24, 27)).toBe(10.5);
+	expect(anchorIslandTop(4, 8, 27)).toBe(0);
+	expect(anchorIslandTop(4, null, 27)).toBe(4);
+});
+
+it("keeps a slim Windows music activity level with the empty island", () => {
+	const look = { style: "windows", tabsPosition: "bottom", idleClock: false } as const;
+	const v = variantOf(look);
+	const entry: ModuleEntry = {
+		module: { id: "music", title: "music.title", useView: () => entry.view },
+		view: {
+			active: true,
+			icon: null,
+			expanded: null,
+			priority: 50,
+			accent: "#fff",
+			compact: { width: 168, height: 24 },
+		},
+	};
+	const fit = (mode: "idle" | "compact" | "expanded", widthPercent: number, heightPercent: number) =>
+		fitGeometry(geometry(v, look, mode, { width: 300, height: 126, radius: 22 }, entry, false, undefined, true), {
+			widthPercent,
+			heightPercent,
+			maxWidth: 1366,
+			maxHeight: 768,
+			attachedNotch: false,
+		});
+	expect(fit("idle", 40, 90)).toMatchObject({ width: 44, height: 22 });
+	expect(fit("compact", 60, 90)).toMatchObject({ width: 101, height: 22 });
+	expect(fit("expanded", 80, 100)).toMatchObject({ width: 240, height: 126, radius: 22 });
+});
 
 it("standalone reminders use their own height without reserving the module bar", () => {
 	for (const style of ["windows", "dynamic"] as const) {

@@ -82,7 +82,13 @@ const WINDOWS: Variant = {
 	collapseSpring: { type: "spring", stiffness: 410, damping: 31, mass: 0.84 },
 };
 /** Windows Island at rest without the clock: a small, empty pill. */
-const WINDOWS_BARE_IDLE: Geo = { width: 110, height: 30, radius: 15, ear: 0 };
+export const WINDOWS_BARE_IDLE_HEIGHT = 24;
+const WINDOWS_BARE_IDLE: Geo = {
+	width: 110,
+	height: WINDOWS_BARE_IDLE_HEIGHT,
+	radius: WINDOWS_BARE_IDLE_HEIGHT / 2,
+	ear: 0,
+};
 const MAC_IDLE: Geo = { width: 40, height: 24, radius: 12, ear: 0 };
 const MAC_COMPACT_WIDTH = 128;
 const MAC_COMPACT_HEIGHT = 38;
@@ -117,7 +123,7 @@ export function geometry(
 	v: Variant,
 	look: Pick<Appearance, "style" | "idleClock">,
 	mode: IslandMode,
-	bigSize: { width: number; height: number } | undefined,
+	bigSize: { width: number; height: number; radius?: number } | undefined,
 	primary: ModuleEntry | undefined,
 	macCompact = false,
 	macCompactWidth = MAC_COMPACT_WIDTH,
@@ -129,18 +135,26 @@ export function geometry(
 		case "idle":
 			if (macCompact) return MAC_IDLE;
 			return look.style === "windows" && !look.idleClock ? WINDOWS_BARE_IDLE : v.idle;
-		case "compact":
+		case "compact": {
+			const customHeight = primary?.view.compact?.height;
+			const height = macCompact ? MAC_COMPACT_HEIGHT : (customHeight ?? v.compact.height);
 			return {
 				...v.compact,
 				width: macCompact ? macCompactWidth : (primary?.view.compact?.width ?? v.compact.width),
-				radius: macCompact ? MAC_COMPACT_HEIGHT / 2 : v.compact.radius,
-				height: macCompact ? MAC_COMPACT_HEIGHT : v.compact.height,
+				radius: macCompact || customHeight !== undefined ? height / 2 : v.compact.radius,
+				height,
 			};
+		}
 		case "peek":
 		case "expanded": {
 			const size = bigSize ?? v.expanded;
 			const extra = standalonePanel ? 0 : v.tabBar;
-			return { ...v.expanded, width: size.width, height: size.height + extra + (macCompact ? MAC_CAMERA_BAND : 0) };
+			return {
+				...v.expanded,
+				width: size.width,
+				radius: size.radius ?? v.expanded.radius,
+				height: size.height + extra + (macCompact ? MAC_CAMERA_BAND : 0),
+			};
 		}
 	}
 }
@@ -165,6 +179,11 @@ export function fitMeasuredHeight(
 		radius: geo.ear > 0 ? Math.min(geo.radius, geo.width / 2) : radiusY,
 		radiusY,
 	};
+}
+
+/** Center the resting island in the top taskbar once, before opening down from that edge. */
+export function anchorIslandTop(positionTop: number, taskbarCenter: number | null, idleHeight: number) {
+	return taskbarCenter === null ? positionTop : Math.max(0, taskbarCenter - idleHeight / 2);
 }
 
 /** Apply user proportions while keeping the island inside the available screen area. */

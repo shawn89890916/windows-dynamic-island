@@ -1,4 +1,5 @@
 import { type PointerEvent, useEffect, useRef, useState } from "react";
+import { cn } from "../../../core/cn";
 import { useLocale } from "../../../core/i18n";
 import { useIsland } from "../../../core/island";
 import { formatTime, type MusicState, musicAction } from "../hooks/useMusic";
@@ -8,10 +9,12 @@ export function PlaybackProgress({
 	music,
 	position,
 	trackKey,
+	compact = false,
 }: {
 	music: MusicState;
 	position: number;
 	trackKey: string;
+	compact?: boolean;
 }) {
 	const locale = useLocale();
 	const { keepOpen } = useIsland();
@@ -43,7 +46,13 @@ export function PlaybackProgress({
 	};
 
 	return (
-		<div className="flex min-w-0 items-center gap-2.5 text-[11px] text-white/65 tabular-nums" data-music-seek>
+		<div
+			className={cn(
+				"flex min-w-0 items-center text-white/65 tabular-nums",
+				compact ? "gap-1.5 text-[9px]" : "gap-2.5 text-[11px]",
+			)}
+			data-music-seek
+		>
 			<span className="shrink-0">{formatTime(duration ? shown : position)}</span>
 			<div
 				className="relative flex h-full min-w-0 flex-1 items-center outline-none focus-within:ring-2 focus-within:ring-white/75"

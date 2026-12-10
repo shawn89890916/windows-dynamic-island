@@ -26,6 +26,7 @@ import { AmbientBubbles, SideBubbles } from "./island/Bubbles";
 import { islandContent } from "./island/content";
 import {
 	ambientWidth,
+	anchorIslandTop,
 	balanceSideTasks,
 	fitGeometry,
 	fitMeasuredHeight,
@@ -146,6 +147,11 @@ export function Island() {
 	// Notch mode attaches to the display edge even when a taskbar occupies it.
 	const taskbarAligned = windows && taskbarCenter !== null;
 	const attachedNotch = !taskbarAligned && !windows && effectiveTop <= 0;
+	const idleSize = readIslandSize(s, look.style, "idle");
+	const idleHeight = Math.round(
+		(geometry(v, look, "idle", undefined, undefined, macCompact).height * idleSize.height) / 100,
+	);
+	const shellTop = anchorIslandTop(effectiveTop, taskbarAligned ? taskbarCenter : null, Math.max(1, idleHeight));
 	useSyncLocale();
 	useIslandFileDrop(ctl);
 
@@ -239,7 +245,7 @@ export function Island() {
 	const fitOptions = {
 		widthPercent: size.width,
 		heightPercent: size.height,
-		maxHeight: viewport.height - (taskbarAligned ? 0 : effectiveTop),
+		maxHeight: viewport.height - shellTop,
 		attachedNotch,
 		extraWidth: 0,
 	};
@@ -371,7 +377,7 @@ export function Island() {
 	const hidden = !macCompact && mode === "hidden";
 	const swallowed = !macCompact && mode === "swallowed";
 	const anchorOnly = macCompact && (mode === "hidden" || mode === "swallowed");
-	const macMusic = macCompact && mode === "compact" && primary?.module.id === "music";
+	const clickMusic = windows && mode === "compact" && primary?.module.id === "music";
 	const intelligencePanel = mode === "expanded" && !ctl.launcher && focused?.module.id === INTELLIGENCE_MODULE_ID;
 	const contentTop = macCompact && big && !intelligencePanel ? MAC_CAMERA_BAND : 0;
 	const anim = useIslandTransition(mode, g, attachedNotch, windows, Boolean(reducedMotion));
@@ -465,7 +471,6 @@ export function Island() {
 				{/* Scale into the tray and spring back out when the island is hidden or restored. */}
 				<motion.div
 					className="pointer-events-none relative flex origin-center justify-center"
-					style={taskbarAligned ? { top: taskbarCenter, translate: `0 max(-50%, ${-taskbarCenter}px)` } : undefined}
 					initial={false}
 					aria-hidden={hideMacCompact || avoidanceHidden || undefined}
 					inert={avoidanceHidden}
@@ -480,7 +485,7 @@ export function Island() {
 							: {
 									scale: 1,
 									opacity: avoidanceHidden ? 0 : 1,
-									y: avoidanceHidden && !reducedMotion ? -avoidanceDepth - effectiveTop - 20 : 0,
+									y: avoidanceHidden && !reducedMotion ? -avoidanceDepth - shellTop - 20 : 0,
 									filter: "blur(0px)",
 								}
 					}
@@ -501,8 +506,7 @@ export function Island() {
 						{...ctl.domHover}
 						style={{
 							...drag.style,
-							marginTop: taskbarAligned ? 0 : effectiveTop,
-							transformOrigin: taskbarAligned ? "50% 50%" : drag.style.transformOrigin,
+							marginTop: shellTop,
 						}}
 						onPointerDown={(event) => {
 							if (!swipe.onPointerDown(event)) drag.onPointerDown(event);
@@ -521,18 +525,18 @@ export function Island() {
 							width: displayGeo.width,
 							height: displayGeo.height,
 							opacity: hidden ? 0 : 1,
-							y: hidden ? -displayGeo.height - 12 - effectiveTop : 0,
+							y: hidden ? -displayGeo.height - 12 - shellTop : 0,
 						}}
 						transition={transition}
 						onClick={() => {
-							if (resting || mode === "peek") ctl.expand(macMusic ? "music" : undefined);
+							if (resting || mode === "peek") ctl.expand(clickMusic ? "music" : undefined);
 						}}
 						onMouseEnter={() => {
 							if (
 								(!isTauri || ctl.pointerHoverArmed) &&
 								!ctl.swipeEnabled &&
 								macCompact &&
-								!macMusic &&
+								!clickMusic &&
 								mode === "compact" &&
 								primary
 							) {

@@ -49,6 +49,8 @@ export interface ModuleView {
 		progress?: number;
 		/** Pill width in px (default 300). */
 		width?: number;
+		/** Pill height before user scaling; omitted follows the active island style. */
+		height?: number;
 	};
 	/**
 	 * Persistent bubble on the island's left while it is collapsed, shown even
@@ -61,8 +63,8 @@ export interface ModuleView {
 	/** Full panel shown on hover / peek. */
 	expanded: ReactNode;
 	/** Panel size in px (default 560×190). */
-	expandedSize?: { width: number; height: number };
-	/** Render this reminder without the standard module bars. */
+	expandedSize?: { width: number; height: number; radius?: number };
+	/** Render this self-contained panel without the standard module bars. */
 	standalonePanel?: boolean;
 	/** Small controls in the tab bar, next to the gear, while this tab is open (e.g. volume). */
 	tabBarExtra?: ReactNode;

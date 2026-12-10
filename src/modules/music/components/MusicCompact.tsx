@@ -64,6 +64,42 @@ export function MusicWaveform({
 	);
 }
 
+/** The resting activity stays on either side of the camera-shaped negative space. */
+export function MusicEdges({
+	music,
+	accent,
+	showVisualizer,
+}: {
+	music: MusicState;
+	accent: string;
+	showVisualizer: boolean;
+}) {
+	const { ref, width, height } = useLayoutBox<HTMLDivElement>();
+	const handover = useTrackHandover({
+		key: JSON.stringify([music.appId, music.title, music.artist, music.album]),
+		src: music.thumbnail,
+		title: music.title,
+		artist: music.artist,
+		accent,
+	});
+	const art = Math.min(18, height * 0.76, Math.max(0, width * 0.28));
+	return (
+		<div ref={ref} className="flex h-full min-w-0 flex-1 items-center justify-between" data-music-edges>
+			{art > 0 && (
+				<span data-music-leading>
+					<TrackArtwork handover={handover} size={art} radius={Math.min(4, art / 3)} zoom={false} />
+				</span>
+			)}
+			<span className="sr-only">{[music.title, music.artist].filter(Boolean).join(" · ")}</span>
+			{width >= 48 && height >= 14 && (
+				<span data-music-trailing aria-hidden="true">
+					<MusicWaveform music={music} accent={accent} showVisualizer={showVisualizer} />
+				</span>
+			)}
+		</div>
+	);
+}
+
 /** Fit artwork, both text lines, playback time and waveform to the same visible slot. */
 export function MusicCompact({
 	music,
