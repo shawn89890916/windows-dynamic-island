@@ -1,0 +1,311 @@
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import http from "node:http";
+import { mkdir, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
+
+const { chromium } = createRequire(path.join(process.env.ISLAND_QA_PLAYWRIGHT, "package.json"))("playwright-core");
+const evidence = path.resolve("island-qa-evidence");
+const exe = process.env.ISLAND_QA_EXE;
+const port = 9229;
+assert.ok(exe);
+await mkdir(evidence, { recursive: true });
+const config = path.join(process.env.APPDATA, "com.heyyczer.dynamicisland");
+await mkdir(config, { recursive: true });
+await writeFile(
+	path.join(config, "settings.json"),
+	JSON.stringify({
+		"app.language": "en",
+		"app.automaticUpdates": false,
+		"appearance.style": "windows",
+		"appearance.idleClock": false,
+		"module.music.enabled": true,
+		"island.taskCount": 3,
+		"island.mainTaskCount": 1,
+		"island.topMargin": -4,
+		"island.heightPercent": 16,
+		"island.size.windows.idle.heightPercent": 25,
+		"island.size.windows.collapsed.heightPercent": 22,
+		"island.swipeToHide": false,
+		"island.hideInFullscreen": false,
+		"island.expandOnHover": false,
+		"island.switchPanelsOnHover": false,
+		"island.pinnedAlways": ["music"],
+		"module.hydration.enabled": false,
+		"hydration.autoStart": true,
+		"hydration.showBubble": true,
+		"hydration.limitHours": true,
+		"hydration.reminderStart": "07:30",
+		"hydration.reminderEnd": "19:30",
+		"hydration.intervalMinutes": 1,
+		"clock.windowsTimer": true,
+		"music.autoExpand.label": false,
+		"plugins.installed": [],
+	}),
+);
+const env = {
+	...process.env,
+	WEBVIEW2_USER_DATA_FOLDER: path.join(process.env.RUNNER_TEMP, "island-qa-webview2-data"),
+	WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port} --remote-debugging-address=127.0.0.1 --enable-logging`,
+	CHROME_LOG_FILE: path.join(evidence, "webview2.log"),
+	RUST_BACKTRACE: "1",
+};
+const log = [];
+const failures = [];
+async function until(probe, message, ms = 20000) {
+	const end = Date.now() + ms;
+	while (Date.now() < end) {
+		try {
+			const v = await probe();
+			if (v) return v;
+		} catch {
+			// The window or render process can be between navigations.
+		}
+		await sleep(180);
+	}
+	throw new Error(message);
+}
+let app;
+let appOutput = "";
+let browser;
+async function byLabel(label) {
+	return until(async () => {
+		for (const context of browser.contexts()) {
+			for (const page of context.pages()) {
+				const current = await page
+					.evaluate(() => window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label)
+					.catch(() => null);
+				if (current === label) return page;
+			}
+		}
+		return undefined;
+	}, `No packaged Tauri window labeled ${label}`);
+}
+const invoke = (page, cmd, payload) =>
+	page.evaluate(({ cmd, payload }) => window.__TAURI_INTERNALS__.invoke(cmd, payload), { cmd, payload });
+const settingsValue = (page, key, value) => invoke(page, "set_setting", { key, value });
+const emit = (page, event, payload) => invoke(page, "plugin:event|emit", { event, payload });
+async function screenshot(page, name) {
+	try {
+		if (page) await page.screenshot({ path: path.join(evidence, `${name}.png`), timeout: 5000 });
+	} catch (error) {
+		log.push(`Screenshot unavailable (${name}): ${String(error)}`);
+	}
+}
+async function check(name, operation, page) {
+	try {
+		const details = await operation();
+		log.push(`PASS ${name}: ${JSON.stringify(details)}`);
+	} catch (error) {
+		failures.push(`${name}: ${String(error)}`);
+		if (page) {
+			const state = await invoke(page, "diagnostics_snapshot", {}).then(({ island }) => island).catch(String);
+			const viewport = await page.evaluate(() => {
+				const box = document.querySelector("[data-island-surface]")?.getBoundingClientRect();
+				return { width: window.innerWidth, height: window.innerHeight, rect: box?.toJSON() };
+			}).catch(String);
+			log.push(`STATE ${name}: ${JSON.stringify({ state, viewport })}`);
+			await screenshot(page, `failure-${name}`);
+		}
+	}
+}
+try {
+	const prelaunch = spawnSync("pwsh", ["-NoProfile", "-NonInteractive", "-Command",
+		'$ErrorActionPreference = "Stop"; $copies = @(Get-Process | Where-Object { $_.Path -eq $env:ISLAND_QA_EXE }); foreach ($copy in $copies) { Stop-Process -InputObject $copy -Force; if (!$copy.WaitForExit(5000)) { throw "Installed process did not exit" } }; exit 0'
+	], { encoding: "utf8" });
+	assert.equal(prelaunch.status, 0, prelaunch.error?.message || prelaunch.stderr || "Cannot stop an installer-started copy");
+	app = spawn(exe, [], { env, cwd: path.dirname(exe), stdio: ["ignore", "pipe", "pipe"] });
+	app.stdout.on("data", (chunk) => { appOutput += chunk; });
+	app.stderr.on("data", (chunk) => { appOutput += chunk; });
+	app.on("exit", (code, signal) => { appOutput += `\nApp exit: ${code} ${signal ?? ""}\n`; });
+	app.on("error", (err) => failures.push(String(err)));
+	await until(() => new Promise((resolve) => {
+		if (app.exitCode !== null || app.signalCode !== null) return resolve(false);
+		const request = http.get({ hostname: "127.0.0.1", port, path: "/json/version", timeout: 1000 }, (response) => {
+			response.resume();
+			resolve(response.statusCode === 200);
+		});
+		request.on("error", () => resolve(false));
+		request.on("timeout", () => { request.destroy(); resolve(false); });
+	}), "WebView2 CDP endpoint unavailable after isolated startup", 75000);
+	browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 20000 });
+	const island = await byLabel("island");
+	await island.locator("[data-island-surface]").waitFor({ state: "visible" });
+	assert.equal((await invoke(island, "get_settings", {}))["island.hideInFullscreen"], false);
+	await until(async () => {
+		const { island: state } = await invoke(island, "diagnostics_snapshot", {});
+		return state && state.mode !== "hidden";
+	}, "Fixture island did not leave fullscreen-hidden mode");
+
+
+	const surface = island.locator("[data-swipe-surface]").first();
+	const box = () => surface.boundingBox();
+	const dims = async (w,h) => until(async () => {
+		const b = await box();
+		return b && Math.abs(b.width-w)<0.8 && Math.abs(b.height-h)<0.8 ? b : null;
+	}, "Expected island size " + w + " × " + h, 12000);
+	const top = (a,b) => assert.ok(Math.abs(a-b)<0.8, "Top edge drift: " + a + " vs " + b);
+	const moveNative = (x,y) => {
+		const pos=spawnSync("pwsh",["-NoProfile","-Command","Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Cursor]::Position = [System.Drawing.Point]::new("+Math.round(x)+", "+Math.round(y)+")"],{encoding:"utf8",timeout:5000});
+		assert.equal(pos.status,0,pos.error?.message||pos.stderr);
+	};
+	const waveMark = "<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48'><rect width='48' height='48' fill='#543568'/><circle cx='32' cy='17' r='9' fill='#fab778'/></svg>";
+	const seededMusic = {available:true,playing:true,title:"Windows acceptance",artist:"Test artist",album:"",appId:"qa",appName:"Test player",positionMs:47000,positionAt:Date.now(),durationMs:180000,
+		thumbnail:"data:image/svg+xml;base64,"+Buffer.from(waveMark).toString("base64"),canNext:true,canPrevious:true,youtubeId:null,volume:{muted:false,level:0.5},appVolume:{muted:false,level:0.6},appIcon:null,appDevice:null};
+	await check("installed-webview-touch-tap", async () => {
+		const idle=await dims(44,27);
+		moveNative(15,Math.max(300, idle.y+250));
+		const cdp=await island.context().newCDPSession(island);
+		const tap=async (x,y) => {
+			await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x,y}]});
+			await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+		};
+		await cdp.send("Emulation.setTouchEmulationEnabled",{enabled:true,maxTouchPoints:1});
+		try {
+			const target=island.locator("[data-touch-target]").first();
+			await target.waitFor();
+			const area=await target.boundingBox();
+			assert.ok(area.height>=43.5);
+			const y=Math.min(area.y+area.height-2,idle.y+idle.height+5);
+			assert.ok(y>idle.y+idle.height);
+			await tap(idle.x+idle.width/2,y);
+			const panel=island.locator('[data-island-density="0.85"]').first();
+			await panel.waitFor();
+			await emit(island,"island://hover",{inside:false,cursorMoved:true});
+			await sleep(400);
+			assert.ok(await panel.isVisible(),"Touch-open must outlast a mouse exit");
+			assert.equal(await island.getByRole("button",{name:"Collapse island"}).count(),0);
+			const expanded=await box();
+			top(expanded.y,idle.y);
+			await screenshot(island,"touch-expanded");
+			const point=await surface.evaluate((el)=>{
+				const r=el.getBoundingClientRect();
+				for(const [dx,dy] of [[5,r.height/2],[r.width-5,r.height/2],[r.width/2,3],[r.width/2,r.height-3]]){
+					const x=r.x+dx,y=r.y+dy,t=document.elementFromPoint(x,y);
+					if(t&&el.contains(t)&&!t.closest("button,a,input,textarea,select,label,[contenteditable],[role],[tabindex],[data-no-drag]"))return {x,y};
+				}
+				throw new Error("No noninteractive island background found");
+			});
+			await tap(point.x,point.y);
+			await dims(44,27);
+			await panel.waitFor({state:"hidden"});
+			return {physicalTouchNotTested:true,simulatedInput:"WebView2 CDP",hitHeight:area.height};
+		} finally {
+			await cdp.send("Emulation.setTouchEmulationEnabled",{enabled:false}).catch(()=>{});
+			await cdp.detach().catch(()=>{});
+		}
+	},island);
+	await check("native-compact-geometry", async () => {
+		const idle=await dims(44,27); await screenshot(island,"idle");
+		await emit(island,"provider://update",{id:"music",data:seededMusic});
+		const edges=island.locator("[data-music-edges]");
+		await edges.waitFor({state:"visible"});
+		const compact=await dims(101,27);
+		top(idle.y,compact.y);
+		const left=await edges.locator("[data-music-leading]").boundingBox(), right=await edges.locator("[data-music-trailing]").boundingBox();
+		assert.ok(left.x+left.width<compact.x+compact.width/2-10 && right.x>compact.x+compact.width/2+10,"Compact content must stay at the edges");
+		await screenshot(island,"background-music");
+		moveNative(compact.x+compact.width/2,compact.y+compact.height/2);
+		const samples = island.evaluate(async () => {
+			const surface=document.querySelector("[data-swipe-surface]");
+			const rows=[], end=performance.now()+850;
+			do { await new Promise(requestAnimationFrame); const r=surface.getBoundingClientRect();rows.push({top:r.top,height:r.height}); } while(performance.now()<end);
+			return rows;
+		});
+		await surface.click();
+		const expanded=await dims(240,126);
+		for(const row of await samples)top(row.top,idle.y);
+		top(expanded.y,idle.y);
+		assert.equal(await island.locator("[data-music-panel-nav]").count(),0);
+		await screenshot(island,"expanded-music");
+		await writeFile(path.join(evidence,"geometry.json"),JSON.stringify({idle,compact,expanded},null,2));
+		return {idle,compact,expanded};
+	},island);
+	await check("native-compact-controls",async()=>{
+		const card=island.locator("[data-music-card]");
+		await card.waitFor({state:"visible"});
+		// Tauri's production invoke is non-writable. Observe its function, without replacing it or mocking native calls.
+		const cdp=await island.context().newCDPSession(island);
+		const calls=[], observerErrors=[];
+		await cdp.send("Debugger.enable");
+		const observed=await cdp.send("Runtime.evaluate",{expression:"window.__TAURI_INTERNALS__.invoke"});
+		assert.ok(observed.result.objectId,"Tauri invoke function is not visible to CDP");
+		const {breakpointId}=await cdp.send("Debugger.setBreakpointOnFunctionCall",{
+			objectId:observed.result.objectId,condition:'cmd === "provider_action" && payload?.id === "music"'
+		});
+		cdp.on("Debugger.paused", async (event) => {
+			try {
+				if (event.hitBreakpoints?.includes(breakpointId)) {
+					const {result, exceptionDetails}=await cdp.send("Debugger.evaluateOnCallFrame",{
+						callFrameId:event.callFrames[0].callFrameId,
+						expression:"({action:payload.action,payload:payload.payload})",returnByValue:true,
+					});
+					if(exceptionDetails) throw new Error("Could not read media request metadata");
+					if(result.value) calls.push(result.value);
+				}
+			} catch(e) { observerErrors.push(String(e)); }
+			finally { await cdp.send("Debugger.resume").catch(e=>observerErrors.push(String(e))); }
+		});
+
+		await card.locator("[data-music-controls] button").nth(1).click();
+		const seek=card.getByRole("slider",{name:"Playback position"}), bar=await seek.boundingBox();
+		await island.mouse.move(bar.x+bar.width*.30,bar.y+bar.height/2);await island.mouse.down();
+		await island.mouse.move(bar.x+bar.width*.75,bar.y+bar.height/2,{steps:6});await island.mouse.up();
+		await until(async()=>{
+			if(observerErrors.length) throw new Error(observerErrors.join("; "));
+			return calls.some(x=>x.action==="toggle") && calls.some(x=>x.action==="seek"&&Math.abs(x.payload-135000)<3500);
+		},"Missing native play/pause or drag-to-seek requests",8000).catch(err=>{
+			throw new Error(err.message+"; observed "+JSON.stringify(calls)+"; debugger "+observerErrors.join("; "));
+		});
+		await cdp.send("Debugger.removeBreakpoint",{breakpointId});
+		await cdp.detach();
+		const output=card.getByRole("button",{name:"Playback output"});
+		await output.focus();await output.press("Enter");
+		const menu=card.getByRole("group",{name:"Playback output"});
+		await menu.waitFor();
+		const panel=await box(), pane=await menu.boundingBox();
+		assert.ok(pane.y>=panel.y && pane.y+pane.height<=panel.y+panel.height);
+		const sound=menu.getByRole("button",{name:"Windows sound settings"});
+		await sound.focus();
+		await screenshot(island,"volume-menu");
+		await sound.click();
+		await until(()=>spawnSync("pwsh",["-NoProfile","-Command","if (Get-Process SystemSettings -ErrorAction SilentlyContinue) { exit 0 } else { exit 1 }"],{encoding:"utf8",timeout:3000}).status===0,"Windows sound settings did not open",15000);
+		return {nativePlayAndSeekRequests:true,windowsSoundSettings:true,musicData:"seeded"};
+	},island);
+
+	await check("installed-expanded-scale",async()=>{
+		const key="island.size.windows.expanded.uniformPercent";
+		const baseline=await dims(240,126);
+		assert.equal((await invoke(island,"get_settings",{}))[key] ?? 100,100);
+		await settingsValue(island,key,120);
+		try {
+			assert.equal((await invoke(island,"get_settings",{}))[key],120);
+			const larger=await dims(288,151.2);
+			top(larger.y,baseline.y);
+			await screenshot(island,"scale-120");
+			return {baseline,larger};
+		} finally {
+			await settingsValue(island,key,100);
+			await dims(240,126);
+		}
+	},island);
+
+} catch (error) {
+	failures.push(String(error));
+} finally {
+	const status = spawnSync("pwsh", ["-NoProfile", "-Command", `Get-CimInstance Win32_Process | Where-Object { $_.Name -in @('dynamic-island.exe','msedgewebview2.exe') } | Select-Object Name,ProcessId,ParentProcessId,@{Name='HasExpectedPort';Expression={ $_.CommandLine -like '*--remote-debugging-port=${port}*' }} | Format-Table | Out-String`], { encoding: "utf8" });
+	const diagnostics = `App PID: ${app?.pid}; exit: ${app?.exitCode}; signal: ${app?.signalCode}\n${appOutput}\n${status.stdout ?? ""}\n${status.stderr ?? ""}`;
+	await writeFile(path.join(evidence, "startup-diagnostics.txt"), diagnostics);
+	if (failures.length) console.log(diagnostics);
+	await writeFile(path.join(evidence, "result.txt"), [...log, ...failures.map((f) => `FAIL ${f}`)].join("\n"));
+	// Persist and flush real test results before attempting bounded CDP cleanup.
+	await new Promise((resolve) => process.stdout.write([...log, ...failures].join("\n") + "\n", resolve));
+	if (browser) await Promise.race([browser.close().catch(() => {}), sleep(3500)]);
+	if (app?.exitCode === null) app.kill();
+	app?.stdout?.destroy();
+	app?.stderr?.destroy();
+	app?.unref();
+}
+process.exit(failures.length ? 1 : 0);
