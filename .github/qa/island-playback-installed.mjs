@@ -174,6 +174,10 @@ try {
 		await timer.locator("button").nth(1).press("Enter");
 		await island.locator("[data-timer-panel=idle]").waitFor();
 		assert.equal(await island.evaluate(()=>JSON.parse(localStorage.getItem("island_timer_state")).timers[0].hasStarted),false);
+		// Stop returns the timer to its ready panel; it does not collapse the island.
+		// Close the Timer explicitly before expecting a compact Music card.
+		await emit(island,"island://toggle-module","com.island.timer");
+		await island.locator("[data-timer-panel=idle]").waitFor({state:"detached",timeout:8000});
 		const music={available:true,playing:true,title:"Windows playback acceptance",artist:"Test artist",album:"",appId:"qa",appName:"Test player",positionMs:75000,positionAt:Date.now(),durationMs:95000,thumbnail:null,canNext:true,canPrevious:true,youtubeId:null,volume:{muted:false,level:0.5},appVolume:null,appIcon:null,appDevice:null};
 		await emit(island,"provider://update",{id:"music",data:music});
 		const compact=island.locator("[data-music-compact]");
