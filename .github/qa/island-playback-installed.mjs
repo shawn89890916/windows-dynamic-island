@@ -176,9 +176,19 @@ try {
 		assert.equal(await island.evaluate(()=>JSON.parse(localStorage.getItem("island_timer_state")).timers[0].hasStarted),false);
 		const music={available:true,playing:true,title:"Windows playback acceptance",artist:"Test artist",album:"",appId:"qa",appName:"Test player",positionMs:75000,positionAt:Date.now(),durationMs:95000,thumbnail:null,canNext:true,canPrevious:true,youtubeId:null,volume:{muted:false,level:0.5},appVolume:null,appIcon:null,appDevice:null};
 		await emit(island,"provider://update",{id:"music",data:music});
-		await sleep(200);
-		await emit(island,"island://toggle-module","music");
-		await island.locator("[data-music-full]").waitFor({state:"visible",timeout:12000});
+		const compact=island.locator("[data-music-compact]");
+		await compact.waitFor({state:"visible",timeout:10000});
+		// The native hover watchdog reads the real Windows cursor, not Playwright's
+		// synthetic pointer. Open with the pointer inside as an ordinary user would.
+		const bounds=await compact.boundingBox();
+		assert.ok(bounds, "Music compact region not found");
+		const x=Math.round(bounds.x+bounds.width/2), y=Math.round(bounds.y+bounds.height/2);
+		const pointer=spawnSync("pwsh",["-NoProfile","-Command",`Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Cursor]::Position = [System.Drawing.Point]::new(${x}, ${y})`],{encoding:"utf8",timeout:5000});
+		assert.equal(pointer.status,0,pointer.error?.message||pointer.stderr);
+		await compact.click();
+		const full=island.locator("[data-music-full]");
+		await full.waitFor({state:"visible",timeout:12000});
+		await sleep(350);
 		const geometry=await island.evaluate(()=>{
 			const box=s=>document.querySelector(s).getBoundingClientRect();
 			const track=box("[data-music-track]"), seek=box("[data-music-seek]"), row=box("[data-music-transport]");
