@@ -1,7 +1,7 @@
 //! Configurable global shortcuts for built-in modules and installed plugins.
 //!
-//! Built-in actions use defaults unless overridden. Module shortcuts are
-//! opt-in settings stored under `shortcut.module.<module-id>`.
+//! Built-in actions use defaults unless overridden. Module and enabled-plugin
+//! shortcuts are reconciled from the persistent settings snapshot.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Sender};
@@ -19,6 +19,7 @@ use crate::settings::{self, Settings};
 pub const ID: &str = "shortcuts";
 
 const MODULE_PREFIX: &str = "shortcut.module.";
+const PLUGIN_PREFIX: &str = "shortcut.plugin.";
 
 struct Action {
 	id: &'static str,
@@ -70,23 +71,35 @@ static REGISTERED: Mutex<Vec<RegisteredShortcut>> = Mutex::new(Vec::new());
 
 pub enum ShortcutTarget {
 	Module(String),
+	Plugin(String, String),
 	VisibilityToggle,
 	MacCompactToggle,
 	AvoidanceHold,
 	RevealIsland,
 }
 
-pub fn event_for(shortcut: &Shortcut) -> Option<ShortcutTarget> {
-	let registered = REGISTERED.lock().unwrap();
-	let id = &registered.iter().find(|entry| &entry.shortcut == shortcut)?.id;
-	match id.as_str() {
-		"ask" | "find" => Some(ShortcutTarget::Module(id.clone())),
+fn target_for_id(id: &str) -> Option<ShortcutTarget> {
+	match id {
+		"ask" | "find" => Some(ShortcutTarget::Module(id.to_string())),
 		"visibilityToggle" => Some(ShortcutTarget::VisibilityToggle),
 		"macCompactToggle" => Some(ShortcutTarget::MacCompactToggle),
 		"avoidanceHold" => Some(ShortcutTarget::AvoidanceHold),
 		"revealIsland" => Some(ShortcutTarget::RevealIsland),
-		_ => id.strip_prefix("module:").map(|module_id| ShortcutTarget::Module(module_id.to_string())),
+		_ => {
+			if let Some(plugin_action) = id.strip_prefix("plugin:") {
+				let (plugin_id, action) = plugin_action.rsplit_once(':')?;
+				Some(ShortcutTarget::Plugin(plugin_id.to_string(), action.to_string()))
+			} else {
+				id.strip_prefix("module:").map(|module_id| ShortcutTarget::Module(module_id.to_string()))
+			}
+		}
 	}
+}
+
+pub fn event_for(shortcut: &Shortcut) -> Option<ShortcutTarget> {
+	let registered = REGISTERED.lock().unwrap();
+	let id = &registered.iter().find(|entry| &entry.shortcut == shortcut)?.id;
+	target_for_id(id)
 }
 
 #[derive(Default)]
@@ -150,7 +163,33 @@ struct DesiredShortcut {
 	chosen: Option<String>,
 }
 
+fn plugin_shortcuts(installed: &Value, settings: &Map<String, Value>) -> Vec<DesiredShortcut> {
+	let Some(plugins) = installed.as_array() else { return Vec::new() };
+	let mut actions = Vec::new();
+	for plugin in plugins {
+		if plugin.get("enabled").and_then(Value::as_bool) != Some(true) { continue; }
+		let Some(plugin_id) = plugin.pointer("/manifest/id").and_then(Value::as_str).filter(|id| id.len() <= 128 && !id.is_empty()) else { continue; };
+		let Some(shortcuts) = plugin.pointer("/manifest/shortcuts").and_then(Value::as_array) else { continue; };
+		for shortcut in shortcuts.iter().take(32) {
+			let Some(action) = shortcut.get("id").and_then(Value::as_str).filter(|id| !id.is_empty() && id.len() <= 40 && id.bytes().all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')) else { continue; };
+			if let Some(setting) = shortcut.get("activeWhen").and_then(Value::as_str) {
+				if setting.is_empty()
+					|| plugin.get("customSettings").and_then(|settings| settings.get(setting)).and_then(Value::as_bool) != Some(true)
+				{
+					continue;
+				}
+			}
+			let default = shortcut.get("default").and_then(Value::as_str).filter(|keys| keys.len() <= 64).map(str::to_string);
+			let id = format!("plugin:{plugin_id}:{action}");
+			let chosen = settings.get(&format!("{PLUGIN_PREFIX}{plugin_id}.{action}")).and_then(Value::as_str).map(str::to_string);
+			actions.push(DesiredShortcut { id, default, fallback: None, chosen });
+		}
+	}
+	actions
+}
+
 fn desired_shortcuts(settings: &Settings) -> Vec<DesiredShortcut> {
+	let snapshot = settings.snapshot();
 	let mut actions = BUILTIN_ACTIONS
 		.iter()
 		.map(|action| DesiredShortcut {
@@ -163,7 +202,7 @@ fn desired_shortcuts(settings: &Settings) -> Vec<DesiredShortcut> {
 		})
 		.collect::<Vec<_>>();
 
-	for (key, value) in settings.snapshot() {
+	for (key, value) in &snapshot {
 		let Some(module_id) = key.strip_prefix(MODULE_PREFIX).filter(|id| !id.is_empty()) else {
 			continue;
 		};
@@ -174,6 +213,7 @@ fn desired_shortcuts(settings: &Settings) -> Vec<DesiredShortcut> {
 			chosen: value.as_str().map(str::to_string),
 		});
 	}
+	actions.extend(plugin_shortcuts(snapshot.get("plugins.installed").unwrap_or(&Value::Null), &snapshot));
 	actions
 }
 
@@ -185,8 +225,13 @@ fn sync(hub: &Hub, paused: bool) {
 	let previous = REGISTERED.lock().unwrap().clone();
 	let mut registered = Vec::new();
 	let mut state = Map::new();
+	let desired = desired_shortcuts(&settings);
+	let desired_ids = desired.iter().map(|action| action.id.as_str()).collect::<std::collections::HashSet<_>>();
+	for entry in previous.iter().filter(|entry| !desired_ids.contains(entry.id.as_str())) {
+		let _ = global.unregister(entry.shortcut);
+	}
 
-	for action in desired_shortcuts(&settings) {
+	for action in desired {
 		let uses_default = action.chosen.is_none();
 		let mut candidates = match action.chosen {
 			Some(keys) => vec![keys],
@@ -239,5 +284,51 @@ fn sync(hub: &Hub, paused: bool) {
 	*REGISTERED.lock().unwrap() = registered;
 	if !paused {
 		hub.publish(ID, Value::Object(state));
+	}
+}
+
+#[cfg(test)]
+mod tests {
+	use super::{ShortcutTarget, plugin_shortcuts, target_for_id};
+	use serde_json::{Map, Value, json};
+
+	#[test]
+	fn registers_only_shortcuts_declared_by_enabled_plugins() {
+		let installed = json!([
+			{"enabled": true, "manifest": {"id": "com.example.prompter", "shortcuts": [{"id": "next-sentence", "default": "Ctrl+Alt+Right"}]}},
+			{"enabled": false, "manifest": {"id": "com.example.disabled", "shortcuts": [{"id": "start", "default": "Ctrl+Alt+S"}]}}
+		]);
+		let actions = plugin_shortcuts(&installed, &Map::new());
+		assert_eq!(actions.len(), 1);
+		assert_eq!(actions[0].id, "plugin:com.example.prompter:next-sentence");
+		assert_eq!(actions[0].default.as_deref(), Some("Ctrl+Alt+Right"));
+	}
+
+	#[test]
+	fn registers_activity_scoped_shortcuts_only_while_plugin_task_is_active() {
+		let installed = json!([
+			{"enabled": true, "customSettings": {"sessionActive": false}, "manifest": {"id": "com.example.prompter", "shortcuts": [{"id": "next", "default": "Ctrl+Alt+Right", "activeWhen": "sessionActive"}]}},
+			{"enabled": true, "customSettings": {"sessionActive": true}, "manifest": {"id": "com.example.active", "shortcuts": [{"id": "next", "default": "Ctrl+Alt+Left", "activeWhen": "sessionActive"}]}}
+		]);
+		let actions = plugin_shortcuts(&installed, &Map::new());
+		assert_eq!(actions.len(), 1);
+		assert_eq!(actions[0].id, "plugin:com.example.active:next");
+	}
+
+	#[test]
+	fn uses_user_override_and_rejects_invalid_action_names() {
+		let installed = json!([{"enabled": true, "manifest": {"id": "com.example.prompter", "shortcuts": [
+			{"id": "next", "default": "Ctrl+Alt+Right"}, {"id": "bad action", "default": "Ctrl+Alt+B"}
+		]}}]);
+		let mut settings = Map::new();
+		settings.insert("shortcut.plugin.com.example.prompter.next".into(), Value::String("Ctrl+Shift+Right".into()));
+		let actions = plugin_shortcuts(&installed, &settings);
+		assert_eq!(actions.len(), 1);
+		assert_eq!(actions[0].chosen.as_deref(), Some("Ctrl+Shift+Right"));
+	}
+
+	#[test]
+	fn plugin_shortcut_targets_retain_both_plugin_and_action() {
+		assert!(matches!(target_for_id("plugin:com.example.prompter:next"), Some(ShortcutTarget::Plugin(plugin, action)) if plugin == "com.example.prompter" && action == "next"));
 	}
 }

@@ -24,15 +24,17 @@ export function ShortcutRow({
 	values,
 	actionLabel,
 	actionNames,
+	shortcutDefaults,
 }: {
 	id: ShortcutId;
 	values: Record<string, unknown>;
 	actionLabel?: string;
 	actionNames?: Record<string, string>;
+	shortcutDefaults?: Record<string, string>;
 }) {
 	const t = useT();
 	const notify = useSettingsToast();
-	const def = shortcutSetting(id);
+	const def = shortcutSetting(id, shortcutDefaults?.[id]);
 	const status = useProvider<ShortcutsState>(SHORTCUTS_PROVIDER)?.[id];
 	const chosen = readSetting(values, def);
 	const [recording, setRecording] = useState(false);
@@ -50,8 +52,11 @@ export function ShortcutRow({
 			if (e.code === "Escape" && !modifiersOf(e).length) return stop();
 			const combo = comboOf(e);
 			if (!combo) return setHeld(modifiersOf(e));
-			const other = shortcutStateIds(values).find(
-				(o) => o !== id && (readSetting(values, shortcutSetting(o)) ?? shortcutSetting(o).fallback) === combo,
+			const other = shortcutStateIds(values, Object.keys(shortcutDefaults ?? {})).find(
+				(o) =>
+					o !== id &&
+					(readSetting(values, shortcutSetting(o, shortcutDefaults?.[o])) ??
+						shortcutSetting(o, shortcutDefaults?.[o]).fallback) === combo,
 			);
 			if (other) {
 				notify({
@@ -76,7 +81,7 @@ export function ShortcutRow({
 			setHeld([]);
 			providerAction(SHORTCUTS_PROVIDER, "resume");
 		};
-	}, [recording, id, def, values, t, actionNames, notify]);
+	}, [recording, id, def, values, t, actionNames, notify, shortcutDefaults]);
 
 	const keys = chosen ?? (def.fallback || null);
 	const label = recording

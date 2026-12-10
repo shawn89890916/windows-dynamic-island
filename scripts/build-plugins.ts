@@ -186,6 +186,9 @@ for (const source of MARKETPLACE_CATALOG.filter((plugin) => !selectedId || plugi
 	if (source.id === "com.island.schedule-assistant")
 		background =
 			"import {ScheduleAssistantBackground as Background,ScheduleAssistantConfigure} from '../../src/core/plugins/widgets/ScheduleAssistantWidget';";
+	if (source.id === "com.island.island-prompter")
+		background =
+			"import {IslandPrompterBackground as Background,IslandPrompterConfigure} from '../../src/core/plugins/widgets/IslandPrompterWidget';";
 	const widgetExports =
 		source.id === "com.island.desktop-glass"
 			? ",DesktopGlassBackground"
@@ -205,7 +208,9 @@ for (const source of MARKETPLACE_CATALOG.filter((plugin) => !selectedId || plugi
 					? ",Configure:IslandIntelligenceConfigure,dispose:IslandIntelligenceDispose"
 					: source.id === "com.island.island-drop"
 						? ",Configure:IslandDropConfigure"
-						: "";
+						: source.id === "com.island.island-prompter"
+							? ",Configure:IslandPrompterConfigure"
+							: "";
 	const intelligenceExports =
 		source.id === "com.island.island-intelligence" ? ",IslandIntelligenceConfigure,IslandIntelligenceDispose" : "";
 	const credentialPolicy = source.id === "com.island.island-intelligence" ? ",resolveCredentials:false" : "";

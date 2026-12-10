@@ -24,6 +24,7 @@ export interface PluginActivity {
 	useActivityIconInTabs?: boolean;
 	sideLabel?: string;
 	pulse?: boolean;
+	compactControl?: "play" | "pause";
 	sports?: {
 		home: string;
 		away: string;
@@ -131,6 +132,7 @@ export function setPluginActivity(id: string, value: PluginActivity | null) {
 				"useActivityIconInTabs",
 				"sideLabel",
 				"pulse",
+				"compactControl",
 			] as const
 		).every((key) => Object.is(previous[key], value[key])) &&
 		previous.panelSize?.width === value.panelSize?.width &&

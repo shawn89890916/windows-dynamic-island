@@ -18,8 +18,11 @@ import {
 	MessageSquareIcon,
 	MoonIcon,
 	PaletteIcon,
+	PauseIcon,
+	PlayIcon,
 	PuzzleIcon,
 	RadioTowerIcon,
+	ScrollTextIcon,
 	SearchIcon,
 	ShieldCheckIcon,
 	SparklesIcon,
@@ -101,6 +104,7 @@ export function renderPluginIcon(iconName: string, size = 14, color?: string): R
 		MessageSquare: MessageSquareIcon,
 		Search: SearchIcon,
 		ShieldCheck: ShieldCheckIcon,
+		ScrollText: ScrollTextIcon,
 		Compass: CompassIcon,
 		Sparkles: SparklesIcon,
 	};
@@ -518,7 +522,10 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 		sports?.state === "live" || sports?.state === "penalties" ? "text-emerald-400" : "text-white/55";
 	const accent = activity?.accent || manifest.accentColor || "#a9a49b";
 	const hasLive = Boolean(
-		plugin.packageSha256 && !sports && activity && (activity.shortValue || activity.right || activity.left),
+		plugin.packageSha256 &&
+			!sports &&
+			activity &&
+			(activity.shortValue || activity.right || activity.left || activity.compactControl),
 	);
 	const view = {
 		active: Boolean(plugin.packageSha256 && activity?.active),
@@ -541,6 +548,31 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 				}
 			: undefined,
 		compact: {
+			content:
+				manifest.id === "com.island.island-prompter" && activity?.compactControl ? (
+					<div className="flex min-w-0 w-full items-center gap-2 px-2">
+						{renderPluginIcon(manifest.icon, 15, accent)}
+						<div className="flex min-w-0 flex-1 flex-col leading-tight">
+							<span className="truncate text-[11px] font-medium text-white">{activity.left || title}</span>
+							<span className="truncate text-[9px] text-white/55">{activity.right}</span>
+						</div>
+						<button
+							type="button"
+							aria-label={activity.compactControl === "pause" ? "Pause prompter" : "Resume prompter"}
+							className="grid size-7 shrink-0 place-items-center rounded-full bg-white/10 text-white hover:bg-white/20"
+							onClick={(event) => {
+								event.stopPropagation();
+								window.dispatchEvent(new CustomEvent("island-prompter-command", { detail: "togglePlayback" }));
+							}}
+						>
+							{activity.compactControl === "pause" ? (
+								<PauseIcon size={13} />
+							) : (
+								<PlayIcon size={13} fill="currentColor" />
+							)}
+						</button>
+					</div>
+				) : undefined,
 			icon: activityIcon,
 			sideLabel:
 				activity?.sideLabel ||

@@ -387,7 +387,7 @@ pub fn diagnostics_frontend_error(app: AppHandle, category: String, message: Str
 #[tauri::command]
 pub fn diagnostics_upload_event(app: AppHandle, source: String, event: String) {
     let source = match source.as_str() {
-        "plugin-import" | "schedule-import" | "schedule-avatar" | "ai-image" => source,
+        "plugin-import" | "schedule-import" | "schedule-avatar" | "ai-image" | "prompter-import" => source,
         _ => return,
     };
     let (level, message) = match event.as_str() {

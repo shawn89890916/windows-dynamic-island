@@ -96,6 +96,7 @@ jobs:
           bun run plugins:build --only=com.island.im-notifications
           bun run plugins:build --only=com.island.music-story
           bun run plugins:build --only=com.island.island-drop
+          bun run plugins:build --only=com.island.island-prompter
 
       - name: Validate Island Drop marketplace package
         if: env.ISLAND_DROP_RELEASE == 'true'
@@ -184,6 +185,12 @@ jobs:
               echo '## Island Drop (Beta)'
               echo '- Available as an optional plugin in the Plugin Marketplace. Transfers use an encrypted local connection and require receiver approval.'
               echo '- Island Drop (Beta) 可在插件市场选装。局域网传输采用加密连接，接收方须确认。实体双机验收仍待完成。'
+            fi
+            if [ "$version" = "0.9.29" ]; then
+              echo
+              echo '## Island Prompter'
+              echo '- 新增离线提词插件，支持自动滚动、手动翻句、专注模式、本地稿件和可配置快捷键。'
+              echo '- Adds an offline teleprompter plugin with auto scroll, manual navigation, focus mode, local scripts and configurable shortcuts.'
             fi
             if [ -n "$commits" ]; then
               echo

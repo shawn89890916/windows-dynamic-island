@@ -1,6 +1,6 @@
 import { command, isTauri } from "./bridge";
 
-type PickerKind = "plugin" | "schedule" | "image" | "sound";
+type PickerKind = "plugin" | "schedule" | "image" | "sound" | "text";
 type NativeFile = { name: string; mime: string; size: number; base64: string };
 
 /** A single upload/import picker shared by settings and plugin widgets. */
@@ -16,7 +16,7 @@ export async function pickLocalFile(kind: PickerKind, accept: string, maxBytes: 
 }
 
 export function logFileOperation(
-	source: "plugin-import" | "schedule-import" | "schedule-avatar" | "ai-image",
+	source: "plugin-import" | "schedule-import" | "schedule-avatar" | "ai-image" | "prompter-import",
 	event: "started" | "completed" | "cancelled" | "failed",
 ) {
 	if (isTauri) void command("diagnostics_upload_event", { source, event }).catch(() => {});

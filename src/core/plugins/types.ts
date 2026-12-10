@@ -21,6 +21,14 @@ export interface PluginScreenshot {
 	caption?: string;
 }
 
+export interface PluginShortcutDefinition {
+	id: string;
+	label: string;
+	labelKey?: MessageKey;
+	default: string;
+	activeWhen?: string;
+}
+
 export interface PluginManifest {
 	cover?: PluginScreenshot;
 	screenshots?: PluginScreenshot[];
@@ -52,6 +60,7 @@ export interface PluginManifest {
 	repository?: string;
 	downloadUrl?: string;
 	settings?: PluginSettingField[];
+	shortcuts?: PluginShortcutDefinition[];
 	permissions?: string[];
 	tags?: string[];
 	expandedSize?: {

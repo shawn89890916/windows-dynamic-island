@@ -1,6 +1,15 @@
 import type { PluginGuide } from "../src/core/plugins/types";
 
 export const PLUGIN_GUIDES: Record<string, PluginGuide> = {
+	"com.island.island-prompter": {
+		summary: "Prepare and present local scripts with smooth auto-scrolling or manual sentence-by-sentence prompting.",
+		steps: [
+			{ title: "Create or import a script", desc: "Paste your text or import a TXT or Markdown file. Markdown is converted to editable plain text." },
+			{ title: "Choose a reading mode", desc: "Use automatic scrolling at a WPM/CPM pace, or advance sentence and paragraph by hand." },
+			{ title: "Start presenting", desc: "Open the island prompt panel, adjust the pace, and optionally enable Focus Mode." },
+		],
+		features: ["Offline local scripts", "Remembered reading position", "Editable global keyboard shortcuts"],
+	},
 	"com.island.island-drop": {
 		summary: "在同一局域网的 Windows 设备之间直接传文件。文件使用加密连接传输，双方核对连接码，接收方确认后才会开始。",
 		prerequisites: ["两端均启用 Island Drop", "Windows 设备之间能够通过 IPv4 局域网互相访问"],

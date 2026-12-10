@@ -66,6 +66,7 @@ enum PickerKind {
     Schedule,
     Image,
     Sound,
+    Text,
 }
 
 impl PickerKind {
@@ -75,6 +76,7 @@ impl PickerKind {
             "schedule" => Some(Self::Schedule),
             "image" => Some(Self::Image),
             "sound" => Some(Self::Sound),
+            "text" => Some(Self::Text),
             _ => None,
         }
     }
@@ -86,6 +88,7 @@ impl PickerKind {
             Self::Schedule => ("Schedule (CSV, Excel)", "*.csv;*.xlsx"),
             Self::Image => ("Images", "*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp;*.tif;*.tiff;*.avif;*.heic;*.heif;*.svg;*.ico"),
             Self::Sound => ("Audio (MP3, WAV, WMA)", "*.mp3;*.wav;*.wma"),
+            Self::Text => ("Text and Markdown", "*.txt;*.md"),
         }
     }
 
@@ -99,6 +102,7 @@ impl PickerKind {
                 "png" | "jpg" | "jpeg" | "webp" | "gif" | "bmp" | "tif" | "tiff" | "avif" | "heic" | "heif" | "svg" | "ico"
             ),
             Self::Sound => matches!(extension.as_str(), "mp3" | "wav" | "wma"),
+            Self::Text => matches!(extension.as_str(), "txt" | "md"),
         }
     }
 }
@@ -131,6 +135,8 @@ fn picked_file(path: &std::path::Path, kind: PickerKind, max_bytes: u64) -> Resu
         "mp3" => "audio/mpeg",
         "wav" => "audio/wav",
         "wma" => "audio/x-ms-wma",
+        "txt" => "text/plain",
+        "md" => "text/markdown",
         _ => "application/json",
     };
     Ok(PickedFile { name, mime: mime.into(), size: bytes.len() as u64, base64: STANDARD.encode(bytes) })
@@ -319,6 +325,8 @@ mod tests {
         assert!(!PickerKind::parse("schedule").unwrap().accepts("exe"));
         assert!(PickerKind::parse("image").unwrap().accepts("jpeg"));
         assert!(PickerKind::parse("sound").unwrap().accepts("wav"));
+        assert!(PickerKind::parse("text").unwrap().accepts("md"));
+        assert!(!PickerKind::parse("text").unwrap().accepts("exe"));
         assert!(PickerKind::parse("plugin").unwrap().accepts("json"));
         assert!(PickerKind::parse("unknown").is_none());
     }

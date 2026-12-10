@@ -53,7 +53,21 @@ const BUILTIN_SHORTCUTS: Record<string, SettingDef<string | null> & { fallback: 
 
 export const AVOIDANCE_SHORTCUTS = ["avoidanceHold", "revealIsland"] as const;
 
-export function shortcutSetting(id: ShortcutId): SettingDef<string | null> & { fallback: string } {
+export function shortcutSetting(
+	id: ShortcutId,
+	pluginDefault?: string,
+): SettingDef<string | null> & { fallback: string } {
+	if (id.startsWith("plugin:")) {
+		const parts = id.slice("plugin:".length).split(":");
+		const action = parts.pop() ?? "";
+		const pluginId = parts.join(":");
+		return {
+			key: `shortcut.plugin.${pluginId}.${action}`,
+			label: "shortcuts.label",
+			default: null,
+			fallback: pluginDefault ?? "",
+		};
+	}
 	return (
 		BUILTIN_SHORTCUTS[id] ?? {
 			key: `shortcut.module.${id.replace(/^module:/, "")}`,
@@ -64,7 +78,7 @@ export function shortcutSetting(id: ShortcutId): SettingDef<string | null> & { f
 	);
 }
 
-export function shortcutStateIds(values: Record<string, unknown>): string[] {
+export function shortcutStateIds(values: Record<string, unknown>, extraIds: string[] = []): string[] {
 	return [
 		"ask",
 		"find",
@@ -74,7 +88,15 @@ export function shortcutStateIds(values: Record<string, unknown>): string[] {
 		...Object.keys(values)
 			.filter((key) => key.startsWith("shortcut.module."))
 			.map((key) => `module:${key.slice(16)}`),
-	];
+		...Object.keys(values)
+			.filter((key) => key.startsWith("shortcut.plugin."))
+			.map((key) => {
+				const value = key.slice("shortcut.plugin.".length);
+				const separator = value.lastIndexOf(".");
+				return separator > 0 ? `plugin:${value.slice(0, separator)}:${value.slice(separator + 1)}` : "";
+			}),
+		...extraIds,
+	].filter(Boolean);
 }
 
 /** How a combination reads: Windows calls Super "Win". */
