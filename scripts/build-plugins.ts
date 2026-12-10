@@ -29,7 +29,10 @@ async function buildPluginCss(widget: string) {
 				? [{ base: root, pattern: "src/core/plugins/widgets/schedule/**/*.tsx", negated: false }]
 				: []),
 			...(widget === "IslandIntelligenceWidget"
-				? [{ base: root, pattern: "src/modules/island-intelligence/GlassOrb.tsx", negated: false }]
+				? [
+						{ base: root, pattern: "src/modules/island-intelligence/GlassOrb.tsx", negated: false },
+						{ base: root, pattern: "src/core/plugins/widgets/siri/**/*.tsx", negated: false },
+					]
 				: []),
 			{ base: root, pattern: "src/core/plugins/widgets/NeedsConfigCard.tsx", negated: false },
 			{ base: root, pattern: "src/components/ui/**/*.{ts,tsx}", negated: false },

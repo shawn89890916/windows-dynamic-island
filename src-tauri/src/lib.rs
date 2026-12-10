@@ -230,7 +230,7 @@ pub fn run() {
 }
 
 fn open_module(app: &AppHandle, id: &str) {
-	if tray::is_hidden(app) {
+	if tray::is_hidden(app) || !providers::shortcuts::can_open_module(&app.state::<settings::Settings>(), id) {
 		return;
 	}
 	if let Some(win) = app.get_webview_window(window::ISLAND_LABEL) {

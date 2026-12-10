@@ -38,6 +38,7 @@ export function Surface({
 	transition,
 	contentKey,
 	contentTop = 0,
+	unpainted = false,
 	fluidContent = false,
 	macCompact = false,
 	macCompactInline = false,
@@ -52,6 +53,7 @@ export function Surface({
 	transition: Transition;
 	contentKey: string;
 	contentTop?: number;
+	unpainted?: boolean;
 	fluidContent?: boolean;
 	macCompact?: boolean;
 	macCompactInline?: boolean;
@@ -65,7 +67,9 @@ export function Surface({
 		<motion.div
 			data-island-surface
 			className="absolute inset-0 overflow-hidden"
-			style={surfacePaint(look.blurEffect, attachedNotch, expandedShadow)}
+			style={
+				unpainted ? { backgroundColor: "transparent" } : surfacePaint(look.blurEffect, attachedNotch, expandedShadow)
+			}
 			initial={false}
 			animate={cornerRadius(g, windows)}
 			transition={transition}

@@ -8,6 +8,14 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.29": {
+		en: [
+			"Press Alt+I to open or close Island Intelligence.",
+			"The glass orb springs into a search field as you type.",
+			"AI provider settings are easier to scan.",
+		],
+		zh: ["按 Alt+I 唤起或收起 Island Intelligence。", "开始打字时，玻璃球连贯展开成输入框。", "AI 服务商设置更简洁。"],
+	},
 	"0.9.27": {
 		en: [
 			"Island Intelligence has a white-core glass orb that responds while you listen, think, and speak.",
@@ -44,10 +52,11 @@ let presented = false;
 
 export function usePostUpdateNotice(onClose: () => void) {
 	const [notice, setNotice] = useState<{ version: string; deadline: number } | null>(null);
+	const clear = useCallback(() => setNotice(null), []);
 	const dismiss = useCallback(() => {
-		setNotice(null);
+		clear();
 		onClose();
-	}, [onClose]);
+	}, [clear, onClose]);
 
 	useEffect(() => {
 		if (!isTauri) return;
@@ -77,7 +86,7 @@ export function usePostUpdateNotice(onClose: () => void) {
 		};
 	}, [notice, dismiss]);
 
-	return { version: notice?.version ?? null, dismiss };
+	return { version: notice?.version ?? null, clear, dismiss };
 }
 
 export function PostUpdateNotice({ version, onClose }: { version: string; onClose: () => void }) {
