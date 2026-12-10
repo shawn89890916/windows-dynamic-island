@@ -1,0 +1,86 @@
+name: Island Drop Beta
+
+on:
+  push:
+    tags: ["island-drop-v0.9.28-beta.1"]
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: island-drop-beta
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - name: Publish the verified Windows candidate as a prerelease
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $runId = '48437863610'
+          $candidate = (git rev-parse HEAD^).Trim()
+          $run = gh run view $runId --json headSha,conclusion,workflowName | ConvertFrom-Json
+          if ($run.headSha -ne $candidate -or $run.conclusion -ne 'success' -or $run.workflowName -ne 'Check') {
+              throw 'The candidate does not match the successful Windows check.'
+          }
+          if ((git diff --name-only $candidate HEAD) -ne '.github/workflows/island-drop-beta.yml') {
+              throw 'Only the beta publisher may differ from the tested candidate.'
+          }
+
+          $root = Join-Path $env:RUNNER_TEMP 'island-drop-beta'
+          $bundle = Join-Path $root 'candidate'
+          $portable = Join-Path $root 'portable'
+          New-Item -ItemType Directory -Path $bundle,$portable | Out-Null
+          gh run download $runId --name island-drop-windows-test --dir $bundle
+          $plugin = Join-Path $bundle 'com.island.island-drop.island-plugin.json'
+          $entry = (Get-Content plugins/catalog.json -Raw | ConvertFrom-Json).plugins |
+              Where-Object id -eq 'com.island.island-drop'
+          if ((Get-FileHash -LiteralPath $plugin -Algorithm SHA256).Hash.ToLowerInvariant() -ne $entry.sha256) {
+              throw 'The plugin package does not match the tested catalog.'
+          }
+
+          $app = Get-Item -LiteralPath (Join-Path $bundle 'dynamic-island.exe')
+          $installer = @(Get-ChildItem -LiteralPath $bundle -Filter '*-setup.exe')
+          if ($app.VersionInfo.ProductVersion -ne '0.9.28' -or $installer.Count -ne 1) {
+              throw 'The test artifact does not contain the expected app and installer.'
+          }
+          $tag = $env:GITHUB_REF_NAME
+          $zip = Join-Path $root 'Island-for-Windows-0.9.28-beta.1-x64-portable.zip'
+          $setup = Join-Path $root 'Island-for-Windows-0.9.28-beta.1-x64-setup.exe'
+          Copy-Item -LiteralPath $app.FullName,(Join-Path $bundle '.portable') -Destination $portable
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [System.IO.Compression.ZipFile]::CreateFromDirectory($portable, $zip)
+          Copy-Item -LiteralPath $installer[0].FullName -Destination $setup
+
+          $notes = Join-Path $root 'release-notes.md'
+          @'
+          ## Island Drop Windows Beta 1 / 测试版
+
+          This is an opt-in Windows test build based on Island for Windows 0.9.28. The stable update channel and marketplace catalog are unchanged.
+
+          - Download the portable build or the test installer.
+          - Download and import the separate Island Drop JSON package in Plugin Marketplace → Import & Development, then enable it.
+          - Enable receiving and choose local-network visibility on the receiving device. Compare the connection code on both devices before accepting.
+
+          Windows CI passed. Two-device testing on physical Windows PCs, including firewall behavior and sustained transfer performance, is still pending.
+
+          这是测试版。需要同时下载应用和独立的 Island Drop JSON 插件包，在「插件市场 → 导入与开发」导入并启用。接收前请核对两台设备上的连接码。实体双机验收尚未完成。
+          '@ | Set-Content -LiteralPath $notes -Encoding utf8
+
+          $assets = @($zip, $setup, $plugin)
+          $hashes = Join-Path $root 'SHA256SUMS.txt'
+          $assets | ForEach-Object {
+              '{0}  {1}' -f (Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash.ToLowerInvariant(), (Split-Path $_ -Leaf)
+          } | Set-Content -LiteralPath $hashes -Encoding ascii
+
+          gh release create $tag @assets $hashes --verify-tag --title 'Island Drop v0.9.28 Beta 1 (测试版)' --notes-file $notes --draft --prerelease --latest=false
+          gh release edit $tag --draft=false --prerelease --latest=false
