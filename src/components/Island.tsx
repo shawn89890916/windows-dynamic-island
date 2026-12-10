@@ -1,4 +1,3 @@
-import { ChevronUp } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppearance } from "../core/appearance";
@@ -67,17 +66,14 @@ export function Island() {
 	const navigation = tabNavigation.use();
 	const ctl = useIslandController(builtinModules);
 	const { primary, focused } = ctl;
-	const [touchOpen, setTouchOpen] = useState(false);
 	const touchRequested = useRef(false);
 	const releaseTouch = () => {
 		touchRequested.current = false;
-		setTouchOpen(false);
 		ctl.keepOpen(false, "touch");
 	};
 	useEffect(() => {
 		if (!touchRequested.current || ctl.mode === "expanded" || ctl.mode === "peek") return;
 		touchRequested.current = false;
-		setTouchOpen(false);
 		if (ctl.mode === "hidden" || ctl.mode === "swallowed") ctl.collapse();
 	}, [ctl.mode, ctl.collapse]);
 	const updateNotice = usePostUpdateNotice(ctl.collapse);
@@ -556,11 +552,11 @@ export function Island() {
 							) {
 								ctl.keepOpen(true, "touch");
 								touchRequested.current = true;
-								setTouchOpen(true);
 							}
 						}}
 						onPointerMove={(event) => {
-							if (touchOpen && event.pointerType === "mouse" && (event.movementX || event.movementY)) releaseTouch();
+							if (touchRequested.current && event.pointerType === "mouse" && (event.movementX || event.movementY))
+								releaseTouch();
 						}}
 						onUpdate={drag.onShellUpdate}
 						onKeyDown={(event) => {
@@ -578,8 +574,27 @@ export function Island() {
 							y: hidden ? -displayGeo.height - 12 - shellTop : 0,
 						}}
 						transition={transition}
-						onClick={() => {
-							if (resting || mode === "peek") ctl.expand(clickMusic ? "music" : undefined);
+						onClick={(event) => {
+							if (resting || mode === "peek") {
+								ctl.expand(clickMusic ? "music" : undefined);
+								return;
+							}
+							// A second tap on the panel background dismisses touch-open
+							// panels without placing a separate control over their content.
+							if (
+								touchRequested.current &&
+								mode === "expanded" &&
+								!updateVersion &&
+								!event.defaultPrevented &&
+								["touch", "pen"].includes((event.nativeEvent as PointerEvent).pointerType) &&
+								event.target instanceof Element &&
+								!event.target.closest(
+									"button, a, input, textarea, select, label, [contenteditable], [role], [tabindex], [data-no-drag]",
+								)
+							) {
+								releaseTouch();
+								ctl.collapse();
+							}
 						}}
 						onMouseEnter={() => {
 							if (
@@ -655,24 +670,6 @@ export function Island() {
 									radius={displayGeo.radius}
 									radiusY={displayGeo.radiusY}
 								/>
-							)}
-							{touchOpen && mode === "expanded" && !updateVersion && (
-								<button
-									type="button"
-									data-no-drag
-									data-touch-collapse
-									aria-label={t("settings.collapseIsland")}
-									className="absolute -bottom-4 left-1/2 z-40 grid h-11 w-12 -translate-x-1/2 cursor-pointer place-items-center rounded-full touch-manipulation"
-									onClick={(event) => {
-										event.stopPropagation();
-										releaseTouch();
-										ctl.collapse();
-									}}
-								>
-									<span className="mt-3 grid size-6 place-items-center rounded-full bg-neutral-800 text-white">
-										<ChevronUp size={14} aria-hidden />
-									</span>
-								</button>
 							)}
 							{macCompact && macCameraVisible && !intelligencePanel && <MacCamera />}
 						</div>

@@ -1,5 +1,4 @@
 import { MusicIcon } from "lucide-react";
-import { variantOf, WINDOWS_BARE_IDLE_HEIGHT } from "../../components/island/geometry";
 /**
  * Music module — Spotify and any other player exposed through the Windows
  * media controls (browsers, Apple Music, VLC…). Everything music-related lives
@@ -61,7 +60,6 @@ export const musicModule: IslandModule = {
 				left: macCompact ? <MusicCover music={music} /> : undefined,
 				right: macCompact ? <MusicWaveform music={music} accent={accent} showVisualizer={showVisualizer} /> : undefined,
 				width: slim ? 168 : 320,
-				height: slim ? (look.idleClock ? variantOf(look).idle.height : WINDOWS_BARE_IDLE_HEIGHT) : undefined,
 			},
 			expanded: <MusicPanel music={music} accent={accent} showVisualizer={showVisualizer} compactCard={musicCard} />,
 			expandedSize: musicCard

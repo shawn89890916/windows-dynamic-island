@@ -39,13 +39,14 @@ test("idle, active and expanded sizes are independent for both island styles", (
 		"island.widthPercent": 120,
 		"island.heightPercent": 95,
 		"island.size.dynamic.idle.heightPercent": 75,
+		"island.size.windows.idle.heightPercent": 25,
 		"island.size.windows.collapsed.widthPercent": 160,
 		"island.size.windows.expanded.widthPercent": 180,
 	};
 	expect(readIslandSize(values, "dynamic", "idle")).toEqual({ width: 100, height: 75 });
 	expect(readIslandSize(values, "dynamic", "collapsed")).toEqual({ width: 120, height: 95 });
-	expect(readIslandSize(values, "windows", "idle")).toEqual({ width: 40, height: 90 });
-	expect(readIslandSize(values, "windows", "collapsed")).toEqual({ width: 160, height: 95 });
+	expect(readIslandSize(values, "windows", "idle")).toEqual({ width: 40, height: 100 });
+	expect(readIslandSize(values, "windows", "collapsed")).toEqual({ width: 160, height: 100 });
 	expect(readIslandSize(values, "windows", "expanded")).toEqual({ width: 180, height: 100 });
 });
 
@@ -61,8 +62,8 @@ test("the screenshot profile and fresh Windows settings show 100% at the same re
 		"island.topMargin": -4,
 	};
 	for (const [mode, expectedScale] of [
-		["idle", { width: 40, height: 90 }],
-		["collapsed", { width: 60, height: 90 }],
+		["idle", { width: 40, height: 100 }],
+		["collapsed", { width: 60, height: 100 }],
 		["expanded", { width: 80, height: 100 }],
 	] as const) {
 		const defs = islandSizeSettings("windows", mode);
@@ -86,7 +87,7 @@ test("editing and resetting normalized sizes still uses the same storage units",
 	expect(displayIslandSizePercent(width, 52)).toBe(130);
 	expect(storeIslandSizePercent(width, 125)).toBe(50);
 	expect(storeIslandSizePercent(width, 100)).toBe(40);
-	expect(storeIslandSizePercent(islandSizeSettings("windows", "collapsed").height, 1.11)).toBe(1);
+	expect(storeIslandSizePercent(islandSizeSettings("dynamic", "collapsed").height, 0.5)).toBe(1);
 	expect(readIslandSize({}, "dynamic", "idle")).toEqual({ width: 100, height: 100 });
 });
 

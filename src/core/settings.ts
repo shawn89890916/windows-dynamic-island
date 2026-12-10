@@ -375,8 +375,8 @@ const legacyCollapsedSize = {
 export type IslandSizeMode = "idle" | "collapsed" | "expanded";
 
 const windowsSizeBaseline = {
-	idle: { width: 40, height: 90 },
-	collapsed: { width: 60, height: 90 },
+	idle: { width: 40, height: 100 },
+	collapsed: { width: 60, height: 100 },
 	expanded: { width: 80, height: 100 },
 };
 
@@ -410,6 +410,10 @@ export function islandSizeSettings(style: IslandStyle, mode: IslandSizeMode) {
 }
 
 /** Read the stored scale used by the renderer, including old shared collapsed settings. */
+export function usesFixedRestingHeight(style: IslandStyle, mode: IslandSizeMode) {
+	return style === "windows" && mode !== "expanded";
+}
+
 export function readIslandSize(values: Values, style: IslandStyle, mode: IslandSizeMode) {
 	const defs = islandSizeSettings(style, mode);
 	const read = (axis: keyof typeof defs) =>
@@ -419,7 +423,7 @@ export function readIslandSize(values: Values, style: IslandStyle, mode: IslandS
 				? { ...defs[axis], key: legacyCollapsedSize[axis].key }
 				: defs[axis],
 		);
-	return { width: read("width"), height: read("height") };
+	return { width: read("width"), height: usesFixedRestingHeight(style, mode) ? 100 : read("height") };
 }
 
 /** Present the baseline as 100% while keeping saved values in renderer units. */

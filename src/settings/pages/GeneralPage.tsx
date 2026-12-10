@@ -26,6 +26,7 @@ import {
 	storeIslandSizePercent,
 	taskCountSetting,
 	topMarginSetting,
+	usesFixedRestingHeight,
 	windowsExpandedScaleSetting,
 } from "../../core/settings";
 import { AVOIDANCE_SHORTCUTS } from "../../core/shortcuts";
@@ -168,7 +169,7 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 										/>
 									)}
 									<SizeRow def={defs.width} stored={size.width} />
-									<SizeRow def={defs.height} stored={size.height} />
+									{!usesFixedRestingHeight(sizeStyle, mode) && <SizeRow def={defs.height} stored={size.height} />}
 								</div>
 							);
 						})}
@@ -265,7 +266,7 @@ async function resetIslandSizes() {
 		for (const mode of sizeModes) {
 			const { width, height } = islandSizeSettings(style, mode);
 			await saveSetting(width, width.default);
-			await saveSetting(height, height.default);
+			if (!usesFixedRestingHeight(style, mode)) await saveSetting(height, height.default);
 		}
 	}
 }

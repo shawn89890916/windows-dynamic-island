@@ -24,7 +24,7 @@ it("anchors the top-taskbar shell using the idle height, never the current panel
 	expect(anchorIslandTop(4, null, 27)).toBe(4);
 });
 
-it("keeps a slim Windows music activity level with the empty island", () => {
+it("keeps every Windows resting state at the empty island’s fixed height", () => {
 	const look = { style: "windows", tabsPosition: "bottom", idleClock: false } as const;
 	const v = variantOf(look);
 	const entry: ModuleEntry = {
@@ -35,7 +35,7 @@ it("keeps a slim Windows music activity level with the empty island", () => {
 			expanded: null,
 			priority: 50,
 			accent: "#fff",
-			compact: { width: 168, height: 30 },
+			compact: { width: 168, height: 12 },
 		},
 	};
 	const fit = (mode: "idle" | "compact" | "expanded", widthPercent: number, heightPercent: number) =>
@@ -46,8 +46,19 @@ it("keeps a slim Windows music activity level with the empty island", () => {
 			maxHeight: 768,
 			attachedNotch: false,
 		});
-	expect(fit("idle", 40, 90)).toMatchObject({ width: 44, height: 27 });
-	expect(fit("compact", 60, 90)).toMatchObject({ width: 101, height: 27 });
+	expect(fit("idle", 40, 100)).toMatchObject({ width: 44, height: 27 });
+	expect(fit("compact", 60, 100)).toMatchObject({ width: 101, height: 27 });
+	for (const idleClock of [false, true]) {
+		for (const macCompact of [false, true]) {
+			const appearance = { ...look, idleClock };
+			expect(geometry(v, appearance, "idle", undefined, undefined, macCompact).height).toBe(27);
+			for (const activity of [undefined, entry]) {
+				expect(geometry(v, appearance, "compact", undefined, activity, macCompact).height).toBe(27);
+			}
+		}
+	}
+	const notch = { ...look, style: "dynamic" } as const;
+	expect(geometry(variantOf(notch), notch, "compact", undefined, entry).height).toBe(12);
 	expect(fit("expanded", 80, 100)).toMatchObject({ width: 240, height: 126, radius: 22 });
 });
 

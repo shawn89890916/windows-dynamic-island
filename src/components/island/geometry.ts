@@ -59,9 +59,11 @@ const DYNAMIC: Variant = {
 };
 
 /** Windows Island: a floating pill with a livelier bounce, tabs at the bottom. */
+export const WINDOWS_RESTING_HEIGHT = 27;
+const WINDOWS_RESTING_RADIUS = WINDOWS_RESTING_HEIGHT / 2;
 const WINDOWS: Variant = {
-	idle: { width: 140, height: 34, radius: 17, ear: 0 },
-	compact: { width: 265, height: 38, radius: 19, ear: 0 },
+	idle: { width: 140, height: WINDOWS_RESTING_HEIGHT, radius: WINDOWS_RESTING_RADIUS, ear: 0 },
+	compact: { width: 265, height: WINDOWS_RESTING_HEIGHT, radius: WINDOWS_RESTING_RADIUS, ear: 0 },
 	expanded: { width: 560, height: 190, radius: 34, ear: 0 },
 	tabBar: 44,
 	top: 8,
@@ -82,16 +84,14 @@ const WINDOWS: Variant = {
 	collapseSpring: { type: "spring", stiffness: 410, damping: 31, mass: 0.84 },
 };
 /** Windows Island at rest without the clock: a small, empty pill. */
-export const WINDOWS_BARE_IDLE_HEIGHT = 30;
 const WINDOWS_BARE_IDLE: Geo = {
 	width: 110,
-	height: WINDOWS_BARE_IDLE_HEIGHT,
-	radius: WINDOWS_BARE_IDLE_HEIGHT / 2,
+	height: WINDOWS_RESTING_HEIGHT,
+	radius: WINDOWS_RESTING_RADIUS,
 	ear: 0,
 };
-const MAC_IDLE: Geo = { width: 40, height: 24, radius: 12, ear: 0 };
+const MAC_IDLE: Geo = { ...WINDOWS_BARE_IDLE, width: 40 };
 const MAC_COMPACT_WIDTH = 128;
-const MAC_COMPACT_HEIGHT = 38;
 
 /** Space for the fixed camera above activity and expanded content. */
 export const MAC_CAMERA_BAND = 22;
@@ -136,12 +136,13 @@ export function geometry(
 			if (macCompact) return MAC_IDLE;
 			return look.style === "windows" && !look.idleClock ? WINDOWS_BARE_IDLE : v.idle;
 		case "compact": {
-			const customHeight = primary?.view.compact?.height;
-			const height = macCompact ? MAC_COMPACT_HEIGHT : (customHeight ?? v.compact.height);
+			const lockHeight = look.style === "windows" || macCompact;
+			const customHeight = lockHeight ? undefined : primary?.view.compact?.height;
+			const height = lockHeight ? WINDOWS_RESTING_HEIGHT : (customHeight ?? v.compact.height);
 			return {
 				...v.compact,
 				width: macCompact ? macCompactWidth : (primary?.view.compact?.width ?? v.compact.width),
-				radius: macCompact || customHeight !== undefined ? height / 2 : v.compact.radius,
+				radius: lockHeight || customHeight !== undefined ? height / 2 : v.compact.radius,
 				height,
 			};
 		}
