@@ -9,6 +9,7 @@ type Props = {
 	intensity?: number;
 	speed?: number;
 	reduceMotion?: boolean;
+	alignTop?: boolean;
 	style?: CSSProperties;
 	className?: string;
 };
@@ -23,6 +24,7 @@ export function GlassOrb({
 	intensity = 65,
 	speed = 50,
 	reduceMotion = false,
+	alignTop = false,
 	style,
 	className,
 }: Props) {
@@ -45,8 +47,11 @@ export function GlassOrb({
 		let frame = 0;
 		let previous = 0;
 		let started = performance.now();
-		let clock: number | undefined;
-		let waveStarted: number | undefined;
+		let clock = 0;
+		let morph = 0;
+		let velocity = 0;
+		let fade = 0;
+		let intro = 0;
 		let smoothed = 0;
 		let state: GlassOrbPhase | undefined;
 		let visible = true;
@@ -65,35 +70,57 @@ export function GlassOrb({
 				return;
 			}
 			const current = settings.current;
-			const changed = state !== current.phase;
-			if (changed) {
+			if (state !== current.phase) {
+				if (state === undefined && current.phase === "idle") {
+					morph = 1;
+					fade = 0.5;
+					intro = 0.65;
+				}
 				state = current.phase;
 				started = now;
-				if (waveStarted === undefined || state === "activating") {
-					waveStarted = state === "activating" ? now : now - 1_150;
-					clock = state === "activating" ? 0 : -1.35;
+			}
+			const delta = previous ? Math.min(0.064, (now - previous) / 1000) : 0.016;
+			previous = now;
+			const closing = state === "dismissing";
+			const target = closing ? 0 : 1;
+			if (reduced) {
+				morph = target;
+				velocity = 0;
+			} else {
+				// Original demo spring: k=450, damping=28, mass=1; four substeps.
+				const step = Math.min(delta, 0.033) / 4;
+				for (let i = 0; i < 4; i++) {
+					velocity += (-450 * (morph - target) - 28 * velocity) * step;
+					morph += velocity * step;
+				}
+				if (Math.abs(velocity) < 0.0001 && Math.abs(morph - target) < 0.0001) {
+					morph = target;
+					velocity = 0;
+				}
+				if (!closing && morph > 0.99) {
+					fade = Math.min(0.5, fade + delta);
+					clock -= delta * 2.7 * (0.3 + unit(current.speed / 100) * 1.4);
+					if (fade >= 0.5) intro = Math.min(0.65, intro + delta);
+				} else if (closing) {
+					fade = Math.max(0, fade - delta * (0.5 / 0.16));
+					intro = 0;
+					clock = 0;
 				}
 			}
-			const dt = previous ? Math.min(64, now - previous) : 32;
-			previous = now;
 			const voice = state === "listening" || state === "speaking";
-			const target = voice && now - current.levelAt < 300 ? unit(current.level) : 0;
-			smoothed += (target - smoothed) * (1 - Math.exp(-dt / (target > smoothed ? 60 : 190)));
-			const rate = state === "thinking" ? 0.55 : state === "speaking" ? 1.23 : 1;
-			if (!reduced && state !== "idle")
-				clock = (clock ?? 0) - (dt / 1000) * 2.7 * rate * (0.3 + unit(current.speed / 100) * 1.4);
-			const elapsed = now - started;
-			const entrance = state === "activating" && !reduced ? easing(unit(elapsed / 420)) : 1;
-			const exit = state === "dismissing" ? (reduced ? 0 : 1 - easing(unit(elapsed / 175))) : 1;
+			const audio = voice && now - current.levelAt < 300 ? unit(current.level) : 0;
+			smoothed += (audio - smoothed) * (1 - Math.exp(-delta / (audio > smoothed ? 0.06 : 0.19)));
+			const alpha = closing ? (reduced ? 0 : 1 - easing(unit((now - started) / 220))) : 1;
 			renderer.draw(
-				reduced ? -1.35 : (clock ?? 0),
+				reduced ? -1.35 : clock,
 				reduced ? 0 : smoothed,
 				unit(current.intensity / 100),
-				entrance * exit,
-				reduced ? 1 : easing(unit((now - (waveStarted ?? now)) / 500)),
-				reduced ? 1 : unit((now - (waveStarted ?? now) - 500) / 650),
+				alpha,
+				reduced ? 1 : easing(fade / 0.5),
+				reduced ? 1 : intro / 0.65,
+				morph,
 			);
-			if (!reduced && state !== "idle" && exit > 0) request();
+			if (!reduced && alpha > 0 && (state !== "idle" || morph !== 1 || intro < 0.65)) request();
 		};
 		const resize = () => {
 			const bounds = surface.getBoundingClientRect();
@@ -105,7 +132,7 @@ export function GlassOrb({
 			request();
 		};
 		const init = () => {
-			renderer = createGlassRenderer(surface);
+			renderer = createGlassRenderer(surface, alignTop);
 			setReady(Boolean(renderer));
 			resize();
 		};
@@ -150,7 +177,7 @@ export function GlassOrb({
 			preference.removeEventListener("change", motion);
 			renderer?.dispose();
 		};
-	}, [reduceMotion]);
+	}, [alignTop, reduceMotion]);
 
 	return (
 		<div
@@ -161,7 +188,12 @@ export function GlassOrb({
 			aria-hidden="true"
 		>
 			{!ready && phase !== "dismissing" && (
-				<svg viewBox="0 0 160 124" className="absolute inset-0 size-full" aria-hidden="true">
+				<svg
+					viewBox="0 0 160 124"
+					className="absolute inset-0 size-full"
+					style={alignTop ? { transform: "translateY(-10.3%)" } : undefined}
+					aria-hidden="true"
+				>
 					<path
 						d="M13 58C13 23 32 13 80 13s67 10 67 45-15 53-67 53S13 94 13 58Z"
 						fill="#21253a"

@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { cn } from "../../../../core/cn";
 import { useT } from "../../../../core/i18n";
 import { formatElapsed, useNow } from "../format";
@@ -17,6 +17,8 @@ export function AgentCompactLeft({
 }) {
 	const { agent, session } = hot;
 	const t = useT();
+	const reduce = useReducedMotion();
+	const quiet = reduce || session.status === "waiting" || session.status === "done";
 	const label =
 		session.status === "working"
 			? (session.activity ?? t("agents.status.working"))
@@ -41,9 +43,9 @@ export function AgentCompactLeft({
 						session.status === "waiting" && "text-warn",
 						session.status === "done" && "text-ok",
 					)}
-					initial={{ opacity: 0, y: 8, filter: "blur(4px)" }}
+					initial={quiet ? false : { opacity: 0, y: 8, filter: "blur(4px)" }}
 					animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
-					exit={{ opacity: 0, y: -8, filter: "blur(4px)" }}
+					exit={quiet ? undefined : { opacity: 0, y: -8, filter: "blur(4px)" }}
 					transition={{ duration: 0.25 }}
 				>
 					{label}

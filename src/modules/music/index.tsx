@@ -55,7 +55,7 @@ export const musicModule: IslandModule = {
 				width: 320,
 			},
 			expanded: <MusicPanel music={music} accent={accent} showVisualizer={showVisualizer} />,
-			expandedSize: music?.available ? { width: 560, height: 158 } : { width: 560, height: 96 },
+			expandedSize: music?.available ? { width: 560, height: 220 } : { width: 560, height: 96 },
 			activityKey: autoExpand && music?.playing ? `${music.title}|${music.artist}` : undefined,
 		};
 	},

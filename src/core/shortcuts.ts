@@ -51,6 +51,24 @@ const BUILTIN_SHORTCUTS: Record<string, SettingDef<string | null> & { fallback: 
 	},
 };
 
+export const INTELLIGENCE_MODULE_ID = "com.island.island-intelligence";
+const INTELLIGENCE_ID = `module:${INTELLIGENCE_MODULE_ID}`;
+const INTELLIGENCE_KEY = `shortcut.module.${INTELLIGENCE_MODULE_ID}`;
+
+export function intelligenceShortcutAvailable(values: Record<string, unknown>) {
+	const installed = values["plugins.installed"];
+	return (
+		values["plugins.restricted"] !== true &&
+		Array.isArray(installed) &&
+		installed.some(
+			(plugin) =>
+				plugin?.manifest?.id === INTELLIGENCE_MODULE_ID &&
+				plugin.enabled === true &&
+				plugin.customSettings?.enabled !== false,
+		)
+	);
+}
+
 export const AVOIDANCE_SHORTCUTS = ["avoidanceHold", "revealIsland"] as const;
 
 export function shortcutSetting(
@@ -73,7 +91,7 @@ export function shortcutSetting(
 			key: `shortcut.module.${id.replace(/^module:/, "")}`,
 			label: "shortcuts.label",
 			default: null,
-			fallback: "",
+			fallback: id === INTELLIGENCE_ID ? "Alt+I" : "",
 		}
 	);
 }
@@ -85,8 +103,9 @@ export function shortcutStateIds(values: Record<string, unknown>, extraIds: stri
 		"visibilityToggle",
 		"macCompactToggle",
 		...AVOIDANCE_SHORTCUTS,
+		...(intelligenceShortcutAvailable(values) ? [INTELLIGENCE_ID] : []),
 		...Object.keys(values)
-			.filter((key) => key.startsWith("shortcut.module."))
+			.filter((key) => key.startsWith("shortcut.module.") && key !== INTELLIGENCE_KEY)
 			.map((key) => `module:${key.slice(16)}`),
 		...Object.keys(values)
 			.filter((key) => key.startsWith("shortcut.plugin."))

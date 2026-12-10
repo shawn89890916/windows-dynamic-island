@@ -1,13 +1,14 @@
 import { AudioLinesIcon } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
 import { Marquee } from "../../../components/Marquee";
 import { cn } from "../../../core/cn";
 import { useSetting } from "../../../core/settings";
 import { useLayoutBox } from "../../../core/useLayoutBox";
 import { formatTime, type MusicState, useLivePosition } from "../hooks/useMusic";
+import { type TrackHandover, useTrackHandover } from "../hooks/useTrackHandover";
 import { fitCompactMusic } from "../layout";
 import { musicSettings } from "../settings";
-import { Artwork } from "./Artwork";
+import { Artwork, TrackArtwork } from "./Artwork";
+import { TrackLine } from "./TrackLine";
 import { Visualizer } from "./Visualizer";
 
 export function MusicCompactArtwork({
@@ -15,11 +16,13 @@ export function MusicCompactArtwork({
 	size,
 	zoom = true,
 	rotation = true,
+	handover,
 }: {
 	music: MusicState;
 	size: number;
 	zoom?: boolean;
 	rotation?: boolean;
+	handover?: TrackHandover;
 }) {
 	const rotateArtwork = useSetting(musicSettings.rotateArtwork) && rotation;
 	return (
@@ -27,7 +30,11 @@ export function MusicCompactArtwork({
 			className={cn("inline-flex shrink-0", rotateArtwork && "motion-safe:animate-[spin_18s_linear_infinite]")}
 			style={rotateArtwork ? { animationPlayState: music.playing ? "running" : "paused" } : undefined}
 		>
-			<Artwork src={music.thumbnail} size={size} radius={size / 2} trackKey={music.title} zoom={zoom} />
+			{handover ? (
+				<TrackArtwork handover={handover} size={size} radius={size / 2} zoom={zoom} />
+			) : (
+				<Artwork src={music.thumbnail} size={size} radius={size / 2} trackKey={music.title} zoom={zoom} />
+			)}
 		</span>
 	);
 }
@@ -71,8 +78,19 @@ export function MusicCompact({
 }) {
 	const position = useLivePosition(music);
 	const { ref, width, height } = useLayoutBox<HTMLDivElement>();
-	const layout = fitCompactMusic(width, height, Boolean(music.artist), showVisualizer);
-	const fullSize = layout.artwork === 24 && layout.title === 12.5;
+	const handover = useTrackHandover({
+		key: JSON.stringify([music.appId, music.title, music.artist, music.album]),
+		src: music.thumbnail,
+		title: music.title,
+		artist: music.artist,
+		accent,
+	});
+	const layout = fitCompactMusic(
+		width,
+		height,
+		Boolean(handover.current.artist || handover.previous?.artist),
+		showVisualizer,
+	);
 	return (
 		<div
 			ref={ref}
@@ -83,31 +101,17 @@ export function MusicCompact({
 			{width > 0 && height > 0 && (
 				<>
 					<div className="relative flex min-w-0 flex-1 items-center" style={{ gap: layout.gap }}>
-						<MusicCompactArtwork music={music} size={layout.artwork} zoom={fullSize} rotation={rotation} />
-						<AnimatePresence mode="popLayout" initial={false}>
-							<motion.div
-								key={`${music.title}|${music.artist}`}
-								className="flex max-w-47.5 min-w-0 flex-col"
-								initial={{ opacity: 0, y: fullSize ? 8 : 0, filter: fullSize ? "blur(4px)" : "none" }}
-								animate={{ opacity: 1, y: 0, filter: "none" }}
-								exit={{ opacity: 0, y: fullSize ? -8 : 0, filter: fullSize ? "blur(4px)" : "none" }}
-								transition={{ duration: 0.25 }}
-								style={{ lineHeight: layout.lineHeight }}
-							>
-								<span className="block font-semibold text-text" style={{ fontSize: layout.title }}>
-									<Marquee text={music.title} />
+						<MusicCompactArtwork music={music} size={layout.artwork} handover={handover} rotation={rotation} />
+						<div className="flex max-w-47.5 min-w-0 flex-col" style={{ lineHeight: layout.lineHeight }}>
+							<span className="block font-semibold text-text" style={{ fontSize: layout.title }}>
+								<TrackLine handover={handover} field="title" render={(text) => <Marquee text={text} />} />
+							</span>
+							{layout.showArtist && (
+								<span className="block font-medium text-text-dim" style={{ fontSize: layout.artist }} data-music-artist>
+									<TrackLine handover={handover} field="artist" render={(text) => <Marquee text={text} />} />
 								</span>
-								{layout.showArtist && (
-									<span
-										className="block font-medium text-text-dim"
-										style={{ fontSize: layout.artist }}
-										data-music-artist
-									>
-										<Marquee text={music.artist} />
-									</span>
-								)}
-							</motion.div>
-						</AnimatePresence>
+							)}
+						</div>
 					</div>
 					<div className="flex shrink-0 items-center" style={{ gap: layout.gap }}>
 						<span

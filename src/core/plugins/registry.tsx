@@ -4,6 +4,7 @@ import {
 	AlarmClockIcon,
 	ArrowDownToLineIcon,
 	ArrowUpFromLineIcon,
+	BellIcon,
 	BookOpenIcon,
 	CameraIcon,
 	CircleCheckIcon,
@@ -33,12 +34,14 @@ import {
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import intelligenceLogo from "../../assets/island-intelligence.svg?inline";
 import navopathLogo from "../../assets/navopath.png";
 import { ObsidianIconSvg } from "../../assets/ObsidianIcon";
 import { Marquee } from "../../components/Marquee";
 import { command, isTauri } from "../bridge";
 import { languageSetting, type MessageKey, resolveLocale, type Translate, translator, useT } from "../i18n";
 import { communityPluginsCanRun, getSetting, useCommunityPluginsCanRun } from "../settings";
+import { INTELLIGENCE_MODULE_ID } from "../shortcuts";
 import type { IslandModule, ModuleEntry } from "../types";
 import { pluginActivities, pluginAttentionKey } from "./activity";
 import { isModulePlugin } from "./appearancePlugin";
@@ -46,6 +49,7 @@ import { parsePluginPackage } from "./packageInspection";
 import { ExternalPluginPanel, loadPlugin, unloadPlugin } from "./runtime";
 import type { InstalledPlugin, LoadedPluginPackage, PluginManifest, PluginPackage } from "./types";
 import { compactTeamPair } from "./widgets/sportsData";
+import { useTimerCompletionMotion } from "./widgets/timerCompletionMotion";
 
 const STORAGE_KEY = "island_installed_plugins";
 const translate = () => translator(resolveLocale(getSetting(languageSetting)));
@@ -62,6 +66,17 @@ export function pluginText(t: Translate, key: MessageKey | undefined, fallback: 
 }
 
 export function renderPluginIcon(iconName: string, size = 14, color?: string): ReactNode {
+	if (iconName === "IslandIntelligence")
+		return (
+			<img
+				src={intelligenceLogo}
+				alt=""
+				width={size}
+				height={size}
+				draggable={false}
+				className="shrink-0 object-contain"
+			/>
+		);
 	if (/^data:image\/webp;base64,[a-z\d+/=]+$/i.test(iconName))
 		return (
 			<AnimatePresence initial={false} mode="wait">
@@ -82,6 +97,7 @@ export function renderPluginIcon(iconName: string, size = 14, color?: string): R
 	const icons = {
 		Activity: ActivityIcon,
 		AlarmClock: AlarmClockIcon,
+		Bell: BellIcon,
 		ArrowDownToLine: ArrowDownToLineIcon,
 		ArrowUpFromLine: ArrowUpFromLineIcon,
 		CircleCheck: CircleCheckIcon,
@@ -507,9 +523,39 @@ export async function updatePluginSettings(id: string, settings: Record<string, 
 	);
 }
 
+function TimerCompletionCompact({ label }: { label: string }) {
+	const bell = useTimerCompletionMotion<HTMLSpanElement>("bell");
+	const text = useTimerCompletionMotion<HTMLSpanElement>("compactLabel");
+	return (
+		<span className="flex min-w-0 items-center gap-2 text-xs" data-compact-timer-completion>
+			<span ref={bell} className="inline-flex shrink-0 text-[#fcd34d] [transform-origin:50%_18%]" aria-hidden="true">
+				<BellIcon size={14} />
+			</span>
+			<span ref={text} className="max-w-44 truncate">
+				{label}
+			</span>
+		</span>
+	);
+}
+
+function TimerCompletionCompactZero() {
+	const zero = useTimerCompletionMotion<HTMLSpanElement>("compactZero");
+	return (
+		<span ref={zero} className="inline-block text-[11px] text-[#fcd34d] tabular-nums" data-compact-timer-zero>
+			00:00
+		</span>
+	);
+}
+
 export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): ModuleEntry {
 	const { manifest } = plugin;
-	const activity = pluginActivities.get()[manifest.id];
+	const isIntelligence = manifest.id === INTELLIGENCE_MODULE_ID;
+	// This explicit session never takes over the resting island or a subsequent hover.
+	const activity = isIntelligence ? undefined : pluginActivities.get()[manifest.id];
+	const timerCompletionKey =
+		manifest.id === "com.island.timer" && activity?.activityKey?.startsWith("timer-finished:")
+			? activity.activityKey
+			: undefined;
 	const title = pluginText(t, manifest.titleKey, manifest.name);
 	const activityIcon = activity?.icon ? renderPluginIcon(activity.icon, 14, activity.accent) : undefined;
 	const dynamicScheduleIcon =
@@ -529,7 +575,7 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 	);
 	const view = {
 		active: Boolean(plugin.packageSha256 && activity?.active),
-		defaultTab: manifest.id !== "com.island.pomodoro",
+		defaultTab: !isIntelligence && manifest.id !== "com.island.pomodoro",
 		priority: Math.max(0, Math.min(100, activity?.priority ?? 10)),
 		activityKey: pluginAttentionKey(manifest.id, activity),
 		peekDuration: activity?.peekDuration,
@@ -630,6 +676,8 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 						<SportBadge name={sports.away} image={sports.awayBadge} />
 					</span>
 				</div>
+			) : timerCompletionKey ? (
+				<TimerCompletionCompact key={`label:${timerCompletionKey}`} label={t("pluginQuality.timerUi.completion")} />
 			) : (
 				<span className="flex min-w-0 items-center gap-2 text-xs">
 					{manifest.id === "com.island.schedule-assistant" ? (
@@ -654,6 +702,8 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 						{sports.phase || sports.clock}
 					</span>
 				) : null
+			) : timerCompletionKey ? (
+				<TimerCompletionCompactZero key={`zero:${timerCompletionKey}`} />
 			) : (
 				<span className="text-[11px] text-text-dim tabular-nums">
 					{activity?.right || t(!plugin.packageSha256 ? "pluginQuality.downloadRequired" : "pluginQuality.pluginReady")}
@@ -665,7 +715,7 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 		},
 		expanded: <ExternalPluginPanel plugin={plugin} />,
 		expandedSize: activity?.panelSize ?? manifest.expandedSize ?? { width: 580, height: 210 },
-		standalonePanel: activity?.standalonePanel,
+		standalonePanel: isIntelligence || activity?.standalonePanel,
 	};
 	const module: IslandModule = {
 		id: manifest.id,

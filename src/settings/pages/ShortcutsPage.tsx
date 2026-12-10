@@ -2,14 +2,16 @@ import { Card } from "../../components/ui/card";
 import { useT } from "../../core/i18n";
 import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
 import { useAvailableCommunityPlugins, useInstalledPlugins } from "../../core/plugins/registry";
-import { AVOIDANCE_SHORTCUTS } from "../../core/shortcuts";
+import { AVOIDANCE_SHORTCUTS, INTELLIGENCE_MODULE_ID, intelligenceShortcutAvailable } from "../../core/shortcuts";
 import { useAllModules } from "../../modules";
 import { Title } from "../components/Heading";
 import { ShortcutRow } from "../components/ShortcutRow";
 
 export function ShortcutsPage({ values }: { values: Record<string, unknown> }) {
 	const t = useT();
-	const modules = useAllModules();
+	const modules = useAllModules().filter(
+		(module) => module.id !== INTELLIGENCE_MODULE_ID || intelligenceShortcutAvailable(values),
+	);
 	const availablePlugins = useAvailableCommunityPlugins();
 	const installedPlugins = useInstalledPlugins();
 	const macCompact = macAppearanceEnabled(availablePlugins);

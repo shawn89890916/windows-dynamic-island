@@ -8,6 +8,38 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.32": {
+		en: [
+			"Ten kinds of popup now use distinct, short content animations.",
+			"Timer and Music have clearer playback and countdown controls.",
+			"Closing Island Intelligence returns to the regular island; hovering no longer brings it back.",
+		],
+		zh: [
+			"10 组自动提示加入各自的内容微动效。",
+			"更新计时器和音乐界面，暂停、结束和播放控制更好找。",
+			"Island Intelligence 收起更连贯，悬停不再重新唤起。",
+		],
+	},
+	"0.9.30": {
+		en: [
+			"A clearer live timer with rolling digits and direct pause and stop controls.",
+			"Music has centered playback controls and a separate seek bar.",
+			"Open Windows sound settings from the music panel's output menu.",
+		],
+		zh: [
+			"计时器用大号滚动数字，暂停、结束一键可达。",
+			"音乐播放键居中，进度条独占一行。",
+			"音乐的播放输出菜单可打开 Windows 声音设置。",
+		],
+	},
+	"0.9.29": {
+		en: [
+			"Press Alt+I to open or close Island Intelligence.",
+			"The glass orb springs into a search field as you type.",
+			"AI provider settings are easier to scan.",
+		],
+		zh: ["按 Alt+I 唤起或收起 Island Intelligence。", "开始打字时，玻璃球连贯展开成输入框。", "AI 服务商设置更简洁。"],
+	},
 	"0.9.27": {
 		en: [
 			"Island Intelligence has a white-core glass orb that responds while you listen, think, and speak.",
@@ -44,10 +76,11 @@ let presented = false;
 
 export function usePostUpdateNotice(onClose: () => void) {
 	const [notice, setNotice] = useState<{ version: string; deadline: number } | null>(null);
+	const clear = useCallback(() => setNotice(null), []);
 	const dismiss = useCallback(() => {
-		setNotice(null);
+		clear();
 		onClose();
-	}, [onClose]);
+	}, [clear, onClose]);
 
 	useEffect(() => {
 		if (!isTauri) return;
@@ -77,7 +110,7 @@ export function usePostUpdateNotice(onClose: () => void) {
 		};
 	}, [notice, dismiss]);
 
-	return { version: notice?.version ?? null, dismiss };
+	return { version: notice?.version ?? null, clear, dismiss };
 }
 
 export function PostUpdateNotice({ version, onClose }: { version: string; onClose: () => void }) {

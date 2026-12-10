@@ -189,7 +189,7 @@ export const aiAgentsModule: IslandModule = {
 							icon: <StatusGlyph agent={hot.agent} status={hot.session.status} size={16} />,
 							value: hot.agent.name,
 							accent: hot.session.status === "waiting" ? "#ffbd2e" : hot.agent.color,
-							pulse: hot.session.status === "working" || hot.session.status === "waiting",
+							pulse: hot.session.status === "working",
 						}
 					: undefined,
 			compact: feedback

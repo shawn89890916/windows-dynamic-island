@@ -236,6 +236,8 @@ export type MessageKey =
 	| "pluginQuality.islandIntelligence.permissionPluginActions"
 	| "pluginQuality.islandIntelligence.permissionSystemActions"
 	| "pluginQuality.islandIntelligence.permissionsNote"
+	| "pluginQuality.islandIntelligence.searchOrAsk"
+	| "pluginQuality.islandIntelligence.earlierMessages"
 	| "pluginQuality.islandIntelligence.history"
 	| "pluginQuality.islandIntelligence.clearHistory"
 	| "pluginQuality.islandIntelligence.privacyNote"

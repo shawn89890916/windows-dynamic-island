@@ -1,0 +1,94 @@
+[data-level-glyph],
+.level-fill {
+	--level-ease: cubic-bezier(0.22, 1.24, 0.36, 1);
+	--level-micro: 180ms;
+}
+
+.level-sun,
+.level-ray {
+	transform-box: view-box;
+	transform-origin: center;
+}
+
+.level-sun {
+	animation: level-sun-rise 300ms var(--level-ease);
+}
+
+.level-ray {
+	transform: scale(var(--level-ray));
+	transition: transform var(--level-micro) var(--level-ease);
+}
+
+@keyframes level-sun-rise {
+	0% {
+		transform: scale(0.82);
+	}
+	72% {
+		transform: scale(1.06);
+	}
+	100% {
+		transform: scale(1);
+	}
+}
+
+.level-speaker {
+	transition: transform var(--level-micro) var(--level-ease);
+}
+
+.level-speaker[data-muted="true"] {
+	transform: translateX(2.5px);
+}
+
+.level-wave {
+	opacity: 0;
+	transition: opacity var(--level-micro) ease-out calc((2 - var(--level-wave-index)) * 30ms);
+}
+
+.level-wave[data-visible="true"] {
+	opacity: 1;
+	transition-delay: calc(var(--level-wave-index) * 30ms);
+}
+
+.level-mute {
+	opacity: 0;
+	stroke-dasharray: 1;
+	stroke-dashoffset: 1;
+	transition:
+		stroke-dashoffset var(--level-micro) ease-out,
+		opacity 100ms ease-out;
+}
+
+.level-mute[data-muted="true"] {
+	opacity: 1;
+	stroke-dashoffset: 0;
+}
+
+.level-fill {
+	transition:
+		transform var(--level-micro) var(--level-ease),
+		opacity var(--level-micro) ease-out;
+}
+
+.level-fill[data-muted="true"] {
+	opacity: 0.45;
+}
+
+.level-fill[data-dragging="true"] {
+	transition-duration: 40ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.level-sun {
+		animation: none;
+	}
+
+	.level-ray,
+	.level-wave,
+	.level-wave[data-visible="true"],
+	.level-speaker,
+	.level-mute,
+	.level-fill,
+	.level-fill[data-dragging="true"] {
+		transition: none;
+	}
+}

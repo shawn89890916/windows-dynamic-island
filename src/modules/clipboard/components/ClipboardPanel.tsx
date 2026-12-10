@@ -1,5 +1,5 @@
 import { ClipboardIcon, CopyIcon, ExternalLinkIcon, FolderIcon, MessageCircleIcon, TextIcon } from "lucide-react";
-import { type PointerEvent, type ReactNode, useRef, useState } from "react";
+import { type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 import { TextButton } from "../../../components/ui/button";
 import { providerAction } from "../../../core/bridge";
 import { cn } from "../../../core/cn";
@@ -9,6 +9,7 @@ import { formatAgo, useNow } from "../../ai-agents/common/format";
 import { attachFiles, draftRequest, requestAskFocus, useAskEnabled } from "../../ask/store";
 import { addToShelf } from "../../shelf/actions";
 import { CLIPBOARD_PROVIDER, CLIPBOARD_YELLOW, type ClipboardState, type ClipItem, clipAction } from "../types";
+import "./clipboardMotion.css";
 
 const DRAG_THRESHOLD = 5;
 /** How long "Copied!" / "Kept" stays on a row. */
@@ -51,7 +52,7 @@ export function ClipboardPanel({ state, hero }: { state: ClipboardState | undefi
 			</div>
 			{hero && first ? (
 				<>
-					<Hero item={first} />
+					<Hero key={`${first.id}:${first.copiedAt}`} item={first} />
 					{rest.length > 0 && (
 						<ul className="min-h-0 flex-1 list-none overflow-y-auto [scrollbar-width:none]" data-scroll>
 							{rest.map((item) => (
@@ -80,10 +81,12 @@ export function ClipboardPanel({ state, hero }: { state: ClipboardState | undefi
 function useItemActions(item: ClipItem) {
 	const island = useIsland();
 	const askEnabled = useAskEnabled();
-	const [done, setDone] = useState<"copied" | "kept" | null>(null);
+	const [done, setDone] = useState<{ what: "copied" | "kept"; sequence: number } | null>(null);
+	const sequence = useRef(0);
 	const timer = useRef<number | undefined>(undefined);
+	useEffect(() => () => window.clearTimeout(timer.current), []);
 	const flash = (what: "copied" | "kept") => {
-		setDone(what);
+		setDone({ what, sequence: ++sequence.current });
 		window.clearTimeout(timer.current);
 		timer.current = window.setTimeout(() => setDone(null), FEEDBACK_MS);
 	};
@@ -194,7 +197,7 @@ function Row({ item }: { item: ClipItem }) {
 				</span>
 				{a.done ? (
 					<span className="truncate text-[11.5px] font-semibold text-[#30d158]">
-						✓ {t(a.done === "copied" ? "clipboard.copiedAgain" : "clipboard.kept")}
+						✓ {t(a.done.what === "copied" ? "clipboard.copiedAgain" : "clipboard.kept")}
 					</span>
 				) : (
 					<Meta item={item} />
@@ -215,22 +218,50 @@ function Hero({ item }: { item: ClipItem }) {
 	const t = useT();
 	const a = useItemActions(item);
 	const drag = useDragOut(item);
+	const screenshot = item.screenshot;
 
 	return (
 		<div className="flex h-29 flex-none cursor-grab gap-3.5 rounded-[14px] bg-card p-1.5" data-no-drag {...drag}>
 			{item.thumb && (
-				<img
-					className="h-26 max-w-47.5 flex-none rounded-[9px] bg-white/4 object-contain"
-					src={item.thumb}
-					alt=""
-					draggable={false}
-				/>
+				<span className={cn("relative h-fit max-w-47.5 flex-none", screenshot && "clipboard-frame-thumb")}>
+					<img
+						className="block h-26 max-w-full rounded-[9px] bg-white/4 object-contain"
+						src={item.thumb}
+						alt=""
+						draggable={false}
+					/>
+					{screenshot && (
+						<span className="clipboard-frame-corners" aria-hidden>
+							<i />
+							<i />
+							<i />
+							<i />
+						</span>
+					)}
+				</span>
 			)}
-			<div className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
+			<div
+				className={cn("flex min-w-0 flex-1 flex-col justify-center gap-0.5", screenshot && "clipboard-hero-details")}
+			>
 				<span className="truncate text-[13px] font-semibold">{clipTitle(t, item)}</span>
 				{a.done ? (
-					<span className="truncate text-[11.5px] font-semibold text-[#30d158]">
-						✓ {t(a.done === "copied" ? "clipboard.copiedAgain" : "clipboard.kept")}
+					<span
+						key={a.done.sequence}
+						className="flex min-w-0 items-center gap-1 text-[11.5px] font-semibold text-[#30d158]"
+						role="status"
+					>
+						<svg aria-hidden viewBox="0 0 12 12" className="size-3 flex-none" fill="none">
+							<path
+								className="clipboard-action-check"
+								d="m2 6.5 2.5 2.5L10 3"
+								pathLength="1"
+								stroke="currentColor"
+								strokeWidth="1.65"
+								strokeLinecap="round"
+								strokeLinejoin="round"
+							/>
+						</svg>
+						<span className="truncate">{t(a.done.what === "copied" ? "clipboard.copiedAgain" : "clipboard.kept")}</span>
 					</span>
 				) : (
 					<Meta item={item} />

@@ -1,5 +1,5 @@
 import { motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { Badge } from "../../../components/Glyph";
 import { providerAction } from "../../../core/bridge";
 import { cn } from "../../../core/cn";
@@ -8,9 +8,18 @@ import { useIsland } from "../../../core/island";
 import { setVolume } from "../../music/hooks/useMusic";
 import { ACTIVITIES_PROVIDER, type Activity } from "../types";
 
+import { ActivityPopupVisual } from "./ActivityPopupVisual";
+import { LevelBadge, LevelFill, levelKind } from "./LevelMotion";
+
 export { isInteractiveVolumeActivity, resolveActivityTag, shouldRenderBatteryRing } from "../activityHelpers";
 
-import { isInteractiveVolumeActivity, resolveActivityTag, shouldRenderBatteryRing } from "../activityHelpers";
+import {
+	activityPopupKind,
+	batteryWarningColor,
+	isInteractiveVolumeActivity,
+	resolveActivityTag,
+	shouldRenderBatteryRing,
+} from "../activityHelpers";
 
 const VOLUME_HOLD_MS = 1200;
 const VOLUME_KEY_STEP = 0.05;
@@ -55,6 +64,50 @@ function BatteryRing({ progress, color }: { progress: number; color: string }) {
 	);
 }
 
+/** The slot exists before the delayed native battery read, so the title never reflows. */
+function HeadsetBattery({ progress, color, low }: { progress: number | null; color: string; low: boolean }) {
+	if (progress == null) return <span aria-hidden className="size-10 flex-none" />;
+	const level = Math.min(1, Math.max(0, progress));
+	const pct = Math.round(level * 100);
+	return (
+		<svg
+			role="img"
+			className={cn("size-10 flex-none", low && "activity-battery-low")}
+			viewBox="0 0 40 40"
+			aria-label={`${pct}%`}
+		>
+			<circle cx="20" cy="20" r="16" stroke="rgba(255,255,255,0.12)" strokeWidth="4" fill="none" />
+			{level > 0 && (
+				<circle
+					cx="20"
+					cy="20"
+					r="16"
+					stroke={color}
+					strokeWidth="4"
+					fill="none"
+					strokeLinecap="round"
+					transform="rotate(-90 20 20)"
+					pathLength="1"
+					strokeDasharray="1"
+					className="activity-battery-ring-sweep"
+					style={{ "--ring-offset": 1 - level } as CSSProperties}
+				/>
+			)}
+			<text
+				x="20"
+				y="24"
+				textAnchor="middle"
+				fontSize="12.5"
+				fontWeight="700"
+				fill={low ? color : "#f5f5f7"}
+				className="tabular-nums"
+			>
+				{pct}
+			</text>
+		</svg>
+	);
+}
+
 /** One activity, large: badge, caption, title, subtitle and progress/metric/ring. */
 export function ActivityCard({
 	activity: a,
@@ -70,7 +123,12 @@ export function ActivityCard({
 	const open = useOpenActivity();
 	const color = a.color ?? "#ffffff";
 	const clickable = !!a.action || a.source === "ask";
-	const useRing = shouldRenderBatteryRing(a);
+	const kind = activityPopupKind(a);
+	const headsetRing = kind === "headphones-on" || kind === "headphones-low";
+	const useRing = !kind && shouldRenderBatteryRing(a);
+	const notification = kind === "notification";
+	const answer = a.source === "ask" && a.id === "ask.answer" && a.expiresAt != null;
+	const textKey = notification || answer ? `${a.id}:${a.updatedAt}` : undefined;
 	const interactiveVolume = isInteractiveVolumeActivity(a);
 	const tag = resolveActivityTag(a, apiPort, compact);
 	const metric = a.metric?.trim() || null;
@@ -107,14 +165,19 @@ export function ActivityCard({
 		if (r.width > 0) setVolumeLevel((e.clientX - r.left) / r.width);
 	};
 
-	const badge = (
-		<Badge
-			icon={interactiveVolume ? (shownMuted || shownLevel <= 0.001 ? "mute" : "volume") : a.icon}
-			image={a.image}
+	const levelType = levelKind(a);
+	const plainBadge = levelType ? (
+		<LevelBadge
+			key={levelType}
+			kind={levelType}
+			level={interactiveVolume ? shownLevel : (a.progress ?? 0)}
+			muted={shownMuted}
 			color={color}
 			size={compact ? 34 : 40}
 			radius={12}
 		/>
+	) : (
+		<Badge icon={a.icon} image={a.image} color={color} size={compact ? 34 : 40} radius={12} />
 	);
 
 	return (
@@ -134,7 +197,7 @@ export function ActivityCard({
 				<button
 					type="button"
 					data-no-drag
-					className="flex-none rounded-full transition-transform hover:brightness-110 active:scale-94"
+					className="flex-none rounded-full transition-transform hover:brightness-110 active:scale-94 motion-reduce:transform-none motion-reduce:transition-none"
 					title={t(shownMuted ? "music.unmute" : "music.mute", { name: t("music.computer") })}
 					aria-label={t(shownMuted ? "music.unmute" : "music.mute", { name: t("music.computer") })}
 					onClick={(e) => {
@@ -142,15 +205,29 @@ export function ActivityCard({
 						applyVolume({ muted: !shownMuted });
 					}}
 				>
-					{badge}
+					{plainBadge}
 				</button>
+			) : kind ? (
+				<ActivityPopupVisual activity={a} small={compact} />
+			) : answer ? (
+				<span key={textKey} className="activity-app-land">
+					{plainBadge}
+				</span>
 			) : (
-				badge
+				plainBadge
 			)}
-			<div className="flex min-w-0 flex-1 flex-col gap-0.5">
+			<div key={textKey} className="flex min-w-0 flex-1 flex-col gap-0.5">
 				{a.caption && <span className="text-[11.5px] font-semibold text-text-faint">{a.caption}</span>}
 				<div className="flex min-w-0 items-center gap-2">
-					<span className={cn("truncate text-[15px] font-[650]", compact && "text-[13.5px]")}>{a.title || " "}</span>
+					<span
+						className={cn(
+							"truncate text-[15px] font-[650]",
+							compact && "text-[13.5px]",
+							notification && "activity-toast-title",
+						)}
+					>
+						{a.title || " "}
+					</span>
 					{a.badge && (
 						<span
 							className="flex-none rounded-md px-1.5 py-px text-[11px] font-bold leading-tight"
@@ -164,7 +241,14 @@ export function ActivityCard({
 					)}
 				</div>
 				{a.subtitle && (
-					<span className={cn("line-clamp-2 text-[13px]/[1.35] text-text-dim", compact && "line-clamp-1 text-[12px]")}>
+					<span
+						className={cn(
+							"line-clamp-2 text-[13px]/[1.35] text-text-dim",
+							compact && "line-clamp-1 text-[12px]",
+							notification && "activity-toast-body",
+							answer && "activity-answer-body",
+						)}
+					>
 						{a.subtitle}
 					</span>
 				)}
@@ -207,17 +291,11 @@ export function ActivityCard({
 						>
 							<div
 								className={cn(
-									"relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/14 transition-[height] duration-150 group-hover/vol:h-2 group-focus-visible/vol:h-2",
+									"relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/14 transition-[height] duration-150 group-hover/vol:h-2 group-focus-visible/vol:h-2 motion-reduce:transition-none",
 									dragging && "h-2",
 								)}
 							>
-								<motion.div
-									className={cn("absolute inset-0 origin-left rounded-[inherit]", shownMuted && "opacity-45")}
-									style={{ background: color }}
-									initial={false}
-									animate={{ scaleX: Math.min(1, Math.max(0, shownLevel)) }}
-									transition={dragging ? { duration: 0.04 } : { type: "spring", stiffness: 320, damping: 30 }}
-								/>
+								<LevelFill color={color} level={shownLevel} dragging={dragging} muted={shownMuted} />
 							</div>
 						</div>
 						<span className="min-w-8.5 text-right text-[12px] font-semibold text-text-dim tabular-nums">
@@ -226,25 +304,33 @@ export function ActivityCard({
 					</div>
 				) : (
 					a.progress != null &&
-					!useRing && (
+					!useRing &&
+					!headsetRing &&
+					kind !== "battery-low" && (
 						<div className="mt-2 flex items-center gap-2.5">
 							<div className="relative h-1.25 flex-1 overflow-hidden rounded-full bg-white/14">
-								<motion.div
-									className="absolute inset-0 origin-left rounded-[inherit]"
-									style={{ background: color }}
-									initial={false}
-									animate={{ scaleX: Math.min(1, Math.max(0, a.progress)) }}
-									transition={{ type: "spring", stiffness: 260, damping: 30 }}
-								/>
+								{kind ? (
+									<LevelFill color={color} level={a.progress} />
+								) : (
+									<motion.div
+										className="absolute inset-0 origin-left rounded-[inherit]"
+										style={{ background: color }}
+										initial={false}
+										animate={{ scaleX: Math.min(1, Math.max(0, a.progress)) }}
+										transition={{ type: "spring", stiffness: 260, damping: 30 }}
+									/>
+								)}
 							</div>
-							<span className="text-[12px] font-semibold text-text-dim tabular-nums">
+							<span
+								className={cn("text-[12px] font-semibold text-text-dim tabular-nums", kind && "min-w-8.5 text-right")}
+							>
 								{Math.round(a.progress * 100)}%
 							</span>
 						</div>
 					)
 				)}
 			</div>
-			{(useRing || metric || tag) && (
+			{(headsetRing || useRing || metric || tag) && (
 				<div className="flex flex-none items-center gap-2.5">
 					{(metric || tag) && (
 						<div className="flex flex-col items-end text-right">
@@ -262,6 +348,14 @@ export function ActivityCard({
 								<span className="font-[Cascadia_Code,Consolas,monospace] text-[11px] text-text-faint">{tag}</span>
 							)}
 						</div>
+					)}
+					{headsetRing && (
+						<HeadsetBattery
+							key={a.id}
+							progress={a.progress}
+							color={kind === "headphones-low" ? batteryWarningColor(a.progress, color) : color}
+							low={kind === "headphones-low"}
+						/>
 					)}
 					{useRing && a.progress != null && <BatteryRing progress={a.progress} color={color} />}
 				</div>

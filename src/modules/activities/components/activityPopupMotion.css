@@ -1,0 +1,166 @@
+.activity-app-land,
+.activity-bell-land {
+	flex: none;
+	display: inline-grid;
+	animation: activity-app-land 0.34s cubic-bezier(0.2, 0.75, 0.26, 1) both;
+}
+.activity-bell-land {
+	transform-origin: top center;
+	animation-name: activity-bell-land;
+}
+.activity-headset-off {
+	opacity: 0.83;
+	animation: activity-headset-off 0.28s ease-out both;
+}
+.activity-toast-title,
+.activity-toast-body {
+	animation: activity-toast-line 0.27s cubic-bezier(0.2, 0.7, 0.3, 1) backwards;
+}
+.activity-toast-body {
+	animation-delay: 0.045s;
+}
+.activity-battery-ring-sweep {
+	stroke-dashoffset: var(--ring-offset);
+	animation: activity-ring-sweep 0.42s cubic-bezier(0.22, 0.75, 0.25, 1) backwards;
+}
+.activity-battery-low {
+	transform-origin: center;
+	animation: activity-low-nudge 0.38s ease-out backwards;
+}
+.activity-cell,
+.activity-cell-settled {
+	transform: scaleX(var(--cell-level));
+	transform-origin: left center;
+	transform-box: fill-box;
+}
+.activity-cell {
+	animation: activity-cell 0.42s cubic-bezier(0.22, 0.75, 0.25, 1) backwards;
+}
+.activity-zap-in,
+.activity-zap-out {
+	transform-origin: center;
+	transform-box: fill-box;
+	animation: activity-zap-in 0.34s cubic-bezier(0.22, 0.75, 0.25, 1) both;
+}
+.activity-zap-out {
+	opacity: 0;
+	animation-name: activity-zap-out;
+	animation-duration: 0.19s;
+}
+@keyframes activity-app-land {
+	0% {
+		opacity: 0.4;
+		transform: translateY(-4px) scale(0.92);
+	}
+	65% {
+		transform: translateY(1px) scale(1.035);
+	}
+	100% {
+		opacity: 1;
+		transform: none;
+	}
+}
+@keyframes activity-bell-land {
+	0% {
+		opacity: 0.35;
+		transform: translateY(-3px) rotate(-10deg);
+	}
+	52% {
+		transform: rotate(5deg);
+	}
+	76% {
+		transform: rotate(-2deg);
+	}
+	100% {
+		opacity: 1;
+		transform: none;
+	}
+}
+@keyframes activity-headset-off {
+	0% {
+		opacity: 1;
+		transform: translateX(1.5px);
+		filter: brightness(1.45);
+	}
+	100% {
+		opacity: 0.83;
+		transform: none;
+	}
+}
+@keyframes activity-toast-line {
+	from {
+		opacity: 0.15;
+		transform: translateY(4px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+@keyframes activity-ring-sweep {
+	from {
+		stroke-dashoffset: 1;
+	}
+}
+@keyframes activity-low-nudge {
+	45% {
+		transform: translateX(1px);
+	}
+	70% {
+		transform: translateX(-0.7px);
+	}
+}
+@keyframes activity-cell {
+	from {
+		transform: scaleX(var(--cell-start));
+	}
+}
+@keyframes activity-zap-in {
+	0% {
+		opacity: 0;
+		transform: translateY(-4px) scale(0.85);
+	}
+	67% {
+		opacity: 1;
+		transform: scale(1.05);
+	}
+	100% {
+		transform: none;
+	}
+}
+@keyframes activity-zap-out {
+	from {
+		opacity: 1;
+		transform: none;
+	}
+	to {
+		opacity: 0;
+		transform: translateY(-2px) scale(0.92);
+	}
+}
+.activity-answer-body {
+	animation: activity-answer-fade 0.28s ease-out backwards;
+}
+@keyframes activity-answer-fade {
+	from {
+		opacity: 0.35;
+	}
+	to {
+		opacity: 1;
+	}
+}
+@media (prefers-reduced-motion: reduce) {
+	.activity-app-land,
+	.activity-bell-land,
+	.activity-headset-off,
+	.activity-toast-title,
+	.activity-toast-body,
+	.activity-answer-body,
+	.activity-battery-ring-sweep,
+	.activity-battery-low,
+	.activity-cell,
+	.activity-zap-in,
+	.activity-zap-out {
+		animation: none;
+	}
+}
