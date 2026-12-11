@@ -258,13 +258,13 @@ export function ImNotificationWidget({ settings }: { settings: Record<string, un
 				</div>
 
 				{/* 1-Click Launch Buttons */}
-				<div className="flex flex-col gap-1.5">
+				<div className="flex flex-col gap-1">
 					<motion.button
 						type="button"
 						whileHover={{ scale: 1.02 }}
 						whileTap={{ scale: 0.98 }}
 						onClick={() => openWeChat()}
-						className="flex cursor-pointer items-center justify-between rounded-2xl border border-[#07C160]/25 bg-[#07C160]/14 px-3 py-1.5 text-xs text-[#07C160] transition-colors hover:bg-[#07C160]/22"
+						className="flex cursor-pointer items-center justify-between rounded-2xl border border-[#07C160]/25 bg-[#07C160]/14 px-2 py-1 text-xs text-[#07C160] transition-colors hover:bg-[#07C160]/22"
 					>
 						<div className="flex items-center gap-1.5">
 							<WeChatIcon size={13} />
@@ -278,7 +278,7 @@ export function ImNotificationWidget({ settings }: { settings: Record<string, un
 						whileHover={{ scale: 1.02 }}
 						whileTap={{ scale: 0.98 }}
 						onClick={() => openQQ()}
-						className="flex cursor-pointer items-center justify-between rounded-2xl border border-[#12B7F5]/25 bg-[#12B7F5]/14 px-3 py-1.5 text-xs text-[#12B7F5] transition-colors hover:bg-[#12B7F5]/22"
+						className="flex cursor-pointer items-center justify-between rounded-2xl border border-[#12B7F5]/25 bg-[#12B7F5]/14 px-2 py-1 text-xs text-[#12B7F5] transition-colors hover:bg-[#12B7F5]/22"
 					>
 						<div className="flex items-center gap-1.5">
 							<QqIcon size={13} />
@@ -289,7 +289,7 @@ export function ImNotificationWidget({ settings }: { settings: Record<string, un
 				</div>
 
 				{/* Real DND Toggle & Mark Read */}
-				<div className="flex items-center justify-between border-t border-white/6 pt-1.5 text-[10px] text-text-faint">
+				<div className="flex items-center justify-between border-t border-white/6 pt-1 text-[10px] text-text-faint">
 					<button
 						type="button"
 						onClick={handleToggleDnd}
