@@ -10,6 +10,46 @@ use tauri::Manager;
 const LIMIT: u64 = 8 * 1024 * 1024;
 const CATALOG: &str = "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/catalog.json";
 const CATALOG_MIRROR: &str = "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/main/plugins/catalog.json";
+const OFFICIAL_MIRROR: &str = "https://island.navopath.com/plugins";
+const OFFICIAL_CATALOG: &str = "https://island.navopath.com/plugins/catalog.json";
+
+fn mirror_is_current(index: &Value, now_ms: u64) -> bool {
+    index["mirrorSyncedAt"]
+        .as_u64()
+        .is_some_and(|synced| synced <= now_ms && now_ms - synced < 24 * 60 * 60 * 1000)
+}
+
+fn mirrored_package_url(id: &str, version: &str, hash: &str, upstream: &str) -> Option<String> {
+    let prefix = CATALOG.strip_suffix("catalog.json")?;
+    let name = format!("{id}.island-plugin.json");
+    let versioned = format!("{id}-{version}.island-plugin.json");
+    if !valid_id(id)
+        || hash.len() != 64
+        || !hash.bytes().all(|byte| byte.is_ascii_hexdigit())
+        || !upstream
+            .strip_prefix(prefix)
+            .is_some_and(|path| path == name || path == versioned)
+    {
+        return None;
+    }
+    Some(format!("{OFFICIAL_MIRROR}/packages/{}/{name}", hash.to_ascii_lowercase()))
+}
+
+fn prefer_mirrored_package(
+    mirror: Option<&str>,
+    upstream: &str,
+    expected_hash: &str,
+    mut read: impl FnMut(&str, bool) -> Result<String, String>,
+) -> Result<String, String> {
+    if let Some(url) = mirror
+        && let Ok(content) = read(url, true)
+        && digest(content.as_bytes()).eq_ignore_ascii_case(expected_hash)
+    {
+        return Ok(content);
+    }
+    read(upstream, false)
+}
+
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -277,7 +317,11 @@ fn parse_catalog(text: &str) -> Result<Value, String> {
 
 fn fetch_catalog() -> Result<Value, String> {
     let agent = plugin_http_agent(Duration::from_secs(8));
-    read_catalog(|url| download_with(&agent, url).and_then(|text| parse_catalog(&text)))
+    let mirror_agent = plugin_http_agent(Duration::from_secs(5));
+    read_catalog(|url| {
+        let agent = if url == OFFICIAL_CATALOG { &mirror_agent } else { &agent };
+        download_with(agent, url).and_then(|text| parse_catalog(&text))
+    })
 }
 
 fn read_catalog(mut read: impl FnMut(&str) -> Result<Value, String>) -> Result<Value, String> {
@@ -285,12 +329,24 @@ fn read_catalog(mut read: impl FnMut(&str) -> Result<Value, String>) -> Result<V
     // Query a fresh key first and keep canonical and mirror routes as fallbacks.
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_secs();
+        .unwrap_or_default();
+    let official = read(OFFICIAL_CATALOG).ok().filter(|index| {
+        index["plugins"].as_array().is_some_and(|plugins| !plugins.is_empty())
+    });
+    if let Some(index) = official.as_ref()
+        && mirror_is_current(index, u64::try_from(now.as_millis()).unwrap_or(u64::MAX))
+    {
+        return Ok(index.clone());
+    }
+    let now = now.as_secs();
     if let Ok(index) = read(&format!("{CATALOG}?refresh={now}")) {
         return Ok(index);
     }
     if let Ok(index) = read(CATALOG) {
+        return Ok(index);
+    }
+    if let Some(mut index) = official {
+        index["fallback"] = true.into();
         return Ok(index);
     }
     let mut mirror = read(CATALOG_MIRROR)?;
@@ -322,7 +378,15 @@ pub async fn plugin_download(
         if !valid_id(id) || hash.len() != 64 || !hash.bytes().all(|b| b.is_ascii_hexdigit()) {
             return Err("插件目录条目无效".into());
         }
-        let content = download(descriptor["packageUrl"].as_str().ok_or("缺少插件包地址")?)?;
+        let upstream = descriptor["packageUrl"].as_str().ok_or("缺少插件包地址")?;
+        let mirror = mirrored_package_url(id, version, hash, upstream);
+        let content = prefer_mirrored_package(mirror.as_deref(), upstream, hash, |url, is_mirror| {
+            if is_mirror {
+                download_with(&plugin_http_agent(Duration::from_secs(8)), url)
+            } else {
+                download(url)
+            }
+        })?;
         install(&root, &content, Some((id, version, hash)))
     })
     .await
@@ -605,9 +669,10 @@ mod tests {
             }
         }).unwrap();
         assert_eq!(index["fallback"], true);
-        assert!(requests[0].starts_with(&format!("{CATALOG}?refresh=")));
-        assert_eq!(requests[1], CATALOG);
-        assert_eq!(requests[2], CATALOG_MIRROR);
+        assert_eq!(requests[0], OFFICIAL_CATALOG);
+        assert!(requests[1].starts_with(&format!("{CATALOG}?refresh=")));
+        assert_eq!(requests[2], CATALOG);
+        assert_eq!(requests[3], CATALOG_MIRROR);
     }
 
     #[test]
@@ -618,6 +683,52 @@ mod tests {
         })
         .unwrap();
         assert_eq!(index["fixture"], "new");
+    }
+
+    #[test]
+    fn fresh_official_catalog_does_not_contact_github() {
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+        let result = read_catalog(|url| {
+            assert_eq!(url, OFFICIAL_CATALOG);
+            Ok(json!({"formatVersion":1,"plugins":[{"id":"test.example"}],"mirrorSyncedAt":now}))
+        }).unwrap();
+        assert_eq!(result["plugins"][0]["id"], "test.example");
+    }
+
+    #[test]
+    fn stale_official_catalog_is_only_an_offline_fallback() {
+        let result = read_catalog(|url| {
+            if url == OFFICIAL_CATALOG {
+                Ok(json!({"formatVersion":1,"plugins":[{"id":"test.example"}],"mirrorSyncedAt":1}))
+            } else {
+                Err("GitHub offline".into())
+            }
+        }).unwrap();
+        assert_eq!(result["fallback"], true);
+        assert_eq!(result["plugins"][0]["id"], "test.example");
+    }
+
+    #[test]
+    fn downloads_mirror_first_and_retries_same_hash_on_corruption() {
+        let content = "official bytes";
+        let hash = digest(content.as_bytes());
+        let upstream = CATALOG.replace("catalog.json", "test.example-1.0.0.island-plugin.json");
+        let url = mirrored_package_url("test.example", "1.0.0", &hash, &upstream).unwrap();
+        assert_eq!(url, format!("{OFFICIAL_MIRROR}/packages/{hash}/test.example.island-plugin.json"));
+        let run = |damaged| {
+            let mut calls = Vec::new();
+            let downloaded = prefer_mirrored_package(Some(&url), &upstream, &hash, |_, is_mirror| {
+                calls.push(is_mirror);
+                Ok(if is_mirror && damaged { "wrong bytes" } else { content }.to_owned())
+            }).unwrap();
+            assert_eq!(downloaded, content);
+            calls
+        };
+        assert_eq!(run(false), [true]);
+        assert_eq!(run(true), [true, false]);
+        assert!(mirrored_package_url("test.example", "1.0.0", &hash, "https://example.com/pkg").is_none());
+        assert!(mirrored_package_url("../test", "1.0.0", &hash, &upstream).is_none());
     }
 
     use serde_json::json;

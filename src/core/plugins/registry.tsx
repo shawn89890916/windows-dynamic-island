@@ -45,6 +45,7 @@ import { INTELLIGENCE_MODULE_ID } from "../shortcuts";
 import type { IslandModule, ModuleEntry } from "../types";
 import { pluginActivities, pluginAttentionKey } from "./activity";
 import { isModulePlugin } from "./appearancePlugin";
+import { mirroredPluginUrl } from "./official-mirror";
 import { parsePluginPackage } from "./packageInspection";
 import { ExternalPluginPanel, loadPlugin, unloadPlugin } from "./runtime";
 import type { InstalledPlugin, LoadedPluginPackage, PluginManifest, PluginPackage } from "./types";
@@ -417,14 +418,19 @@ async function downloadPluginPackage(manifest: PluginManifest): Promise<LoadedPl
 	let loaded: LoadedPluginPackage;
 	if (isTauri) loaded = await command<LoadedPluginPackage>("plugin_download", { descriptor: manifest });
 	else {
-		const response = await fetch(manifest.packageUrl, { signal: AbortSignal.timeout(30000) });
-		if (!response.ok) throw Error(`插件下载 HTTP ${response.status}`);
-		const content = await response.text();
-		const pkg = inspectPluginPackage(content);
-		const sha256 = await hash(content);
-		if (sha256 !== manifest.sha256 || pkg.manifest.id !== manifest.id || pkg.manifest.version !== manifest.version)
-			throw Error("插件包校验失败，原版本未更改");
-		loaded = { ...pkg, sha256 };
+		const read = async (url: string, timeout: number) => {
+			const response = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+			if (!response.ok) throw Error(`插件下载 HTTP ${response.status}`);
+			const content = await response.text();
+			const pkg = inspectPluginPackage(content);
+			const sha256 = await hash(content);
+			if (sha256 !== manifest.sha256 || pkg.manifest.id !== manifest.id || pkg.manifest.version !== manifest.version)
+				throw Error("插件包校验失败，原版本未更改");
+			return { ...pkg, sha256 };
+		};
+		const mirror = mirroredPluginUrl(manifest.id, manifest.version, manifest.sha256, manifest.packageUrl);
+		const preferred = mirror ? await read(mirror, 8000).catch(() => null) : null;
+		loaded = preferred ?? (await read(manifest.packageUrl, 30000));
 		localStorage.setItem(`island_plugin_package_${manifest.id}`, JSON.stringify(loaded));
 	}
 	return loaded;
