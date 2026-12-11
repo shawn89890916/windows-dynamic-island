@@ -1592,4 +1592,12 @@
       vpnController: "Clique em Detectar Proxy ou informe a URL do External Controller.",
     },
   },
+  pluginQuality: {
+    timerUi: {
+      cancelTimer: "Cancelar temporizador",
+      closeTimer: "Fechar",
+      paused: "Pausado",
+      estimatedMinutes: "Em cerca de {n} min",
+    },
+  },
 }

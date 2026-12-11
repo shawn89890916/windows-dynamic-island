@@ -257,6 +257,10 @@
     },
     diagnostics: {"navopath":"连接正常，日历共用此配置。{projects} 个项目，{tasks} 项待办。","vpn":"控制器读取正常。{count} 个节点或策略组，模式 {mode}。","obsidian":"索引读取正常。{count} 条近期笔记，今日日记文件名为 {name}.md。","everything":"Everything 读取正常，已索引 {count} 项。"},
     timerUi: {
+      cancelTimer: "取消计时",
+      closeTimer: "关闭",
+      paused: "已暂停",
+      estimatedMinutes: "约 {n} 分钟后",
       mode: "计时模式",
       moreActions: "计时器操作",
       subtractMinute: "减少一分钟",

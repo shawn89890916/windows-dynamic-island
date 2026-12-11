@@ -19,7 +19,12 @@ export interface PluginActivity {
 	panelSize?: { width: number; height: number };
 	standalonePanel?: boolean;
 	swipeActivityKey?: string;
+	/** Percentage. Minimal compact activities report remaining progress for the ring. */
 	progress?: number;
+	/** Opt in to the ring and readout. Other activities retain their existing progress bars. */
+	compactMinimal?: boolean;
+	compactWidth?: number;
+	paused?: boolean;
 	accent?: string;
 	icon?: string;
 	useActivityIconInTabs?: boolean;
@@ -128,6 +133,9 @@ export function setPluginActivity(id: string, value: PluginActivity | null) {
 				"standalonePanel",
 				"swipeActivityKey",
 				"progress",
+				"compactMinimal",
+				"compactWidth",
+				"paused",
 				"accent",
 				"icon",
 				"useActivityIconInTabs",

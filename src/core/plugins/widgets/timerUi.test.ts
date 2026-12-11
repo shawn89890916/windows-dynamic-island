@@ -12,9 +12,10 @@ describe("TimerWidget UI invariants", () => {
 
 	it("keeps the island focused and open during input/select/menu interactions", () => {
 		expect(source).toContain('command("focus_island")');
-		expect(source).toContain('keepOpen(true, "timer-edit")');
+		expect(source).toContain("keepOpen(true, hold)");
 		expect(source).toContain('keepOpen(true, "timer-menu")');
-		expect(source).toContain('keepOpen(true, "timer-snooze")');
+		expect(source).not.toContain('type="number"');
+		expect(source).not.toContain('type="time"');
 		expect(source).not.toContain("<details");
 	});
 });

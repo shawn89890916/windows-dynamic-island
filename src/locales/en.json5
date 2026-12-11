@@ -261,6 +261,10 @@
     },
     diagnostics: {"navopath":"Connected. The calendar shares this connection. {projects} projects and {tasks} open tasks.","vpn":"Controller reachable. {count} nodes or policy groups. Mode {mode}.","obsidian":"Index reachable. {count} recent notes. Today's daily note filename is {name}.md.","everything":"Everything is reachable. {count} items indexed."},
     timerUi: {
+      cancelTimer: "Cancel timer",
+      closeTimer: "Close",
+      paused: "Paused",
+      estimatedMinutes: "In about {n} min",
       mode: "Timer mode",
       moreActions: "Timer actions",
       subtractMinute: "Subtract one minute",

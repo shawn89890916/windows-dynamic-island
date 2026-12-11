@@ -553,6 +553,61 @@ function TimerCompletionCompactZero() {
 	);
 }
 
+function CompactProgressIcon({
+	progress,
+	accent,
+	paused,
+	pulse,
+}: {
+	progress?: number;
+	accent: string;
+	paused?: boolean;
+	pulse?: boolean;
+}) {
+	return (
+		<span
+			className={
+				"grid size-[22px] shrink-0 place-items-center transition-opacity motion-reduce:transition-none " +
+				(paused ? "opacity-55" : pulse ? "motion-safe:animate-[pulse_2.5s_ease-in-out_infinite]" : "")
+			}
+			style={{ color: accent }}
+			aria-hidden
+			data-compact-progress-icon
+		>
+			<svg aria-hidden="true" viewBox="0 0 22 22" width="22" height="22" fill="none">
+				<circle cx="11" cy="11" r="9" stroke="currentColor" strokeOpacity=".24" strokeWidth="1.8" />
+				{progress !== undefined && (
+					<circle
+						cx="11"
+						cy="11"
+						r="9"
+						pathLength="100"
+						stroke="currentColor"
+						strokeWidth="1.8"
+						strokeLinecap="round"
+						strokeDasharray="100"
+						strokeDashoffset={100 - progress}
+						strokeOpacity={progress === 0 ? 0 : 1}
+						transform="rotate(-90 11 11)"
+						className="motion-safe:transition-[stroke-dashoffset,stroke-opacity] motion-safe:duration-500 motion-safe:ease-linear"
+					/>
+				)}
+				{paused ? (
+					<path d="M9 8.5v5m4-5v5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+				) : (
+					<path
+						d="M11 7.5v3.5l2.3 1.5"
+						stroke="currentColor"
+						strokeWidth="1.5"
+						strokeLinecap="round"
+						strokeLinejoin="round"
+					/>
+				)}
+			</svg>
+		</span>
+	);
+}
+
 export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): ModuleEntry {
 	const { manifest } = plugin;
 	const isIntelligence = manifest.id === INTELLIGENCE_MODULE_ID;
@@ -573,9 +628,20 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 	const sportsClockColor =
 		sports?.state === "live" || sports?.state === "penalties" ? "text-emerald-400" : "text-white/55";
 	const accent = activity?.accent || manifest.accentColor || "#a9a49b";
+	const progress =
+		typeof activity?.progress === "number" && Number.isFinite(activity.progress)
+			? Math.max(0, Math.min(100, activity.progress))
+			: undefined;
+	const minimal = Boolean(activity?.compactMinimal);
+	const compactIcon = minimal ? (
+		<CompactProgressIcon progress={progress} accent={accent} paused={activity?.paused} pulse={activity?.pulse} />
+	) : (
+		activityIcon
+	);
 	const hasLive = Boolean(
 		plugin.packageSha256 &&
 			!sports &&
+			!minimal &&
 			activity &&
 			(activity.shortValue || activity.right || activity.left || activity.compactControl),
 	);
@@ -626,14 +692,11 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 						</button>
 					</div>
 				) : undefined,
-			icon: activityIcon,
+			icon: compactIcon,
 			sideLabel:
 				activity?.sideLabel ||
 				(activity?.right ? `${activity.left ? `${activity.left} · ` : ""}${activity.right}` : undefined),
-			progress:
-				!sports && typeof activity?.progress === "number" && Number.isFinite(activity.progress)
-					? Math.max(0, Math.min(100, activity.progress))
-					: undefined,
+			progress: !sports && !minimal ? progress : undefined,
 			secondary: sports ? (
 				<span className="flex min-w-0 flex-col items-center justify-center gap-1 leading-none">
 					<span className="flex min-w-0 items-center justify-center gap-1.5">
@@ -660,7 +723,9 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 			) : undefined,
 			secondaryWidth: sports ? 84 : undefined,
 			secondaryShape: sports ? ("pill" as const) : undefined,
-			left: sports ? (
+			left: minimal ? (
+				compactIcon
+			) : sports ? (
 				<div className="flex min-w-0 w-full items-center justify-between gap-1.5 text-[11px]">
 					<span className="flex min-w-0 flex-1 items-center gap-1">
 						<SportBadge name={sports.home} image={sports.homeBadge} />
@@ -701,7 +766,23 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 					)}
 				</span>
 			),
-			right: sports ? (
+			right: minimal ? (
+				<span
+					data-compact-progress-value
+					className={
+						"text-[15px] font-medium leading-none tabular-nums transition-opacity motion-reduce:transition-none " +
+						(activity?.paused
+							? "opacity-55"
+							: activity?.pulse
+								? "motion-safe:animate-[pulse_2.5s_ease-in-out_infinite]"
+								: "")
+					}
+					style={{ color: accent }}
+					title={activity?.sideLabel}
+				>
+					{activity?.right}
+				</span>
+			) : sports ? (
 				sports.state === "scheduled" || sports.state === "live" ? (
 					<span
 						className={`max-w-20 truncate text-[10px] ${sports.state === "live" ? "text-emerald-400" : "text-text-dim"}`}
@@ -718,7 +799,7 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 			),
 			width: sports
 				? Math.max(270, Math.min(310, 258 + (shortTeams?.home.length ?? 0) + (shortTeams?.away.length ?? 0)))
-				: 300,
+				: (activity?.compactWidth ?? 300),
 		},
 		expanded: <ExternalPluginPanel plugin={plugin} />,
 		standalonePanel: isIntelligence || activity?.standalonePanel,

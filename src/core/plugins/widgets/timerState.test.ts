@@ -2,11 +2,13 @@ import { describe, expect, it } from "bun:test";
 import {
 	advanceTimerState,
 	enqueueReminder,
-	formatLiveCountdown,
 	formatTimerTime,
+	isTimerPaused,
 	normalizeReminderQueue,
+	pausedCompactDeadline,
 	removeReminder,
 	snoozeDeadline,
+	timerRemainingProgress,
 } from "./timerState";
 
 const timer = (change: Record<string, unknown> = {}) => ({
@@ -94,18 +96,27 @@ describe("timer deadline and reminder state", () => {
 	});
 });
 
-describe("active countdown readout format", () => {
-	it("uses M:SS below ten minutes without changing other timer renderers", () => {
-		expect(formatLiveCountdown(26)).toBe("0:26");
-		expect(formatLiveCountdown(599)).toBe("9:59");
-		expect(formatLiveCountdown(600)).toBe("10:00");
+describe("timer readout and paused compact activity", () => {
+	it("pads minutes and seconds and adds an unpadded hour only when needed", () => {
 		expect(formatTimerTime(26)).toBe("00:26");
+		expect(formatTimerTime(3599)).toBe("59:59");
+		expect(formatTimerTime(3600)).toBe("1:00:00");
+		expect(formatTimerTime(360000)).toBe("100:00:00");
+		expect(formatTimerTime(-1)).toBe("00:00");
 	});
 
-	it("retains hours, rollover padding, and a stable zero", () => {
-		expect(formatLiveCountdown(3600)).toBe("01:00:00");
-		expect(formatLiveCountdown(3599)).toBe("59:59");
-		expect(formatLiveCountdown(360000)).toBe("100:00:00");
-		expect(formatLiveCountdown(-1)).toBe("0:00");
+	it("keeps a persisted pause deadline and leaves older paused timers available in the panel", () => {
+		const paused = timer({ hasStarted: true, remainingSeconds: 15, pausedAt: 10_000 });
+		expect(pausedCompactDeadline(paused)).toBe(30_000);
+		expect(pausedCompactDeadline({ ...paused, running: true })).toBe(0);
+		const legacyPause = { ...paused, pausedAt: undefined };
+		expect(isTimerPaused(legacyPause)).toBe(true);
+		expect(pausedCompactDeadline(legacyPause)).toBe(0);
+	});
+
+	it("reports the remaining share and clamps progress when adjusting a timer", () => {
+		expect(timerRemainingProgress(timer({ remainingSeconds: 15 }))).toBe(25);
+		expect(timerRemainingProgress(timer({ remainingSeconds: 75 }))).toBe(100);
+		expect(timerRemainingProgress(timer({ remainingSeconds: 0 }))).toBe(0);
 	});
 });

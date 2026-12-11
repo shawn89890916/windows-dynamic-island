@@ -12,6 +12,7 @@ export interface TimerEntry {
 	completed: boolean;
 	hasStarted: boolean;
 	lastCompletedAt: number | null;
+	pausedAt?: number | null;
 	clockTime?: string;
 	countdownSeconds?: number;
 	durationDraft?: Partial<Record<"hours" | "minutes" | "seconds", string>>;
@@ -32,7 +33,7 @@ export function formatTimerTime(seconds: number) {
 	const minutes = Math.floor((safe % 3600) / 60);
 	const remainder = safe % 60;
 	return hours > 0
-		? `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`
+		? `${hours}:${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`
 		: `${String(minutes).padStart(2, "0")}:${String(remainder).padStart(2, "0")}`;
 }
 
@@ -114,7 +115,16 @@ export function advanceTimerState(state: TimerState, now: number, enqueueAlerts 
 	return { state: { ...state, timers, reminderQueue }, alerts, changed, persist };
 }
 
-/** Only the active countdown uses the compact M:SS typography; other timer views retain padding. */
-export function formatLiveCountdown(seconds: number) {
-	return formatTimerTime(seconds).replace(/^0(?=\d:\d{2}$)/, "");
+export const PAUSED_COMPACT_GRACE_MS = 20_000;
+
+export function isTimerPaused(timer: TimerEntry) {
+	return timer.hasStarted && !timer.running && !timer.completed;
+}
+
+export function pausedCompactDeadline(timer: TimerEntry) {
+	return isTimerPaused(timer) && timer.pausedAt != null ? timer.pausedAt + PAUSED_COMPACT_GRACE_MS : 0;
+}
+
+export function timerRemainingProgress(timer: TimerEntry) {
+	return Math.max(0, Math.min(100, (timer.remainingSeconds / Math.max(1, timer.durationSeconds)) * 100));
 }
