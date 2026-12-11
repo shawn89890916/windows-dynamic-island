@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { command, isTauri } from "../bridge";
 import { pluginSettings, useSetting } from "../settings";
+import { MIRROR_CATALOG } from "./official-mirror";
 import type { InstalledPlugin, PluginManifest } from "./types";
 
 const CACHE = "island_plugin_catalog_v1";
@@ -31,15 +32,32 @@ if (typeof window !== "undefined") {
 	});
 }
 
+type CatalogIndex = { formatVersion: number; plugins: PluginManifest[]; fallback?: boolean; mirrorSyncedAt?: number };
+
+async function readBrowserCatalog(): Promise<CatalogIndex> {
+	const read = async (url: string, timeout: number): Promise<CatalogIndex> => {
+		const response = await fetch(url, { signal: AbortSignal.timeout(timeout) });
+		if (!response.ok) throw Error(`插件目录 HTTP ${response.status}`);
+		const value = await response.json();
+		if (value.formatVersion !== 1 || !Array.isArray(value.plugins) || value.plugins.length === 0)
+			throw Error("插件目录格式无效");
+		return value;
+	};
+	const mirror = await read(MIRROR_CATALOG, 5000).catch(() => null);
+	const age = Date.now() - (mirror?.mirrorSyncedAt ?? 0);
+	if (mirror && age >= 0 && age < 24 * 60 * 60 * 1000) return mirror;
+	try {
+		return await read(CATALOG_URL, 8000);
+	} catch (error) {
+		if (mirror) return { ...mirror, fallback: true };
+		throw error;
+	}
+}
+
 export function refreshCatalog(): Promise<CatalogResult> {
 	if (pending) return pending;
 	pending = (async () => {
-		const index = isTauri
-			? await command<{ formatVersion: number; plugins: PluginManifest[]; fallback?: boolean }>("plugin_catalog")
-			: await fetch(CATALOG_URL, { signal: AbortSignal.timeout(30000) }).then((r) => {
-					if (!r.ok) throw Error(`插件目录 HTTP ${r.status}`);
-					return r.json();
-				});
+		const index = isTauri ? await command<CatalogIndex>("plugin_catalog") : await readBrowserCatalog();
 		if (index.formatVersion !== 1 || !Array.isArray(index.plugins)) throw Error("插件目录格式无效");
 		const catalog = index.plugins.filter(
 			(p: PluginManifest) => p.id && (p.sdkVersion === 1 || p.sdkVersion === 2) && p.packageUrl && p.sha256,
