@@ -426,8 +426,12 @@ export function ImNotificationWidget({ settings }: { settings: Record<string, un
 						</div>
 					) : filteredMessages.length === 0 ? (
 						<div className="flex flex-col items-center justify-center py-0.5 gap-0.5 text-center">
-							<span className="text-[11px] text-text-dim">{t("marketplace.widgets.im.emptyStreamTitle")}</span>
-							<span className="text-[10px] text-text-faint">{t("marketplace.widgets.im.emptyStreamHint")}</span>
+							<span className="text-[11px] text-text-dim" title={t("marketplace.widgets.im.emptyStreamHint")}>
+								{t("marketplace.widgets.im.emptyStreamTitle")}
+							</span>
+							{!isSummary && (
+								<span className="text-[10px] text-text-faint">{t("marketplace.widgets.im.emptyStreamHint")}</span>
+							)}
 						</div>
 					) : (
 						pageMessages.map((msg) => (
