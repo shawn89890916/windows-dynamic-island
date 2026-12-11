@@ -15,7 +15,8 @@ concurrency:
 
 env:
   VERSION: "0.9.44"
-  ARTIFACT_NAME: island-signed-${{ github.sha }}
+  SOURCE_SHA: 8e84671b3e938ad83aa549ec2bf7dc9cb034c357
+  ARTIFACT_NAME: island-signed-8e84671b3e938ad83aa549ec2bf7dc9cb034c357
 
 jobs:
   resolve:
@@ -43,25 +44,33 @@ jobs:
           [[ "$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)" == "v0.9.43" ]]
           tag="v$VERSION"
           [[ -z "$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$tag" "refs/tags/$tag^{}")" ]]
-      - name: Validate provenance of any reused build
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Validate provenance of the signed build and the QA-only retry
         id: source
         shell: bash
         env:
-          PRIOR_RUN: ""
+          PRIOR_RUN: "48771345997"
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           [[ "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+$ ]]
-          if [[ -z "$PRIOR_RUN" ]]; then
-            printf 'run_id=%s\nreuse=false\n' "$GITHUB_RUN_ID" >> "$GITHUB_OUTPUT"
-            exit
-          fi
+          git merge-base --is-ancestor "$SOURCE_SHA" "$GITHUB_SHA"
+          changed=$(git diff --name-only "$SOURCE_SHA" "$GITHUB_SHA")
+          while IFS= read -r file; do
+            case "$file" in
+              .github/qa/island-0944-installed.mjs|.github/qa/island-touch-probe.ps1|.github/workflows/island-0944-signed.yml) ;;
+              *) echo "::error::Unexpected difference from signed source: $file"; exit 1 ;;
+            esac
+          done <<< "$changed"
           [[ "$PRIOR_RUN" =~ ^[1-9][0-9]+$ && "$PRIOR_RUN" != "$GITHUB_RUN_ID" ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PRIOR_RUN" |
-            jq -e --arg sha "$GITHUB_SHA" --arg repo "$GITHUB_REPOSITORY" '
-              .head_sha == $sha and .head_repository.full_name == $repo
-              and (.path | split("@")[0]) == ".github/workflows/release-candidate.yml"
-              and .event == "workflow_dispatch" and .status == "completed"
+            jq -e --arg sha "$SOURCE_SHA" --arg repo "$GITHUB_REPOSITORY" --arg branch "$GITHUB_REF_NAME" '
+              .head_sha == $sha and .head_repository.full_name == $repo and .head_branch == $branch
+              and (.path | split("@")[0]) == ".github/workflows/island-0944-signed.yml"
+              and .event == "push" and .status == "completed"
             '
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$PRIOR_RUN/jobs?filter=latest" |
             jq -e 'any(.jobs[]; .name == "Build one signed candidate" and .conclusion == "success")'
@@ -179,7 +188,7 @@ jobs:
         shell: pwsh
         env:
           ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
-        run: node scripts/seal-release-candidate.mjs unseal sealed candidate $env:VERSION $env:GITHUB_SHA $env:GITHUB_REPOSITORY
+        run: node scripts/seal-release-candidate.mjs unseal sealed candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
       - name: Verify standard-user Windows test launcher
         shell: pwsh
         run: |
@@ -206,7 +215,7 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          $before = node scripts/release-candidate.mjs verify candidate $env:VERSION $env:GITHUB_SHA $env:GITHUB_REPOSITORY
+          $before = node scripts/release-candidate.mjs verify candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
           $evidence = New-Item -ItemType Directory -Force island-qa-evidence
           $target = Join-Path $env:RUNNER_TEMP 'IslandCandidate'
           $env:ISLAND_QA_EXE = Join-Path $target 'dynamic-island.exe'
@@ -232,7 +241,7 @@ jobs:
             [System.IO.File]::WriteAllBytes($hostsFile, $hostsBackup)
             Clear-DnsClientCache
           }
-          $after = node scripts/release-candidate.mjs verify candidate $env:VERSION $env:GITHUB_SHA $env:GITHUB_REPOSITORY
+          $after = node scripts/release-candidate.mjs verify candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
           if ($after -ne $before -or $before -notmatch '^[0-9a-f]{64}$') { throw 'Candidate changed during acceptance' }
           "digest=$before" >> $env:GITHUB_OUTPUT
 
@@ -265,7 +274,7 @@ jobs:
       - name: Open sealed candidate
         env:
           ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
-        run: node scripts/seal-release-candidate.mjs unseal sealed candidate "$VERSION" "$GITHUB_SHA" "$GITHUB_REPOSITORY"
+        run: node scripts/seal-release-candidate.mjs unseal sealed candidate "$VERSION" "$SOURCE_SHA" "$GITHUB_REPOSITORY"
       - name: Verify the accepted digest and publish through a draft
         shell: bash
         env:
@@ -273,7 +282,7 @@ jobs:
           ACCEPTED_DIGEST: ${{ needs.acceptance.outputs.digest }}
         run: |
           set -euo pipefail
-          digest=$(node scripts/release-candidate.mjs verify candidate "$VERSION" "$GITHUB_SHA" "$GITHUB_REPOSITORY")
+          digest=$(node scripts/release-candidate.mjs verify candidate "$VERSION" "$SOURCE_SHA" "$GITHUB_REPOSITORY")
           [[ "$digest" == "$ACCEPTED_DIGEST" ]]
           tag="v$VERSION"
           # Never publish over a concurrently reserved tag or underneath a newer stable release.
@@ -284,8 +293,8 @@ jobs:
             echo "::error::The version already has a release. Refusing to replace it."
             exit 1
           fi
-          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" --jq .object.sha | grep -Fx "$GITHUB_SHA"
-          [[ "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" == "$GITHUB_SHA" ]]
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$SOURCE_SHA" --jq .object.sha | grep -Fx "$SOURCE_SHA"
+          [[ "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" == "$SOURCE_SHA" ]]
           cat > release-notes.md <<'EOF'
           ## 中文
           - 展开时，点按岛外或从岛内向上滑动即可收起。岛外点按照常传给底下的应用。
@@ -298,10 +307,10 @@ jobs:
           draft=$(gh release view "$tag" --json databaseId,isDraft --jq 'select(.isDraft).databaseId')
           [[ "$draft" =~ ^[0-9]+$ ]]
           gh release download "$tag" --dir uploaded
-          uploaded_digest=$(node scripts/release-candidate.mjs verify uploaded "$VERSION" "$GITHUB_SHA" "$GITHUB_REPOSITORY")
+          uploaded_digest=$(node scripts/release-candidate.mjs verify uploaded "$VERSION" "$SOURCE_SHA" "$GITHUB_REPOSITORY")
           [[ "$uploaded_digest" == "$ACCEPTED_DIGEST" ]]
           [[ "$(gh release view --json tagName --jq .tagName)" == "$current" ]]
-          [[ "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" == "$GITHUB_SHA" ]]
+          [[ "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" == "$SOURCE_SHA" ]]
           [[ "$(gh release view "$tag" --json databaseId,isDraft --jq 'select(.isDraft).databaseId')" == "$draft" ]]
           gh release edit "$tag" --draft=false --latest
       - name: Check the public signed update feed

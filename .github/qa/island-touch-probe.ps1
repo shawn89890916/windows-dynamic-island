@@ -66,14 +66,31 @@ public static class OutsideInput {
     static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extraInfo);
 
     public static void Tap(int x, int y) {
-        if (!InitializeTouchInjection(1, 3)) throw new Win32Exception();
+        const uint inContact = 0x00000006;
+        const uint down = 0x00010000;
+        const uint update = 0x00020000;
+        const uint up = 0x00040000;
+        if (!InitializeTouchInjection(1, 3)) ThrowInputError("InitializeTouchInjection");
+        // One registered contact uses slot zero. Keep its screen position
+        // across DOWN, UPDATE and UP and supply a real contact rectangle.
         var touch = new TouchInfo {
-            Pointer = new PointerInfo { Type = 2, Id = 1, Position = new Point { X = x, Y = y }, Flags = 0x10006 }
+            Pointer = new PointerInfo { Type = 2, Id = 0, Position = new Point { X = x, Y = y }, Flags = inContact | down },
+            Mask = 7,
+            Contact = new Rect { Left = x - 2, Top = y - 2, Right = x + 2, Bottom = y + 2 },
+            Orientation = 90,
+            Pressure = 512
         };
-        if (!InjectTouchInput(1, ref touch)) throw new Win32Exception();
-        Thread.Sleep(70);
-        touch.Pointer.Flags = 0x40000;
-        if (!InjectTouchInput(1, ref touch)) throw new Win32Exception();
+        if (!InjectTouchInput(1, ref touch)) ThrowInputError("DOWN");
+        Thread.Sleep(35);
+        touch.Pointer.Flags = inContact | update;
+        if (!InjectTouchInput(1, ref touch)) ThrowInputError("UPDATE");
+        Thread.Sleep(35);
+        touch.Pointer.Flags = up;
+        if (!InjectTouchInput(1, ref touch)) ThrowInputError("UP");
+    }
+
+    static void ThrowInputError(string stage) {
+        throw new Win32Exception(Marshal.GetLastWin32Error(), "Touch injection failed at " + stage);
     }
     public static void Click(int x, int y) {
         SetCursorPos(x, y);

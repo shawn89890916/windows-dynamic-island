@@ -218,21 +218,27 @@ try {
 					try { return JSON.parse(await readFile(path.join(evidence,"outside-point.json"),"utf8")); }
 					catch { return false; }
 				}, "Native background button did not appear");
-				for (const [index, mode] of ["Touch", "Mouse"].entries()) {
+				for (const [index, mode] of ["Mouse", "Touch"].entries()) {
 					await tap(idle.x+idle.width/2,y);
 					await panel.waitFor();
 					await sleep(450);
 					const input=spawnSync("pwsh",[...args,"-Mode",mode,"-X",String(hit.x),"-Y",String(hit.y)],{encoding:"utf8",timeout:10000});
-					assert.equal(input.status,0,input.error?.message||input.stderr);
+					assert.equal(input.status,0,input.error?.message||mode+": "+input.stderr);
 					await until(async () => {
 						const clicks=await readFile(path.join(evidence,"outside-clicks.txt"),"utf8").catch(()=>"");
 						return clicks.trim().split(/\r?\n/).filter(Boolean).length === index+1;
 					}, `${mode} outside must still click the native background button`);
 					await dims(44,27);
 					await panel.waitFor({state:"hidden"});
+					console.log(`Native ${mode.toLowerCase()} passed through to the background button and collapsed the island`);
 				}
 			} finally {
 				receiver.kill();
+				// Keep unrelated acceptance checks isolated if the input fixture fails.
+				if (await panel.isVisible()) {
+					await emit(island,"island://outside-tap",null);
+					await panel.waitFor({state:"hidden"}).catch(()=>{});
+				}
 			}
 			return {physicalTouchNotTested:true,swipe:"WebView2 CDP",outside:"Native Windows touch and mouse injection",hitHeight:area.height};
 		} finally {
