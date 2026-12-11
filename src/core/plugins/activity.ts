@@ -23,6 +23,7 @@ export interface PluginActivity {
 	progress?: number;
 	/** Opt in to the ring and readout. Other activities retain their existing progress bars. */
 	compactMinimal?: boolean;
+	/** Capsule width in pixels at the default scale for the appearance style. */
 	compactWidth?: number;
 	paused?: boolean;
 	accent?: string;

@@ -40,7 +40,13 @@ import { ObsidianIconSvg } from "../../assets/ObsidianIcon";
 import { Marquee } from "../../components/Marquee";
 import { command, isTauri } from "../bridge";
 import { languageSetting, type MessageKey, resolveLocale, type Translate, translator, useT } from "../i18n";
-import { communityPluginsCanRun, getSetting, useCommunityPluginsCanRun } from "../settings";
+import {
+	appearanceSettings,
+	communityPluginsCanRun,
+	getSetting,
+	islandSizeSettings,
+	useCommunityPluginsCanRun,
+} from "../settings";
 import { INTELLIGENCE_MODULE_ID } from "../shortcuts";
 import type { IslandModule, ModuleEntry } from "../types";
 import { pluginActivities, pluginAttentionKey } from "./activity";
@@ -633,6 +639,12 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 			? Math.max(0, Math.min(100, activity.progress))
 			: undefined;
 	const minimal = Boolean(activity?.compactMinimal);
+	// The host scales its geometry from a style-specific baseline. Activities specify the width at the default scale.
+	const compactWidth = activity?.compactWidth;
+	const width =
+		typeof compactWidth === "number" && Number.isFinite(compactWidth) && compactWidth > 0
+			? (compactWidth * 100) / islandSizeSettings(getSetting(appearanceSettings.style), "collapsed").width.default
+			: 300;
 	const compactIcon = minimal ? (
 		<CompactProgressIcon progress={progress} accent={accent} paused={activity?.paused} pulse={activity?.pulse} />
 	) : (
@@ -799,7 +811,7 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 			),
 			width: sports
 				? Math.max(270, Math.min(310, 258 + (shortTeams?.home.length ?? 0) + (shortTeams?.away.length ?? 0)))
-				: (activity?.compactWidth ?? 300),
+				: width,
 		},
 		expanded: <ExternalPluginPanel plugin={plugin} />,
 		standalonePanel: isIntelligence || activity?.standalonePanel,
