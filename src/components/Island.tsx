@@ -54,6 +54,7 @@ import { StatusRing } from "./island/StatusRing";
 import { Surface, surfaceTint } from "./island/Surface";
 import { useIslandFileDrop } from "./island/useIslandFileDrop";
 import { useIslandTransition } from "./island/useIslandTransition";
+import { useSwipeToDismiss } from "./island/useSwipeToDismiss";
 
 export function Island() {
 	const plugins = useAvailableCommunityPlugins();
@@ -373,7 +374,7 @@ export function Island() {
 			protected: avoidanceProtected || mode === "hidden" || mode === "swallowed" || hideMacCompact,
 		});
 	}, [resting, mode, avoidanceProtected, hideMacCompact]);
-	useHitRects(islandLook.blurEffect, !attachedNotch, avoidanceHidden);
+	useHitRects(islandLook.blurEffect, !attachedNotch, avoidanceHidden, big);
 	const hidden = !macCompact && mode === "hidden";
 	const swallowed = !macCompact && mode === "swallowed";
 	const anchorOnly = macCompact && (mode === "hidden" || mode === "swallowed");
@@ -399,6 +400,20 @@ export function Island() {
 		onDragChange: ctl.lockHover,
 	});
 	const swipe = useActivitySwipe({ enabled: ctl.swipeEnabled, onSwipe: ctl.swipeTask, lockHover: ctl.lockHover });
+	const [blurDismissal, setBlurDismissal] = useState(false);
+	useEffect(() => {
+		if (big) setBlurDismissal(false);
+	}, [big]);
+
+	const dismissPanel = () => {
+		if (!big || avoidanceHidden) return;
+		setBlurDismissal(true);
+		releaseTouch();
+		if (updateVersion) updateNotice.clear();
+		ctl.dismiss();
+	};
+	useSwipeToDismiss(swipe.shellRef, big && !avoidanceHidden, dismissPanel);
+	useTauriEvent("island://outside-tap", dismissPanel);
 
 	// Global shortcut: the page opens (controller) and its input takes the keyboard.
 	useTauriEvent<string>("island://toggle-module", (id) => {
@@ -563,8 +578,7 @@ export function Island() {
 									"button, a, input, textarea, select, label, [contenteditable], [role], [tabindex], [data-no-drag]",
 								)
 							) {
-								releaseTouch();
-								ctl.collapse();
+								dismissPanel();
 							}
 						}}
 						onMouseEnter={() => {
@@ -586,6 +600,7 @@ export function Island() {
 							data-panel-preset={big ? panelPreset : undefined}
 							data-notification-preset={big ? notificationPreset : undefined}
 							{...(hidden || swallowed || anchorOnly || hideMacCompact ? {} : { "data-hit": true })}
+							data-hit-tight={big || undefined}
 							data-hit-module={mode === "compact" ? primary?.module.id : undefined}
 							data-blur={!intelligencePanel && islandLook.blurEffect !== "none"}
 						>
@@ -606,6 +621,7 @@ export function Island() {
 								look={islandLook}
 								transition={transition}
 								contentKey={content.key}
+								blurOnExit={blurDismissal && !big}
 								contentTop={contentTop}
 								unpainted={intelligencePanel}
 								fluidContent={fluidPanel}

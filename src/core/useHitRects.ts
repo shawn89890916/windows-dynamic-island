@@ -13,11 +13,11 @@ const ANIM_IPC_INTERVAL_MS = 33;
  * interactive. Every element marked with `data-hit` counts; updates are throttled
  * during spring motion and flushed exactly once geometry settles.
  */
-export function useHitRects(blurEffect: string, roundedTop: boolean, disabled = false) {
+export function useHitRects(blurEffect: string, roundedTop: boolean, disabled = false, dismissOnOutsideTap = false) {
 	useEffect(() => {
 		if (!isTauri) return;
 		if (disabled) {
-			command("set_hit_rects", { rects: [] });
+			command("set_hit_rects", { rects: [], dismissOnOutsideTap: false });
 			command("set_blur_rect", { rect: null, effect: blurEffect });
 			return;
 		}
@@ -68,7 +68,7 @@ export function useHitRects(blurEffect: string, roundedTop: boolean, disabled = 
 		const commit = (sample: NonNullable<typeof pendingFlush>, now: number) => {
 			if (sample.hitKey !== lastHitKey) {
 				lastHitKey = sample.hitKey;
-				command("set_hit_rects", { rects: sample.rects });
+				command("set_hit_rects", { rects: sample.rects, dismissOnOutsideTap });
 			}
 			if (sample.blurKey !== lastBlurKey) {
 				lastBlurKey = sample.blurKey;
@@ -142,5 +142,5 @@ export function useHitRects(blurEffect: string, roundedTop: boolean, disabled = 
 			stopWatchingRefresh?.();
 			cancelAnimationFrame(raf);
 		};
-	}, [blurEffect, roundedTop, disabled]);
+	}, [blurEffect, roundedTop, disabled, dismissOnOutsideTap]);
 }

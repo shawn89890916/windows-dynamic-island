@@ -18,6 +18,8 @@ use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, WebviewWindow};
 
 #[cfg(windows)]
+mod outside_tap;
+#[cfg(windows)]
 mod touch_region;
 
 pub const ISLAND_LABEL: &str = "island";
@@ -162,8 +164,14 @@ pub struct HitRect {
 pub struct HitState(pub Mutex<Vec<HitRect>>);
 
 #[tauri::command]
-pub fn set_hit_rects(state: tauri::State<HitState>, rects: Vec<HitRect>) {
+pub fn set_hit_rects(state: tauri::State<HitState>, rects: Vec<HitRect>, dismiss_on_outside_tap: Option<bool>) {
     *state.0.lock().unwrap() = rects;
+    #[cfg(windows)]
+    if let Some(enabled) = dismiss_on_outside_tap {
+        outside_tap::set_enabled(enabled);
+    }
+    #[cfg(not(windows))]
+    let _ = dismiss_on_outside_tap;
 }
 
 /// While the island is being dragged the whole window takes the cursor, so
@@ -269,6 +277,14 @@ mod drop_overlay_tests {
 }
 
 pub fn spawn_hit_test(app: AppHandle) {
+    #[cfg(windows)]
+    match outside_tap::Observer::install() {
+        Ok(observer) => {
+            app.manage(observer);
+        }
+        Err(error) => log::warn!("Could not observe outside taps: {error}"),
+    }
+
     std::thread::spawn(move || {
         let mut ignoring: Option<bool> = None;
         #[cfg(windows)]
@@ -457,6 +473,14 @@ pub fn spawn_hit_test(app: AppHandle) {
                 pressed_inside = over_island;
             }
             button_down = down;
+            #[cfg(windows)]
+            if let Some((start, end)) = outside_tap::take()
+                && island_interactive && !avoided && !dragging && !file_drag
+                && !cursor_inside(&app, &win, Some(start), 0.0)
+                && !cursor_inside(&app, &win, Some(end), 0.0)
+            {
+                let _ = win.emit("island://outside-tap", ());
+            }
             let drop_zone = !avoided && island_interactive
                 && down
                 && !pressed_inside

@@ -195,8 +195,46 @@ try {
 			});
 			await tap(point.x,point.y);
 			await dims(44,27);
+
 			await panel.waitFor({state:"hidden"});
-			return {physicalTouchNotTested:true,simulatedInput:"WebView2 CDP",hitHeight:area.height};
+			await tap(idle.x+idle.width/2,y);
+			await panel.waitFor();
+			await sleep(420);
+			const reopened = await box();
+			const start = {x:reopened.x+12,y:reopened.y+reopened.height-40};
+			await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[start]});
+			for (let delta=12;delta<=84;delta+=12) {
+				await cdp.send("Input.dispatchTouchEvent",{type:"touchMove",touchPoints:[{x:start.x,y:start.y-delta}]});
+			}
+			await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+			await dims(44,27);
+			await panel.waitFor({state:"hidden"});
+
+			const probe = path.resolve(".github/qa/island-touch-probe.ps1");
+			const args = ["-NoProfile","-NonInteractive","-File",probe,"-Evidence",evidence];
+			const receiver = spawn("pwsh",[...args,"-Mode","Listen"],{stdio:"ignore"});
+			try {
+				const hit = await until(async () => {
+					try { return JSON.parse(await readFile(path.join(evidence,"outside-point.json"),"utf8")); }
+					catch { return false; }
+				}, "Native background button did not appear");
+				for (const [index, mode] of ["Touch", "Mouse"].entries()) {
+					await tap(idle.x+idle.width/2,y);
+					await panel.waitFor();
+					await sleep(450);
+					const input=spawnSync("pwsh",[...args,"-Mode",mode,"-X",String(hit.x),"-Y",String(hit.y)],{encoding:"utf8",timeout:10000});
+					assert.equal(input.status,0,input.error?.message||input.stderr);
+					await until(async () => {
+						const clicks=await readFile(path.join(evidence,"outside-clicks.txt"),"utf8").catch(()=>"");
+						return clicks.trim().split(/\r?\n/).filter(Boolean).length === index+1;
+					}, `${mode} outside must still click the native background button`);
+					await dims(44,27);
+					await panel.waitFor({state:"hidden"});
+				}
+			} finally {
+				receiver.kill();
+			}
+			return {physicalTouchNotTested:true,swipe:"WebView2 CDP",outside:"Native Windows touch and mouse injection",hitHeight:area.height};
 		} finally {
 			await cdp.send("Emulation.setTouchEmulationEnabled",{enabled:false}).catch(()=>{});
 			await cdp.detach().catch(()=>{});

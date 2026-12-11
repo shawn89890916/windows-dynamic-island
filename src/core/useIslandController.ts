@@ -44,7 +44,13 @@ export function useIslandController(modules: IslandModule[]) {
 
 	// Required actions (such as a hydration reminder at zero) take precedence
 	// over ordinary attention requests when deciding which tab opens.
-	const forcedId = entries.find((e) => e.view.forceExpanded)?.module.id ?? null;
+	const forceRequests = entries
+		.filter(({ view }) => view.forceExpanded)
+		.map(({ module, view }) => ({ id: module.id, key: JSON.stringify([module.id, view.activityKey]) }));
+	const [dismissedForces, setDismissedForces] = useState<string[]>([]);
+	const stillPending = dismissedForces.filter((key) => forceRequests.some((request) => request.key === key));
+	if (stillPending.length !== dismissedForces.length) setDismissedForces(stillPending);
+	const forcedId = forceRequests.find(({ key }) => !dismissedForces.includes(key))?.id ?? null;
 	const attentionId = forcedId ?? entries.find((e) => e.view.attention)?.module.id ?? null;
 	const tabMemory = useTabMemory(attentionId);
 	const swipeEnabled = readSetting(settings, generalSettings.swipeToHide);
@@ -156,6 +162,12 @@ export function useIslandController(modules: IslandModule[]) {
 		hover.collapse();
 	}, [endPeek, hover.collapse]);
 
+	/** Dismiss the visible requests without completing the underlying activities. */
+	const dismiss = () => {
+		if (forceRequests.length) setDismissedForces(forceRequests.map(({ key }) => key));
+		collapse();
+	};
+
 	const toggleShortcut = useCallback(
 		(id: string) => {
 			if (!enabled(id)) return false;
@@ -219,6 +231,7 @@ export function useIslandController(modules: IslandModule[]) {
 		toggleShortcut,
 		peek,
 		collapse,
+		dismiss,
 		keepOpen: hover.keepOpen,
 		lockHover: hover.lockHover,
 		pointerHoverArmed: hover.pointerHoverArmed,

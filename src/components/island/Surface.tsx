@@ -32,6 +32,7 @@ export function Surface({
 	look,
 	transition,
 	contentKey,
+	blurOnExit = false,
 	contentTop = 0,
 	unpainted = false,
 	fluidContent = false,
@@ -47,6 +48,7 @@ export function Surface({
 	look: Appearance;
 	transition: Transition;
 	contentKey: string;
+	blurOnExit?: boolean;
 	contentTop?: number;
 	unpainted?: boolean;
 	fluidContent?: boolean;
@@ -85,7 +87,7 @@ export function Surface({
 			<AnimatePresence
 				mode="popLayout"
 				initial={false}
-				custom={!unpainted}
+				custom={{ leavingIntelligence: !unpainted, blurOnExit: blurOnExit && !reduceMotion }}
 				onExitComplete={() => {
 					if (handoff) setPaintState({ wasUnpainted: unpainted, handoff: false });
 				}}
@@ -129,7 +131,13 @@ export function Surface({
 					}
 					exit="leaving"
 					variants={{
-						leaving: (leavingIntelligence: boolean) =>
+						leaving: ({
+							leavingIntelligence,
+							blurOnExit: blur,
+						}: {
+							leavingIntelligence: boolean;
+							blurOnExit: boolean;
+						}) =>
 							intelligenceContent && leavingIntelligence
 								? {
 										opacity: 0,
@@ -137,6 +145,7 @@ export function Surface({
 										scaleY: 0.24,
 										y: -4,
 										pointerEvents: "none",
+										...(blur ? { filter: ["blur(0px)", "blur(3px)"] } : {}),
 										transition: reduceMotion
 											? { duration: 0 }
 											: {
@@ -149,7 +158,8 @@ export function Surface({
 								: {
 										opacity: 0,
 										scale: 0.92,
-										transition: reduceMotion ? { duration: 0 } : { duration: 0.075, ease: "easeIn" },
+										...(blur ? { filter: ["blur(0px)", "blur(3px)"], pointerEvents: "none" as const } : {}),
+										transition: reduceMotion ? { duration: 0 } : { duration: blur ? 0.14 : 0.075, ease: "easeIn" },
 									},
 					}}
 				>
