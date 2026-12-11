@@ -24,7 +24,7 @@ export const PANEL_PRESET_BY_MODULE = {
 	shelf: "spacious",
 	"com.island.ai-hub": "spacious",
 	"com.island.crypto-ticker": "compact",
-	"com.island.desktop-glass": "standard",
+	"com.island.desktop-glass": "compact",
 	"com.island.everything": "spacious",
 	"com.island.im-notifications": "standard",
 	"com.island.island-drop": "spacious",
@@ -48,7 +48,27 @@ export const PANEL_PRESET_BY_MODULE = {
 	"com.study.start": "standard",
 } as const satisfies Record<string, PanelPreset>;
 
-export function panelPresetFor(moduleId: string | null, popup = false): PanelPreset {
+const PANEL_PRESET_BY_CONTENT = {
+	"com.island.ai-hub": { summary: "standard", detail: "spacious" },
+	"com.island.crypto-ticker": { summary: "compact", detail: "standard" },
+	"com.island.im-notifications": { summary: "compact", detail: "standard" },
+	"com.island.island-drop": { summary: "standard", detail: "spacious" },
+	"com.island.island-prompter": { summary: "compact", detail: "spacious" },
+	"com.island.music-story": { summary: "standard", detail: "spacious" },
+	"com.island.navopath": { summary: "standard", detail: "spacious" },
+	"com.island.quick-memo": { summary: "compact", detail: "spacious" },
+	"com.island.schedule-assistant": { summary: "compact", detail: "spacious" },
+	"com.island.uniscout": { summary: "compact", detail: "spacious" },
+	"com.island.weather": { summary: "compact", detail: "standard" },
+} as const satisfies Partial<Record<keyof typeof PANEL_PRESET_BY_MODULE, Record<"summary" | "detail", PanelPreset>>>;
+
+export function panelPresetFor(moduleId: string | null, popup = false, summary?: boolean): PanelPreset {
+	const content =
+		summary !== undefined && Object.hasOwn(PANEL_PRESET_BY_CONTENT, moduleId ?? "")
+			? PANEL_PRESET_BY_CONTENT[moduleId as keyof typeof PANEL_PRESET_BY_CONTENT]
+			: undefined;
+	if (popup && summary === false && moduleId === "com.island.island-drop") return "standard";
+	if (content && !popup) return summary ? content.summary : content.detail;
 	const preset = Object.hasOwn(PANEL_PRESET_BY_MODULE, moduleId ?? "")
 		? PANEL_PRESET_BY_MODULE[moduleId as keyof typeof PANEL_PRESET_BY_MODULE]
 		: "standard";

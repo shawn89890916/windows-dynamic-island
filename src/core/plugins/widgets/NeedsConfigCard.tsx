@@ -93,13 +93,13 @@ export function NeedsConfigCard({
 	};
 
 	return (
-		<div className="flex flex-col justify-center px-4 py-3 select-none" onClick={(e) => e.stopPropagation()}>
+		<div className="flex flex-col justify-center px-4 py-2 select-none" onClick={(e) => e.stopPropagation()}>
 			{failed && (
 				<p role="alert" className="text-xs text-rose-300">
 					{t("pluginQuality.settingsFailed")}
 				</p>
 			)}
-			<div className="flex items-center justify-between gap-3 border-b border-white/8 pb-2.5">
+			<div className="flex items-center justify-between gap-3 border-b border-white/8 pb-2">
 				<div className="flex min-w-0 items-center gap-3">
 					<div
 						className="flex size-10 shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.05] shadow-inner"
@@ -147,9 +147,9 @@ export function NeedsConfigCard({
 
 			{settingsDefs && settingsDefs.length > 0 ? (
 				<form onSubmit={handleSave} className="mt-2.5 flex flex-col gap-2" data-no-drag>
-					<div className="grid grid-cols-2 gap-2 max-h-[85px] overflow-y-auto pr-1">
+					<div className="grid grid-cols-2 gap-x-2 gap-y-1 pr-1">
 						{settingsDefs.map((def) => (
-							<div key={def.key} className="flex flex-col gap-1">
+							<div key={def.key} className="flex min-w-0 flex-col gap-0.5">
 								<span className="text-[11px] font-medium text-text-dim truncate" title={def.label}>
 									{def.label}
 								</span>

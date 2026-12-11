@@ -418,6 +418,8 @@ export type MessageKey =
 	| "pluginQuality.steamStatus.online"
 	| "pluginQuality.steamStatus.away"
 	| "pluginQuality.steamStatus.offline"
+	| "pluginQuality.previousPage"
+	| "pluginQuality.nextPage"
 	| "pluginQuality.nonWorkDay"
 	| "pluginQuality.workedTime"
 	| "pluginQuality.workDays"

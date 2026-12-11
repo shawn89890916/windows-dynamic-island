@@ -19,6 +19,28 @@ test("assigns a preset to every built-in module and placeable marketplace plugin
 	expect(Object.keys(PANEL_PRESET_BY_MODULE).sort()).toEqual(expected.sort());
 });
 
+test("uses shared tokens for short views and preserves room for detailed views", () => {
+	for (const id of [
+		"com.island.quick-memo",
+		"com.island.schedule-assistant",
+		"com.island.island-prompter",
+		"com.island.uniscout",
+	]) {
+		expect(panelPresetFor(id, false, true)).toBe("compact");
+		expect(panelPresetFor(id, false, false)).toBe("spacious");
+	}
+	for (const id of ["com.island.ai-hub", "com.island.island-drop", "com.island.navopath", "com.island.music-story"]) {
+		expect(panelPresetFor(id, false, true)).toBe("standard");
+		expect(panelPresetFor(id, false, false)).toBe("spacious");
+	}
+	expect(panelPresetFor("com.island.weather", false, false)).toBe("standard");
+	expect(panelPresetFor("com.island.crypto-ticker", false, false)).toBe("standard");
+	expect(panelPresetFor("com.island.island-drop", true, false)).toBe("standard");
+	expect(panelPresetFor("com.island.im-notifications", true, false)).toBe("compact");
+	expect(panelPresetFor("com.island.desktop-glass")).toBe("compact");
+	expect(panelPresetFor("com.island.quick-memo")).toBe("spacious");
+});
+
 test("keeps dense alerts spacious and short previews compact", () => {
 	expect(panelPresetFor("music")).toBe("standard");
 	expect(panelPresetFor("music", true)).toBe("compact");

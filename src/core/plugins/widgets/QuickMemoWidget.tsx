@@ -4,6 +4,7 @@ import { command, openExternal } from "../../bridge";
 import { useT } from "../../i18n";
 import { useIsland } from "../../island";
 import { formatMemosAsMarkdown, type MemoItem, parseMemoMarkdownTokens } from "./quickMemoMarkdown";
+import { usePanelSummary } from "./usePanelSummary";
 
 function renderMemoMarkdown(text: string) {
 	return parseMemoMarkdownTokens(text).map((tok, i) => {
@@ -133,6 +134,7 @@ export function QuickMemoWidget({ settings }: { settings: Record<string, unknown
 	const visible = all
 		? memos.filter((item) => item.text.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()))
 		: memos.slice(0, 3);
+	usePanelSummary("com.island.quick-memo", !all || !memos.length);
 	const focus = {
 		onFocus: () => keepOpen(true, "memo"),
 		onBlur: () => keepOpen(false, "memo"),
@@ -146,9 +148,9 @@ export function QuickMemoWidget({ settings }: { settings: Record<string, unknown
 	};
 	return (
 		<section
-			className={`flex flex-col gap-2 text-xs ${visible.length > 3 ? "h-full min-h-0" : ""}`}
+			className={`flex flex-col gap-1 text-xs ${all && memos.length ? "h-full min-h-0" : ""}`}
 			data-no-drag
-			data-panel-fill={visible.length > 3 ? "" : undefined}
+			data-panel-fill={all && memos.length ? "" : undefined}
 		>
 			<header className="flex flex-wrap items-center justify-between gap-2">
 				<strong>{t("marketplace.widgets.memo.title")}</strong>
@@ -225,7 +227,7 @@ export function QuickMemoWidget({ settings }: { settings: Record<string, unknown
 					</p>
 				)}
 				{visible.map((item) => (
-					<div key={item.id} className="flex items-center gap-2 rounded-lg bg-white/5 px-2 py-1.5">
+					<div key={item.id} className="flex items-center gap-2 rounded-lg bg-white/5 px-2 py-0.5">
 						<input
 							type="checkbox"
 							checked={item.done}

@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from "motion/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppearance } from "../core/appearance";
 import { command, isTauri, useTauriEvent } from "../core/bridge";
 import { cn } from "../core/cn";
@@ -91,6 +91,16 @@ export function Island() {
 	);
 	const macCompact = Boolean(macCompactPlugin);
 	const macCameraVisible = macCompactPlugin?.customSettings.showCamera !== false;
+	const [panelSummaries, setPanelSummaries] = useState<Record<string, boolean>>({});
+	const setPanelSummary = useCallback<NonNullable<IslandApi["setPanelSummary"]>>((id, summary) => {
+		setPanelSummaries((current) => {
+			if (current[id] === summary) return current;
+			const next = { ...current };
+			if (summary === undefined) delete next[id];
+			else next[id] = summary;
+			return next;
+		});
+	}, []);
 	const [macCompactWidth, setMacCompactWidth] = useState(128);
 	const [macCompactHidden, setMacCompactHidden] = useState(false);
 	const [avoiding, setAvoiding] = useState(false);
@@ -191,9 +201,10 @@ export function Island() {
 			<StatusRing reading={statusReading} size={24} onClick={() => ctl.expand(STATUS_RING_PLUGIN)} />
 		) : null;
 	const layout = splitIslandTasks(ctl.activeTasks, taskCount, (entry) => entry.view.sideEligible !== false);
+	const panelId = ctl.launcher ? LAUNCHER : (focused?.module.id ?? null);
 	const panelPreset = updateVersion
 		? "compact"
-		: panelPresetFor(ctl.launcher ? LAUNCHER : (focused?.module.id ?? null), ctl.hidePopupToolbar);
+		: panelPresetFor(panelId, ctl.hidePopupToolbar, panelId ? panelSummaries[panelId] : undefined);
 	const sideStatus = windows && resting && !(macCompact && macCompactHidden) ? status : null;
 	const content = updateVersion
 		? { key: "post-update", node: <PostUpdateNotice version={updateVersion} onClose={updateNotice.dismiss} /> }
@@ -428,8 +439,8 @@ export function Island() {
 	});
 
 	const api: IslandApi = useMemo(
-		() => ({ mode, tab: ctl.tab, expand: ctl.expand, collapse: ctl.collapse, keepOpen: ctl.keepOpen }),
-		[mode, ctl.tab, ctl.expand, ctl.collapse, ctl.keepOpen],
+		() => ({ mode, tab: ctl.tab, expand: ctl.expand, collapse: ctl.collapse, keepOpen: ctl.keepOpen, setPanelSummary }),
+		[mode, ctl.tab, ctl.expand, ctl.collapse, ctl.keepOpen, setPanelSummary],
 	);
 
 	const showCompactRim =

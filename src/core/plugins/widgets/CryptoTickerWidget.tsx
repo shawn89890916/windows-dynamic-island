@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../../core/i18n";
 import { pushPluginAlert, setPluginActivity } from "../activity";
 import { NeedsConfigCard } from "./NeedsConfigCard";
+import { usePanelSummary } from "./usePanelSummary";
 
 const CRYPTO_PLUGIN_ID = "com.island.crypto-ticker";
 const BINANCE_ENDPOINTS = [
@@ -223,6 +224,7 @@ export function CryptoTickerWidget({ settings }: { settings: Record<string, unkn
 		}
 	}, [isConfigured, fetchRealQuotes]);
 
+	usePanelSummary("com.island.crypto-ticker", isConfigured);
 	if (!isConfigured) {
 		return (
 			<NeedsConfigCard
@@ -281,11 +283,11 @@ export function CryptoTickerWidget({ settings }: { settings: Record<string, unkn
 		rangeSpan > 0 ? Math.max(4, Math.min(96, ((current.rawPrice - current.rawLow24h) / rangeSpan) * 100)) : 50;
 
 	return (
-		<div className="flex items-center justify-between gap-4 px-3 py-1.5 select-none">
+		<div className="flex flex-col gap-1.5 px-1 py-0.5 select-none">
 			{/* Leading Column: Icon, Pair Name, 24h Metrics & Range Bar */}
-			<div className="flex min-w-0 flex-1 items-center gap-3">
+			<div className="flex min-w-0 items-center gap-2">
 				<div
-					className="flex size-12 shrink-0 items-center justify-center rounded-2xl text-lg font-bold text-white shadow-sm ring-1 ring-white/15"
+					className="flex size-9 shrink-0 items-center justify-center rounded-2xl text-lg font-bold text-white shadow-sm ring-1 ring-white/15"
 					style={{ backgroundColor: current.color }}
 				>
 					{current.glyph}
@@ -311,10 +313,8 @@ export function CryptoTickerWidget({ settings }: { settings: Record<string, unkn
 							<RefreshCwIcon size={11} className={loading ? "animate-spin text-emerald-400" : ""} />
 						</button>
 					</div>
-					<div className="mt-0.5 truncate font-mono text-[23px]/[1.1] font-bold text-text tabular-nums">
-						{current.price}
-					</div>
-					<div className="mt-1 flex items-center gap-2 font-mono text-[10px] text-text-faint tabular-nums">
+					<div className="truncate font-mono text-[19px]/none font-bold text-text tabular-nums">{current.price}</div>
+					<div className="mt-0.5 flex items-center gap-2 font-mono text-[10px] text-text-faint tabular-nums">
 						<span className="shrink-0">{current.low24h}</span>
 						<div className="relative h-1 min-w-[48px] flex-1 overflow-hidden rounded-full bg-white/10">
 							<div
@@ -331,7 +331,7 @@ export function CryptoTickerWidget({ settings }: { settings: Record<string, unkn
 			</div>
 
 			{/* Trailing: Live Quotes Ticker Switcher */}
-			<div className="flex shrink-0 items-center gap-1.5 overflow-x-auto pr-0.5 no-scrollbar">
+			<div className="flex min-w-0 items-stretch gap-1 overflow-x-auto pr-0.5" data-scroll>
 				{items.map((item) => {
 					const itemUp = item.change >= 0;
 					const isSelected = item.symbol === current.symbol;
@@ -340,7 +340,7 @@ export function CryptoTickerWidget({ settings }: { settings: Record<string, unkn
 							key={item.symbol}
 							type="button"
 							onClick={() => setActiveSymbol(item.symbol)}
-							className={`relative flex min-w-[72px] cursor-pointer flex-col items-center rounded-2xl border px-2.5 py-1.5 transition-colors ${
+							className={`relative flex min-w-12 flex-1 cursor-pointer flex-col items-center justify-center rounded-xl border px-0.5 py-0.5 leading-tight transition-colors ${
 								isSelected
 									? "border-transparent text-text"
 									: "border-white/6 bg-white/[0.04] hover:border-white/12 hover:bg-white/[0.08]"
@@ -354,7 +354,7 @@ export function CryptoTickerWidget({ settings }: { settings: Record<string, unkn
 								/>
 							)}
 							<span className="relative z-10 text-[11px] font-bold text-text">{item.symbol}</span>
-							<span className="relative z-10 font-mono text-[10.5px] text-text-dim tabular-nums">{item.price}</span>
+							<span className="relative z-10 font-mono text-[9px] text-text-dim tabular-nums">{item.price}</span>
 							<span
 								className={`relative z-10 text-[9.5px] font-semibold tabular-nums ${
 									itemUp ? "text-emerald-400" : "text-rose-400"

@@ -30,6 +30,37 @@ export function splitPrompterText(text: string): string[] {
 	return chunks.filter(Boolean);
 }
 
+/** Keep sentence indexes stable while splitting the displayed text at grapheme boundaries. */
+export function fitPrompterPages(text: string, fits: (page: string) => boolean): string[] {
+	if (!text || fits(text)) return [text];
+	const boundaries =
+		typeof Intl.Segmenter === "function"
+			? Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text), ({ index }) => index)
+			: Array.from(text)
+					.reduce<number[]>(
+						(offsets, character) => {
+							offsets.push((offsets.at(-1) ?? 0) + character.length);
+							return offsets;
+						},
+						[0],
+					)
+					.slice(0, -1);
+	boundaries.push(text.length);
+	const pages: string[] = [];
+	for (let start = 0; start < boundaries.length - 1; ) {
+		let low = start + 1;
+		let high = boundaries.length - 1;
+		while (low < high) {
+			const mid = Math.ceil((low + high) / 2);
+			if (fits(text.slice(boundaries[start], boundaries[mid]))) low = mid;
+			else high = mid - 1;
+		}
+		pages.push(text.slice(boundaries[start], boundaries[low]));
+		start = low;
+	}
+	return pages;
+}
+
 export function splitPrompterParagraphs(text: string): string[] {
 	return text
 		.replace(/\r\n?/g, "\n")

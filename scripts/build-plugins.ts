@@ -240,6 +240,19 @@ for (const source of MARKETPLACE_CATALOG.filter((plugin) => !selectedId || plugi
 		"com.island.smooth-tabs",
 		"com.island.island-intelligence",
 		"com.island.island-drop",
+		"com.island.island-prompter",
+		"com.island.ai-hub",
+		"com.island.crypto-ticker",
+		"com.island.im-notifications",
+		"com.island.music-story",
+		"com.island.navopath",
+		"com.island.quick-memo",
+		"com.island.schedule-assistant",
+		"com.island.uniscout",
+		"com.island.weather",
+		"com.island.work-countdown",
+		"com.island.obsidian",
+		"com.island.vpn",
 	].includes(source.id)
 		? `${source.id}-${manifest.version}.island-plugin.json`
 		: `${source.id}.island-plugin.json`;

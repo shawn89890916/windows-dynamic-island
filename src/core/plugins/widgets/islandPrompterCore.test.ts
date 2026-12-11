@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
+	fitPrompterPages,
 	markdownToPlainText,
 	predominantReadingUnit,
 	sentenceDurationMs,
@@ -7,6 +8,17 @@ import {
 	splitPrompterText,
 	wrapIndex,
 } from "./islandPrompterCore";
+
+test("paginates a long sentence without changing the text or splitting emoji", () => {
+	const sentence = "开场👨‍👩‍👧‍👦继续说到最后一行。";
+	const pages = fitPrompterPages(
+		sentence,
+		(page) => Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(page)).length <= 3,
+	);
+	expect(pages[0]).toBe("开场👨‍👩‍👧‍👦");
+	expect(pages.join("")).toBe(sentence);
+	expect(fitPrompterPages("短句。", () => true)).toEqual(["短句。"]);
+});
 
 describe("Island Prompter text helpers", () => {
 	test("converts common Markdown to editable plain text", () => {

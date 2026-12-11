@@ -1,5 +1,4 @@
-import { CoffeeIcon, PartyPopperIcon, SparklesIcon } from "lucide-react";
-import { motion } from "motion/react";
+import { CoffeeIcon, PartyPopperIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../../core/i18n";
 import type { CalendarState } from "../../../modules/clock/types";
@@ -157,158 +156,78 @@ export function WorkCountdownWidget({ settings }: { settings: Record<string, unk
 	const remMinutes = Math.floor((seconds % 3600) / 60);
 	const remSecs = seconds % 60;
 
-	const clampedProgress = Math.max(0, Math.min(100, progress));
-	const ringRadius = 22;
-	const ringCircumference = 2 * Math.PI * ringRadius;
-	const ringOffset = ringCircumference * (1 - (isOffWork ? 100 : clampedProgress) / 100);
-	const accentColor = !shift ? "#94A3B8" : isOffWork || remaining <= 900 ? "#34D399" : "#F59E0B";
+	const status = t(
+		!shift
+			? "pluginQuality.nonWorkDay"
+			: isOffWork
+				? "marketplace.widgets.workCountdown.offWork"
+				: beforeWork
+					? "pluginQuality.beforeWork"
+					: "marketplace.widgets.workCountdown.stableChilling",
+	);
+	const countdown = [remHours, remMinutes, remSecs].map((value) => String(value).padStart(2, "0")).join(":");
+	const Icon = isOffWork ? PartyPopperIcon : CoffeeIcon;
 
 	return (
-		<div className="@container flex flex-col justify-between gap-2.5 px-2 py-1 select-none">
-			{/* Top Bar: Schedule & Status Summary */}
-			<div className="flex items-center justify-between gap-2 border-b border-white/8 pb-2">
-				<div className="flex min-w-0 items-center gap-2.5">
-					<motion.div
-						whileHover={{ rotate: 12 }}
-						transition={{ type: "spring", stiffness: 400, damping: 20 }}
-						className="flex size-8.5 shrink-0 items-center justify-center rounded-2xl border border-amber-400/25 bg-amber-500/14 text-amber-400"
-					>
-						{isOffWork ? <PartyPopperIcon size={17} /> : <CoffeeIcon size={17} />}
-					</motion.div>
-					<div className="min-w-0">
-						<div className="flex items-center gap-2">
-							<span className="truncate text-[13px] font-semibold text-text">
-								{isOffWork
-									? t("marketplace.widgets.workCountdown.freeTime")
-									: t("marketplace.widgets.workCountdown.title")}
-							</span>
-							<span className="shrink-0 rounded-full bg-amber-400/18 px-2 py-0.5 text-[10px] font-medium text-amber-300">
-								{isOffWork
-									? t(!shift ? "pluginQuality.nonWorkDay" : "marketplace.widgets.workCountdown.offWork")
-									: t(beforeWork ? "pluginQuality.beforeWork" : "marketplace.widgets.workCountdown.chilling")}
-							</span>
+		<section className="flex flex-col gap-1.5 px-1 py-1 select-none text-text">
+			<header className="flex items-center justify-between gap-2 text-[11px]">
+				<h2 className="flex min-w-0 items-center gap-1.5 font-semibold">
+					<Icon size={14} className="shrink-0 text-amber-300" />
+					{t("marketplace.widgets.workCountdown.title")}
+				</h2>
+				{settings.weekendCountdown !== false && (
+					<span className="text-right text-amber-300">
+						{weekend === 0
+							? t("marketplace.widgets.workCountdown.weekendParty")
+							: t("marketplace.widgets.workCountdown.weekendInDays", { n: weekend })}
+					</span>
+				)}
+			</header>
+
+			<div className="flex items-end justify-between gap-2">
+				<div>
+					{!isOffWork && (
+						<div className="text-[10px] text-text-dim">
+							{t(beforeWork ? "pluginQuality.untilWork" : "marketplace.widgets.workCountdown.remainingTitle")}
 						</div>
-						{shift && (
-							<p className="truncate text-[11px] text-text-faint">
-								{t("marketplace.widgets.workCountdown.target", { start: startTimeStr, end: offTimeStr })}
-							</p>
-						)}
+					)}
+					<div className="text-[23px]/none font-semibold tabular-nums">
+						{isOffWork
+							? t(!shift ? "pluginQuality.nonWorkDay" : "marketplace.widgets.workCountdown.achieved")
+							: countdown}
 					</div>
 				</div>
-
-				{settings.weekendCountdown !== false && (
-					<motion.span
-						whileHover={{ scale: 1.04 }}
-						transition={{ type: "spring", stiffness: 450, damping: 22 }}
-						className="flex shrink-0 items-center gap-1.5 rounded-full border border-white/8 bg-white/[0.06] px-3 py-1 text-[11px] font-medium text-amber-300/90"
-					>
-						<SparklesIcon size={11} />
-						<span>
-							{weekend === 0
-								? t("marketplace.widgets.workCountdown.weekendParty")
-								: t("marketplace.widgets.workCountdown.weekendInDays", { n: weekend })}
-						</span>
-					</motion.span>
+				{shift && (
+					<span className="shrink-0 pb-0.5 text-[11px] text-text-dim tabular-nums">
+						{startTimeStr}–{offTimeStr}
+					</span>
 				)}
 			</div>
 
-			{/* Center 3-Zone Hero Row (Pomodoro-style ring + tabular countdown + 3 metric pills) */}
-			<div className="flex flex-wrap items-center justify-between gap-3 @max-[460px]:flex-col @max-[460px]:items-stretch">
-				<div className="flex min-w-0 items-center gap-3.5">
-					<div className="relative flex size-14 shrink-0 items-center justify-center">
-						<svg className="size-14 -rotate-90" viewBox="0 0 56 56" aria-hidden="true">
-							<circle cx="28" cy="28" r={ringRadius} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth="4" />
-							<circle
-								cx="28"
-								cy="28"
-								r={ringRadius}
-								fill="none"
-								stroke={accentColor}
-								strokeWidth="4"
-								strokeLinecap="round"
-								strokeDasharray={ringCircumference}
-								strokeDashoffset={ringOffset}
-								style={{ transition: "stroke-dashoffset 0.6s ease" }}
-							/>
-						</svg>
-						<span className="absolute font-mono text-[11px] font-bold text-text tabular-nums">
-							{isOffWork ? "100%" : `${clampedProgress}%`}
-						</span>
-					</div>
-
-					<div className="flex min-w-0 flex-col">
-						{shift && (
-							<span className="text-[10.5px] font-medium text-text-faint">
-								{t(beforeWork ? "pluginQuality.untilWork" : "marketplace.widgets.workCountdown.remainingTitle")}
-							</span>
-						)}
-						<div className="font-mono text-[28px]/[1.1] font-bold tracking-tight text-text tabular-nums">
-							{isOffWork ? (
-								<span className="text-[20px] text-emerald-300">
-									{t(!shift ? "pluginQuality.nonWorkDay" : "marketplace.widgets.workCountdown.achieved")}
-								</span>
-							) : (
-								`${String(remHours).padStart(2, "0")}:${String(remMinutes).padStart(2, "0")}:${String(remSecs).padStart(2, "0")}`
-							)}
-						</div>
-					</div>
-				</div>
-
-				{/* 3 Metric Pills */}
-				<div className="grid shrink-0 grid-cols-3 gap-2">
-					<motion.div
-						whileHover={{ scale: 1.04 }}
-						transition={{ type: "spring", stiffness: 450, damping: 25 }}
-						className="flex min-w-0 flex-col items-center rounded-2xl border border-white/8 bg-white/[0.04] px-2 py-1.5"
-					>
-						<span className="text-[10px] text-text-faint">{t("marketplace.widgets.workCountdown.progress")}</span>
-						<span className="mt-0.5 font-mono text-xs font-bold text-amber-300 tabular-nums">{progress}%</span>
-					</motion.div>
-					<motion.div
-						whileHover={{ scale: 1.04 }}
-						transition={{ type: "spring", stiffness: 450, damping: 25 }}
-						className="flex min-w-0 flex-col items-center rounded-2xl border border-white/8 bg-white/[0.04] px-2 py-1.5"
-					>
-						<span className="text-[10px] text-text-faint">{t("marketplace.widgets.workCountdown.worked")}</span>
-						<span className="mt-0.5 font-mono text-xs font-bold text-text tabular-nums">
-							{t("pluginQuality.workedTime", { h: Math.floor(elapsed / 3600), m: Math.floor((elapsed % 3600) / 60) })}
-						</span>
-					</motion.div>
-					<motion.div
-						whileHover={{ scale: 1.04 }}
-						transition={{ type: "spring", stiffness: 450, damping: 25 }}
-						className="flex min-w-0 flex-col items-center rounded-2xl border border-white/8 bg-white/[0.04] px-2 py-1.5"
-					>
-						<span className="text-[10px] text-text-faint">{t("marketplace.widgets.workCountdown.status")}</span>
-						<span className="mt-0.5 truncate text-xs font-semibold text-emerald-400">
-							{t(
-								!shift
-									? "pluginQuality.nonWorkDay"
-									: isOffWork
-										? "marketplace.widgets.workCountdown.offWork"
-										: beforeWork
-											? "pluginQuality.beforeWork"
-											: "marketplace.widgets.workCountdown.stableChilling",
-							)}
-						</span>
-					</motion.div>
-				</div>
-			</div>
-
 			{shift && (
-				<div className="flex shrink-0 items-center gap-2.5 px-0.5">
-					<div className="relative h-1.5 flex-1 overflow-hidden rounded-full bg-white/10">
-						<div
-							className="h-full rounded-full transition-[width] duration-500"
-							style={{
-								width: `${clampedProgress}%`,
-								background: "linear-gradient(90deg, #F59E0B, #34D399)",
-							}}
-						/>
-					</div>
-					<span className="font-mono text-[10px] font-semibold text-text-dim tabular-nums">{progress}%</span>
-				</div>
+				<progress
+					value={progress}
+					max={100}
+					aria-label={t("marketplace.widgets.workCountdown.progress")}
+					className="h-1 w-full appearance-none overflow-hidden rounded-full bg-white/10 [&::-webkit-progress-bar]:bg-white/10 [&::-webkit-progress-value]:bg-amber-300"
+				/>
 			)}
-		</div>
+			<dl className="grid grid-cols-3 gap-2 text-[11px]/tight">
+				<div>
+					<dt className="text-text-dim">{t("marketplace.widgets.workCountdown.progress")}</dt>
+					<dd className="font-semibold text-amber-300 tabular-nums">{progress}%</dd>
+				</div>
+				<div>
+					<dt className="text-text-dim">{t("marketplace.widgets.workCountdown.worked")}</dt>
+					<dd className="font-semibold tabular-nums">
+						{t("pluginQuality.workedTime", { h: Math.floor(elapsed / 3600), m: Math.floor((elapsed % 3600) / 60) })}
+					</dd>
+				</div>
+				<div>
+					<dt className="text-text-dim">{t("marketplace.widgets.workCountdown.status")}</dt>
+					<dd className="font-semibold text-emerald-300">{status}</dd>
+				</div>
+			</dl>
+		</section>
 	);
 }

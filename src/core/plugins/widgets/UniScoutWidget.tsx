@@ -5,6 +5,7 @@ import { command, openExternal } from "../../bridge";
 import { useT } from "../../i18n";
 import { useIsland } from "../../island";
 import { type Course, clearUniScoutCache, courses, type School, schools, UNI_SCOUT } from "./uniscoutClient";
+import { usePanelSummary } from "./usePanelSummary";
 
 type Choice = { id: string; name: string; university: string; year: number; url: string };
 type Search = { query: string; school: string; university?: string };
@@ -195,6 +196,7 @@ export function UniScoutWidget({ settings }: { settings: Record<string, unknown>
 		university: selected?.name ?? savedSearches.find((entry) => entry.school === school)?.university,
 	};
 	const searchSaved = savedSearches.some((entry) => sameSearch(entry, searchCriteria));
+	usePanelSummary("com.island.uniscout", !connected && !choices.length && !savedSearches.length);
 
 	return (
 		<section data-no-drag data-panel-fill className="flex h-full min-h-0 flex-col gap-2.5 text-text">

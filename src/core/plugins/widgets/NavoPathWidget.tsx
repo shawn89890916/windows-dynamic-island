@@ -7,6 +7,7 @@ import { useIsland } from "../../island";
 import { useNavoPath } from "../useNavoPath";
 import { useNavoPathConnection } from "../useNavoPathConnection";
 import { NeedsConfigCard } from "./NeedsConfigCard";
+import { usePanelSummary } from "./usePanelSummary";
 import "./NavoPathWidget.css";
 
 const DEFAULT_ENDPOINT = "https://navopath-mcp.shawn89890916.workers.dev/mcp";
@@ -16,6 +17,7 @@ export function NavoPathWidget({ settings }: { settings: Record<string, unknown>
 	const { keepOpen } = useIsland();
 	const inputRef = useRef<HTMLInputElement>(null);
 	const { endpoint, token } = useNavoPathConnection();
+	usePanelSummary("com.island.navopath", !token);
 	const { summary, tasks, loading, error, adding, completingId, loadData, addTask, completeTask } = useNavoPath(
 		endpoint,
 		token,

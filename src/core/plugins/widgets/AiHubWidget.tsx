@@ -22,6 +22,7 @@ import { formatTokens } from "../../../modules/ai-agents/common/format";
 import type { AgentSnapshot } from "../../../modules/ai-agents/common/types";
 import { AntigravityIcon } from "../../../modules/ai-agents/gemini/AntigravityIcon";
 import { useGemini } from "../../../modules/ai-agents/gemini/useGemini";
+import { usePanelSummary } from "./usePanelSummary";
 
 export type AgentId = "gemini" | "claude" | "codex" | "chatgpt";
 
@@ -98,6 +99,7 @@ export function AiHubWidget({ settings }: { settings: Record<string, unknown> })
 	const currentSnap = snapshots[activeAgentId];
 
 	const isAvailable = currentSnap?.available ?? false;
+	usePanelSummary("com.island.ai-hub", !isAvailable);
 	const activeSession = currentSnap?.sessions?.[0];
 	const isWorking = activeSession?.status === "working";
 

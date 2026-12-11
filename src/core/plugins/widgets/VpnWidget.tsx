@@ -90,7 +90,7 @@ export function VpnWidget({ settings }: { settings: Record<string, unknown> }) {
 	};
 	return (
 		<section
-			className="@container flex h-full flex-col gap-2.5 px-1 text-[12px] leading-[1.4]"
+			className="@container flex h-full min-h-0 flex-col gap-1.5 px-1 text-[12px] leading-[1.4]"
 			aria-label={t("marketplace.widgets.vpn.title")}
 			data-panel-fill
 		>
@@ -148,7 +148,7 @@ export function VpnWidget({ settings }: { settings: Record<string, unknown> }) {
 			)}
 			<div className="grid min-h-0 flex-1 grid-cols-[164px_minmax(0,1fr)] gap-2.5 @max-[460px]:grid-cols-[136px_minmax(0,1fr)]">
 				<Card
-					className="flex min-h-0 flex-col justify-between gap-2 px-3 py-2.5"
+					className="flex min-h-0 flex-col justify-between gap-1 px-2.5 py-1.5"
 					aria-label={t("marketplace.widgets.vpn.currentConnection")}
 				>
 					<div>
@@ -156,7 +156,7 @@ export function VpnWidget({ settings }: { settings: Record<string, unknown> }) {
 						<p className="mt-1 truncate text-[12px] font-semibold" title={current}>
 							{current || t("marketplace.widgets.vpn.notConnected")}
 						</p>
-						<div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
+						<div className="mt-0.5 flex items-baseline gap-1.5 tabular-nums">
 							<span className="text-[27px]/none font-semibold tracking-tight">{currentNode?.delay ?? "—"}</span>
 							<span className="text-[11px] text-text-dim">
 								{currentNode?.delay != null
@@ -166,7 +166,7 @@ export function VpnWidget({ settings }: { settings: Record<string, unknown> }) {
 										: t("marketplace.widgets.vpn.noLatency")}
 							</span>
 						</div>
-						<div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-white/8">
+						<div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/8">
 							<div
 								className="h-full rounded-full transition-all duration-300"
 								style={{
@@ -320,7 +320,7 @@ export function VpnWidget({ settings }: { settings: Record<string, unknown> }) {
 							})}
 						</ul>
 						{!rows.length && (
-							<div className="flex h-full min-h-16 items-center px-2 text-[11px]/relaxed text-text-dim">
+							<div className="flex h-full items-center px-2 text-[11px]/relaxed text-text-dim">
 								{vpn.busy
 									? t(vpn.nodes.length ? "marketplace.widgets.vpn.testingProgress" : "marketplace.widgets.vpn.testing")
 									: vpn.updatedAt

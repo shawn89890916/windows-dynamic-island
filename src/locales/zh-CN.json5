@@ -429,6 +429,8 @@
       "away": "离开",
       "offline": "离线"
     },
+    "previousPage": "上一页",
+    "nextPage": "下一页",
     "nonWorkDay": "非工作日",
     "workedTime": "{h} 小时 {m} 分钟",
     "workDays": "工作日（1–7 对应周一至周日，用逗号分隔）",

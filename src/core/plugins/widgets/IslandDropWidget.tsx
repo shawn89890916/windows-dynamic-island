@@ -14,6 +14,7 @@ import { command, isTauri, useTauriEvent } from "../../bridge";
 import { useLocale } from "../../i18n";
 import { useIsland } from "../../island";
 import { setPluginActivity } from "../activity";
+import { usePanelSummary } from "./usePanelSummary";
 
 const ID = "com.island.island-drop";
 const EVENT = "island-drop://state";
@@ -197,11 +198,17 @@ export function IslandDropWidget({ settings }: { settings: Record<string, unknow
 	const devices = snapshot?.devices ?? [];
 	const receivers = devices.filter((device) => device.receive).length;
 	const staged = snapshot?.staged ?? [];
+	const hasLists = devices.length > 0 || staged.length > 0;
+	const detailed = Boolean(row || hasLists);
+	usePanelSummary("com.island.island-drop", !detailed && !error);
 	const request = row?.phase === "request" || row?.phase === "verifying";
 	const finished = row && !active(row.phase);
 	return (
-		<section className="flex min-w-0 flex-col gap-2.5 px-3 py-2 text-sm">
-			<header className="flex min-w-0 items-center gap-2 font-semibold">
+		<section
+			className={`flex min-w-0 flex-col gap-2 px-2 py-1 text-sm ${detailed ? "h-full min-h-0" : ""}`}
+			data-panel-fill={detailed ? "" : undefined}
+		>
+			<header className="flex min-w-0 shrink-0 items-center gap-2 font-semibold">
 				{!row ? (
 					<RadioTowerIcon size={18} color={BLUE} />
 				) : row.phase === "complete" ? (
@@ -229,16 +236,11 @@ export function IslandDropWidget({ settings }: { settings: Record<string, unknow
 						{row.device}
 						{row.phase !== "verifying" ? ` · ${size(row.total)}` : ""}
 					</p>
-					<ul className="min-w-0">
-						{row.files.slice(0, 3).map((file, index) => (
+					<ul className="min-h-0 min-w-0 flex-1 overflow-y-auto" data-scroll>
+						{row.files.map((file, index) => (
 							// biome-ignore lint/suspicious/noArrayIndexKey: an offer is immutable and may contain identical names from different folders
 							<FileRow key={index} file={file} />
 						))}
-						{row.files.length > 3 && (
-							<li className="text-xs text-text-dim">
-								+{row.files.length - 3} {copy("files", "个文件")}
-							</li>
-						)}
 					</ul>
 					{row.code && (request || row.phase === "waiting") && (
 						<p className="text-xs text-text-dim">
@@ -265,7 +267,7 @@ export function IslandDropWidget({ settings }: { settings: Record<string, unknow
 							{row.error}
 						</p>
 					)}
-					<div className="flex flex-wrap items-center gap-1.5">
+					<div className="flex shrink-0 flex-wrap items-center gap-1.5">
 						{request ? (
 							<>
 								{row.phase === "request" && (
@@ -313,57 +315,64 @@ export function IslandDropWidget({ settings }: { settings: Record<string, unknow
 				</>
 			) : (
 				<>
-					<div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-white/15 p-3">
+					<div className="flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-dashed border-white/15 px-3 py-1.5">
 						<span className="text-xs text-text-dim">{copy("Drop files onto the island", "将文件拖到灵动岛")}</span>
 						<Button onClick={() => void run("island_drop_pick")} disabled={busy}>
 							<PlusIcon size={14} /> {copy("Add files", "添加文件")}
 						</Button>
 					</div>
-					{staged.length > 0 && (
-						<>
-							<div className="flex items-center justify-between gap-2 text-xs text-text-dim">
-								<span>
-									{staged.length} · {size(staged.reduce((sum, file) => sum + file.size, 0))}
-								</span>
-								<Button onClick={() => action("clear")}>{copy("Clear files", "清除待发送文件")}</Button>
+					<div className={`min-h-0 ${hasLists ? "grid flex-1 gap-2" : ""} ${staged.length ? "grid-cols-2" : ""}`}>
+						{staged.length > 0 && (
+							<div className="flex min-h-0 min-w-0 flex-col">
+								<div className="flex items-center justify-between gap-2 text-xs text-text-dim">
+									<span>
+										{staged.length} · {size(staged.reduce((sum, file) => sum + file.size, 0))}
+									</span>
+									<Button onClick={() => action("clear")}>{copy("Clear files", "清除待发送文件")}</Button>
+								</div>
+								<ul className="min-h-0 flex-1 overflow-y-auto" data-scroll>
+									{staged.map((file) => (
+										<FileRow key={file.id} file={file} remove={() => action("remove", file.id)} />
+									))}
+								</ul>
 							</div>
-							<ul>
-								{staged.map((file) => (
-									<FileRow key={file.id} file={file} remove={() => action("remove", file.id)} />
-								))}
-							</ul>
-						</>
-					)}
-					<h3 className="text-xs font-semibold">{copy("Nearby devices", "附近设备")}</h3>
-					{devices.length ? (
-						<div className="flex flex-wrap items-start gap-2.5">
-							{devices.map((device) => (
-								<button
-									type="button"
-									key={device.id}
-									disabled={busy || !device.receive || staged.length === 0}
-									onClick={() => action("send", undefined, device.id)}
-									title={`${device.name} · ${device.id.slice(0, 8)}`}
-									className="flex w-22 flex-col items-center gap-1 rounded-xl p-1.5 text-xs hover:bg-white/8 disabled:opacity-55"
+						)}
+						<div className="flex min-h-0 min-w-0 flex-col gap-1">
+							<h3 className="text-xs font-semibold">{copy("Nearby devices", "附近设备")}</h3>
+							{devices.length ? (
+								<div
+									className="flex min-h-0 flex-1 flex-wrap content-start items-start gap-1 overflow-y-auto"
+									data-scroll
 								>
-									<span className="grid size-9 place-items-center rounded-full bg-[#65B9FF]/12 text-[#65B9FF]">
-										<LaptopIcon size={18} />
-									</span>
-									<span className="w-full truncate">{device.name}</span>
-									<span className="text-[10px] text-text-dim">
-										{device.receive ? device.id.slice(0, 6) : copy("Receive off", "接收已关闭")}
-									</span>
-								</button>
-							))}
-						</div>
-					) : (
-						<p className="text-xs text-text-dim">
-							{copy(
-								"No devices can receive right now. Check discovery, Windows Firewall, and whether Wi-Fi isolates devices.",
-								"暂无可接收的设备。请检查设备可见性、Windows 防火墙及 Wi-Fi 是否隔离设备。",
+									{devices.map((device) => (
+										<button
+											type="button"
+											key={device.id}
+											disabled={busy || !device.receive || staged.length === 0}
+											onClick={() => action("send", undefined, device.id)}
+											title={`${device.name} · ${device.id.slice(0, 8)}`}
+											className="flex w-20 flex-col items-center gap-0.5 rounded-xl py-1 text-xs hover:bg-white/8 disabled:opacity-55"
+										>
+											<span className="grid size-9 place-items-center rounded-full bg-[#65B9FF]/12 text-[#65B9FF]">
+												<LaptopIcon size={18} />
+											</span>
+											<span className="w-full truncate">{device.name}</span>
+											<span className="text-[10px] text-text-dim">
+												{device.receive ? device.id.slice(0, 6) : copy("Receive off", "接收已关闭")}
+											</span>
+										</button>
+									))}
+								</div>
+							) : (
+								<p className="text-xs text-text-dim">
+									{copy(
+										"No devices can receive right now. Check discovery, Windows Firewall, and whether Wi-Fi isolates devices.",
+										"暂无可接收的设备。请检查设备可见性、Windows 防火墙及 Wi-Fi 是否隔离设备。",
+									)}
+								</p>
 							)}
-						</p>
-					)}
+						</div>
+					</div>
 					{settings.receiveFiles !== true && (
 						<p className="text-xs text-text-dim">
 							{copy(

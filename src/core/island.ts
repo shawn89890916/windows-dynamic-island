@@ -7,6 +7,8 @@ import type { IslandMode } from "./types";
 
 export interface IslandApi {
 	mode: IslandMode;
+	/** Request the host's summary layout for the current plugin panel. */
+	setPanelSummary?: (moduleId: string, summary: boolean | undefined) => void;
 	/** Focused module id. */
 	tab: string | null;
 	/** Open the island on a module's tab (or the current one). */

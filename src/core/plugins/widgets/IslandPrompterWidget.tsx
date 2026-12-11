@@ -16,8 +16,8 @@ import {
 	Trash2Icon,
 	XIcon,
 } from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { motion } from "motion/react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Button } from "../../../components/ui/button";
 import { logFileOperation, pickLocalFile } from "../../../core/filePicker";
 import { useT } from "../../../core/i18n";
@@ -26,6 +26,7 @@ import { useTauriEvent } from "../../bridge";
 import { setPluginActivity } from "../activity";
 import { updatePluginSettings } from "../registry";
 import {
+	fitPrompterPages,
 	markdownToPlainText,
 	predominantReadingUnit,
 	sentenceDurationMs,
@@ -33,6 +34,7 @@ import {
 	splitPrompterText,
 	wrapIndex,
 } from "./islandPrompterCore";
+import { usePanelSummary } from "./usePanelSummary";
 
 const ID = "com.island.island-prompter";
 const ACCENT = "#B3B5FF";
@@ -230,7 +232,7 @@ export function IslandPrompterWidget({ settings }: { settings: PrompterSettings 
 	const t = useT();
 	const island = useIsland();
 	const [local, setLocal] = useState(settings);
-	const scripts = asScripts(local.scripts);
+	const scripts = useMemo(() => asScripts(local.scripts), [local.scripts]);
 	const activeId = String(local.activeScriptId ?? "");
 	const script = scripts.find((item) => item.id === activeId);
 	const sentences = useMemo(() => splitPrompterText(script?.text ?? ""), [script?.text]);
@@ -241,13 +243,55 @@ export function IslandPrompterWidget({ settings }: { settings: PrompterSettings 
 	const scriptId = script?.id;
 	const [hovered, setHovered] = useState(false);
 	const [clockNow, setClockNow] = useState(Date.now());
-	const scrollRef = useRef<HTMLDivElement>(null);
+	const viewportRef = useRef<HTMLDivElement>(null);
+	const measureRef = useRef<HTMLParagraphElement>(null);
+	const [fit, setFit] = useState<{ text: string; pages: string[] }>();
+	const [readingPage, setReadingPage] = useState({ index: -1, page: 0 });
 	const localRef = useRef(local);
 	localRef.current = local;
 	const previousIslandMode = useRef(island.mode);
 	const current = sentences[index] ?? "";
 	const previous = sentences[index - 1] ?? "";
 	const next = sentences[index + 1] ?? "";
+	const active = Boolean(script && sentences.length && local.sessionActive === true);
+	usePanelSummary("com.island.island-prompter", !active);
+	const fontSize = Math.max(20, Math.min(46, Number(local.fontSize ?? 30)));
+	const lineHeight = Math.max(1.15, Math.min(2, Number(local.lineSpacing ?? 1.4)));
+	const fontWeight = Number(local.fontWeight ?? 550);
+	const showNeighbors = local.showNeighbors !== false;
+	const pages = fit?.text === current ? fit.pages : undefined;
+	const pageIndex = Math.min((pages?.length ?? 1) - 1, readingPage.index === index ? readingPage.page : 0);
+
+	useLayoutEffect(() => {
+		const viewport = viewportRef.current;
+		const measure = measureRef.current;
+		if (!active || !viewport || !measure) return;
+		Object.assign(measure.style, {
+			fontSize: `${fontSize}px`,
+			lineHeight: String(lineHeight),
+			fontWeight: String(fontWeight),
+		});
+		const resize = () => {
+			if (!viewport.clientWidth || !viewport.clientHeight) return;
+			const available = viewport.clientHeight;
+			const result = fitPrompterPages(current, (candidate) => {
+				measure.textContent = candidate;
+				return measure.offsetHeight <= available;
+			});
+			measure.textContent = "";
+			setFit((prior) =>
+				prior?.text === current &&
+				prior.pages.length === result.length &&
+				prior.pages.every((page, i) => page === result[i])
+					? prior
+					: { text: current, pages: result },
+			);
+		};
+		const observer = new ResizeObserver(resize);
+		observer.observe(viewport);
+		resize();
+		return () => observer.disconnect();
+	}, [active, current, fontSize, fontWeight, lineHeight]);
 
 	useEffect(() => setLocal(settings), [settings]);
 	useEffect(() => {
@@ -256,24 +300,30 @@ export function IslandPrompterWidget({ settings }: { settings: PrompterSettings 
 		return () => window.removeEventListener("island-prompter-state", receive);
 	}, []);
 	useEffect(() => {
-		if (!scriptId || local.isPlaying !== true || mode !== "auto" || island.mode !== "expanded") return;
+		if (!active || !scriptId || !pages || local.isPlaying !== true || mode !== "auto" || island.mode !== "expanded")
+			return;
 		const timer = window.setTimeout(
 			() => {
+				if (pageIndex + 1 < pages.length) {
+					setReadingPage({ index, page: pageIndex + 1 });
+					return;
+				}
 				const nextIndex = Math.min(sentences.length - 1, index + 1);
+				setReadingPage({ index: nextIndex, page: 0 });
 				const updatedScripts = moveProgress(scripts, scriptId, nextIndex);
 				const value = {
 					...local,
 					scripts: updatedScripts,
 					progressIndex: nextIndex,
-					isPlaying: nextIndex < sentences.length - 1,
+					isPlaying: nextIndex !== index,
 				};
 				setLocal(value);
 				persist(value);
 			},
-			sentenceDurationMs(current, Number(local.speed ?? 180), "auto"),
+			sentenceDurationMs(pages[pageIndex], Number(local.speed ?? 180), "auto"),
 		);
 		return () => window.clearTimeout(timer);
-	}, [scriptId, local.isPlaying, local.speed, local, mode, index, sentences.length, current, island.mode, scripts]);
+	}, [active, scriptId, local, mode, index, pageIndex, pages, sentences.length, island.mode, scripts]);
 	useEffect(() => {
 		const wasExpanded = previousIslandMode.current === "expanded";
 		previousIslandMode.current = island.mode;
@@ -294,16 +344,17 @@ export function IslandPrompterWidget({ settings }: { settings: PrompterSettings 
 		[],
 	);
 	useEffect(() => {
-		island.keepOpen(focus, "island-prompter-focus");
+		island.keepOpen(active && focus, "island-prompter-focus");
 		return () => island.keepOpen(false, "island-prompter-focus");
-	}, [focus, island.keepOpen]);
+	}, [active, focus, island.keepOpen]);
 
-	if (!script || !sentences.length || local.sessionActive !== true)
+	if (!script || !active)
 		return (
-			<div className="grid min-h-36 place-items-center text-sm text-white/45">{t("islandPrompter.noActiveScript")}</div>
+			<div className="grid h-full place-items-center text-sm text-white/45">{t("islandPrompter.noActiveScript")}</div>
 		);
 	const setProgress = (at: number) => {
 		const newIndex = wrapIndex(at, sentences.length);
+		setReadingPage({ index: newIndex, page: 0 });
 		const value = {
 			...local,
 			progressIndex: newIndex,
@@ -320,20 +371,39 @@ export function IslandPrompterWidget({ settings }: { settings: PrompterSettings 
 		const targetIndex = sentences.findIndex((item) => target.includes(item));
 		setProgress(targetIndex < 0 ? index : targetIndex);
 	};
-	const done = index >= sentences.length - 1 && local.isPlaying !== true;
-	const fontSize = Math.max(20, Math.min(46, Number(local.fontSize ?? 30)));
-	const lineHeight = Math.max(1.15, Math.min(2, Number(local.lineSpacing ?? 1.4)));
-	const showNeighbors = local.showNeighbors !== false;
+	const pageCount = pages?.length ?? 1;
+	const done = index >= sentences.length - 1 && pageIndex >= pageCount - 1 && local.isPlaying !== true;
+	const turn = (direction: number) => {
+		const target = pageIndex + direction;
+		if (target < 0 || target >= pageCount) {
+			if (index + direction >= 0 && index + direction < sentences.length) {
+				setProgress(index + direction);
+				if (direction < 0) setReadingPage({ index: index - 1, page: Number.POSITIVE_INFINITY });
+			}
+			return;
+		}
+		setReadingPage({ index, page: target });
+		if (local.isPlaying === true) {
+			const value = { ...local, isPlaying: false };
+			setLocal(value);
+			persist(value);
+		}
+	};
+	const textStyle = {
+		fontSize,
+		lineHeight,
+		fontWeight,
+		textAlign: String(local.alignment ?? "left") as "left" | "center" | "right",
+	} as const;
 
 	return (
 		<section
-			className="group relative flex h-full min-h-0 flex-col gap-3 overflow-hidden px-5 py-3 text-white"
+			className="group relative flex h-full min-h-0 flex-col gap-2 px-5 py-3 text-white"
 			onMouseEnter={() => setHovered(true)}
 			onMouseLeave={() => setHovered(false)}
 			onWheel={(event) => {
 				if (event.deltaY) {
-					event.preventDefault();
-					setProgress(index + (event.deltaY > 0 ? 1 : -1));
+					turn(event.deltaY > 0 ? 1 : -1);
 				}
 			}}
 		>
@@ -350,38 +420,35 @@ export function IslandPrompterWidget({ settings }: { settings: PrompterSettings 
 					</span>
 				</header>
 			)}
-			<div ref={scrollRef} className="flex min-h-0 flex-1 flex-col justify-center gap-1.5 overflow-hidden">
-				{showNeighbors && previous && <p className="line-clamp-1 text-sm text-white/30">{previous}</p>}
-				<AnimatePresence mode="wait" initial={false}>
-					<motion.p
-						key={`${script.id}:${index}`}
-						initial={{ opacity: 0, y: 8 }}
-						animate={{ opacity: local.highlightCurrent === false ? 0.82 : 1, y: 0 }}
-						exit={{ opacity: 0, y: -6 }}
-						transition={{ duration: 0.22, ease: "easeOut" }}
-						style={{
-							fontSize,
-							lineHeight,
-							textAlign: String(local.alignment ?? "left") as "left" | "center" | "right",
-							fontWeight: Number(local.fontWeight ?? 550),
-						}}
-						className="max-h-full overflow-hidden break-words text-white"
-					>
-						{current}
-					</motion.p>
-				</AnimatePresence>
-				{showNeighbors && next && <p className="line-clamp-2 text-sm text-white/42">{next}</p>}
+			{!focus && showNeighbors && previous && <p className="line-clamp-1 shrink-0 text-xs text-white/30">{previous}</p>}
+			<div ref={viewportRef} className="relative flex min-h-0 flex-1 flex-col justify-center">
+				<p
+					ref={measureRef}
+					aria-hidden="true"
+					className="invisible pointer-events-none absolute inset-x-0 top-0 wrap-anywhere"
+				/>
+				<motion.p
+					key={`${script.id}:${index}:${pageIndex}`}
+					initial={{ opacity: 0 }}
+					animate={{ opacity: local.highlightCurrent === false ? 0.82 : 1 }}
+					transition={{ duration: 0.16 }}
+					style={textStyle}
+					className="shrink-0 wrap-anywhere text-white"
+				>
+					{pages?.[pageIndex]}
+				</motion.p>
 			</div>
+			{!focus && showNeighbors && next && <p className="line-clamp-1 shrink-0 text-xs text-white/42">{next}</p>}
 			{local.showProgress !== false && (
 				<div className="h-px shrink-0 overflow-hidden bg-white/12">
 					<div
 						className="h-full bg-[#B3B5FF] transition-[width] duration-300"
-						style={{ width: `${((index + 1) / sentences.length) * 100}%` }}
+						style={{ width: `${((index + (pageIndex + 1) / pageCount) / sentences.length) * 100}%` }}
 					/>
 				</div>
 			)}
 			<div
-				className={`flex shrink-0 items-center justify-center gap-2 transition-opacity ${focus ? "absolute bottom-3 left-1/2 -translate-x-1/2" : ""} ${focus && !hovered ? "pointer-events-none opacity-0" : "opacity-100"}`}
+				className={`flex shrink-0 items-center justify-center gap-2 transition-opacity ${focus && pageCount === 1 && !hovered ? "opacity-0 focus-within:opacity-100" : "opacity-100"}`}
 			>
 				<button
 					type="button"
@@ -393,12 +460,17 @@ export function IslandPrompterWidget({ settings }: { settings: PrompterSettings 
 				</button>
 				<button
 					type="button"
-					title={t("islandPrompter.previousSentence")}
+					title={pageCount > 1 ? t("pluginQuality.previousPage") : t("islandPrompter.previousSentence")}
 					className="grid size-8 place-items-center rounded-full text-white/70 hover:bg-white/10"
-					onClick={() => setProgress(index - 1)}
+					onClick={() => turn(-1)}
 				>
 					<ChevronLeftIcon size={17} />
 				</button>
+				{pageCount > 1 && (
+					<span className="text-xs tabular-nums text-white/55">
+						{pageIndex + 1} / {pageCount}
+					</span>
+				)}
 				{mode === "auto" && (
 					<button
 						type="button"
@@ -414,9 +486,9 @@ export function IslandPrompterWidget({ settings }: { settings: PrompterSettings 
 				)}
 				<button
 					type="button"
-					title={t("islandPrompter.nextSentence")}
+					title={pageCount > 1 ? t("pluginQuality.nextPage") : t("islandPrompter.nextSentence")}
 					className="grid size-8 place-items-center rounded-full text-white/70 hover:bg-white/10"
-					onClick={() => setProgress(index + 1)}
+					onClick={() => turn(1)}
 				>
 					<ChevronRightIcon size={17} />
 				</button>

@@ -21,6 +21,7 @@ import { useLocale, useT } from "../../../core/i18n";
 import { useIsland } from "../../../core/island";
 import type { Focus, Story, Track } from "./musicStory";
 import { generateStory, legacyStoryCacheKey, storyCacheKey, storySourceKey } from "./musicStory";
+import { usePanelSummary } from "./usePanelSummary";
 
 const CACHE_PREFIX = "island_music_story_v1_";
 const COMPLETION_PREFIX = "island_music_story_completed_";
@@ -353,23 +354,24 @@ export function MusicStoryWidget({ settings }: { settings: Record<string, unknow
 		setFollow((value) => !value);
 	};
 
+	usePanelSummary("com.island.music-story", !track && !story && !loading && !error);
 	const togglePlayback = () => void providerAction("music", "toggle");
 	const changeTrack = (action: "previous" | "next") => void providerAction("music", action);
 
 	return (
 		<div
-			className={`flex flex-col gap-2.5 px-1 text-text ${story ? "h-full min-h-0" : ""}`}
+			className={`flex flex-col gap-1.5 px-1 text-text ${story ? "h-full min-h-0" : ""}`}
 			data-no-drag
 			data-panel-fill={story ? "" : undefined}
 		>
-			<Card className="shrink-0 overflow-hidden px-3.5 py-2.5">
+			<Card className="shrink-0 overflow-hidden px-3 py-1.5">
 				<div className="flex items-center gap-3">
 					{!collapsed && (
-						<div className="size-12 shrink-0 overflow-hidden rounded-[14px] bg-white/7 shadow-[inset_0_0_0_1px_var(--hairline)]">
+						<div className="size-10 shrink-0 overflow-hidden rounded-[14px] bg-white/7 shadow-[inset_0_0_0_1px_var(--hairline)]">
 							{music?.thumbnail ? (
 								<img src={music.thumbnail} alt="" className="size-full object-cover" />
 							) : (
-								<Disc3Icon className="m-auto mt-3 text-text-faint" size={24} />
+								<Disc3Icon className="m-auto mt-2 text-text-faint" size={24} />
 							)}
 						</div>
 					)}
@@ -465,8 +467,8 @@ export function MusicStoryWidget({ settings }: { settings: Record<string, unknow
 				</Button>
 			</div>
 
-			<Card className={`flex flex-col overflow-hidden px-4 py-3 ${story ? "min-h-0 flex-1" : ""}`}>
-				<div className="mb-2 flex shrink-0 items-center justify-between gap-2">
+			<Card className={`flex flex-col overflow-hidden px-3 py-1.5 ${story ? "min-h-0 flex-1" : ""}`}>
+				<div className="mb-1 flex shrink-0 items-center justify-between gap-2">
 					<div className="flex min-w-0 items-center gap-2">
 						<SparklesIcon size={14} className="shrink-0 text-text-dim" />
 						<h2 className="truncate text-[13px] font-semibold">
@@ -480,7 +482,7 @@ export function MusicStoryWidget({ settings }: { settings: Record<string, unknow
 					)}
 				</div>
 				{loading && (
-					<div className="mb-2 flex shrink-0 items-center gap-2 text-[10.5px] text-text-faint">
+					<div className="mb-1 flex shrink-0 items-center gap-2 text-[10.5px] text-text-faint">
 						<span className="size-1.5 animate-pulse rounded-full bg-text-dim" />
 						{phase}
 					</div>
@@ -497,14 +499,9 @@ export function MusicStoryWidget({ settings }: { settings: Record<string, unknow
 								</p>
 							))}
 						</article>
-					) : loading ? (
-						<div className="flex min-h-20 items-center justify-center gap-2 text-[12px] text-text-dim">
-							<span className="size-1.5 animate-pulse rounded-full bg-text-dim" />
-							{phase}
-						</div>
-					) : (
-						<div className="flex min-h-20 flex-col items-center justify-center gap-1.5 py-2 text-center">
-							<BookOpenTextIcon size={22} className="text-text-faint" />
+					) : loading ? null : (
+						<div className="flex items-center justify-center gap-2 py-1 text-center">
+							<BookOpenTextIcon size={22} className="shrink-0 text-text-faint" />
 							<p className="max-w-[340px] text-[12px]/[1.65] text-text-faint">
 								{track
 									? t("marketplace.widgets.pluginExtras.musicStory.emptyStory")
@@ -552,50 +549,52 @@ export function MusicStoryWidget({ settings }: { settings: Record<string, unknow
 				</div>
 			)}
 
-			<form onSubmit={submitQuestion} className="flex shrink-0 items-center gap-2" data-no-drag>
-				<label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full bg-white/4 px-3 shadow-[inset_0_0_0_1px_var(--hairline)] focus-within:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.28)]">
-					<CircleHelpIcon size={14} className="shrink-0 text-text-faint" />
-					<input
-						ref={questionRef}
-						value={question}
-						onFocus={() => {
-							keepOpen(true, "music-story");
-							void command("focus_island");
-						}}
-						onBlur={() => keepOpen(false, "music-story")}
-						onKeyDown={(event) => {
-							if (event.key !== "Escape") return;
-							event.stopPropagation();
-							event.currentTarget.blur();
-						}}
-						onChange={(event) => setQuestion(event.target.value)}
-						placeholder={t("marketplace.widgets.pluginExtras.musicStory.questionPlaceholder")}
-						className="h-full min-w-0 flex-1 bg-transparent text-[12px] text-text outline-none placeholder:text-text-faint"
-						disabled={!track || loading}
-					/>
-				</label>
-				<Button
-					type="submit"
-					variant="primary"
-					className="h-9 rounded-full px-4"
-					disabled={!question.trim() || !track || loading}
-				>
-					{t("marketplace.widgets.pluginExtras.musicStory.ask")}
-				</Button>
-				<Button
-					type="button"
-					variant="soft"
-					className="h-9 rounded-full px-4"
-					disabled={!track || loading || !apiKey}
-					onClick={() => void run()}
-				>
-					{loading
-						? t("marketplace.widgets.pluginExtras.musicStory.working")
-						: story
-							? t("marketplace.widgets.pluginExtras.musicStory.continue")
-							: t("marketplace.widgets.pluginExtras.musicStory.generate")}
-				</Button>
-			</form>
+			{track && (
+				<form onSubmit={submitQuestion} className="flex shrink-0 items-center gap-2" data-no-drag>
+					<label className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-full bg-white/4 px-3 shadow-[inset_0_0_0_1px_var(--hairline)] focus-within:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.28)]">
+						<CircleHelpIcon size={14} className="shrink-0 text-text-faint" />
+						<input
+							ref={questionRef}
+							value={question}
+							onFocus={() => {
+								keepOpen(true, "music-story");
+								void command("focus_island");
+							}}
+							onBlur={() => keepOpen(false, "music-story")}
+							onKeyDown={(event) => {
+								if (event.key !== "Escape") return;
+								event.stopPropagation();
+								event.currentTarget.blur();
+							}}
+							onChange={(event) => setQuestion(event.target.value)}
+							placeholder={t("marketplace.widgets.pluginExtras.musicStory.questionPlaceholder")}
+							className="h-full min-w-0 flex-1 bg-transparent text-[12px] text-text outline-none placeholder:text-text-faint"
+							disabled={!track || loading}
+						/>
+					</label>
+					<Button
+						type="submit"
+						variant="primary"
+						className="h-9 rounded-full px-4"
+						disabled={!question.trim() || !track || loading}
+					>
+						{t("marketplace.widgets.pluginExtras.musicStory.ask")}
+					</Button>
+					<Button
+						type="button"
+						variant="soft"
+						className="h-9 rounded-full px-4"
+						disabled={!track || loading || !apiKey}
+						onClick={() => void run()}
+					>
+						{loading
+							? t("marketplace.widgets.pluginExtras.musicStory.working")
+							: story
+								? t("marketplace.widgets.pluginExtras.musicStory.continue")
+								: t("marketplace.widgets.pluginExtras.musicStory.generate")}
+					</Button>
+				</form>
+			)}
 		</div>
 	);
 }

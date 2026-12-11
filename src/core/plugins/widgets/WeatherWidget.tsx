@@ -24,6 +24,7 @@ import {
 	type WeatherConditionKind,
 } from "../weatherClient";
 import { NeedsConfigCard } from "./NeedsConfigCard";
+import { usePanelSummary } from "./usePanelSummary";
 import { usePluginRefresh } from "./usePluginRefresh";
 
 const interval = 15 * 60_000;
@@ -163,6 +164,7 @@ export function WeatherWidget({ settings }: { settings: Record<string, unknown> 
 		Boolean(city),
 		true,
 	);
+	usePanelSummary("com.island.weather", !data);
 	useEffect(() => () => keepOpen(false, "weather-city"), [keepOpen]);
 
 	if (!city)
@@ -192,7 +194,7 @@ export function WeatherWidget({ settings }: { settings: Record<string, unknown> 
 	const temperature = fahrenheit ? "°F" : "°C";
 
 	return (
-		<section className="flex min-h-0 flex-col gap-2 overflow-y-auto px-1 text-xs" data-no-drag>
+		<section className="flex min-h-0 flex-col gap-1.5 px-1 text-xs" data-no-drag>
 			<header className="flex flex-wrap items-center gap-2">
 				{data && data.cities.length > 1 ? (
 					<select
@@ -270,7 +272,7 @@ export function WeatherWidget({ settings }: { settings: Record<string, unknown> 
 			{forecast && (
 				<>
 					<div
-						className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 px-3 py-2"
+						className="flex flex-wrap items-center justify-between gap-1.5 rounded-xl border border-white/10 px-2.5 py-1.5"
 						style={{
 							background: severe
 								? `linear-gradient(135deg, ${severe.color}22, rgba(255,255,255,0.03))`

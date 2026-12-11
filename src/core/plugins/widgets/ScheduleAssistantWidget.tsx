@@ -45,6 +45,7 @@ import {
 	TEACHERS_KEY,
 	USE_TEACHER_AVATAR_AS_ICON_KEY,
 } from "./schedule/model";
+import { usePanelSummary } from "./usePanelSummary";
 
 export { ScheduleAssistantConfigure } from "./schedule/Configure";
 
@@ -227,6 +228,7 @@ export function ScheduleAssistantWidget({ settings }: { settings: Record<string,
 					? CoffeeIcon
 					: GraduationCapIcon;
 	const showingProgress = status.state === "between" || status.state === "running";
+	usePanelSummary(SCHEDULE_ID, !current && !next && !status.following.length && !reminder);
 	return (
 		<section className="flex min-h-full min-w-0 flex-col gap-3 text-text" data-no-drag>
 			<header className="flex min-w-0 items-center justify-between gap-2">

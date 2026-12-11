@@ -433,6 +433,8 @@
       "away": "Away",
       "offline": "Offline"
     },
+    "previousPage": "Previous page",
+    "nextPage": "Next page",
     "nonWorkDay": "Day off",
     "workedTime": "{h} h {m} min",
     "workDays": "Workdays (1–7, Monday to Sunday, comma separated)",
