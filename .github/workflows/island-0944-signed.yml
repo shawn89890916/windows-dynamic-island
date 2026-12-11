@@ -287,7 +287,8 @@ jobs:
           digest=$(node scripts/release-candidate.mjs verify candidate "$VERSION" "$SOURCE_SHA" "$GITHUB_REPOSITORY")
           [[ "$digest" == "$ACCEPTED_DIGEST" ]]
           tag="v$VERSION"
-          # Never publish over a concurrently reserved tag or underneath a newer stable release.
+          # The runner token can tag its own head. The resolve job proved that
+          # its only differences from the signed build are acceptance files.
           current=$(gh release view --json tagName --jq .tagName)
           [[ "$current" == "v0.9.43" ]]
           [[ -z "$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}")" ]]
@@ -295,8 +296,8 @@ jobs:
             echo "::error::The version already has a release. Refusing to replace it."
             exit 1
           fi
-          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$SOURCE_SHA" --jq .object.sha | grep -Fx "$SOURCE_SHA"
-          [[ "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" == "$SOURCE_SHA" ]]
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" --jq .object.sha | grep -Fx "$GITHUB_SHA"
+          [[ "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" == "$GITHUB_SHA" ]]
           cat > release-notes.md <<'EOF'
           ## 中文
           - 展开时，点按岛外或从岛内向上滑动即可收起。岛外点按照常传给底下的应用。
@@ -305,6 +306,7 @@ jobs:
           - Tap outside the expanded island or swipe upward inside it to collapse. Outside taps still reach the app underneath.
           - Dismissal briefly softens the outgoing content and uses the existing spring. Respects reduced motion.
           EOF
+          printf '\nThe signed build came from `%s`. [Windows acceptance](https://github.com/%s/actions/runs/%s).\n' "$SOURCE_SHA" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> release-notes.md
           gh release create "$tag" candidate/* --verify-tag --draft --latest=false --title "Island for Windows $tag" --notes-file release-notes.md
           draft=$(gh release view "$tag" --json databaseId,isDraft --jq 'select(.isDraft).databaseId')
           [[ "$draft" =~ ^[0-9]+$ ]]
@@ -312,7 +314,7 @@ jobs:
           uploaded_digest=$(node scripts/release-candidate.mjs verify uploaded "$VERSION" "$SOURCE_SHA" "$GITHUB_REPOSITORY")
           [[ "$uploaded_digest" == "$ACCEPTED_DIGEST" ]]
           [[ "$(gh release view --json tagName --jq .tagName)" == "$current" ]]
-          [[ "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" == "$SOURCE_SHA" ]]
+          [[ "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" == "$GITHUB_SHA" ]]
           [[ "$(gh release view "$tag" --json databaseId,isDraft --jq 'select(.isDraft).databaseId')" == "$draft" ]]
           gh release edit "$tag" --draft=false --latest
       - name: Check the public signed update feed
