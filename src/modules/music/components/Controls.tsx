@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { cn } from "../../../core/cn";
 import { useT } from "../../../core/i18n";
 import { type MusicState, musicAction } from "../hooks/useMusic";
@@ -11,18 +11,11 @@ export function Controls({ music, compact = false }: { music: MusicState; compac
 		<div
 			className={cn(
 				"grid grid-cols-3 items-center justify-items-center",
-				compact ? "w-32 max-w-[calc(100%_-_64px)]" : "w-39 max-w-[calc(100%_-_76px)]",
+				compact ? "w-32 max-w-[calc(100%_-_64px)]" : "w-3/5 max-w-[calc(100%_-_80px)]",
 			)}
 			data-music-controls
 		>
-			<CtrlButton
-				compact={compact}
-				label={t("marketplace.widgets.pluginExtras.musicStory.previous")}
-				disabled={!music.canPrevious}
-				onClick={() => void musicAction("previous")}
-			>
-				<TrackSkip previous compact={compact} />
-			</CtrlButton>
+			<SkipButton direction="previous" compact={compact} disabled={!music.canPrevious} />
 			<CtrlButton
 				compact={compact}
 				label={t(music.playing ? "music.pause" : "music.play")}
@@ -39,8 +32,8 @@ export function Controls({ music, compact = false }: { music: MusicState; compac
 							aria-hidden="true"
 						>
 							<svg
-								width={compact ? 21 : 27}
-								height={compact ? 21 : 27}
+								width={compact ? 21 : 35}
+								height={compact ? 21 : 35}
 								viewBox="0 0 24 24"
 								fill="currentColor"
 								aria-hidden="true"
@@ -58,32 +51,49 @@ export function Controls({ music, compact = false }: { music: MusicState; compac
 					</AnimatePresence>
 				</div>
 			</CtrlButton>
-			<CtrlButton
-				compact={compact}
-				label={t("marketplace.widgets.pluginExtras.musicStory.next")}
-				disabled={!music.canNext}
-				onClick={() => void musicAction("next")}
-			>
-				<TrackSkip compact={compact} />
-			</CtrlButton>
+			<SkipButton direction="next" compact={compact} disabled={!music.canNext} />
 		</div>
 	);
 }
 
-function TrackSkip({ previous = false, compact = false }: { previous?: boolean; compact?: boolean }) {
+const SKIP_TRIANGLE = "M1.8 5.7v12.6a1 1 0 0 0 1.52.86l9.98-6.3a1.1 1.1 0 0 0 0-1.72l-9.98-6.3a1 1 0 0 0-1.52.86Z";
+
+function SkipButton({
+	direction,
+	compact,
+	disabled,
+}: {
+	direction: "previous" | "next";
+	compact: boolean;
+	disabled: boolean;
+}) {
+	const t = useT();
+	const [press, setPress] = useState(0);
+	const size = compact ? 17 : 28;
 	return (
-		<svg
-			width={compact ? 17 : 22}
-			height={compact ? 17 : 22}
-			viewBox="0 0 24 24"
-			fill="currentColor"
-			aria-hidden="true"
+		<CtrlButton
+			compact={compact}
+			label={t(`marketplace.widgets.pluginExtras.musicStory.${direction}`)}
+			disabled={disabled}
+			onClick={() => {
+				setPress((count) => count + 1);
+				void musicAction(direction);
+			}}
 		>
-			<path
-				transform={previous ? "translate(24 0) scale(-1 1)" : undefined}
-				d="M1.8 5.7v12.6a1 1 0 0 0 1.52.86l9.98-6.3a1.1 1.1 0 0 0 0-1.72l-9.98-6.3a1 1 0 0 0-1.52.86Zm10 0v12.6a1 1 0 0 0 1.52.86l9.98-6.3a1.1 1.1 0 0 0 0-1.72l-9.98-6.3a1 1 0 0 0-1.52.86Z"
-			/>
-		</svg>
+			<svg key={press} width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+				<g transform={direction === "previous" ? "translate(24 0) scale(-1 1)" : undefined}>
+					<g className={press ? "music-skip-feedback" : undefined}>
+						<g className="music-skip-in" opacity="0">
+							<path d={SKIP_TRIANGLE} transform="translate(-10 0)" />
+						</g>
+						<path className="music-skip-shift" d={SKIP_TRIANGLE} />
+						<g className="music-skip-out">
+							<path d={SKIP_TRIANGLE} transform="translate(10 0)" />
+						</g>
+					</g>
+				</g>
+			</svg>
+		</CtrlButton>
 	);
 }
 
@@ -107,7 +117,7 @@ function CtrlButton({
 			title={label}
 			className={cn(
 				"grid place-items-center rounded-full text-white outline-none hover:bg-white/8 focus-visible:ring-2 focus-visible:ring-white active:scale-95 disabled:pointer-events-none disabled:opacity-30 motion-safe:transition-[background,transform]",
-				compact ? "size-9" : "size-11",
+				compact ? "size-9" : "size-12",
 			)}
 			data-no-drag
 			disabled={disabled}

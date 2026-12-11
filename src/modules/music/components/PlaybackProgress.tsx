@@ -47,18 +47,27 @@ export function PlaybackProgress({
 
 	return (
 		<div
-			className={cn("flex min-w-0 flex-col text-white/65 tabular-nums", compact ? "text-[9px]/3" : "text-[10px]/3.5")}
+			className={cn(
+				"flex min-w-0 items-center text-white/65 tabular-nums",
+				compact ? "gap-2 text-[10px]/3" : "gap-2.5 text-xs/4",
+			)}
 			data-music-seek
 		>
+			<span className="min-w-[5ch] shrink-0" aria-hidden="true">
+				{formatTime(duration ? shown : position)}
+			</span>
 			<div
-				className="relative flex min-h-3.5 min-w-0 flex-1 items-center rounded-md outline-none focus-within:ring-2 focus-within:ring-white/75"
+				className="relative flex h-full min-w-0 flex-1 items-center rounded-md outline-none focus-within:ring-2 focus-within:ring-white/75"
 				data-no-drag
 			>
-				<div aria-hidden="true" className="relative h-[3px] flex-1 overflow-hidden rounded-full bg-white/20">
+				<div
+					aria-hidden="true"
+					className={cn("relative flex-1 overflow-hidden rounded-full bg-white/20", compact ? "h-1" : "h-[7px]")}
+				>
 					<div
 						data-playing={music.playing}
 						data-indeterminate={!duration}
-						className={`music-progress absolute inset-0 origin-left rounded-[inherit] bg-white ${duration && dragValue === null ? "motion-safe:transition-transform motion-safe:duration-180" : ""}`}
+						className={`music-progress absolute inset-0 origin-left rounded-[inherit] bg-white/75 ${duration && dragValue === null ? "motion-safe:transition-transform motion-safe:duration-180" : ""}`}
 						style={duration ? { transform: `scaleX(${progress})` } : undefined}
 					/>
 				</div>
@@ -105,10 +114,9 @@ export function PlaybackProgress({
 					/>
 				)}
 			</div>
-			<div className="flex shrink-0 justify-between gap-2" aria-hidden="true">
-				<span>{formatTime(duration ? shown : position)}</span>
-				<span>{duration ? `−${formatTime(duration - shown)}` : "–:––"}</span>
-			</div>
+			<span className="min-w-[6ch] shrink-0 text-right" aria-hidden="true">
+				{duration ? `−${formatTime(duration - shown)}` : "–:––"}
+			</span>
 		</div>
 	);
 }

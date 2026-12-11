@@ -220,7 +220,7 @@ try {
 			return rows;
 		});
 		await surface.click();
-		const expanded=await dims(416,232);
+		const expanded=await dims(416, 256);
 		for(const row of await samples)top(row.top,idle.y);
 		top(expanded.y,idle.y);
 		const toolbar = island.locator('[data-island-toolbar="top"]');
@@ -230,6 +230,12 @@ try {
 		const transport = island.locator("[data-music-transport]");
 		const [nav, meta, progress, controls] = await Promise.all([toolbar, track, seek, transport].map(el => el.boundingBox()));
 		assert.ok(nav.y + nav.height <= meta.y && meta.y + meta.height <= progress.y && progress.y + progress.height <= controls.y);
+		const seekCenters = await seek.locator(":scope > *").evaluateAll((elements) => elements.map((el) => {
+			const r = el.getBoundingClientRect();
+			return r.top + r.height / 2;
+		}));
+		assert.equal(seekCenters.length, 3);
+		assert.ok(Math.max(...seekCenters) - Math.min(...seekCenters) < 1, "Time labels must be aligned with the seek bar");
 		assert.equal(await island.locator("[data-island-ambient-glow]").count(), 0);
 		const edge = island.locator("[data-island-surface]").first();
 		assert.doesNotMatch(await edge.evaluate(el => getComputedStyle(el).boxShadow), /inset|255, 255, 255/);
@@ -239,7 +245,7 @@ try {
 			["AI Agents", 512, 336],
 			["Clipboard", 512, 336],
 			["All modules", 512, 336],
-			["Music", 416, 232],
+			["Music", 416, 256],
 		]) {
 			await island.locator("[data-island-toolbar]").getByRole("button", { name: module, exact: true }).click();
 			top((await dims(width, height)).y, idle.y);
@@ -277,15 +283,18 @@ try {
 					left: icon.left - row.left,
 					right: row.right - icon.right,
 					center: (bar.left + bar.right - bounds.left - bounds.right) / 2,
+						height: bounds.height,
 				});
 			} while (performance.now() < deadline);
 			return frames;
 		});
 		assert.ok(frames.length > 0, "The toolbar never moved above Music");
+		const peakHeight = Math.max(...frames.map((frame) => frame.height));
+		assert.ok(peakHeight > 257, `The expanded shell must overshoot 256 px during the spring, peak ${peakHeight}`);
 		assert.ok(frames.every(({ top, bottom, left, right, center }) =>
 			Math.min(top, bottom, left, right) >= -1 && Math.abs(center) < 1), JSON.stringify(frames));
 		await screenshot(island, "toolbar-transition");
-		return { checkedFrames: frames.length };
+		return { checkedFrames: frames.length, peakHeight };
 	}, island);
 
 	await check("native-expanded-controls",async()=>{
@@ -314,14 +323,19 @@ try {
 			finally { await cdp.send("Debugger.resume").catch(e=>observerErrors.push(String(e))); }
 		});
 
-		await card.locator("[data-music-controls] button").nth(1).click();
+		const mediaButtons = card.locator("[data-music-controls] button");
+		await mediaButtons.nth(0).focus();
+		await mediaButtons.nth(0).press("Enter");
+		await mediaButtons.nth(2).click();
+		assert.equal(await card.locator(".music-skip-feedback").count(), 2);
+		await mediaButtons.nth(1).click();
 		const seek=card.getByRole("slider",{name:"Playback position"}), bar=await seek.boundingBox();
 		await island.mouse.move(bar.x+bar.width*.30,bar.y+bar.height/2);await island.mouse.down();
 		await island.mouse.move(bar.x+bar.width*.75,bar.y+bar.height/2,{steps:6});await island.mouse.up();
 		await until(async()=>{
 			if(observerErrors.length) throw new Error(observerErrors.join("; "));
-			return calls.some(x=>x.action==="toggle") && calls.some(x=>x.action==="seek"&&Math.abs(x.payload-135000)<3500);
-		},"Missing native play/pause or drag-to-seek requests",8000).catch(err=>{
+			return ["previous", "next", "toggle"].every(action => calls.some(call => call.action === action)) && calls.some(x=>x.action==="seek"&&Math.abs(x.payload-135000)<3500);
+		},"Missing native transport or drag-to-seek requests",8000).catch(err=>{
 			throw new Error(err.message+"; observed "+JSON.stringify(calls)+"; debugger "+observerErrors.join("; "));
 		});
 		await cdp.send("Debugger.removeBreakpoint",{breakpointId});
@@ -342,18 +356,18 @@ try {
 
 	await check("installed-expanded-scale",async()=>{
 		const key="island.size.windows.expanded.uniformPercent";
-		const baseline=await dims(416,232);
+		const baseline=await dims(416, 256);
 		assert.equal((await invoke(island,"get_settings",{}))[key] ?? 100,100);
 		await settingsValue(island,key,120);
 		try {
 			assert.equal((await invoke(island,"get_settings",{}))[key],120);
-			const larger=await dims(499,278);
+			const larger=await dims(499, 307);
 			top(larger.y,baseline.y);
 			await screenshot(island,"scale-120");
 			return {baseline,larger};
 		} finally {
 			await settingsValue(island,key,100);
-			await dims(416,232);
+			await dims(416, 256);
 		}
 	},island);
 
@@ -365,7 +379,7 @@ try {
 			await updateTrack("Manual music remains open");
 			await island.getByText("Manual music remains open", { exact: true }).first().waitFor();
 			await toolbar.waitFor();
-			await dims(416, 232);
+			await dims(416, 256);
 			await island.locator("[data-music-controls] button").nth(1).focus();
 			await island.keyboard.press("Escape");
 			await toolbar.waitFor({ state: "hidden" });
@@ -376,7 +390,7 @@ try {
 			await surface.click({ position: { x: 176, y: 9 } });
 			await toolbar.waitFor();
 			assert.equal(await toolbar.getAttribute("data-island-toolbar"), "top");
-			await dims(416, 232);
+			await dims(416, 256);
 			return { preview, toolbarRestored: true };
 		} finally {
 			await settingsValue(island, "music.autoExpand.label", false);

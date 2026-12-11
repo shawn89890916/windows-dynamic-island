@@ -635,6 +635,7 @@ export type MessageKey =
 	| "settings.about.updates.error"
 	| "settings.about.updates.check"
 	| "settings.about.updates.install"
+	| "settings.about.updates.installError"
 	| "tray.update"
 	| "tray.settings"
 	| "tray.autostart"

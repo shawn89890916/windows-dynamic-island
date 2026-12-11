@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { listen } from "@tauri-apps/api/event";
+import { useEffect, useState } from "react";
 import { AppLogo, GitHubIcon } from "../../components/icons";
 import { Button } from "../../components/ui/button";
 import { Card, Row } from "../../components/ui/card";
@@ -10,38 +11,69 @@ import { ToggleRow } from "../components/Toggle";
 
 const REPO_URL = "https://github.com/shawn89890916/windows-dynamic-island";
 
-type UpdateStatus = { state: "idle" | "checking" } | { state: "ready"; version: string };
+type UpdateStatus = { state: "idle" | "checking" } | { state: "ready" | "installing"; version: string };
 
-/** Manual update check; a found update is downloaded and installed on demand. */
+/** Show verified downloads from either the background check or the manual check. */
 function UpdateRow() {
 	const t = useT();
 	const [status, setStatus] = useState<UpdateStatus>({ state: "idle" });
 	const notify = useSettingsToast();
 
+	useEffect(() => {
+		if (!isTauri) return;
+		let disposed = false;
+		const showReady = (version: string | null) => {
+			if (disposed || !version) return;
+			setStatus((current) => (current.state === "installing" ? current : { state: "ready", version }));
+		};
+		const subscription = listen<string>("update://ready", ({ payload }) => showReady(payload));
+		// Subscribe first so a download finishing while About opens cannot be missed.
+		void subscription
+			.then(() => command<string | null>("ready_update"))
+			.then(showReady)
+			.catch(() => {});
+		return () => {
+			disposed = true;
+			void subscription.then((unlisten) => unlisten()).catch(() => {});
+		};
+	}, []);
+
+	const install = async (version: string) => {
+		setStatus({ state: "installing", version });
+		try {
+			await command("install_update");
+		} catch {
+			setStatus({ state: "ready", version });
+			notify({ message: t("settings.about.updates.installError"), error: true });
+		}
+	};
+
 	const check = async () => {
 		setStatus({ state: "checking" });
 		try {
 			const version = await command<string | null>("check_update");
-			setStatus(version ? { state: "ready", version } : { state: "idle" });
+			setStatus((current) =>
+				current.state === "checking" ? (version ? { state: "ready", version } : { state: "idle" }) : current,
+			);
 			notify({
 				message: version ? t("settings.about.updates.ready", { version }) : t("settings.about.updates.latest"),
 			});
 		} catch (e) {
 			const reason = e === "dev" || e === "portable" || e === "store" ? e : "error";
-			setStatus({ state: "idle" });
+			setStatus((current) => (current.state === "checking" ? { state: "idle" } : current));
 			notify({ message: t(`settings.about.updates.${reason}`), error: reason === "error" });
 		}
 	};
 
 	return (
 		<Row label={t("settings.about.updates.label")}>
-			{status.state === "ready" ? (
-				<Button variant="primary" onClick={() => command("install_update")}>
+			{"version" in status ? (
+				<Button variant="primary" onClick={() => void install(status.version)} disabled={status.state === "installing"}>
 					{t("settings.about.updates.install")} · v{status.version}
 				</Button>
 			) : (
 				<Button onClick={check} disabled={status.state === "checking"}>
-					{t("settings.about.updates.check")}
+					{t(status.state === "checking" ? "settings.about.updates.checking" : "settings.about.updates.check")}
 				</Button>
 			)}
 		</Row>

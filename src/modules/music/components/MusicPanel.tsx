@@ -36,7 +36,7 @@ export function MusicPanel({
 	const { ref, width, height } = useLayoutBox<HTMLDivElement>();
 	const preview = useIsland().mode === "peek";
 	const layout = fitExpandedMusic(width, height, preview);
-	const artworkSize = preview ? 44 : 56;
+	const artworkSize = preview ? 44 : 70;
 	const handover = useTrackHandover({
 		key: JSON.stringify([music?.appId, music?.title, music?.artist, music?.album]),
 		src: music?.thumbnail,
@@ -99,7 +99,7 @@ export function MusicPanel({
 						className={
 							preview
 								? "grid w-full min-w-0 grid-rows-[44px_26px_36px] gap-1.5"
-								: "grid w-full min-w-0 grid-rows-[56px_30px_44px] gap-2"
+								: "grid w-full min-w-0 grid-rows-[70px_24px_48px] gap-4 px-1"
 						}
 						style={
 							{
@@ -110,7 +110,10 @@ export function MusicPanel({
 						}
 						data-music-full
 					>
-						<div className="flex min-w-0 items-center gap-3" data-music-track>
+						<div
+							className={preview ? "flex min-w-0 items-center gap-3" : "flex min-w-0 items-center gap-[18px]"}
+							data-music-track
+						>
 							<div className="relative shrink-0">
 								{video ? (
 									// Only this window plays the muted, synchronized video unless pinned.
@@ -163,14 +166,20 @@ export function MusicPanel({
 								>
 									<span
 										className={
-											preview ? "block truncate text-sm/5 font-semibold" : "block truncate text-base/5 font-semibold"
+											preview ? "block truncate text-sm/5 font-semibold" : "block text-lg/[21px] font-semibold"
 										}
 									>
-										<TrackLine handover={handover} field="title" />
+										<TrackLine handover={handover} field="title" wrap={!preview} />
 									</span>
 								</button>
 								<div title={handover.current.artist}>
-									<span className="mt-0.5 block truncate text-xs/4 text-white/62">
+									<span
+										className={
+											preview
+												? "mt-0.5 block truncate text-xs/4 text-white/62"
+												: "mt-0.5 block truncate text-base/5 text-white/62"
+										}
+									>
 										<TrackLine handover={handover} field="artist" />
 									</span>
 								</div>

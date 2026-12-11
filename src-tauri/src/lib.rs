@@ -220,6 +220,7 @@ pub fn run() {
             island_intelligence::island_intelligence_stop_effect,
             update_notice::take_update_notice,
             updater::check_update,
+            updater::ready_update,
             updater::install_update,
             i18n::set_locale,
             pip::open_pip,

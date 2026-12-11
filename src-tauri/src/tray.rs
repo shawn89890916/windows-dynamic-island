@@ -86,7 +86,11 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
                 }
                 let _ = app.emit(RECENTER_EVENT, ());
             }
-            "update" => crate::updater::install(app),
+            "update" => {
+                if let Err(e) = crate::updater::install(app) {
+                    log::warn!("update install failed: {e}");
+                }
+            }
             "quit" => app.exit(0),
             _ => {}
         });

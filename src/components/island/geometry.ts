@@ -28,14 +28,11 @@ export interface Variant {
 	expandSpring: Transition;
 	/** Fast inward anticipation squeeze before expanding. */
 	retractSpring: Transition;
-	/** The first open uses the original, slightly underdamped width and height springs. */
+	/** Underdamped width, height and corner springs for the expanded shell. */
 	expandTransition: Transition;
 	/** Taut snap-back spring when collapsing. */
 	collapseSpring: Transition;
 }
-
-/** A single critically damped spring for all expanded shell sizes. */
-export const EXPANDED_PANEL_SPRING: Transition = { type: "spring", stiffness: 420, damping: 37, mass: 0.82 };
 
 /** Hangs from the top edge, notch-like, with concave ears. */
 const DYNAMIC: Variant = {

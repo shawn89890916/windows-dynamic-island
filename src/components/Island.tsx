@@ -35,7 +35,6 @@ import {
 	ambientWidth,
 	anchorIslandTop,
 	balanceSideTasks,
-	EXPANDED_PANEL_SPRING,
 	fitGeometry,
 	fitTaskBubbleSize,
 	geometry,
@@ -388,9 +387,7 @@ export function Island() {
 		: anim.phase === "retracting"
 			? v.retractSpring
 			: anim.phase === "open"
-				? anim.isOpening
-					? v.expandTransition
-					: EXPANDED_PANEL_SPRING
+				? v.expandTransition
 				: v.collapseSpring;
 
 	const drag = useIslandDrag({
@@ -533,9 +530,6 @@ export function Island() {
 								releaseTouch();
 						}}
 						onUpdate={drag.onShellUpdate}
-						onAnimationComplete={() => {
-							if (anim.phase === "open" && anim.isOpening) anim.finishOpening();
-						}}
 						onKeyDown={(event) => {
 							if (event.key === "Escape" && big && !event.defaultPrevented) {
 								releaseTouch();

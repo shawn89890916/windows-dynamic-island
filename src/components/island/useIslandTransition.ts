@@ -59,7 +59,6 @@ export function useIslandTransition(
 	windows: boolean,
 	reducedMotion = false,
 ) {
-	const [isOpening, setOpening] = useState(false);
 	const [retractGeo, setRetractGeo] = useState<FittedGeo | null>(null);
 	const prevMode = useRef<IslandMode>(mode);
 	const lastRestingGeo = useRef<FittedGeo>(targetGeo);
@@ -75,7 +74,6 @@ export function useIslandTransition(
 
 		if (isRestingMode(prev) && isOpenMode(mode) && !reducedMotion) {
 			window.clearTimeout(timerRef.current);
-			setOpening(true);
 			setRetractGeo(computeRetractGeo(lastRestingGeo.current, attachedNotch, windows));
 			timerRef.current = window.setTimeout(() => {
 				setRetractGeo(null);
@@ -84,7 +82,6 @@ export function useIslandTransition(
 		}
 
 		if (!isOpenMode(mode) || reducedMotion) {
-			setOpening(false);
 			window.clearTimeout(timerRef.current);
 			setRetractGeo(null);
 		}
@@ -100,7 +97,5 @@ export function useIslandTransition(
 		phase,
 		displayGeo,
 		isRetracting,
-		isOpening: isOpenMode(mode) && isOpening,
-		finishOpening: () => setOpening(false),
 	};
 }

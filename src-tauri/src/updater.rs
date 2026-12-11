@@ -2,15 +2,13 @@
 //!
 //! The release workflow publishes a signed `latest.json` next to the
 //! installers (endpoint and public key in `tauri.conf.json`). Installed builds
-//! check it shortly after startup and install a newer version right away,
-//! silently (`installMode: quiet`); the installer restarts the app when done.
-//! Later checks, every few hours, only download it and offer it in the tray,
-//! since installing on Windows closes the app mid-use.
+//! download and verify updates after startup and during periodic checks. The
+//! tray and About page offer a restart once the installer is ready.
 
 use std::sync::Mutex;
 use std::time::Duration;
 
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 const FIRST_CHECK: Duration = Duration::from_secs(5);
@@ -18,7 +16,10 @@ const INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
 
 /// A downloaded update waiting for the user: the update and its installer.
 #[derive(Default)]
-pub struct Pending(Mutex<Option<(Update, Vec<u8>)>>);
+struct Pending {
+    installer: Mutex<Option<(Update, Vec<u8>)>>,
+    operation: tokio::sync::Mutex<()>,
+}
 
 pub fn spawn(app: AppHandle) {
     if cfg!(debug_assertions) {
@@ -33,44 +34,41 @@ pub fn spawn(app: AppHandle) {
     app.manage(Pending::default());
     std::thread::spawn(move || {
         std::thread::sleep(FIRST_CHECK);
-        if automatic_updates_enabled(&app) {
-            match tauri::async_runtime::block_on(check(&app)) {
-                Ok(Some(_)) => install(&app),
-                Ok(None) => {}
-                Err(e) => log::warn!("update check failed: {e}"),
-            }
-        }
         loop {
-            std::thread::sleep(INTERVAL);
             if automatic_updates_enabled(&app)
                 && let Err(e) = tauri::async_runtime::block_on(check(&app))
             {
                 log::warn!("update check failed: {e}");
             }
+            std::thread::sleep(INTERVAL);
         }
     });
 }
 
 fn automatic_updates_enabled(app: &AppHandle) -> bool {
-	app.state::<crate::settings::Settings>()
-		.get("app.automaticUpdates")
-		.and_then(|value| value.as_bool())
-		.unwrap_or(true)
+    app.state::<crate::settings::Settings>()
+        .get("app.automaticUpdates")
+        .and_then(|value| value.as_bool())
+        .unwrap_or(true)
 }
 
 /// Look for a newer release and download it. Returns the version waiting to
 /// be installed, if any.
 async fn check(app: &AppHandle) -> tauri_plugin_updater::Result<Option<String>> {
-    if let Some((update, _)) = &*app.state::<Pending>().0.lock().unwrap() {
-        return Ok(Some(update.version.clone())); // already waiting on the user
+    let pending = app.state::<Pending>();
+    // The startup check and a check from About share the same download.
+    let _operation = pending.operation.lock().await;
+    if let Some(version) = pending.version() {
+        return Ok(Some(version));
     }
     let Some(update) = app.updater()?.check().await? else {
         return Ok(None);
     };
     let bytes = update.download(|_, _| {}, || {}).await?;
     let version = update.version.clone();
-    *app.state::<Pending>().0.lock().unwrap() = Some((update, bytes));
+    *pending.installer.lock().unwrap() = Some((update, bytes));
     crate::tray::show_update(app, &version);
+    let _ = app.emit("update://ready", &version);
     Ok(Some(version))
 }
 
@@ -94,24 +92,46 @@ pub async fn check_update(app: AppHandle) -> Result<Option<String>, String> {
     })
 }
 
-/// Install the pending update from the About page.
-#[tauri::command]
-pub fn install_update(app: AppHandle) {
-    install(&app);
+impl Pending {
+    fn version(&self) -> Option<String> {
+        self.installer
+            .lock()
+            .unwrap()
+            .as_ref()
+            .map(|(update, _)| update.version.clone())
+    }
 }
 
-/// Install the downloaded update. On Windows the installer takes over and the
-/// app exits; the installer starts it again when done.
-pub fn install(app: &AppHandle) {
-    let Some(pending) = app.try_state::<Pending>() else {
-        return;
-    };
-    let Some((update, bytes)) = pending.0.lock().unwrap().take() else {
-        return;
-    };
-    if let Err(e) = update.install(bytes) {
-        log::error!("update install failed: {e}");
-        return;
+/// Read the staged version without making a network request.
+#[tauri::command]
+pub fn ready_update(app: AppHandle) -> Option<String> {
+    app.try_state::<Pending>()?.version()
+}
+
+/// Install the pending update from the About page.
+#[tauri::command]
+pub fn install_update(app: AppHandle) -> Result<(), String> {
+    install(&app)
+}
+
+/// Install the verified bytes already in memory. The Windows installer takes
+/// over and starts the app again when it finishes.
+pub fn install(app: &AppHandle) -> Result<(), String> {
+    let pending = app.try_state::<Pending>().ok_or("No downloaded update")?;
+    let _operation = pending
+        .operation
+        .try_lock()
+        .map_err(|_| "Update operation in progress")?;
+    let (update, bytes) = pending
+        .installer
+        .lock()
+        .unwrap()
+        .take()
+        .ok_or("No downloaded update")?;
+    if let Err(e) = update.install(&bytes) {
+        // Retain the verified installer for another attempt if Windows could not launch it.
+        *pending.installer.lock().unwrap() = Some((update, bytes));
+        return Err(e.to_string());
     }
     app.restart();
 }

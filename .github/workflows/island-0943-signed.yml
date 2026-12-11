@@ -1,8 +1,8 @@
-name: Island 0.9.42 · signed Windows release
+name: Island 0.9.43 · signed Windows release
 
 on:
   push:
-    branches: [release-candidate/island-0.9.42-reviewed]
+    branches: [release-candidate/island-0.9.43-reviewed]
 
 permissions:
   contents: read
@@ -10,16 +10,16 @@ permissions:
 
 # Only one stable candidate publication can be in progress at a time.
 concurrency:
-  group: island-0942-stable-only
+  group: island-0943-stable-only
   cancel-in-progress: false
 
 env:
-  VERSION: "0.9.42"
+  VERSION: "0.9.43"
   ARTIFACT_NAME: island-signed-${{ github.sha }}
 
 jobs:
   resolve:
-    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/release-candidate/island-0.9.42-reviewed'
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/release-candidate/island-0.9.43-reviewed'
     runs-on: ubuntu-latest
     outputs:
       run_id: ${{ steps.source.outputs.run_id }}
@@ -40,7 +40,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          [[ "$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)" == "v0.9.41" ]]
+          [[ "$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)" == "v0.9.42" ]]
           tag="v$VERSION"
           [[ -z "$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$tag" "refs/tags/$tag^{}")" ]]
       - name: Validate provenance of any reused build
@@ -226,7 +226,7 @@ jobs:
             $blackhole = ($blocked | ForEach-Object { "127.0.0.1 $_`r`n::1 $_" }) -join "`r`n"
             [System.IO.File]::AppendAllText($hostsFile, "`r`n$blackhole`r`n")
             Clear-DnsClientCache
-            & $env:ISLAND_QA_GSUDO --integrity Medium --direct node.exe .github/qa/island-0942-installed.mjs
+            & $env:ISLAND_QA_GSUDO --integrity Medium --direct node.exe .github/qa/island-0943-installed.mjs
             if ($LASTEXITCODE -ne 0) { throw 'Windows installed marketplace/desktop acceptance failed; do not publish' }
           } finally {
             [System.IO.File]::WriteAllBytes($hostsFile, $hostsBackup)
@@ -239,7 +239,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: island-0942-installer-acceptance
+          name: island-0943-installer-acceptance
           path: island-qa-evidence/
           if-no-files-found: warn
           retention-days: 5
@@ -278,7 +278,7 @@ jobs:
           tag="v$VERSION"
           # Never publish over a concurrently reserved tag or underneath a newer stable release.
           current=$(gh release view --json tagName --jq .tagName)
-          [[ "$current" == "v0.9.41" ]]
+          [[ "$current" == "v0.9.42" ]]
           [[ -z "$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}")" ]]
           if gh release view "$tag" >/dev/null 2>&1; then
             echo "::error::The version already has a release. Refusing to replace it."
@@ -288,11 +288,13 @@ jobs:
           [[ "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" == "$GITHUB_SHA" ]]
           cat > release-notes.md <<'EOF'
           ## 中文
-          - 喝水到点后，水滴靠左，标题严格居中，右侧纵排确认和稍后提醒。
-          - 音乐手动展开和切歌预览分别调整外框和行间距，保留原有播放、定位和输出控制。
+          - 工具栏切换恢复原有弹簧回弹。
+          - 音乐进度条与时间同一行，拉开播放控制间距，上一首和下一首加入方向反馈。喝水提醒的“稍后提醒”缩小并与确认按钮居中对齐。
+          - 检测到更新后先后台下载并校验，在托盘或“关于”中点“重启并更新”即可安装。
           ## English
-          - Hydration reminders center their title between the drop icon and stacked actions.
-          - Music uses separate, tighter layouts for manual expansion and track-change previews.
+          - Restored the original spring when switching panels.
+          - Aligned the playback times with the seek bar, spaced out the transport controls, animated track-skip arrows, and centered the smaller hydration snooze action.
+          - Updates download and verify in the background. Restart to install from the tray or About.
           EOF
           gh release create "$tag" candidate/* --verify-tag --draft --latest=false --title "Island for Windows $tag" --notes-file release-notes.md
           draft=$(gh release view "$tag" --json databaseId,isDraft --jq 'select(.isDraft).databaseId')

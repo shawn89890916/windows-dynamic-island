@@ -218,6 +218,75 @@ body.preview {
 	background: radial-gradient(120% 90% at 80% 100%, #3b3a6b 0%, #16162a 55%, #0d0d17 100%);
 }
 
+/* Keep skip feedback inside the glyph so the control and panel stay in place. */
+@media (prefers-reduced-motion: no-preference) {
+	.music-skip-feedback {
+		transform-origin: 12px 12px;
+		animation: music-skip-press 290ms ease-out;
+	}
+	.music-skip-feedback > * {
+		transform-box: fill-box;
+		transform-origin: center;
+		animation-duration: 290ms;
+		animation-timing-function: cubic-bezier(0.2, 0.7, 0.25, 1);
+	}
+	.music-skip-feedback > .music-skip-in {
+		animation-name: music-skip-in;
+	}
+	.music-skip-feedback > .music-skip-shift {
+		animation-name: music-skip-shift;
+	}
+	.music-skip-feedback > .music-skip-out {
+		animation-name: music-skip-out;
+	}
+}
+@keyframes music-skip-press {
+	0%,
+	100% {
+		transform: scale(1);
+	}
+	18% {
+		transform: scale(0.88);
+	}
+	74% {
+		transform: scale(1.07);
+	}
+}
+@keyframes music-skip-in {
+	0%,
+	18% {
+		transform: scale(0.35);
+		opacity: 0;
+	}
+	72%,
+	100% {
+		transform: translateX(10px);
+		opacity: 1;
+	}
+}
+@keyframes music-skip-shift {
+	0%,
+	18% {
+		transform: translateX(0);
+	}
+	72%,
+	100% {
+		transform: translateX(10px);
+	}
+}
+@keyframes music-skip-out {
+	0%,
+	18% {
+		transform: translateX(0);
+		opacity: 1;
+	}
+	72%,
+	100% {
+		transform: translateX(8px) scale(0.3);
+		opacity: 0;
+	}
+}
+
 /* 未知总时长时显示播放活动，不伪造完成百分比。 */
 .music-progress[data-indeterminate="true"] {
 	width: 30%;

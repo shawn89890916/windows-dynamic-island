@@ -177,7 +177,7 @@
         label: "Atualizações",
         automatic: {
           label: "Atualizações automáticas",
-          desc: "Verifica na inicialização e a cada 6 horas. Atualizações encontradas ao iniciar são instaladas automaticamente; as demais aparecem no menu da bandeja.",
+          desc: "Verifica na inicialização e a cada 6 horas. As atualizações são baixadas em segundo plano e aguardam sua confirmação para reiniciar.",
         },
         idle: "Verifica se há uma nova versão.",
         checking: "Verificando…",
@@ -189,6 +189,7 @@
         error: "Não foi possível verificar.",
         check: "Verificar",
         install: "Reiniciar e atualizar",
+        installError: "Não foi possível abrir o instalador. Tente novamente.",
       },
     },
   },

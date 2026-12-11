@@ -704,7 +704,7 @@
         label: "Updates",
         automatic: {
           label: "Automatic updates",
-          desc: "Check at startup and every 6 hours. Updates found at startup install automatically; later updates appear in the tray.",
+          desc: "Check at startup and every 6 hours. Updates download in the background and wait for you to restart.",
         },
         idle: "Check whether a new version is out.",
         checking: "Checking…",
@@ -717,6 +717,7 @@
         error: "Couldn't check for updates.",
         check: "Check",
         install: "Restart and update",
+        installError: "Couldn’t start the installer. Try again.",
       },
     },
   },

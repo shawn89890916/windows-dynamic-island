@@ -1,14 +1,17 @@
 import { motion } from "motion/react";
 import type { ReactNode } from "react";
+import { cn } from "../../../core/cn";
 import type { TrackHandover } from "../hooks/useTrackHandover";
 
 export function TrackLine({
 	handover,
 	field,
+	wrap = false,
 	render = (text) => text,
 }: {
 	handover: TrackHandover;
 	field: "title" | "artist";
+	wrap?: boolean;
 	render?: (text: string) => ReactNode;
 }) {
 	const { current, previous, serial, duration } = handover;
@@ -26,7 +29,7 @@ export function TrackLine({
 				<motion.span
 					key={outgoing ? `out-${id}` : id}
 					aria-hidden={outgoing || undefined}
-					className="col-start-1 row-start-1 block min-w-0 truncate"
+					className={cn("col-start-1 row-start-1 min-w-0", wrap ? "line-clamp-2 wrap-anywhere" : "block truncate")}
 					initial={outgoing ? { opacity: 1, y: 0 } : previous ? { opacity: 0, y: 6 } : false}
 					animate={outgoing ? { opacity: 0, y: -6 } : { opacity: 1, y: 0 }}
 					transition={transition}
