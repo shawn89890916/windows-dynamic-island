@@ -1,8 +1,8 @@
 //! Read-only quota integration with the running Antigravity app's local service.
 //! Service CSRF tokens stay in this process and are never published to the UI.
 use std::path::PathBuf;
-use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -10,23 +10,91 @@ use serde_json::{Value, json};
 use super::Provider;
 use crate::hub::Hub;
 
-#[derive(Clone, Deserialize)]
+#[derive(Clone, Deserialize, PartialEq, Eq)]
 struct LocalServer {
     port: u16,
     csrf: String,
+    address: std::net::IpAddr,
 }
 
-fn executable() -> PathBuf {
-    PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default())
-        .join("Programs/antigravity/Antigravity.exe")
+#[derive(Default, Deserialize)]
+struct Discovery {
+    running: bool,
+    servers: Vec<LocalServer>,
 }
 
 #[cfg(windows)]
-fn discover() -> Vec<LocalServer> {
+fn registered_executables() -> Vec<PathBuf> {
+    use windows_registry::{CURRENT_USER, LOCAL_MACHINE};
+
+    let mut result = Vec::new();
+    for hive in [&CURRENT_USER, &LOCAL_MACHINE] {
+        let apps_path = r"Software\Microsoft\Windows\CurrentVersion\App Paths\Antigravity.exe";
+        if let Ok(path) = hive.open(apps_path).and_then(|key| key.get_string("")) {
+            result.push(PathBuf::from(path.trim_matches('"')));
+        }
+        for uninstall in [
+            r"Software\Microsoft\Windows\CurrentVersion\Uninstall",
+            r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
+        ] {
+            let Ok(root) = hive.open(uninstall) else {
+                continue;
+            };
+            let Ok(keys) = root.keys() else { continue };
+            for name in keys {
+                let Ok(entry) = root.open(name) else { continue };
+                if !entry.get_string("DisplayName").is_ok_and(|name| {
+                    name.split_whitespace()
+                        .next()
+                        .is_some_and(|word| word.eq_ignore_ascii_case("Antigravity"))
+                }) {
+                    continue;
+                }
+                if let Ok(icon) = entry.get_string("DisplayIcon") {
+                    let path = icon.split_once(",").map_or(icon.as_str(), |(path, _)| path);
+                    result.push(PathBuf::from(path.trim().trim_matches('"')));
+                }
+                if let Ok(path) = entry.get_string("InstallLocation") {
+                    result.push(PathBuf::from(path.trim_matches('"')).join("Antigravity.exe"));
+                }
+            }
+        }
+    }
+    result
+}
+
+#[cfg(not(windows))]
+fn registered_executables() -> Vec<PathBuf> {
+    vec![]
+}
+
+fn executable() -> Option<PathBuf> {
+    let standard_locations = [
+        ("LOCALAPPDATA", "Programs/antigravity/Antigravity.exe"),
+        ("ProgramFiles", "Antigravity/Antigravity.exe"),
+        ("ProgramFiles", "Google/Antigravity/Antigravity.exe"),
+        ("ProgramFiles(x86)", "Antigravity/Antigravity.exe"),
+    ];
+    standard_locations
+        .into_iter()
+        .filter_map(|(base, suffix)| {
+            std::env::var_os(base).map(|path| PathBuf::from(path).join(suffix))
+        })
+        .chain(registered_executables())
+        .find(|path| {
+            path.is_absolute()
+                && path
+                    .file_name()
+                    .is_some_and(|name| name.eq_ignore_ascii_case("Antigravity.exe"))
+                && path.is_file()
+        })
+}
+
+#[cfg(windows)]
+fn discover(executable: Option<&std::path::Path>) -> Discovery {
     use std::io::Read;
     use std::os::windows::process::CommandExt;
     use std::process::{Command, Stdio};
-    use std::time::Instant;
     let modern = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap_or_default())
         .join("Programs/PowerShell/7.6.6/pwsh.exe");
     let shell = if modern.is_file() {
@@ -35,23 +103,50 @@ fn discover() -> Vec<LocalServer> {
         PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_default())
             .join("System32/WindowsPowerShell/v1.0/powershell.exe")
     };
-    let script = r#"$ErrorActionPreference='Stop'; $items=@(); Get-CimInstance Win32_Process -Filter "name='language_server.exe' OR name='language_server_windows_x64.exe'" | ForEach-Object { if($_.ExecutablePath -match '[\\/]antigravity[\\/]') { $csrf=[regex]::Match($_.CommandLine,'--csrf_token[=\s]+([^\s"]+)').Groups[1].Value; if($csrf) { Get-NetTCPConnection -State Listen -OwningProcess $_.ProcessId -ErrorAction SilentlyContinue | Where-Object {$_.LocalAddress -in '127.0.0.1','::1'} | ForEach-Object { $items += @{port=$_.LocalPort;csrf=$csrf} } } } }; ConvertTo-Json -InputObject @($items) -Compress"#;
+    let script = r#"
+$ErrorActionPreference='Stop'
+$install = $env:ISLAND_ANTIGRAVITY_DIR
+$running = $false
+$items = @()
+Get-CimInstance Win32_Process -Filter "name='Antigravity.exe' OR name='language_server.exe' OR name='language_server_windows_x64.exe' OR name='language_server_windows_arm64.exe'" | ForEach-Object {
+    $path = $_.ExecutablePath
+    if ($path -and (($install -and $path.StartsWith($install + '\', [StringComparison]::OrdinalIgnoreCase)) -or $path -match '[\\/]antigravity(?:-ide)?[\\/]')) {
+        $running = $true
+        if ($_.Name -ne 'Antigravity.exe' -and $_.CommandLine -and $items.Count -lt 8) {
+            $csrf = [regex]::Match($_.CommandLine,'--csrf_token[=\s]+([^\s"]+)').Groups[1].Value
+            if ($csrf) {
+                Get-NetTCPConnection -State Listen -OwningProcess $_.ProcessId -ErrorAction SilentlyContinue | Where-Object { $_.LocalAddress -in '127.0.0.1','::1' } | ForEach-Object {
+                    if ($items.Count -lt 8) { $items += @{port=$_.LocalPort; csrf=$csrf; address=$_.LocalAddress} }
+                }
+            }
+        }
+    }
+}
+ConvertTo-Json -InputObject @{running=$running; servers=@($items)} -Compress
+"#;
     let Ok(mut child) = Command::new(shell)
         .args(["-NoProfile", "-NonInteractive", "-Command", script])
+        .env(
+            "ISLAND_ANTIGRAVITY_DIR",
+            executable
+                .and_then(std::path::Path::parent)
+                .unwrap_or_else(|| std::path::Path::new(""))
+                .as_os_str(),
+        )
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
         .creation_flags(0x0800_0000)
         .spawn()
     else {
-        return vec![];
+        return Discovery::default();
     };
     let started = Instant::now();
     loop {
         match child.try_wait() {
             Ok(Some(status)) => {
                 if !status.success() {
-                    return vec![];
+                    return Discovery::default();
                 }
                 break;
             }
@@ -61,7 +156,7 @@ fn discover() -> Vec<LocalServer> {
             _ => {
                 let _ = child.kill();
                 let _ = child.wait();
-                return vec![];
+                return Discovery::default();
             }
         }
     }
@@ -69,17 +164,17 @@ fn discover() -> Vec<LocalServer> {
     if let Some(stdout) = child.stdout.take() {
         let _ = stdout.take(16 * 1024).read_to_string(&mut output);
     }
-    serde_json::from_str::<Vec<LocalServer>>(output.trim_start_matches('\u{feff}').trim())
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|s| s.port > 0 && !s.csrf.is_empty())
-        .take(8)
-        .collect()
+    let mut found: Discovery =
+        serde_json::from_str(output.trim_start_matches('\u{feff}').trim()).unwrap_or_default();
+    found.servers.retain(|server| {
+        server.port > 0 && server.address.is_loopback() && !server.csrf.is_empty()
+    });
+    found
 }
 
 #[cfg(not(windows))]
-fn discover() -> Vec<LocalServer> {
-    vec![]
+fn discover(_executable: Option<&std::path::Path>) -> Discovery {
+    Discovery::default()
 }
 
 fn parse_limits(payload: &Value) -> Vec<Value> {
@@ -124,7 +219,8 @@ fn quota(server: &LocalServer) -> Result<Vec<Value>, ()> {
         .timeout_global(Some(Duration::from_secs(3)))
         .build()
         .into();
-    let mut response = agent.post(&format!("http://127.0.0.1:{}/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary", server.port))
+    let endpoint = std::net::SocketAddr::new(server.address, server.port);
+    let mut response = agent.post(&format!("http://{endpoint}/exa.language_server_pb.LanguageServerService/RetrieveUserQuotaSummary"))
         .header("x-codeium-csrf-token", &server.csrf).header("Connect-Protocol-Version", "1").header("Content-Type", "application/json").send(b"{}").map_err(|_| ())?;
     let body = response
         .body_mut()
@@ -142,28 +238,17 @@ fn quota(server: &LocalServer) -> Result<Vec<Value>, ()> {
 }
 
 #[derive(Default)]
-pub struct AntigravityProvider {
-    servers: Mutex<Vec<LocalServer>>,
-}
+pub struct AntigravityProvider;
 
-impl AntigravityProvider {
-    fn snapshot(&self) -> Value {
-        let cached = self.servers.lock().unwrap().clone();
-        for server in &cached {
-            if let Ok(limits) = quota(server) {
-                return json!({"available":true,"connected":true,"limits":limits,"sessions":[]});
-            }
-        }
-        let servers = discover();
-        for server in &servers {
-            if let Ok(limits) = quota(server) {
-                *self.servers.lock().unwrap() = vec![server.clone()];
-                return json!({"available":true,"connected":true,"limits":limits,"sessions":[]});
-            }
-        }
-        *self.servers.lock().unwrap() = vec![];
-        json!({"available":executable().is_file() || !servers.is_empty(),"connected":false,"limits":[],"sessions":[],"error":if servers.is_empty() {"请启动 Antigravity 并登录；未发现本机语言服务"} else {"本机服务尚未就绪或额度接口读取失败，稍后自动重试"}})
-    }
+fn status(installed: bool, running: bool, quota: Option<&[Value]>) -> Value {
+    json!({
+        "available": installed || running,
+        "installed": installed,
+        "running": running,
+        "connected": quota.is_some(),
+        "limits": quota.unwrap_or_default(),
+        "sessions": [],
+    })
 }
 
 impl Provider for AntigravityProvider {
@@ -172,9 +257,39 @@ impl Provider for AntigravityProvider {
     }
     fn start(self: Arc<Self>, hub: Arc<Hub>) {
         std::thread::spawn(move || {
+            let mut installed_exe = executable();
+            hub.publish(self.id(), status(installed_exe.is_some(), false, None));
+            let mut last = None::<(LocalServer, Vec<Value>, Instant)>;
             loop {
-                hub.publish(self.id(), self.snapshot());
-                std::thread::sleep(Duration::from_secs(60));
+                let found = discover(installed_exe.as_deref());
+                if let Some((server, _, _)) = &last
+                    && !found.servers.contains(server)
+                {
+                    last = None;
+                }
+                if !found.servers.is_empty()
+                    && last
+                        .as_ref()
+                        .is_none_or(|(_, _, time)| time.elapsed() >= Duration::from_secs(60))
+                {
+                    last = found.servers.iter().find_map(|server| {
+                        quota(server)
+                            .ok()
+                            .map(|limits| (server.clone(), limits, Instant::now()))
+                    });
+                }
+                hub.publish(
+                    self.id(),
+                    status(
+                        installed_exe.is_some(),
+                        found.running,
+                        last.as_ref().map(|(_, limits, _)| limits.as_slice()),
+                    ),
+                );
+                std::thread::sleep(Duration::from_secs(12));
+                if installed_exe.as_ref().is_none_or(|path| !path.is_file()) {
+                    installed_exe = executable();
+                }
             }
         });
     }
@@ -182,10 +297,7 @@ impl Provider for AntigravityProvider {
         if action != "launch" {
             return Err("不支持的 Antigravity 操作".into());
         }
-        let exe = executable();
-        if !exe.is_file() {
-            return Err("未找到 Antigravity 安装程序".into());
-        }
+        let exe = executable().ok_or("未找到 Antigravity 安装程序")?;
         std::process::Command::new(exe)
             .spawn()
             .map_err(|_| "无法启动 Antigravity")?;
@@ -196,6 +308,24 @@ impl Provider for AntigravityProvider {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn installation_runtime_and_quota_are_independent() {
+        let installed = status(true, false, None);
+        assert_eq!(installed["available"], true);
+        assert_eq!(installed["installed"], true);
+        assert_eq!(installed["running"], false);
+        assert_eq!(installed["connected"], false);
+
+        let running = status(false, true, None);
+        assert_eq!(running["available"], true);
+        assert_eq!(running["running"], true);
+        assert_eq!(running["connected"], false);
+
+        let connected = status(true, true, Some(&[json!({"usedPct": 25})]));
+        assert_eq!(connected["connected"], true);
+        assert_eq!(connected["limits"][0]["usedPct"], 25);
+    }
+
     #[test]
     fn reads_real_remaining_fractions_and_reset_dates() {
         let data = json!({"response":{"groups":[{"displayName":"Gemini Models","buckets":[{"window":"5h","remainingFraction":0.75,"resetTime":"2026-11-03T08:22:05Z"},{"window":"weekly","remainingFraction":0.4}]}]}});

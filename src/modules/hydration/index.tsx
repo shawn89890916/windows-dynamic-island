@@ -135,6 +135,7 @@ export const hydrationModule: IslandModule = {
 		return {
 			active: false,
 			standalonePanel: timer.due,
+			notificationPreset: timer.due ? "brief" : undefined,
 			sideEligible: false,
 			priority: 65,
 			accent: "#45c4e6",

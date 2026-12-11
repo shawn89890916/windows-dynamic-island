@@ -16,7 +16,11 @@ export interface SplitDetail {
 }
 
 /** What a module wants the island to render right now. */
+export type NotificationPreset = "brief" | "message";
+
 export interface ModuleView {
+	/** A toolbar-free notification with a shorter shell than a full panel. */
+	notificationPreset?: NotificationPreset;
 	/** Wants a spot in the compact island (e.g. music playing, Claude working). */
 	active: boolean;
 	/** Higher wins the main compact slot; the runner-up becomes the side bubble. */

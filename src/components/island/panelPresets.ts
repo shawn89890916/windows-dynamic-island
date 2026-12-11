@@ -1,3 +1,5 @@
+import type { NotificationPreset } from "../../core/types";
+
 /** Shell sizes before the user's per-style proportions and viewport fitting. */
 export const PANEL_PRESETS = {
 	compact: { width: 480, height: 208, radius: 28 },
@@ -6,6 +8,11 @@ export const PANEL_PRESETS = {
 } as const;
 
 export type PanelPreset = keyof typeof PANEL_PRESETS;
+
+export const NOTIFICATION_PRESETS = {
+	brief: { width: 400, height: 112, radius: 24 },
+	message: { width: 480, height: 152, radius: 28 },
+} as const satisfies Record<NotificationPreset, { width: number; height: number; radius: number }>;
 
 /** The host assigns presets to both built-in modules and independently installed plugins. */
 export const PANEL_PRESET_BY_MODULE = {

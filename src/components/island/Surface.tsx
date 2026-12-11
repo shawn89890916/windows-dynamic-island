@@ -105,19 +105,27 @@ export function Surface({
 						} as CSSProperties
 					}
 					initial={
-						retracting ? { opacity: 0 } : big ? { opacity: 0, scale: 0.94, y: -5 } : { opacity: 0, scale: 0.94, y: 0 }
+						reduceMotion
+							? false
+							: retracting
+								? { opacity: 0 }
+								: big
+									? { opacity: 0, scale: 0.94, y: -5 }
+									: { opacity: 0, scale: 0.94, y: 0 }
 					}
 					animate={
-						retracting
-							? { opacity: 0, transition: { duration: 0.05 } }
-							: {
-									opacity: 1,
-									scale: 1,
-									y: 0,
-									transition: big
-										? { duration: 0.22, delay: 0.05, ease: [0.2, 0.9, 0.3, 1] }
-										: { duration: 0.16, delay: 0.08, ease: [0.2, 0.9, 0.3, 1] },
-								}
+						reduceMotion
+							? { opacity: retracting ? 0 : 1, scale: 1, y: 0, transition: { duration: 0 } }
+							: retracting
+								? { opacity: 0, transition: { duration: 0.05 } }
+								: {
+										opacity: 1,
+										scale: 1,
+										y: 0,
+										transition: big
+											? { duration: 0.22, delay: 0.05, ease: [0.2, 0.9, 0.3, 1] }
+											: { duration: 0.16, delay: 0.08, ease: [0.2, 0.9, 0.3, 1] },
+									}
 					}
 					exit="leaving"
 					variants={{
@@ -138,7 +146,11 @@ export function Surface({
 													y: { type: "spring", stiffness: 410, damping: 30 },
 												},
 									}
-								: { opacity: 0, scale: 0.92, transition: { duration: 0.075, ease: "easeIn" } },
+								: {
+										opacity: 0,
+										scale: 0.92,
+										transition: reduceMotion ? { duration: 0 } : { duration: 0.075, ease: "easeIn" },
+									},
 					}}
 				>
 					{retracting ? null : density === 1 ? (

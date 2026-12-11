@@ -1,9 +1,12 @@
 import { useProvider } from "../../../core/bridge";
+import { useT } from "../../../core/i18n";
 import type { AgentSnapshot, UsageLimit } from "../common/types";
 
 export interface GeminiState {
 	available?: boolean;
 	connected?: boolean;
+	installed?: boolean;
+	running?: boolean;
 	error?: string;
 	limits?: UsageLimit[];
 }
@@ -12,13 +15,26 @@ export const PROVIDER = "gemini";
 /** The backend only publishes verified quota data, never invented sessions/tokens. */
 export function useGemini(): AgentSnapshot {
 	const state = useProvider<GeminiState>(PROVIDER);
+	const t = useT();
 	return {
-		available: state?.available === true,
+		available: state?.available === true || state?.installed === true || state?.running === true,
+		installed: state?.installed ?? state?.available,
+		running: state?.running,
 		connection: state?.connected ? "connected" : "disconnected",
-		model: state?.connected ? "本机服务已连接" : "未连接",
 		limits: state?.connected ? (state.limits ?? []) : [],
-		limitsHint: state?.error || "正在读取 Antigravity 本机服务…",
-		metricsHint: "本机服务提供额度信息，未提供 Token 统计或会话状态。",
+		limitsHint:
+			state?.error ||
+			t(
+				state?.connected
+					? "agents.noLimits"
+					: !state
+						? "pluginQuality.providerChecking"
+						: state.running
+							? "pluginQuality.antigravityConnect"
+							: (state.installed ?? state.available)
+								? "pluginQuality.antigravityStart"
+								: "pluginQuality.antigravityMissing",
+			),
 		sessions: [],
 	};
 }

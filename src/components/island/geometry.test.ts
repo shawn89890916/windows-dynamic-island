@@ -61,6 +61,22 @@ it("keeps every Windows resting state at the empty island’s fixed height", () 
 	expect(fit("expanded", 80, 100)).toMatchObject({ width: 448, height: 264, radius: 34 });
 });
 
+it("uses shorter notification geometry without changing full panel presets", () => {
+	const look = { style: "windows", tabsPosition: "top", idleClock: true } as const;
+	const variant = variantOf(look);
+	expect(geometry(variant, look, "expanded", undefined, false, undefined, "compact", "brief")).toMatchObject({
+		width: 400,
+		height: 112,
+		radius: 24,
+	});
+	expect(geometry(variant, look, "peek", undefined, false, undefined, "compact", "message")).toMatchObject({
+		width: 480,
+		height: 152,
+		radius: 28,
+	});
+	expect(geometry(variant, look, "expanded", undefined, false, undefined, "compact").height).toBe(208);
+});
+
 it("fits the three presets across appearances and the Windows scale setting", () => {
 	for (const style of ["windows", "dynamic"] as const) {
 		const look = { style, tabsPosition: "bottom", idleClock: true } as const;

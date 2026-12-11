@@ -205,6 +205,8 @@ export function Island() {
 	const panelPreset = updateVersion
 		? "compact"
 		: panelPresetFor(panelId, ctl.hidePopupToolbar, panelId ? panelSummaries[panelId] : undefined);
+	const notificationPreset =
+		!updateVersion && !ctl.launcher && ctl.hidePopupToolbar ? focused?.view.notificationPreset : undefined;
 	const sideStatus = windows && resting && !(macCompact && macCompactHidden) ? status : null;
 	const content = updateVersion
 		? { key: "post-update", node: <PostUpdateNotice version={updateVersion} onClose={updateNotice.dismiss} /> }
@@ -234,7 +236,7 @@ export function Island() {
 	}, [macCompact, mode]);
 	const panelDensity = windows && !macCompact && big ? readNumberSetting(s, windowsExpandedScaleSetting) / 100 : 1;
 	const baseGeometry = scalePanelGeometry(
-		geometry(v, look, mode, primary, macCompact, macCompactWidth, panelPreset),
+		geometry(v, look, mode, primary, macCompact, macCompactWidth, panelPreset, notificationPreset),
 		panelDensity,
 	);
 	const visibleAmbientEntries = resting
@@ -384,7 +386,9 @@ export function Island() {
 		: anim.phase === "retracting"
 			? v.retractSpring
 			: anim.phase === "open"
-				? EXPANDED_PANEL_SPRING
+				? anim.isOpening
+					? v.expandTransition
+					: EXPANDED_PANEL_SPRING
 				: v.collapseSpring;
 
 	const drag = useIslandDrag({
@@ -527,6 +531,9 @@ export function Island() {
 								releaseTouch();
 						}}
 						onUpdate={drag.onShellUpdate}
+						onAnimationComplete={() => {
+							if (anim.phase === "open" && anim.isOpening) anim.finishOpening();
+						}}
 						onKeyDown={(event) => {
 							if (event.key === "Escape" && big && !event.defaultPrevented) {
 								releaseTouch();
@@ -581,6 +588,7 @@ export function Island() {
 							className="absolute inset-0"
 							data-swipe-surface
 							data-panel-preset={big ? panelPreset : undefined}
+							data-notification-preset={big ? notificationPreset : undefined}
 							{...(hidden || swallowed || anchorOnly || hideMacCompact ? {} : { "data-hit": true })}
 							data-hit-module={mode === "compact" ? primary?.module.id : undefined}
 							data-blur={!intelligencePanel && islandLook.blurEffect !== "none"}

@@ -89,97 +89,76 @@
 	white-space: nowrap;
 }
 
-/* Matched side rails keep the title on the island's centerline. */
 .hydration-panel[data-due] .hydration-layout {
-	--hydration-due-rail: clamp(82px, 22cqw, 104px);
-	grid-template-columns: var(--hydration-due-rail) minmax(0, 1fr) var(--hydration-due-rail);
-	gap: clamp(6px, 2cqw, 12px);
-	padding-inline: clamp(10px, 4cqw, 22px);
+	grid-template-columns: minmax(0, 1fr) max-content;
+	gap: clamp(6px, 4cqw, 18px);
+	padding-inline: clamp(12px, 6cqw, 24px);
+}
+
+.hydration-panel[data-due] .hydration-display {
+	place-items: center start;
+	text-align: start;
+}
+
+.hydration-due-line {
+	display: flex;
+	align-items: center;
+	gap: clamp(4px, 2cqw, 9px);
+	min-width: 0;
+	max-width: 100%;
 }
 
 .hydration-panel[data-due] .hydration-icon {
 	display: block;
-	width: clamp(20px, 6cqw, 25px);
-	justify-self: start;
+	flex: none;
+	width: clamp(16px, 7cqw, 23px);
+}
+
+.hydration-panel[data-due] .hydration-due {
+	font-size: clamp(13px, 5cqw, 19px);
+	line-height: 1.15;
+}
+
+.hydration-due-clock {
+	flex: none;
+	font-size: clamp(11px, 4cqw, 15px);
+	font-weight: 600;
+	font-variant-numeric: tabular-nums;
+	color: var(--text-dim);
 }
 
 .hydration-panel[data-due] .hydration-actions {
-	width: 100%;
-	flex-flow: column nowrap;
+	flex-direction: column;
 	align-items: stretch;
-	justify-self: end;
 	gap: 2px;
 }
 
 .hydration-panel[data-due] .hydration-actions > button {
-	height: clamp(20px, 29cqh, 32px);
+	height: clamp(21px, 29cqh, 32px);
 	min-height: 0;
-	padding-inline: 6px;
+	padding-inline: clamp(5px, 2.5cqw, 10px);
 }
 
 .hydration-panel[data-due] .hydration-actions > .hydration-snooze {
-	height: clamp(17px, 23cqh, 24px);
-	color: rgb(255 255 255 / 64%);
+	height: clamp(16px, 22cqh, 23px);
 	font-size: 10px;
-	font-weight: 550;
-}
-
-.hydration-panel[data-due] .hydration-actions > .hydration-snooze:hover {
-	color: var(--text);
-}
-
-@container (max-width: 450px) {
-	.hydration-layout {
-		gap: 6px;
-		padding-inline: 8px;
-	}
-
-	.hydration-actions {
-		flex-wrap: nowrap;
-	}
+	font-weight: 500;
 }
 
 @container (max-width: 340px) {
-	.hydration-layout {
+	.hydration-panel:not([data-due]) .hydration-layout {
 		grid-template-columns: minmax(0, 1fr) max-content;
 		gap: 6px;
 		padding-inline: 8px;
 	}
 
-	.hydration-icon {
+	.hydration-panel:not([data-due]) .hydration-icon {
 		display: none;
-	}
-
-	.hydration-actions {
-		justify-self: end;
-	}
-}
-
-@container (max-width: 429px) {
-	.hydration-panel[data-due] .hydration-due {
-		font-size: clamp(18px, 7cqw, 28px);
-	}
-
-	.hydration-panel[data-due] .hydration-due:is(:lang(en), :lang(pt)) {
-		font-size: clamp(17px, 6cqw, 25px);
-	}
-}
-
-@container (max-width: 300px) {
-	.hydration-panel[data-due] .hydration-layout {
-		--hydration-due-rail: 75px;
-		gap: 4px;
-		padding-inline: 7px;
-	}
-
-	.hydration-panel[data-due] .hydration-due,
-	.hydration-panel[data-due] .hydration-due:is(:lang(en), :lang(pt)) {
-		font-size: clamp(15px, 6cqw, 18px);
 	}
 }
 
 @container (max-height: 100px) {
-	.hydration-layout {
+	.hydration-panel:not([data-due]) .hydration-layout {
 		gap: 4px;
 		padding-inline: 6px;
 	}
@@ -190,29 +169,6 @@
 
 	.hydration-hint {
 		font-size: 10px;
-	}
-
-	.hydration-panel[data-due] .hydration-due {
-		font-size: clamp(17px, 6cqw, 25px);
-	}
-
-	.hydration-panel[data-due] .hydration-actions > button {
-		padding-inline: 8px;
-	}
-}
-
-@container (max-height: 39px) {
-	.hydration-panel[data-due] .hydration-actions {
-		width: max-content;
-		flex-direction: row;
-		align-items: center;
-		gap: 3px;
-	}
-
-	.hydration-panel[data-due] .hydration-layout {
-		grid-template-columns: 18px minmax(0, 1fr) max-content;
-		gap: 4px;
-		padding-inline: 7px;
 	}
 }
 

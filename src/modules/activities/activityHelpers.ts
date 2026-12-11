@@ -1,3 +1,4 @@
+import type { NotificationPreset } from "../../core/types";
 import type { Activity } from "./types";
 
 /** Whether a card should render a circular battery ring instead of a linear progress bar. */
@@ -49,6 +50,13 @@ export function activityPopupKind(a: PopupActivity) {
 		if (a.icon === "battery") return "unplugged";
 	}
 	return null;
+}
+
+/** Short system signals and full-text previews have different reading space. */
+export function activityNotificationPreset(activity: PopupActivity): NotificationPreset {
+	const kind = activityPopupKind(activity);
+	const meter = ["volume", "brightness", "systemInput", "systemNetwork"].includes(activity.source);
+	return (kind !== null && kind !== "notification") || meter ? "brief" : "message";
 }
 
 export function batteryWarningColor(progress: number | null, fallback: string) {

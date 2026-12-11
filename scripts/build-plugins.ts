@@ -25,6 +25,9 @@ async function buildPluginCss(widget: string) {
 	const scan = new Scanner({
 		sources: [
 			{ base: root, pattern: `src/core/plugins/widgets/${widget}.tsx`, negated: false },
+			...(widget === "AiHubWidget"
+				? [{ base: root, pattern: "src/modules/ai-agents/common/components/AgentPicker.tsx", negated: false }]
+				: []),
 			...(widget === "ScheduleAssistantWidget"
 				? [{ base: root, pattern: "src/core/plugins/widgets/schedule/**/*.tsx", negated: false }]
 				: []),
@@ -95,6 +98,12 @@ virtual.set(
 virtual.set(
 	normalize(resolve(root, "src/assets/navopath.png")),
 	"export default globalThis.__ISLAND_PLUGIN_SDK__.assets.navopath;",
+);
+// An independent package has no sibling asset files. Embed the provider icon in its script.
+const antigravityIcon = resolve(root, "src/assets/antigravity-icon.svg");
+virtual.set(
+	normalize(antigravityIcon),
+	`export default ${JSON.stringify(`data:image/svg+xml;base64,${(await readFile(antigravityIcon)).toString("base64")}`)};`,
 );
 const sdkPlugin: BunPlugin = {
 	name: "island-shared-sdk",

@@ -99,7 +99,7 @@ pub fn registry() -> Vec<Arc<dyn Provider>> {
         Arc::new(clipboard::ClipboardProvider::default()),
         Arc::new(claude::ClaudeProvider::default()),
         Arc::new(codex::CodexProvider),
-        Arc::new(antigravity::AntigravityProvider::default()),
+        Arc::new(antigravity::AntigravityProvider),
         Arc::new(github::GithubProvider::default()),
         Arc::new(monitor::MonitorProvider::default()),
         Arc::new(calendar::CalendarProvider::default()),

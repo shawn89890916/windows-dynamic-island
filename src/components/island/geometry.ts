@@ -1,8 +1,8 @@
 import type { Transition } from "motion/react";
 import type { Appearance } from "../../core/appearance";
 import type { IslandOverlayRect } from "../../core/plugins/types";
-import type { IslandMode, ModuleEntry } from "../../core/types";
-import { PANEL_PRESETS, type PanelPreset } from "./panelPresets";
+import type { IslandMode, ModuleEntry, NotificationPreset } from "../../core/types";
+import { NOTIFICATION_PRESETS, PANEL_PRESETS, type PanelPreset } from "./panelPresets";
 
 export interface Geo {
 	width: number;
@@ -28,6 +28,8 @@ export interface Variant {
 	expandSpring: Transition;
 	/** Fast inward anticipation squeeze before expanding. */
 	retractSpring: Transition;
+	/** The first open uses the original, slightly underdamped width and height springs. */
+	expandTransition: Transition;
 	/** Taut snap-back spring when collapsing. */
 	collapseSpring: Transition;
 }
@@ -45,6 +47,16 @@ const DYNAMIC: Variant = {
 	shellSpring: { type: "spring", stiffness: 420, damping: 34, mass: 0.9 },
 	expandSpring: { type: "spring", stiffness: 330, damping: 27, mass: 0.9 },
 	retractSpring: { type: "spring", stiffness: 620, damping: 34, mass: 0.72 },
+	expandTransition: {
+		width: { type: "spring", stiffness: 400, damping: 25, mass: 0.85 },
+		height: { type: "spring", stiffness: 330, damping: 23, mass: 0.92 },
+		borderTopLeftRadius: { type: "spring", stiffness: 360, damping: 25, mass: 0.88 },
+		borderTopRightRadius: { type: "spring", stiffness: 360, damping: 25, mass: 0.88 },
+		borderBottomLeftRadius: { type: "spring", stiffness: 360, damping: 25, mass: 0.88 },
+		borderBottomRightRadius: { type: "spring", stiffness: 360, damping: 25, mass: 0.88 },
+		y: { type: "spring", stiffness: 420, damping: 32, mass: 0.85 },
+		opacity: { duration: 0.18 },
+	},
 	collapseSpring: { type: "spring", stiffness: 420, damping: 33, mass: 0.84 },
 };
 
@@ -60,6 +72,16 @@ const WINDOWS: Variant = {
 	shellSpring: { type: "spring", stiffness: 380, damping: 29, mass: 0.9 },
 	expandSpring: { type: "spring", stiffness: 300, damping: 20, mass: 0.9 },
 	retractSpring: { type: "spring", stiffness: 620, damping: 34, mass: 0.72 },
+	expandTransition: {
+		width: { type: "spring", stiffness: 380, damping: 22, mass: 0.85 },
+		height: { type: "spring", stiffness: 315, damping: 20, mass: 0.92 },
+		borderTopLeftRadius: { type: "spring", stiffness: 350, damping: 22, mass: 0.88 },
+		borderTopRightRadius: { type: "spring", stiffness: 350, damping: 22, mass: 0.88 },
+		borderBottomLeftRadius: { type: "spring", stiffness: 350, damping: 22, mass: 0.88 },
+		borderBottomRightRadius: { type: "spring", stiffness: 350, damping: 22, mass: 0.88 },
+		y: { type: "spring", stiffness: 400, damping: 28, mass: 0.85 },
+		opacity: { duration: 0.18 },
+	},
 	collapseSpring: { type: "spring", stiffness: 410, damping: 31, mass: 0.84 },
 };
 /** Windows Island at rest without the clock: a small, empty pill. */
@@ -106,6 +128,7 @@ export function geometry(
 	macCompact = false,
 	macCompactWidth = MAC_COMPACT_WIDTH,
 	panelPreset: PanelPreset = "standard",
+	notificationPreset?: NotificationPreset,
 ): Geo {
 	switch (mode) {
 		case "hidden":
@@ -126,7 +149,10 @@ export function geometry(
 		}
 		case "peek":
 		case "expanded":
-			return { ...v.expanded, ...PANEL_PRESETS[panelPreset] };
+			return {
+				...v.expanded,
+				...(notificationPreset ? NOTIFICATION_PRESETS[notificationPreset] : PANEL_PRESETS[panelPreset]),
+			};
 	}
 }
 

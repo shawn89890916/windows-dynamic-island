@@ -772,7 +772,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "AI 智能中枢",
 		titleKey: "marketplace.plugins.aiHub.name",
 		descKey: "marketplace.plugins.aiHub.desc",
-		version: "1.1.4",
+		version: "1.1.5",
 		description: "聚合监控 Antigravity、Claude Code、Codex 与 ChatGPT 会话状态与 Token 消耗，支持岛内直达及复制提示词并唤起客户端。",
 		author: {
 			name: "Antigravity",

@@ -81,6 +81,9 @@ export interface TokenUsage {
 }
 
 export interface AgentSnapshot {
+	/** A verified desktop process, even before its account service connects. */
+	running?: boolean;
+	installed?: boolean;
 	connection?: "connected" | "disconnected";
 	metricsHint?: string;
 	available: boolean;

@@ -579,6 +579,7 @@ export function createPluginModuleEntry(plugin: InstalledPlugin, t: Translate): 
 		priority: Math.max(0, Math.min(100, activity?.priority ?? 10)),
 		activityKey: pluginAttentionKey(manifest.id, activity),
 		peekDuration: activity?.peekDuration,
+		notificationPreset: timerCompletionKey ? ("message" as const) : undefined,
 		forceExpanded: activity?.forceExpanded,
 		swipeActivityKey: activity?.swipeActivityKey,
 		icon: dynamicScheduleIcon ?? staticIcon,

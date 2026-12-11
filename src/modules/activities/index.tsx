@@ -16,7 +16,7 @@ import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
 import { useAvailableCommunityPlugins } from "../../core/plugins/registry";
 import { moduleEnabled, readSetting, useSettings } from "../../core/settings";
 import type { IslandModule, ModuleView } from "../../core/types";
-import { pickActivitySlots } from "./activityHelpers";
+import { activityNotificationPreset, pickActivitySlots } from "./activityHelpers";
 import { ActivityCard } from "./components/ActivityCard";
 import { ActivityCompactLeft, ActivityCompactLevel, ActivityCompactRight } from "./components/ActivityCompact";
 import { ApiSettings } from "./components/ApiSettings";
@@ -86,9 +86,12 @@ export const activitiesModule: IslandModule = {
 				right: <ActivityCompactRight activity={top} />,
 				width: 320,
 			},
+			notificationPreset: alert?.expand ? activityNotificationPreset(alert) : undefined,
 			expanded: alert ? (
-				<div className="flex flex-col gap-1">
-					<ActivityCard activity={alert} apiPort={state?.apiPort} />
+				<div className="flex h-full min-h-0 flex-col" data-panel-fill>
+					<div className="my-auto">
+						<ActivityCard activity={alert} apiPort={state?.apiPort} />
+					</div>
 				</div>
 			) : ongoing.length > MAX_ROWS ? (
 				<div className="flex h-full flex-col gap-1 overflow-y-auto [scrollbar-width:none]" data-scroll data-panel-fill>

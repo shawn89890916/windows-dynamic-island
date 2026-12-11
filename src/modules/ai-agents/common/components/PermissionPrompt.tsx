@@ -70,10 +70,10 @@ export function PermissionPrompt({
 
 	return (
 		<div
-			className="agent-permission-card relative flex flex-col gap-2.5 rounded-[20px] bg-card px-4 py-3.5 shadow-[inset_0_0_0_1px_rgba(255,189,46,0.35)]"
+			className="agent-permission-card relative flex max-h-full min-h-0 flex-col gap-2 rounded-[var(--island-inset-radius,16px)] bg-card px-3 py-2 shadow-[inset_0_0_0_1px_rgba(255,189,46,0.35)]"
 			style={{ "--agent": agent.color } as React.CSSProperties}
 		>
-			<div className="agent-permission-stage flex min-w-0 items-center gap-2">
+			<div className="agent-permission-stage flex min-w-0 shrink-0 items-center gap-2">
 				<StatusGlyph agent={agent} status="waiting" size={16} />
 				<span className="min-w-0 flex-1 truncate text-[14px] font-[650]">
 					{t("agents.permission.title", { project: session.title || agent.name, tool: request.tool })}
@@ -87,7 +87,7 @@ export function PermissionPrompt({
 			</div>
 			{request.detail && (
 				<pre
-					className="agent-permission-stage agent-permission-detail max-h-13 overflow-y-auto rounded-[10px] bg-black/35 px-2.5 py-2 font-[Cascadia_Code,Consolas,monospace] text-[11.5px]/[1.45] break-all whitespace-pre-wrap text-text [scrollbar-width:none]"
+					className="agent-permission-stage agent-permission-detail max-h-36 min-h-0 overflow-y-auto rounded-[10px] bg-black/35 px-2.5 py-2 font-[Cascadia_Code,Consolas,monospace] text-[11.5px]/[1.45] break-all whitespace-pre-wrap text-text [scrollbar-width:none]"
 					data-scroll
 				>
 					{request.detail}
@@ -95,7 +95,7 @@ export function PermissionPrompt({
 			)}
 			<div
 				className={cn(
-					"agent-permission-stage agent-permission-actions flex items-center gap-2",
+					"agent-permission-stage agent-permission-actions flex shrink-0 flex-wrap items-center gap-2",
 					request.detail && "agent-permission-actions-delayed",
 				)}
 			>

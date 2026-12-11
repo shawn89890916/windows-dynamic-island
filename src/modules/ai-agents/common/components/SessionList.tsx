@@ -30,7 +30,7 @@ export function SessionList({ items, now, showAgent }: { items: AgentSessionRef[
 							key={`${agent.id}:${session.id}`}
 							layout
 							className={cn(
-								"flex h-7.5 items-center gap-2.5 text-[13px]",
+								"flex min-w-0 items-start gap-2.5 py-1.5 text-[12px]",
 								agent.openSession && session.cwd && "cursor-pointer rounded-lg hover:bg-white/5",
 							)}
 							title={agent.openSession && session.cwd ? t("agents.openProject") : undefined}
@@ -44,29 +44,35 @@ export function SessionList({ items, now, showAgent }: { items: AgentSessionRef[
 							exit={{ opacity: 0, height: 0 }}
 							transition={{ type: "spring", stiffness: 400, damping: 32 }}
 						>
-							{showAgent ? (
-								<StatusGlyph agent={agent} status={session.status} size={14} />
-							) : (
-								<StatusDot status={session.status} color={agent.color} />
-							)}
-							<span className="font-[650] whitespace-nowrap">{session.title || agent.name}</span>
-							<span
-								className={cn("min-w-0 flex-1 truncate text-text-dim", session.status === "waiting" && "text-warn")}
-								title={detail(session) ?? undefined}
-							>
-								{/* Busy: what it's doing. Otherwise what it was asked, which tells apart sessions of one project. */}
-								{running ? session.activity : (session.prompt ?? session.summary ?? session.activity)}
+							<span className="mt-0.5 flex h-4 shrink-0 items-center">
+								{showAgent ? (
+									<StatusGlyph agent={agent} status={session.status} size={14} />
+								) : (
+									<StatusDot status={session.status} color={agent.color} />
+								)}
 							</span>
+							<div className="min-w-0 flex-1">
+								<div className="wrap-anywhere font-[650] leading-snug">{session.title || agent.name}</div>
+								<div
+									className={cn(
+										"wrap-anywhere whitespace-pre-wrap text-[11.5px] leading-snug text-text-dim",
+										session.status === "waiting" && "text-warn",
+									)}
+									title={detail(session) ?? undefined}
+								>
+									{running ? session.activity : (session.prompt ?? session.summary ?? session.activity)}
+								</div>
+							</div>
 							{session.contextPct != null && (
 								<span
-									className="rounded-full bg-white/7 px-1.5 py-px text-[11px] text-text-faint"
+									className="shrink-0 rounded-full bg-white/7 px-1.5 py-px text-[11px] text-text-faint"
 									title={t("agents.contextUsed")}
 								>
 									{Math.round(session.contextPct)}%
 								</span>
 							)}
 							<span
-								className="min-w-14 text-right text-[12px] font-semibold text-text-faint tabular-nums"
+								className="min-w-12 shrink-0 text-right text-[12px] font-semibold text-text-faint tabular-nums"
 								style={{ color: running ? agent.color : undefined }}
 							>
 								{time}

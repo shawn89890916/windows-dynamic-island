@@ -72,6 +72,7 @@ export function HydrationPanel({
 	const pausedLabel = pausedRemaining === null ? null : remainingLabel(Date.now() + pausedRemaining, Date.now());
 
 	const value = running ? remainingLabel(deadline, now) : pausedLabel;
+	const dueClock = deadline === null ? "00:00" : remainingLabel(deadline, now);
 
 	return (
 		<div
@@ -81,10 +82,16 @@ export function HydrationPanel({
 			onClick={(e) => e.stopPropagation()}
 		>
 			<div className="hydration-layout">
-				{due ? <HydrationDueIcon /> : <DropletIcon className="hydration-icon" size={25} aria-hidden="true" />}
+				{!due && <DropletIcon className="hydration-icon" size={25} aria-hidden="true" />}
 				<div className="hydration-display">
 					{due ? (
-						<strong className="hydration-due">{t("hydration.titleDue")}</strong>
+						<div className="hydration-due-line">
+							<HydrationDueIcon />
+							<strong className="hydration-due">{t("hydration.titleDue")}</strong>
+							<span className="hydration-due-clock" data-hydration-countdown={dueClock}>
+								{dueClock}
+							</span>
+						</div>
 					) : value !== null ? (
 						<HydrationReadout value={value} hint={t(paused ? "hydration.paused" : "hydration.next")} />
 					) : (

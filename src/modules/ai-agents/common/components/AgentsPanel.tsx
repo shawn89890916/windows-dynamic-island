@@ -1,12 +1,14 @@
-import { CheckIcon, ExternalLinkIcon, XIcon } from "lucide-react";
+import { ChartNoAxesColumnIncreasingIcon, CheckIcon, ExternalLinkIcon, ListIcon, XIcon } from "lucide-react";
 import { useState } from "react";
 import { SectionLabel } from "../../../../components/ui/text";
 import { cn } from "../../../../core/cn";
 import { useT } from "../../../../core/i18n";
 import { useNow } from "../format";
 import { feedbackCopyKey, type PermissionFeedback } from "../permissionFeedback";
+import { useAgentSelection } from "../selection";
 import type { AgentDefinition, AgentSessionRef, AgentSnapshot, UsageAlert as UsageAlertData } from "../types";
 import { AgentCard } from "./AgentCard";
+import { AgentPicker } from "./AgentPicker";
 import { PermissionPrompt } from "./PermissionPrompt";
 import { SessionList } from "./SessionList";
 import { UsageAlertBanner } from "./UsageAlert";
@@ -34,35 +36,33 @@ export function AgentsPanel({
 	const now = useNow(busy ? 1000 : 30_000);
 	const t = useT();
 	const asking = sessions.filter((s) => s.session.permission && s.agent.decide);
-	// A deliberate tab selection stays put for this expanded interaction. Otherwise,
-	// follow the configured default (which already reflects active-agent priority).
-	const [picked, setPicked] = useState<string | null>(null);
+	const options = agents.map((agent, index) => ({ ...agent, snapshot: snapshots[index] }));
+	const { selected, preference, choose } = useAgentSelection(options, defaultAgentId);
+	const [details, showDetails] = useState(false);
+	const agent = options.find(({ id }) => id === selected) ?? options[0];
+	const snapshot = agent.snapshot;
+	const usage = snapshot.usage;
+	const ownSessions = sessions.filter((item) => item.agent.id === agent.id);
+	const status = ownSessions[0]?.session.status;
+	const statusText = t(
+		status === "working"
+			? "agents.status.working"
+			: status === "waiting"
+				? "agents.status.waiting"
+				: snapshot.connection === "connected"
+					? "agents.status.connected"
+					: snapshot.running
+						? "pluginQuality.providerRunning"
+						: snapshot.installed
+							? "pluginQuality.providerInstalled"
+							: snapshot.connection === "disconnected"
+								? "agents.status.disconnected"
+								: "agents.status.idle",
+	);
 
-	const preferredId = picked && agents.some((a) => a.id === picked) ? picked : defaultAgentId;
-	const preferredIndex = agents.findIndex((a) => a.id === preferredId);
-	const index = Math.max(0, preferredIndex);
-	const agent = agents[index];
-	const usage = snapshots[index]?.usage;
-
-	const agentSession = sessions.find((s) => s.agent.id === agent.id)?.session;
-	const statusKey = agentSession?.status ?? "idle";
-	const statusText =
-		snapshots[index]?.connection === "disconnected"
-			? t("agents.status.disconnected")
-			: snapshots[index]?.connection === "connected"
-				? t("agents.status.connected")
-				: statusKey === "working"
-					? t("agents.status.working")
-					: statusKey === "waiting"
-						? t("agents.status.waiting")
-						: statusKey === "done"
-							? t("agents.status.done")
-							: t("agents.status.idle");
-
-	// Something to answer: just that, and the sessions.
 	if (asking.length) {
 		return (
-			<div className="flex flex-col gap-3">
+			<div className="flex h-full min-h-0 flex-col gap-2" data-panel-fill>
 				<PermissionPrompt
 					key={asking[0].session.permission?.id}
 					item={asking[0]}
@@ -70,81 +70,64 @@ export function AgentsPanel({
 					more={asking.length - 1}
 					onDecided={onPermissionDecided}
 				/>
-				<div className="flex min-h-0 flex-col gap-1.5">
-					<SectionLabel>{t("agents.now")}</SectionLabel>
-					<SessionList items={sessions} now={now} showAgent={agents.length > 1} />
-				</div>
+				{sessions.length > 1 && (
+					<div className="min-h-0 flex-1 overflow-y-auto" data-scroll>
+						<SectionLabel>{t("agents.now")}</SectionLabel>
+						<SessionList items={sessions} now={now} showAgent={agents.length > 1} />
+					</div>
+				)}
 			</div>
 		);
 	}
 
 	return (
-		<div className="flex flex-col gap-2.5">
-			{/* Top Bar: Agents Tab List & Status/App Launch Action */}
-			<div className="flex items-center justify-between gap-2">
-				{agents.length > 1 && (
-					<div className="flex gap-1.5" role="tablist">
-						{agents.map((a) => (
-							<button
-								type="button"
-								key={a.id}
-								role="tab"
-								aria-selected={a === agent}
-								className={cn(
-									"inline-flex h-6 cursor-pointer items-center gap-1.5 rounded-full bg-white/5 px-2.5 text-[12px] font-[650] text-text-faint transition-colors duration-150 hover:bg-white/9 hover:text-text-dim",
-									a === agent &&
-										"bg-[color-mix(in_srgb,var(--agent)_18%,transparent)] text-(--agent) hover:bg-[color-mix(in_srgb,var(--agent)_18%,transparent)] hover:text-(--agent)",
-								)}
-								style={{ "--agent": a.color } as React.CSSProperties}
-								onClick={(e) => {
-									e.stopPropagation();
-									setPicked(a.id);
-								}}
-							>
-								<a.Icon size={14} />
-								{a.name}
-							</button>
-						))}
-					</div>
-				)}
-
-				<div className="ml-auto flex items-center gap-2">
-					<span className="flex items-center gap-1.5 rounded-full bg-white/6 px-2 py-0.5 text-[11px] font-medium text-text-dim">
-						<span
-							className={cn("size-1.5 rounded-full", statusKey === "working" && "animate-pulse")}
-							style={{ background: agent.color }}
-						/>
+		<section className="flex h-full min-h-0 flex-col gap-2" data-panel-fill>
+			<header className="relative z-10 flex shrink-0 items-center justify-between gap-2">
+				<AgentPicker options={options} selected={selected} preference={preference} choose={choose} />
+				<div className="flex shrink-0 items-center gap-1.5">
+					<span className="flex items-center gap-1.5 text-[11px] text-text-dim">
+						<span className="size-1.5 rounded-full" style={{ background: agent.color }} />
 						{statusText}
 					</span>
+					<button
+						type="button"
+						aria-label={t(details ? "pluginQuality.providerOverview" : "pluginQuality.providerUsage")}
+						title={t(details ? "pluginQuality.providerOverview" : "pluginQuality.providerUsage")}
+						aria-pressed={details}
+						onClick={() => showDetails(!details)}
+						className="grid size-7 place-items-center rounded-lg text-text-dim hover:bg-white/10 hover:text-text"
+					>
+						{details ? <ListIcon size={15} /> : <ChartNoAxesColumnIncreasingIcon size={15} />}
+					</button>
 					{agent.launchApp && (
 						<button
 							type="button"
-							className="flex h-6 cursor-pointer items-center gap-1 rounded-full bg-white/8 px-2 text-[11px] font-semibold text-text-dim hover:bg-white/14 hover:text-text transition-colors"
-							onClick={(e) => {
-								e.stopPropagation();
-								agent.launchApp?.();
-							}}
+							aria-label={t("agents.launchApp")}
 							title={t("agents.launchApp")}
+							onClick={() => agent.launchApp?.()}
+							className="grid size-7 place-items-center rounded-lg text-text-dim hover:bg-white/10 hover:text-text"
 						>
-							<ExternalLinkIcon size={11} />
-							<span>{t("agents.launchApp")}</span>
+							<ExternalLinkIcon size={14} />
 						</button>
 					)}
 				</div>
+			</header>
+			<div className="min-h-0 flex-1 space-y-2 overflow-y-auto" data-scroll>
+				{usageAlert && <UsageAlertBanner alert={usageAlert} />}
+				{permissionFeedback && !usageAlert && <PermissionFeedbackBanner feedback={permissionFeedback} />}
+				<AgentCard key={agent.id} agent={agent} snapshot={snapshot} now={now} summary={!details} />
+				{details ? (
+					usage?.daily.length ? (
+						<UsageChart usage={usage} color={agent.color} />
+					) : null
+				) : (
+					<section>
+						<SectionLabel>{t("agents.now")}</SectionLabel>
+						<SessionList items={ownSessions} now={now} showAgent={false} />
+					</section>
+				)}
 			</div>
-
-			{usageAlert && <UsageAlertBanner alert={usageAlert} />}
-			{permissionFeedback && !usageAlert && <PermissionFeedbackBanner feedback={permissionFeedback} />}
-
-			<AgentCard key={agent.id} agent={agent} snapshot={snapshots[index]} now={now} />
-
-			{usage?.daily.length ? <UsageChart usage={usage} color={agent.color} /> : null}
-
-			<div className="flex min-h-0 flex-col gap-1.5">
-				<SectionLabel>{t("agents.now")}</SectionLabel>
-				<SessionList items={sessions} now={now} showAgent={agents.length > 1} />
-			</div>
-		</div>
+		</section>
 	);
 }
 

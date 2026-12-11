@@ -1,15 +1,6 @@
-import {
-	ActivityIcon,
-	BotIcon,
-	CheckCircle2Icon,
-	Code2Icon,
-	ExternalLinkIcon,
-	FlameIcon,
-	SendIcon,
-} from "lucide-react";
-import { AnimatePresence, motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
-import { command, openExternal } from "../../../core/bridge";
+import { ArrowUpRightIcon, PanelsTopLeftIcon, SendIcon } from "lucide-react";
+import { useEffect, useState } from "react";
+import { command, openExternal, providerAction } from "../../../core/bridge";
 import { useT } from "../../../core/i18n";
 import { useIsland } from "../../../core/island";
 import { ChatGptIcon } from "../../../modules/ai-agents/chatgpt/ChatGptIcon";
@@ -18,329 +9,200 @@ import { ClaudeIcon } from "../../../modules/ai-agents/claude/ClaudeIcon";
 import { useClaude } from "../../../modules/ai-agents/claude/useClaude";
 import { CodexIcon } from "../../../modules/ai-agents/codex/CodexIcon";
 import { useCodex } from "../../../modules/ai-agents/codex/useCodex";
+import { AgentPicker } from "../../../modules/ai-agents/common/components/AgentPicker";
 import { formatTokens } from "../../../modules/ai-agents/common/format";
-import type { AgentSnapshot } from "../../../modules/ai-agents/common/types";
+import { useAgentSelection } from "../../../modules/ai-agents/common/selection";
 import { AntigravityIcon } from "../../../modules/ai-agents/gemini/AntigravityIcon";
 import { useGemini } from "../../../modules/ai-agents/gemini/useGemini";
 import { usePanelSummary } from "./usePanelSummary";
 
-export type AgentId = "gemini" | "claude" | "codex" | "chatgpt";
-
-interface AgentDef {
-	id: AgentId;
-	name: string;
-	brandColor: string;
-	protocolUrl: string;
-	webUrl: string;
-}
-
-const AGENT_CONFIGS: Record<AgentId, AgentDef> = {
-	gemini: {
-		id: "gemini",
-		name: "Antigravity",
-		brandColor: "#388BFD",
-		protocolUrl: "antigravity://",
-		webUrl: "https://aistudio.google.com",
-	},
-	claude: {
-		id: "claude",
-		name: "Claude Code",
-		brandColor: "#D97757",
-		protocolUrl: "claude://",
-		webUrl: "https://claude.ai",
-	},
-	codex: {
-		id: "codex",
-		name: "OpenAI Codex",
-		brandColor: "#8B9CFF",
-		protocolUrl: "codex://",
-		webUrl: "https://chatgpt.com/codex",
-	},
-	chatgpt: {
-		id: "chatgpt",
-		name: "ChatGPT",
-		brandColor: "#10A37F",
-		protocolUrl: "chatgpt://",
-		webUrl: "https://chatgpt.com",
-	},
+const launch = {
+	gemini: () => providerAction("gemini", "launch"),
+	claude: () => openExternal("claude://"),
+	codex: () => openExternal("codex://"),
+	chatgpt: () => openExternal("chatgpt://"),
 };
+
+type Feedback = "copied" | "copyError" | "launchError";
 
 export function AiHubWidget({ settings }: { settings: Record<string, unknown> }) {
 	const t = useT();
-	const island = useIsland();
-
-	const initialAgent = (settings.defaultAgent as AgentId) || "claude";
-	const [activeAgentId, setActiveAgentId] = useState<AgentId>(initialAgent);
-	const [promptInput, setPromptInput] = useState("");
-	const [dispatchedSuccess, setDispatchedSuccess] = useState(false);
-
-	const inputRef = useRef<HTMLInputElement>(null);
-
-	// Read REAL live snapshots from each agent provider
-	const claudeSnap = useClaude();
-	const codexSnap = useCodex();
-	const geminiSnap = useGemini();
-	const chatgptSnap = useChatGpt();
-
-	const snapshots: Record<AgentId, AgentSnapshot> = {
-		claude: claudeSnap,
-		codex: codexSnap,
-		gemini: geminiSnap,
-		chatgpt: chatgptSnap,
-	};
-
-	useEffect(() => {
-		return () => {
-			island.keepOpen(false, "ai-hub");
-		};
-	}, [island]);
-
-	const currentMeta = AGENT_CONFIGS[activeAgentId];
-	const currentSnap = snapshots[activeAgentId];
-
-	const isAvailable = currentSnap?.available ?? false;
-	const hasData = Boolean(
-		currentSnap?.sessions.length || currentSnap?.limits.length || currentSnap?.tokensToday || currentSnap?.usage,
-	);
+	const { keepOpen, expand } = useIsland();
+	const opts = [
+		{ id: "gemini", name: "Antigravity", color: "#83B3FF", Icon: AntigravityIcon, snapshot: useGemini() },
+		{ id: "claude", name: "Claude Code", color: "#E7A084", Icon: ClaudeIcon, snapshot: useClaude() },
+		{ id: "codex", name: "Codex", color: "#ABB8FF", Icon: CodexIcon, snapshot: useCodex() },
+		{ id: "chatgpt", name: "ChatGPT", color: "#7EDDBF", Icon: ChatGptIcon, snapshot: useChatGpt() },
+	] as const;
+	const { selected, preference, choose } = useAgentSelection([...opts], String(settings.defaultAgent ?? "gemini"));
+	const current = opts.find(({ id }) => id === selected) ?? opts[0];
+	const snapshot = current.snapshot;
+	const session =
+		snapshot.sessions.find(({ status }) => status === "working" || status === "waiting") ?? snapshot.sessions[0];
+	const tokens = snapshot.tokensToday;
+	const hasData = Boolean(session || snapshot.limits.length || tokens || snapshot.usage);
+	const [input, setInput] = useState("");
+	const [busy, setBusy] = useState(false);
+	const [feedback, setFeedback] = useState<Feedback>();
 	usePanelSummary("com.island.ai-hub", !hasData);
-	const activeSession = currentSnap?.sessions?.[0];
-	const isWorking = activeSession?.status === "working";
 
-	const activeTaskText = !isAvailable
-		? t("marketplace.widgets.pluginExtras.aiHub.notConfigured")
-		: activeSession
-			? activeSession.activity ||
-				activeSession.prompt ||
-				activeSession.title ||
-				t("marketplace.widgets.pluginExtras.aiHub.working")
-			: t("marketplace.widgets.pluginExtras.aiHub.idle");
+	useEffect(() => () => keepOpen(false, "ai-hub-input"), [keepOpen]);
+	useEffect(() => {
+		if (!feedback) return;
+		const timer = window.setTimeout(() => setFeedback(undefined), 3000);
+		return () => window.clearTimeout(timer);
+	}, [feedback]);
 
-	const tokensTotal = currentSnap?.tokensToday
-		? currentSnap.tokensToday.input +
-			currentSnap.tokensToday.output +
-			currentSnap.tokensToday.cacheRead +
-			currentSnap.tokensToday.cacheWrite
-		: null;
-	const tokensText = tokensTotal !== null ? formatTokens(tokensTotal) : "--";
-
-	const limitPct = currentSnap?.limits?.[0]?.usedPct ?? null;
-
-	const handleLaunchApp = (agent: AgentDef, e?: React.MouseEvent) => {
-		e?.stopPropagation();
-		openExternal(agent.protocolUrl);
-	};
-
-	const handleDispatchPrompt = (e?: React.FormEvent) => {
-		e?.preventDefault();
-		if (!promptInput.trim()) return;
-
-		if (navigator.clipboard) {
-			navigator.clipboard.writeText(promptInput.trim());
+	const status = t(
+		session?.status === "waiting"
+			? "agents.status.waiting"
+			: session?.status === "working"
+				? "agents.status.working"
+				: snapshot.connection === "connected"
+					? "agents.status.connected"
+					: snapshot.running
+						? "pluginQuality.providerRunning"
+						: snapshot.installed
+							? "pluginQuality.providerInstalled"
+							: snapshot.available
+								? "agents.status.idle"
+								: "agents.status.disconnected",
+	);
+	const activity = session?.activity || session?.prompt || session?.summary;
+	const note = snapshot.limitsHint ?? t("marketplace.widgets.pluginExtras.aiHub.idle");
+	const launchCurrent = async () => {
+		try {
+			await launch[selected]();
+			return true;
+		} catch {
+			setFeedback("launchError");
+			return false;
 		}
-
-		handleLaunchApp(currentMeta);
-
-		setDispatchedSuccess(true);
-		setPromptInput("");
-		setTimeout(() => setDispatchedSuccess(false), 2400);
 	};
-
-	const renderAgentIcon = (id: AgentId, size = 15) => {
-		switch (id) {
-			case "gemini":
-				return <AntigravityIcon size={size} />;
-			case "claude":
-				return <ClaudeIcon size={size} />;
-			case "codex":
-				return <CodexIcon size={size} />;
-			case "chatgpt":
-				return <ChatGptIcon size={size} />;
+	const dispatch = async (event: React.FormEvent) => {
+		event.preventDefault();
+		const value = input.trim();
+		if (!value || busy) return;
+		setBusy(true);
+		try {
+			await navigator.clipboard.writeText(value);
+			if (await launchCurrent()) {
+				setInput("");
+				setFeedback("copied");
+			}
+		} catch {
+			setFeedback("copyError");
+		} finally {
+			setBusy(false);
 		}
 	};
 
 	return (
-		<div className="flex flex-col justify-between gap-2 select-none px-1 py-0.5">
-			{/* Top Bar: Multi-Agent Switcher Tabs & Launch Action */}
-			<div className="flex items-center justify-between gap-2 border-b border-white/8 pb-1.5">
-				<div
-					className="flex min-w-0 items-center gap-1 overflow-x-auto rounded-full bg-white/[0.04] p-0.5 ring-1 ring-white/8 no-scrollbar"
-					role="tablist"
-				>
-					{(Object.keys(AGENT_CONFIGS) as AgentId[]).map((agentKey) => {
-						const a = AGENT_CONFIGS[agentKey];
-						const snap = snapshots[agentKey];
-						const isSelected = a.id === activeAgentId;
-						const hasWork = snap?.sessions?.some((s) => s.status === "working");
-						return (
-							<button
-								key={a.id}
-								type="button"
-								onClick={() => setActiveAgentId(a.id)}
-								className={`relative flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium whitespace-nowrap transition-colors ${
-									isSelected ? "text-white" : "text-text-faint hover:text-text"
-								}`}
-								style={{
-									color: isSelected ? a.brandColor : undefined,
-								}}
-							>
-								{isSelected && (
-									<motion.span
-										layoutId="ai-hub-agent"
-										transition={{ type: "spring", stiffness: 460, damping: 34 }}
-										className="absolute inset-0 rounded-full border bg-white/10 shadow-sm"
-										style={{ borderColor: `${a.brandColor}55` }}
-									/>
-								)}
-								<span className="relative z-10 flex items-center gap-1.5">
-									{renderAgentIcon(a.id, 13)}
-									<span>{a.name}</span>
-									{hasWork && (
-										<span className="size-1.5 rounded-full animate-pulse" style={{ backgroundColor: a.brandColor }} />
-									)}
-								</span>
-							</button>
-						);
-					})}
-				</div>
-
-				<div className="flex shrink-0 items-center gap-1.5">
-					<button
-						type="button"
-						onClick={() => island.expand(activeAgentId)}
-						className="flex cursor-pointer items-center gap-1 rounded-full border border-white/10 bg-white/8 px-2.5 py-1 text-[10.5px] font-medium whitespace-nowrap text-text transition-colors hover:bg-white/14"
-					>
-						<span>{t("marketplace.widgets.pluginExtras.aiHub.openInIsland")}</span>
-					</button>
-					<button
-						type="button"
-						onClick={(e) => handleLaunchApp(currentMeta, e)}
-						className="flex cursor-pointer items-center gap-1 rounded-full border border-white/8 bg-white/6 px-2.5 py-1 text-[10.5px] whitespace-nowrap text-text-dim transition-colors hover:bg-white/10 hover:text-white"
-					>
-						<span>{t("marketplace.widgets.pluginExtras.aiHub.openClient")}</span>
-						<ExternalLinkIcon size={11} />
-					</button>
-				</div>
-			</div>
-
-			{/* Middle Row: Real Agent HUD Telemetry */}
-			<div className="grid grid-cols-[1.6fr_1fr] gap-3 items-center py-1">
-				{/* Left HUD: Active Task & Model */}
-				<div className="flex flex-col justify-center gap-1 rounded-xl bg-white/4 border border-white/6 px-3 py-1.5">
-					<div className="flex items-center justify-between">
-						<div className="flex items-center gap-1.5 min-w-0 flex-1 mr-2">
-							<FlameIcon
-								size={12}
-								className="flex-none"
-								style={{ color: isWorking ? currentMeta.brandColor : "#64748B" }}
-							/>
-							<span className="text-[11px] font-semibold text-text truncate">{activeTaskText}</span>
-						</div>
-						{currentSnap?.model && (
-							<span
-								className="flex-none rounded-md px-1.5 py-0.5 font-mono text-[9.5px] font-medium"
-								style={{
-									backgroundColor: `${currentMeta.brandColor}22`,
-									color: currentMeta.brandColor,
-								}}
-							>
-								{currentSnap.model}
-							</span>
-						)}
-					</div>
-
-					{/* Rate limit / Context meter */}
-					<div className="flex items-center gap-2 pt-0.5">
-						<div className="h-1 flex-1 rounded-full bg-white/10 overflow-hidden">
-							<div
-								className="h-full rounded-full transition-all duration-300"
-								style={{
-									width: limitPct !== null ? `${limitPct}%` : "0%",
-									backgroundColor: currentMeta.brandColor,
-								}}
-							/>
-						</div>
-						<span className="font-mono text-[9.5px] text-text-faint tabular-nums shrink-0">
-							{limitPct !== null
-								? t("marketplace.widgets.pluginExtras.aiHub.quota", { n: limitPct })
-								: t("marketplace.widgets.pluginExtras.aiHub.noQuota")}
-						</span>
-					</div>
-				</div>
-
-				{/* Right HUD: Tokens & Status Badges */}
-				<div className="flex flex-col justify-center gap-1 rounded-xl bg-white/4 border border-white/6 px-3 py-1.5">
-					<div className="flex items-center justify-between text-[10.5px]">
-						<span className="text-text-faint flex items-center gap-1">
-							<Code2Icon size={12} />
-							{t("marketplace.widgets.pluginExtras.aiHub.tokensToday")}
-						</span>
-						<span className="font-mono text-text font-medium text-[11px] tabular-nums">{tokensText}</span>
-					</div>
-					<div className="flex items-center justify-between text-[10.5px]">
-						<span className="text-text-faint flex items-center gap-1">
-							<ActivityIcon size={12} />
-							{t("marketplace.widgets.pluginExtras.aiHub.runStatus")}
-						</span>
-						<span
-							className="font-medium text-[10.5px]"
-							style={{ color: isWorking ? "#34D399" : isAvailable ? "#94A3B8" : "#E11D48" }}
+		<section className="flex h-full min-h-0 flex-col gap-2 text-text" data-panel-fill data-no-drag>
+			<header className="relative z-10 flex shrink-0 items-center justify-between gap-2">
+				<AgentPicker options={[...opts]} selected={selected} preference={preference} choose={choose} />
+				<div className="flex shrink-0 items-center gap-1">
+					{selected !== "chatgpt" && (
+						<button
+							type="button"
+							onClick={() => expand("ai-agents")}
+							aria-label={t("marketplace.widgets.pluginExtras.aiHub.openInIsland")}
+							title={t("marketplace.widgets.pluginExtras.aiHub.openInIsland")}
+							className="grid size-7 place-items-center rounded-lg text-text-dim hover:bg-white/10 hover:text-text"
 						>
-							{isWorking
-								? t("marketplace.widgets.pluginExtras.aiHub.workingStatus")
-								: isAvailable
-									? t("marketplace.widgets.pluginExtras.aiHub.ready")
-									: t("marketplace.widgets.pluginExtras.aiHub.disconnected")}
-						</span>
-					</div>
-				</div>
-			</div>
-
-			{/* Bottom Row: Universal Prompt Dispatcher with Input Protection */}
-			<form
-				onSubmit={handleDispatchPrompt}
-				className="flex items-center gap-2 rounded-xl bg-white/6 border border-white/8 focus-within:border-indigo-400/50 px-3 py-1 transition-colors"
-				data-no-drag
-			>
-				<BotIcon size={14} style={{ color: currentMeta.brandColor }} className="shrink-0" />
-				<input
-					ref={inputRef}
-					type="text"
-					value={promptInput}
-					onChange={(e) => setPromptInput(e.target.value)}
-					onFocus={() => island.keepOpen(true, "ai-hub")}
-					onBlur={() => island.keepOpen(false, "ai-hub")}
-					onMouseDown={() => {
-						island.keepOpen(true, "ai-hub");
-						command("focus_island");
-					}}
-					placeholder={t("marketplace.widgets.pluginExtras.aiHub.prompt", { name: currentMeta.name })}
-					className="flex-1 min-w-0 bg-transparent text-xs text-text placeholder:text-text-faint focus:outline-none"
-				/>
-
-				<AnimatePresence>
-					{dispatchedSuccess && (
-						<motion.span
-							initial={{ opacity: 0, scale: 0.9 }}
-							animate={{ opacity: 1, scale: 1 }}
-							exit={{ opacity: 0 }}
-							className="text-[10px] font-medium text-emerald-400 shrink-0 flex items-center gap-1"
-						>
-							<CheckCircle2Icon size={11} />
-							<span>{t("marketplace.widgets.pluginExtras.aiHub.dispatched")}</span>
-						</motion.span>
+							<PanelsTopLeftIcon size={14} />
+						</button>
 					)}
-				</AnimatePresence>
-
+					<button
+						type="button"
+						onClick={() => void launchCurrent()}
+						aria-label={t("marketplace.widgets.pluginExtras.aiHub.openClient")}
+						title={t("marketplace.widgets.pluginExtras.aiHub.openClient")}
+						className="grid size-7 place-items-center rounded-lg text-text-dim hover:bg-white/10 hover:text-text"
+					>
+						<ArrowUpRightIcon size={15} />
+					</button>
+				</div>
+			</header>
+			<div
+				className="min-h-0 flex-1 overflow-y-auto rounded-[var(--island-inset-radius)] bg-white/5 px-3 py-2"
+				data-scroll
+			>
+				<div className="flex flex-wrap items-start justify-between gap-x-2 gap-y-1 text-[11px]">
+					<strong className="min-w-0 grow wrap-anywhere text-[13px] font-semibold">{session?.title || status}</strong>
+					{session && (
+						<span className="shrink-0" style={{ color: current.color }}>
+							{status}
+						</span>
+					)}
+				</div>
+				{snapshot.model && <p className="mt-0.5 wrap-anywhere text-[11px] text-text-dim">{snapshot.model}</p>}
+				<p className="mt-1 whitespace-pre-wrap wrap-anywhere text-[12px]/[1.4] text-text-dim">{activity || note}</p>
+				{(tokens || snapshot.limits.length > 0) && (
+					<dl className="mt-2 grid min-w-0 gap-1.5 border-t border-white/8 pt-2 text-[11px]">
+						{tokens && (
+							<div className="flex justify-between gap-2">
+								<dt className="text-text-dim">{t("marketplace.widgets.pluginExtras.aiHub.tokensToday")}</dt>
+								<dd className="font-semibold tabular-nums">
+									{formatTokens(tokens.input + tokens.output + tokens.cacheRead + tokens.cacheWrite)}
+								</dd>
+							</div>
+						)}
+						{snapshot.limits.map((limit) => (
+							<div key={limit.id} className="grid min-w-0 grid-cols-[1fr_auto] gap-x-2 gap-y-1">
+								<dt className="wrap-anywhere text-text-dim">{limit.label}</dt>
+								<dd className="font-medium tabular-nums">{Math.round(limit.usedPct)}%</dd>
+								<progress
+									aria-label={limit.label}
+									max={100}
+									value={limit.usedPct}
+									className="col-span-2 h-1 w-full appearance-none overflow-hidden rounded-full bg-white/10 [&::-webkit-progress-bar]:bg-white/10 [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-current"
+									style={{ color: current.color }}
+								/>
+							</div>
+						))}
+					</dl>
+				)}
+			</div>
+			<form
+				onSubmit={dispatch}
+				className="relative flex shrink-0 items-center gap-1 rounded-full bg-white/8 py-0.5 pr-1 pl-3 focus-within:bg-white/12"
+			>
+				<input
+					type="text"
+					value={input}
+					onChange={(event) => setInput(event.target.value)}
+					onFocus={() => keepOpen(true, "ai-hub-input")}
+					onBlur={() => keepOpen(false, "ai-hub-input")}
+					onMouseDown={() => void command("focus_island")}
+					aria-label={t("marketplace.widgets.pluginExtras.aiHub.prompt", { name: current.name })}
+					placeholder={t("marketplace.widgets.pluginExtras.aiHub.prompt", { name: current.name })}
+					className="h-7 min-w-0 flex-1 bg-transparent text-xs text-text placeholder:text-text-faint focus:outline-none"
+				/>
 				<button
 					type="submit"
-					disabled={!promptInput.trim()}
-					className="flex cursor-pointer items-center gap-1 rounded-full px-3 py-1 text-[11px] font-medium text-white shadow transition-colors disabled:cursor-not-allowed disabled:opacity-40"
-					style={{ backgroundColor: currentMeta.brandColor }}
+					disabled={!input.trim() || busy}
+					aria-label={t("marketplace.widgets.pluginExtras.aiHub.dispatch")}
+					title={t("marketplace.widgets.pluginExtras.aiHub.dispatch")}
+					className="grid size-7 shrink-0 place-items-center rounded-full bg-white/10 hover:bg-white/16 disabled:opacity-35"
 				>
-					<SendIcon size={11} />
-					<span>{t("marketplace.widgets.pluginExtras.aiHub.dispatch")}</span>
+					<SendIcon size={13} />
 				</button>
+				{feedback && (
+					<span
+						role="status"
+						className="absolute right-0 bottom-full z-10 mb-1 rounded-lg bg-[#232429] px-2 py-1 text-[11px]"
+					>
+						{t(
+							feedback === "copied"
+								? "marketplace.widgets.pluginExtras.aiHub.dispatched"
+								: feedback === "copyError"
+									? "pluginQuality.providerClipboardFailed"
+									: "pluginQuality.providerLaunchFailed",
+						)}
+					</span>
+				)}
 			</form>
-		</div>
+		</section>
 	);
 }
