@@ -1,5 +1,7 @@
 import { MusicIcon, PauseIcon, PlayIcon } from "lucide-react";
+import type { CSSProperties } from "react";
 import { useT } from "../../../core/i18n";
+import { useIsland } from "../../../core/island";
 import { useSetting } from "../../../core/settings";
 import { useLayoutBox } from "../../../core/useLayoutBox";
 import { type MusicState, musicAction, useLivePosition } from "../hooks/useMusic";
@@ -32,7 +34,9 @@ export function MusicPanel({
 	const videoEnabled = useSetting(musicSettings.video);
 	const mirror = useMirrorVideo(music?.youtubeId);
 	const { ref, width, height } = useLayoutBox<HTMLDivElement>();
-	const layout = fitExpandedMusic(width, height);
+	const preview = useIsland().mode === "peek";
+	const layout = fitExpandedMusic(width, height, preview);
+	const artworkSize = preview ? 44 : 56;
 	const handover = useTrackHandover({
 		key: JSON.stringify([music?.appId, music?.title, music?.artist, music?.album]),
 		src: music?.thumbnail,
@@ -92,15 +96,28 @@ export function MusicPanel({
 					</div>
 				) : (
 					<div
-						className="grid w-full min-w-0 grid-rows-[64px_24px_48px] gap-2"
-						style={{ zoom: layout.scale, width: width / layout.scale }}
+						className={
+							preview
+								? "grid w-full min-w-0 grid-rows-[44px_26px_36px] gap-1.5"
+								: "grid w-full min-w-0 grid-rows-[56px_30px_44px] gap-2"
+						}
+						style={
+							{
+								zoom: layout.scale,
+								width: width / layout.scale,
+								"--music-menu-height": `${preview ? 84 : 106}px`,
+							} as CSSProperties
+						}
 						data-music-full
 					>
-						<div className="flex min-w-0 items-center gap-3.5" data-music-track>
+						<div className="flex min-w-0 items-center gap-3" data-music-track>
 							<div className="relative shrink-0">
 								{video ? (
 									// Only this window plays the muted, synchronized video unless pinned.
-									<div className="group/video relative h-16 w-28 overflow-hidden rounded-(--music-art-radius) bg-black">
+									<div
+										className="group/video relative aspect-video h-full overflow-hidden rounded-(--music-art-radius) bg-black"
+										style={{ height: artworkSize }}
+									>
 										<YouTubeMirror
 											videoId={video}
 											positionMs={position}
@@ -132,7 +149,7 @@ export function MusicPanel({
 											closePip();
 										}}
 									>
-										<TrackArtwork handover={handover} size={64} radius="var(--music-art-radius)" />
+										<TrackArtwork handover={handover} size={artworkSize} radius="var(--music-art-radius)" />
 									</button>
 								)}
 							</div>
@@ -144,28 +161,39 @@ export function MusicPanel({
 									title={handover.current.title}
 									onClick={openPlayer}
 								>
-									<span className="block truncate text-lg/5.5 font-semibold tracking-[-0.02em]">
+									<span
+										className={
+											preview ? "block truncate text-sm/5 font-semibold" : "block truncate text-base/5 font-semibold"
+										}
+									>
 										<TrackLine handover={handover} field="title" />
 									</span>
 								</button>
 								<div title={handover.current.artist}>
-									<span className="mt-1 block truncate text-sm/4 text-white/62">
+									<span className="mt-0.5 block truncate text-xs/4 text-white/62">
 										<TrackLine handover={handover} field="artist" />
 									</span>
 								</div>
 							</div>
 							{showVisualizer && (
-								<Visualizer playing={music.playing} color={accent} height={25} barWidth={3} className="shrink-0" />
+								<Visualizer
+									playing={music.playing}
+									color={accent}
+									height={preview ? 16 : 22}
+									barWidth={3}
+									className="shrink-0"
+								/>
 							)}
 						</div>
 						<PlaybackProgress
 							trackKey={`${music.appId}-${music.title}-${music.durationMs}`}
 							music={music}
 							position={position}
+							compact={preview}
 						/>
 						<div className="relative flex min-w-0 items-center justify-center" data-music-transport>
-							<Controls music={music} />
-							<PlaybackOutput music={music} />
+							<Controls music={music} compact={preview} />
+							<PlaybackOutput music={music} compact={preview} />
 						</div>
 					</div>
 				))}

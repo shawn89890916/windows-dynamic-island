@@ -50,15 +50,15 @@ export function PlaybackOutput({ music, compact = false }: { music: MusicState; 
 				className={cn(
 					"grid place-items-center rounded-full text-white outline-none hover:bg-white/10 focus-visible:ring-2 focus-visible:ring-white",
 					compact
-						? "size-7 opacity-0 group-hover/transport:opacity-75 focus-visible:opacity-100 aria-expanded:opacity-100"
-						: "size-10.5 transition-colors",
+						? "size-8 text-white/70 focus-visible:text-white aria-expanded:text-white"
+						: "size-9 text-white/75 transition-colors",
 				)}
 				onClick={(event) => {
 					event.stopPropagation();
 					setOpen((value) => !value);
 				}}
 			>
-				<svg width={compact ? 15 : 26} height={compact ? 15 : 26} viewBox="0 0 24 24" fill="none" aria-hidden="true">
+				<svg width={compact ? 16 : 19} height={compact ? 16 : 19} viewBox="0 0 24 24" fill="none" aria-hidden="true">
 					<path
 						d="M4.2 17.4a10 10 0 1 1 15.6 0M6.7 15.5a7 7 0 1 1 10.6 0M9 13.6a4 4 0 1 1 6 0"
 						stroke="currentColor"
@@ -72,11 +72,10 @@ export function PlaybackOutput({ music, compact = false }: { music: MusicState; 
 				<fieldset
 					id={panelId}
 					aria-label={label}
-					data-scroll={compact || undefined}
-					onWheel={compact ? (event) => event.stopPropagation() : undefined}
+					data-scroll
+					onWheel={(event) => event.stopPropagation()}
 					className={cn(
-						"absolute right-0 bottom-full z-20 mb-1.5 grid w-46 gap-1.5 rounded-[var(--island-inset-radius,12px)] bg-[#17171b] p-2 text-white shadow-[0_4px_18px_#0009] ring-1 ring-white/15",
-						compact && "max-h-[var(--music-menu-height,66px)] overflow-y-auto overscroll-contain",
+						"absolute right-0 bottom-full z-20 mb-1 max-h-[var(--music-menu-height,106px)] w-46 gap-1.5 overflow-y-auto overscroll-contain rounded-[var(--island-inset-radius,12px)] bg-[#17171b] p-2 text-white shadow-[0_4px_18px_#0009] ring-1 ring-white/15",
 					)}
 				>
 					<VolumeSliders music={music} />

@@ -1,8 +1,8 @@
 import type { Transition } from "motion/react";
 import type { Appearance } from "../../core/appearance";
 import type { IslandOverlayRect } from "../../core/plugins/types";
-import type { IslandMode, ModuleEntry, NotificationPreset } from "../../core/types";
-import { NOTIFICATION_PRESETS, PANEL_PRESETS, type PanelPreset } from "./panelPresets";
+import type { IslandMode, ModuleEntry } from "../../core/types";
+import { PANEL_PRESETS, type PanelPreset, SPECIAL_PANEL_PRESETS, type SpecialPanelPreset } from "./panelPresets";
 
 export interface Geo {
 	width: number;
@@ -128,7 +128,7 @@ export function geometry(
 	macCompact = false,
 	macCompactWidth = MAC_COMPACT_WIDTH,
 	panelPreset: PanelPreset = "standard",
-	notificationPreset?: NotificationPreset,
+	specialPreset?: SpecialPanelPreset,
 ): Geo {
 	switch (mode) {
 		case "hidden":
@@ -151,7 +151,7 @@ export function geometry(
 		case "expanded":
 			return {
 				...v.expanded,
-				...(notificationPreset ? NOTIFICATION_PRESETS[notificationPreset] : PANEL_PRESETS[panelPreset]),
+				...(specialPreset ? SPECIAL_PANEL_PRESETS[specialPreset] : PANEL_PRESETS[panelPreset]),
 			};
 	}
 }

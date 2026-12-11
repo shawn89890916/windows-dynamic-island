@@ -11,7 +11,7 @@ export function Controls({ music, compact = false }: { music: MusicState; compac
 		<div
 			className={cn(
 				"grid grid-cols-3 items-center justify-items-center",
-				compact ? "w-36 max-w-[calc(100%_-_56px)]" : "w-43 max-w-[calc(100%_-_90px)]",
+				compact ? "w-32 max-w-[calc(100%_-_64px)]" : "w-39 max-w-[calc(100%_-_76px)]",
 			)}
 			data-music-controls
 		>
@@ -39,8 +39,8 @@ export function Controls({ music, compact = false }: { music: MusicState; compac
 							aria-hidden="true"
 						>
 							<svg
-								width={compact ? 20 : 31}
-								height={compact ? 20 : 31}
+								width={compact ? 21 : 27}
+								height={compact ? 21 : 27}
 								viewBox="0 0 24 24"
 								fill="currentColor"
 								aria-hidden="true"
@@ -73,8 +73,8 @@ export function Controls({ music, compact = false }: { music: MusicState; compac
 function TrackSkip({ previous = false, compact = false }: { previous?: boolean; compact?: boolean }) {
 	return (
 		<svg
-			width={compact ? 17 : 28}
-			height={compact ? 17 : 28}
+			width={compact ? 17 : 22}
+			height={compact ? 17 : 22}
 			viewBox="0 0 24 24"
 			fill="currentColor"
 			aria-hidden="true"
@@ -107,7 +107,7 @@ function CtrlButton({
 			title={label}
 			className={cn(
 				"grid place-items-center rounded-full text-white outline-none hover:bg-white/8 focus-visible:ring-2 focus-visible:ring-white active:scale-95 disabled:pointer-events-none disabled:opacity-30 motion-safe:transition-[background,transform]",
-				compact ? "size-8" : "size-12",
+				compact ? "size-9" : "size-11",
 			)}
 			data-no-drag
 			disabled={disabled}

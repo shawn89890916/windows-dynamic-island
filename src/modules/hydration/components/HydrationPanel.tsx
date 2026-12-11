@@ -25,7 +25,7 @@ function HydrationDueIcon() {
 	const clipId = useId();
 
 	return (
-		<svg className="hydration-icon" viewBox="0 0 24 24" width="25" height="25" aria-hidden="true">
+		<svg className="hydration-icon" viewBox="4 3 16 18" width="25" height="25" aria-hidden="true">
 			<defs>
 				<clipPath id={clipId}>
 					<path d={dropOutline} />
@@ -72,7 +72,6 @@ export function HydrationPanel({
 	const pausedLabel = pausedRemaining === null ? null : remainingLabel(Date.now() + pausedRemaining, Date.now());
 
 	const value = running ? remainingLabel(deadline, now) : pausedLabel;
-	const dueClock = deadline === null ? "00:00" : remainingLabel(deadline, now);
 
 	return (
 		<div
@@ -82,16 +81,10 @@ export function HydrationPanel({
 			onClick={(e) => e.stopPropagation()}
 		>
 			<div className="hydration-layout">
-				{!due && <DropletIcon className="hydration-icon" size={25} aria-hidden="true" />}
+				{due ? <HydrationDueIcon /> : <DropletIcon className="hydration-icon" size={25} aria-hidden="true" />}
 				<div className="hydration-display">
 					{due ? (
-						<div className="hydration-due-line">
-							<HydrationDueIcon />
-							<strong className="hydration-due">{t("hydration.titleDue")}</strong>
-							<span className="hydration-due-clock" data-hydration-countdown={dueClock}>
-								{dueClock}
-							</span>
-						</div>
+						<strong className="hydration-due">{t("hydration.titleDue")}</strong>
 					) : value !== null ? (
 						<HydrationReadout value={value} hint={t(paused ? "hydration.paused" : "hydration.next")} />
 					) : (

@@ -207,6 +207,8 @@ export function Island() {
 		: panelPresetFor(panelId, ctl.hidePopupToolbar, panelId ? panelSummaries[panelId] : undefined);
 	const notificationPreset =
 		!updateVersion && !ctl.launcher && ctl.hidePopupToolbar ? focused?.view.notificationPreset : undefined;
+	const specialPreset =
+		!updateVersion && panelId === "music" ? (ctl.hidePopupToolbar ? "music-preview" : "music") : notificationPreset;
 	const sideStatus = windows && resting && !(macCompact && macCompactHidden) ? status : null;
 	const content = updateVersion
 		? { key: "post-update", node: <PostUpdateNotice version={updateVersion} onClose={updateNotice.dismiss} /> }
@@ -236,7 +238,7 @@ export function Island() {
 	}, [macCompact, mode]);
 	const panelDensity = windows && !macCompact && big ? readNumberSetting(s, windowsExpandedScaleSetting) / 100 : 1;
 	const baseGeometry = scalePanelGeometry(
-		geometry(v, look, mode, primary, macCompact, macCompactWidth, panelPreset, notificationPreset),
+		geometry(v, look, mode, primary, macCompact, macCompactWidth, panelPreset, specialPreset),
 		panelDensity,
 	);
 	const visibleAmbientEntries = resting

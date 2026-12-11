@@ -47,18 +47,14 @@ export function PlaybackProgress({
 
 	return (
 		<div
-			className={cn(
-				"flex min-w-0 items-center text-white/65 tabular-nums",
-				compact ? "gap-1.5 text-[9px]" : "gap-2.5 text-[11px]",
-			)}
+			className={cn("flex min-w-0 flex-col text-white/65 tabular-nums", compact ? "text-[9px]/3" : "text-[10px]/3.5")}
 			data-music-seek
 		>
-			<span className="shrink-0">{formatTime(duration ? shown : position)}</span>
 			<div
-				className="relative flex h-full min-w-0 flex-1 items-center outline-none focus-within:ring-2 focus-within:ring-white/75"
+				className="relative flex min-h-3.5 min-w-0 flex-1 items-center rounded-md outline-none focus-within:ring-2 focus-within:ring-white/75"
 				data-no-drag
 			>
-				<div aria-hidden="true" className="relative h-[4px] flex-1 overflow-hidden rounded-full bg-white/20">
+				<div aria-hidden="true" className="relative h-[3px] flex-1 overflow-hidden rounded-full bg-white/20">
 					<div
 						data-playing={music.playing}
 						data-indeterminate={!duration}
@@ -109,7 +105,10 @@ export function PlaybackProgress({
 					/>
 				)}
 			</div>
-			<span className="shrink-0 text-right">{duration ? `−${formatTime(duration - shown)}` : "–:––"}</span>
+			<div className="flex shrink-0 justify-between gap-2" aria-hidden="true">
+				<span>{formatTime(duration ? shown : position)}</span>
+				<span>{duration ? `−${formatTime(duration - shown)}` : "–:––"}</span>
+			</div>
 		</div>
 	);
 }

@@ -26,8 +26,9 @@ export function fitCompactMusic(width: number, height: number, withArtist: boole
 }
 
 /** Preserve the full panel at its designed size and use the compact row when controls would become too small. */
-export function fitExpandedMusic(width: number, height: number) {
-	// Three rows: artwork/metadata, full-width seek, and transport.
-	const scale = Math.min(1, Math.max(0, width) / 400, Math.max(0, height) / 152);
+export function fitExpandedMusic(width: number, height: number, preview = false) {
+	const bodyWidth = preview ? 304 : 368;
+	const bodyHeight = preview ? 118 : 146;
+	const scale = Math.min(1, Math.max(0, width) / bodyWidth, Math.max(0, height) / bodyHeight);
 	return { scale, compact: scale < 0.53 };
 }

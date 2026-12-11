@@ -9,10 +9,17 @@ export const PANEL_PRESETS = {
 
 export type PanelPreset = keyof typeof PANEL_PRESETS;
 
-export const NOTIFICATION_PRESETS = {
+export const SPECIAL_PANEL_PRESETS = {
+	music: { width: 520, height: 232 },
+	"music-preview": { width: 440, height: 166, radius: 28 },
 	brief: { width: 400, height: 112, radius: 24 },
 	message: { width: 480, height: 152, radius: 28 },
-} as const satisfies Record<NotificationPreset, { width: number; height: number; radius: number }>;
+} as const satisfies Record<
+	NotificationPreset | "music" | "music-preview",
+	{ width: number; height: number; radius?: number }
+>;
+
+export type SpecialPanelPreset = keyof typeof SPECIAL_PANEL_PRESETS;
 
 /** The host assigns presets to both built-in modules and independently installed plugins. */
 export const PANEL_PRESET_BY_MODULE = {
