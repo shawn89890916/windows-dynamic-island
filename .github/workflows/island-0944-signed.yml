@@ -248,7 +248,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: island-0944-installer-acceptance
+          name: island-0944-installer-acceptance-${{ github.run_attempt }}
           path: island-qa-evidence/
           if-no-files-found: warn
           retention-days: 5

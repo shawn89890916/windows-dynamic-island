@@ -153,14 +153,15 @@ try {
 	}, "Expected island size " + w + " × " + h, 12000);
 	const top = (a,b) => assert.ok(Math.abs(a-b)<0.8, "Top edge drift: " + a + " vs " + b);
 	const moveNative = (x,y) => {
-		const pos=spawnSync("pwsh",["-NoProfile","-Command","Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Cursor]::Position = [System.Drawing.Point]::new("+Math.round(x)+", "+Math.round(y)+")"],{encoding:"utf8",timeout:5000});
-		assert.equal(pos.status,0,pos.error?.message||pos.stderr);
+		const pos=spawnSync("pwsh",["-NoProfile","-Command","Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Cursor]::Position = [System.Drawing.Point]::new("+Math.round(x)+", "+Math.round(y)+")"],{encoding:"utf8",timeout:25000});
+		assert.equal(pos.status,0,"Move the native pointer: "+(pos.error?.message||pos.stderr||"unexpected exit"));
 	};
 	const waveMark = "<svg xmlns='http://www.w3.org/2000/svg' width='48' height='48'><rect width='48' height='48' fill='#543568'/><circle cx='32' cy='17' r='9' fill='#fab778'/></svg>";
 	const seededMusic = {available:true,playing:true,title:"Windows acceptance",artist:"Test artist",album:"",appId:"qa",appName:"Test player",positionMs:47000,positionAt:Date.now(),durationMs:180000,
 		thumbnail:"data:image/svg+xml;base64,"+Buffer.from(waveMark).toString("base64"),canNext:true,canPrevious:true,youtubeId:null,volume:{muted:false,level:0.5},appVolume:{muted:false,level:0.6},appIcon:null,appDevice:null};
 	await check("installed-webview-touch-tap", async () => {
 		const idle=await dims(44,27);
+		console.log("Starting touch acceptance: position the native pointer outside the island");
 		moveNative(15,Math.max(300, idle.y+250));
 		const cdp=await island.context().newCDPSession(island);
 		const tap=async (x,y) => {
@@ -210,6 +211,7 @@ try {
 			await dims(44,27);
 			await panel.waitFor({state:"hidden"});
 
+			console.log("WebView2 tap and upward swipe passed");
 			const probe = path.resolve(".github/qa/island-touch-probe.ps1");
 			const args = ["-NoProfile","-NonInteractive","-File",probe,"-Evidence",evidence];
 			const receiver = spawn("pwsh",[...args,"-Mode","Listen"],{stdio:"ignore"});
@@ -222,8 +224,9 @@ try {
 					await tap(idle.x+idle.width/2,y);
 					await panel.waitFor();
 					await sleep(450);
-					const input=spawnSync("pwsh",[...args,"-Mode",mode,"-X",String(hit.x),"-Y",String(hit.y)],{encoding:"utf8",timeout:10000});
-					assert.equal(input.status,0,input.error?.message||mode+": "+input.stderr);
+					console.log(`Injecting native ${mode.toLowerCase()} at the lower window`);
+					const input=spawnSync("pwsh",[...args,"-Mode",mode,"-X",String(hit.x),"-Y",String(hit.y)],{encoding:"utf8",timeout:25000});
+					assert.equal(input.status,0,mode+" probe: "+(input.error?.message||input.stderr||"unexpected exit"));
 					await until(async () => {
 						const clicks=await readFile(path.join(evidence,"outside-clicks.txt"),"utf8").catch(()=>"");
 						return clicks.trim().split(/\r?\n/).filter(Boolean).length === index+1;
