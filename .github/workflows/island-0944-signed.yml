@@ -256,7 +256,9 @@ jobs:
   publish:
     name: Promote verified bytes without rebuilding
     needs: [resolve, acceptance]
-    if: github.repository == 'shawn89890916/windows-dynamic-island' && needs.acceptance.result == 'success'
+    if: >-
+      ${{ !cancelled() && github.repository == 'shawn89890916/windows-dynamic-island' &&
+          needs.resolve.result == 'success' && needs.acceptance.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
