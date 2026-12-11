@@ -99,7 +99,10 @@ export function AiHubWidget({ settings }: { settings: Record<string, unknown> })
 	const currentSnap = snapshots[activeAgentId];
 
 	const isAvailable = currentSnap?.available ?? false;
-	usePanelSummary("com.island.ai-hub", !isAvailable);
+	const hasData = Boolean(
+		currentSnap?.sessions.length || currentSnap?.limits.length || currentSnap?.tokensToday || currentSnap?.usage,
+	);
+	usePanelSummary("com.island.ai-hub", !hasData);
 	const activeSession = currentSnap?.sessions?.[0];
 	const isWorking = activeSession?.status === "working";
 
