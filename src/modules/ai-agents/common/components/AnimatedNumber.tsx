@@ -158,7 +158,7 @@ function RollingDigit({
 	return (
 		<span
 			aria-hidden="true"
-			className="relative inline-grid h-[1em] w-[0.62em] flex-none overflow-hidden leading-[1em]"
+			className="relative inline-grid h-[1em] w-[var(--digit-width,0.62em)] flex-none overflow-hidden leading-[1em]"
 		>
 			<span aria-hidden="true" className="invisible col-start-1 row-start-1 text-center">
 				{digit}
@@ -178,10 +178,13 @@ export function AnimatedNumber({
 	value,
 	format = String,
 	className,
+	tight = false,
 }: {
 	value: number;
 	format?: (value: number) => string;
 	className?: string;
+	/** Natural tabular glyph widths with -0.04em spacing between flex characters. */
+	tight?: boolean;
 }) {
 	const text = format(value);
 	const root = useRef<HTMLSpanElement>(null);
@@ -205,7 +208,7 @@ export function AnimatedNumber({
 	return (
 		<span
 			ref={root}
-			className={`inline-flex items-baseline whitespace-nowrap [font-variant-numeric:tabular-nums] ${className ?? ""}`}
+			className={`inline-flex items-baseline whitespace-nowrap [font-variant-numeric:tabular-nums] ${tight ? "[--digit-width:1ch] [&>span:not(:last-child)]:-mr-[0.04em]" : ""} ${className ?? ""}`}
 			role="img"
 			aria-label={text}
 		>

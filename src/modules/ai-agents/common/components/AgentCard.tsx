@@ -77,7 +77,8 @@ export function AgentCard({
 							<AnimatedNumber
 								value={total}
 								format={formatTokens}
-								className="text-[min(40px,24cqw,calc(100cqh_-_19px))]/none font-semibold text-(--agent) tabular-nums"
+								tight
+								className="text-[min(40px,24cqw,calc(100cqh_-_19px))]/none font-extrabold text-(--agent) tabular-nums"
 							/>
 							{responses != null && (
 								<span className="truncate text-[11px] text-text-faint">
