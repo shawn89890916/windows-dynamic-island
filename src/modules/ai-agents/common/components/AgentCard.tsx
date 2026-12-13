@@ -72,12 +72,20 @@ export function AgentCard({
 			{t && (
 				<div className="flex min-w-0 flex-col gap-1 rounded-[var(--island-inset-radius,16px)] bg-card px-3 py-2">
 					<SectionLabel>{tr("agents.tokensToday")}</SectionLabel>
-					<AnimatedNumber value={total} format={formatTokens} className="text-[23px]/none font-semibold tabular-nums" />
-					{responses != null && (
-						<span className="text-[11px] text-text-faint">
-							{tr(responses === 1 ? "agents.usage.response" : "agents.usage.responses", { n: responses })}
-						</span>
-					)}
+					<div className="relative min-h-[38px] flex-1 [container-type:size]" data-token-summary>
+						<div className="absolute inset-0 flex min-w-0 flex-col justify-center gap-1">
+							<AnimatedNumber
+								value={total}
+								format={formatTokens}
+								className="text-[min(40px,24cqw,calc(100cqh_-_19px))]/none font-semibold text-(--agent) tabular-nums"
+							/>
+							{responses != null && (
+								<span className="truncate text-[11px] text-text-faint">
+									{tr(responses === 1 ? "agents.usage.response" : "agents.usage.responses", { n: responses })}
+								</span>
+							)}
+						</div>
+					</div>
 					{!summary && (
 						<dl className="mt-1 grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5 text-[11.5px] [&_dd]:text-right [&_dd]:text-text-dim [&_dd]:tabular-nums [&_dt]:text-text-faint">
 							<dt>{tr("agents.tokens.input")}</dt>
