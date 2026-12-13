@@ -263,12 +263,21 @@ try {
 		const samples = island.evaluate(async () => {
 			const surface=document.querySelector("[data-swipe-surface]");
 			const rows=[], end=performance.now()+850;
-			do { await new Promise(requestAnimationFrame); const r=surface.getBoundingClientRect();rows.push({top:r.top,height:r.height}); } while(performance.now()<end);
+			do {
+				await new Promise(requestAnimationFrame);
+				const { top, width, height } = surface.getBoundingClientRect();
+				rows.push({ top, width, height });
+			} while (performance.now() < end);
 			return rows;
 		});
 		await surface.click();
 		const expanded=await dims(416, 256);
-		for(const row of await samples)top(row.top,idle.y);
+		const openingFrames = await samples;
+		for (const row of openingFrames) top(row.top, idle.y);
+		assert.ok(openingFrames.some(({ width, height }) => width > compact.width + 5 && height > compact.height + 5),
+			"Animation samples must cover the expansion");
+		assert.ok(openingFrames.every(({ width, height }) => width >= compact.width - 2 && height >= compact.height - 2),
+			"Clicking a compact island must expand directly without first shrinking it");
 		top(expanded.y,idle.y);
 		const toolbar = island.locator('[data-island-toolbar="top"]');
 		await toolbar.waitFor();

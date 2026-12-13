@@ -28,7 +28,6 @@ export function surfacePaint(effect: Appearance["blurEffect"], expanded = false,
 export function Surface({
 	g,
 	big,
-	retracting = false,
 	look,
 	transition,
 	contentKey,
@@ -44,7 +43,6 @@ export function Surface({
 }: {
 	g: FittedGeo;
 	big: boolean;
-	retracting?: boolean;
 	look: Appearance;
 	transition: Transition;
 	contentKey: string;
@@ -59,14 +57,13 @@ export function Surface({
 	children: ReactNode;
 }) {
 	const windows = look.style === "windows";
-	const expandedShadow = big && !macCompact && !retracting;
-	const activeKey = retracting ? "retracting" : contentKey;
+	const expandedShadow = big && !macCompact;
 	const reduceMotion = useReducedMotion();
 	const [{ wasUnpainted, handoff }, setPaintState] = useState({ wasUnpainted: unpainted, handoff: false });
 	if (wasUnpainted !== unpainted) {
 		setPaintState({ wasUnpainted: unpainted, handoff: wasUnpainted && !reduceMotion });
 	}
-	const intelligenceContent = unpainted && !retracting;
+	const intelligenceContent = unpainted;
 	const fitContentToShell = big || fluidContent;
 	return (
 		<motion.div
@@ -93,7 +90,7 @@ export function Surface({
 				}}
 			>
 				<motion.div
-					key={activeKey}
+					key={contentKey}
 					data-mac-compact-content={macCompactInline || undefined}
 					data-fluid-island-content={fluidContent || undefined}
 					data-intelligence-surface={intelligenceContent || undefined}
@@ -106,28 +103,20 @@ export function Surface({
 							height: fitContentToShell ? `max(0px, calc(100% - ${contentTop}px))` : g.height - contentTop,
 						} as CSSProperties
 					}
-					initial={
-						reduceMotion
-							? false
-							: retracting
-								? { opacity: 0 }
-								: big
-									? { opacity: 0, scale: 0.94, y: -5 }
-									: { opacity: 0, scale: 0.94, y: 0 }
-					}
+					initial={reduceMotion ? false : { opacity: 0, scale: 0.94, y: big ? -5 : 0 }}
 					animate={
 						reduceMotion
-							? { opacity: retracting ? 0 : 1, scale: 1, y: 0, transition: { duration: 0 } }
-							: retracting
-								? { opacity: 0, transition: { duration: 0.05 } }
-								: {
-										opacity: 1,
-										scale: 1,
-										y: 0,
-										transition: big
-											? { duration: 0.22, delay: 0.05, ease: [0.2, 0.9, 0.3, 1] }
-											: { duration: 0.16, delay: 0.08, ease: [0.2, 0.9, 0.3, 1] },
-									}
+							? { opacity: 1, scale: 1, y: 0, transition: { duration: 0 } }
+							: {
+									opacity: 1,
+									scale: 1,
+									y: 0,
+									transition: {
+										duration: big ? 0.22 : 0.16,
+										delay: big ? 0 : 0.08,
+										ease: [0.2, 0.9, 0.3, 1],
+									},
+								}
 					}
 					exit="leaving"
 					variants={{
@@ -163,7 +152,7 @@ export function Surface({
 									},
 					}}
 				>
-					{retracting ? null : density === 1 ? (
+					{density === 1 ? (
 						children
 					) : (
 						<div className="h-full" style={{ zoom: density }} data-island-density={density}>

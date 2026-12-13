@@ -26,8 +26,6 @@ export interface Variant {
 	tabsAtBottom: boolean;
 	shellSpring: Transition;
 	expandSpring: Transition;
-	/** Fast inward anticipation squeeze before expanding. */
-	retractSpring: Transition;
 	/** Underdamped width, height and corner springs for the expanded shell. */
 	expandTransition: Transition;
 	/** Taut snap-back spring when collapsing. */
@@ -43,7 +41,6 @@ const DYNAMIC: Variant = {
 	tabsAtBottom: false,
 	shellSpring: { type: "spring", stiffness: 420, damping: 34, mass: 0.9 },
 	expandSpring: { type: "spring", stiffness: 330, damping: 27, mass: 0.9 },
-	retractSpring: { type: "spring", stiffness: 620, damping: 34, mass: 0.72 },
 	expandTransition: {
 		width: { type: "spring", stiffness: 400, damping: 25, mass: 0.85 },
 		height: { type: "spring", stiffness: 330, damping: 23, mass: 0.92 },
@@ -68,7 +65,6 @@ const WINDOWS: Variant = {
 	tabsAtBottom: true,
 	shellSpring: { type: "spring", stiffness: 380, damping: 29, mass: 0.9 },
 	expandSpring: { type: "spring", stiffness: 300, damping: 20, mass: 0.9 },
-	retractSpring: { type: "spring", stiffness: 620, damping: 34, mass: 0.72 },
 	expandTransition: {
 		width: { type: "spring", stiffness: 380, damping: 22, mass: 0.85 },
 		height: { type: "spring", stiffness: 315, damping: 20, mass: 0.92 },

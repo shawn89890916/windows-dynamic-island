@@ -53,7 +53,6 @@ import { AttachedNotchRim, Rim } from "./island/Rim";
 import { StatusRing } from "./island/StatusRing";
 import { Surface, surfaceTint } from "./island/Surface";
 import { useIslandFileDrop } from "./island/useIslandFileDrop";
-import { useIslandTransition } from "./island/useIslandTransition";
 import { useSwipeToDismiss } from "./island/useSwipeToDismiss";
 
 export function Island() {
@@ -381,18 +380,10 @@ export function Island() {
 	const clickMusic = windows && mode === "compact" && primary?.module.id === "music";
 	const intelligencePanel = mode === "expanded" && !ctl.launcher && focused?.module.id === INTELLIGENCE_MODULE_ID;
 	const contentTop = macCompact && big && !intelligencePanel ? MAC_CAMERA_BAND : 0;
-	const anim = useIslandTransition(mode, g, attachedNotch, windows, Boolean(reducedMotion));
-	const displayGeo = anim.displayGeo;
-	const transition = reducedMotion
-		? { duration: 0.01 }
-		: anim.phase === "retracting"
-			? v.retractSpring
-			: anim.phase === "open"
-				? v.expandTransition
-				: v.collapseSpring;
+	const transition = reducedMotion ? { duration: 0.01 } : big ? v.expandTransition : v.collapseSpring;
 
 	const drag = useIslandDrag({
-		width: displayGeo.width,
+		width: g.width,
 		leftExtra,
 		rightExtra: side.rightExtra,
 		centerSideBubbles: side.rects.length > 0 || leftSide.rects.length > 0,
@@ -554,10 +545,10 @@ export function Island() {
 						onWheel={updateVersion ? undefined : ctl.onWheel}
 						initial={false}
 						animate={{
-							width: displayGeo.width,
-							height: displayGeo.height,
+							width: g.width,
+							height: g.height,
 							opacity: hidden ? 0 : 1,
-							y: hidden ? -displayGeo.height - 12 - shellTop : 0,
+							y: hidden ? -g.height - 12 - shellTop : 0,
 						}}
 						transition={transition}
 						onClick={(event) => {
@@ -611,13 +602,10 @@ export function Island() {
 									data-touch-target
 								/>
 							)}
-							{attachedNotch && !intelligencePanel && (
-								<NotchEars {...displayGeo} tint={tint} transition={transition} hit />
-							)}
+							{attachedNotch && !intelligencePanel && <NotchEars {...g} tint={tint} transition={transition} hit />}
 							<Surface
-								g={displayGeo}
+								g={g}
 								big={big}
-								retracting={anim.isRetracting}
 								look={islandLook}
 								transition={transition}
 								contentKey={content.key}
@@ -632,15 +620,15 @@ export function Island() {
 							>
 								{content.node}
 							</Surface>
-							{attachedNotch && !intelligencePanel && !macCompact && big && !anim.isRetracting && (
+							{attachedNotch && !intelligencePanel && !macCompact && big && (
 								<AttachedNotchRim
 									look={look}
-									width={displayGeo.width}
-									height={displayGeo.height}
-									ear={displayGeo.ear}
-									earHeight={displayGeo.earHeight}
-									radius={displayGeo.radius}
-									radiusY={displayGeo.radiusY}
+									width={g.width}
+									height={g.height}
+									ear={g.ear}
+									earHeight={g.earHeight}
+									radius={g.radius}
+									radiusY={g.radiusY}
 								/>
 							)}
 							{macCompact && macCameraVisible && !intelligencePanel && <MacCamera />}
@@ -651,14 +639,14 @@ export function Island() {
 							excludeIds={
 								mode === "compact" ? [primary?.module.id, ...sideTasks.map((st) => st.item.module.id)] : undefined
 							}
-							visible={resting && !anim.isRetracting}
+							visible={resting}
 							height={g.height}
 							offsetExtra={leftTaskExtra}
 							hoverEnabled={!isTauri || ctl.pointerHoverArmed}
 							{...bubble}
 						/>
 						<SideBubbles
-							row={anim.isRetracting ? { ...leftSide, rects: [] } : leftSide}
+							row={leftSide}
 							side="left"
 							look={islandLook}
 							showRim={showCompactRim}
@@ -669,7 +657,7 @@ export function Island() {
 							onOpen={ctl.expand}
 						/>
 						<SideBubbles
-							row={anim.isRetracting ? { ...side, rects: [] } : side}
+							row={side}
 							side="right"
 							look={islandLook}
 							showRim={showCompactRim}
