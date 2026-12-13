@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { IslandOpenSource } from "./islandTouchDismiss";
 
 const HOVER_IN_DELAY = 220;
 const HOVER_OUT_DELAY = 200;
@@ -37,6 +38,7 @@ interface Options {
  */
 export function useIslandHover({ expandOnHover, onOpen, onClose }: Options) {
 	const [open, setOpen] = useState(false);
+	const [touchOpened, setTouchOpened] = useState(false);
 	const [pointerHoverArmed, setPointerHoverArmed] = useState(false);
 	const openRef = useRef(false);
 	const timer = useRef<number | undefined>(undefined);
@@ -60,7 +62,10 @@ export function useIslandHover({ expandOnHover, onOpen, onClose }: Options) {
 			openRef.current = inside;
 			setOpen(inside);
 			if (inside) latest.current.onOpen();
-			else latest.current.onClose();
+			else {
+				setTouchOpened(false);
+				latest.current.onClose();
+			}
 		};
 		if (delay === 0) return apply();
 		timer.current = window.setTimeout(apply, delay);
@@ -109,14 +114,37 @@ export function useIslandHover({ expandOnHover, onOpen, onClose }: Options) {
 		resizedAt.current = Date.now();
 	}, []);
 
-	const expand = useCallback(() => {
-		resizedAt.current = Date.now();
-		transition(true, 0);
-	}, [transition]);
+	const expand = useCallback(
+		(source?: IslandOpenSource) => {
+			const touch = source === "touch";
+			if (touch) holds.current.add("touch");
+			else holds.current.delete("touch");
+			setTouchOpened(touch);
+			resizedAt.current = Date.now();
+			transition(true, 0);
+		},
+		[transition],
+	);
+	const releaseTouch = useCallback(() => {
+		setTouchOpened(false);
+		keepOpen(false, "touch");
+	}, [keepOpen]);
 	const collapse = useCallback(() => {
 		holds.current.clear();
+		setTouchOpened(false);
 		transition(false, 0);
 	}, [transition]);
 
-	return { open, expand, collapse, onPointer, keepOpen, lockHover, expectResize, pointerHoverArmed };
+	return {
+		open,
+		touchOpened,
+		expand,
+		collapse,
+		releaseTouch,
+		onPointer,
+		keepOpen,
+		lockHover,
+		expectResize,
+		pointerHoverArmed,
+	};
 }

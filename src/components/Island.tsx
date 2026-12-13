@@ -5,6 +5,7 @@ import { command, isTauri, useTauriEvent } from "../core/bridge";
 import { cn } from "../core/cn";
 import { useSyncLocale, useT } from "../core/i18n";
 import { type IslandApi, IslandContext, tabNavigation } from "../core/island";
+import { canDismissTouchOpenedPanel, pointerOpenSource } from "../core/islandTouchDismiss";
 import { isIslandOverlayPlugin } from "../core/plugins/appearancePlugin";
 import { useAutomaticPluginChecks } from "../core/plugins/catalog";
 import { useAvailableCommunityPlugins, useInstalledPlugins } from "../core/plugins/registry";
@@ -64,16 +65,9 @@ export function Island() {
 	const navigation = tabNavigation.use();
 	const ctl = useIslandController(builtinModules);
 	const { primary, focused } = ctl;
-	const touchRequested = useRef(false);
-	const releaseTouch = () => {
-		touchRequested.current = false;
-		ctl.keepOpen(false, "touch");
-	};
 	useEffect(() => {
-		if (!touchRequested.current || ctl.mode === "expanded" || ctl.mode === "peek") return;
-		touchRequested.current = false;
-		if (ctl.mode === "hidden" || ctl.mode === "swallowed") ctl.collapse();
-	}, [ctl.mode, ctl.collapse]);
+		if (ctl.touchOpened && (ctl.mode === "hidden" || ctl.mode === "swallowed")) ctl.collapse();
+	}, [ctl.touchOpened, ctl.mode, ctl.collapse]);
 	const updateNotice = usePostUpdateNotice(ctl.collapse);
 	const updateVersion = ctl.mode === "hidden" || ctl.mode === "swallowed" ? null : updateNotice.version;
 	const mode = updateVersion ? "expanded" : ctl.mode;
@@ -373,7 +367,10 @@ export function Island() {
 			protected: avoidanceProtected || mode === "hidden" || mode === "swallowed" || hideMacCompact,
 		});
 	}, [resting, mode, avoidanceProtected, hideMacCompact]);
-	useHitRects(islandLook.blurEffect, !attachedNotch, avoidanceHidden, big);
+	const dismissOnOutsideTap =
+		canDismissTouchOpenedPanel(ctl.mode, ctl.touchOpened, ctl.hidePopupToolbar || Boolean(updateVersion)) &&
+		!avoidanceHidden;
+	useHitRects(islandLook.blurEffect, !attachedNotch, avoidanceHidden, dismissOnOutsideTap);
 	const hidden = !macCompact && mode === "hidden";
 	const swallowed = !macCompact && mode === "swallowed";
 	const anchorOnly = macCompact && (mode === "hidden" || mode === "swallowed");
@@ -399,12 +396,14 @@ export function Island() {
 	const dismissPanel = () => {
 		if (!big || avoidanceHidden) return;
 		setBlurDismissal(true);
-		releaseTouch();
 		if (updateVersion) updateNotice.clear();
 		ctl.dismiss();
 	};
 	useSwipeToDismiss(swipe.shellRef, big && !avoidanceHidden, dismissPanel);
-	useTauriEvent("island://outside-tap", dismissPanel);
+	useTauriEvent("island://outside-tap", () => {
+		// A native event may have been queued before a reminder took over.
+		if (dismissOnOutsideTap) dismissPanel();
+	});
 
 	// Global shortcut: the page opens (controller) and its input takes the keyboard.
 	useTauriEvent<string>("island://toggle-module", (id) => {
@@ -522,23 +521,14 @@ export function Island() {
 						onClickCapture={(event) => {
 							swipe.onClickCapture(event);
 							if (!event.defaultPrevented) drag.onClickCapture(event);
-							if (
-								!event.defaultPrevented &&
-								(resting || mode === "peek") &&
-								["touch", "pen"].includes((event.nativeEvent as PointerEvent).pointerType)
-							) {
-								ctl.keepOpen(true, "touch");
-								touchRequested.current = true;
-							}
 						}}
 						onPointerMove={(event) => {
-							if (touchRequested.current && event.pointerType === "mouse" && (event.movementX || event.movementY))
-								releaseTouch();
+							if (ctl.touchOpened && event.pointerType === "mouse" && (event.movementX || event.movementY))
+								ctl.releaseTouch();
 						}}
 						onUpdate={drag.onShellUpdate}
 						onKeyDown={(event) => {
 							if (event.key === "Escape" && big && !event.defaultPrevented) {
-								releaseTouch();
 								ctl.collapse();
 							}
 						}}
@@ -552,18 +542,16 @@ export function Island() {
 						}}
 						transition={transition}
 						onClick={(event) => {
+							if (event.defaultPrevented) return;
+							const source = pointerOpenSource((event.nativeEvent as PointerEvent).pointerType);
 							if (resting || mode === "peek") {
-								ctl.expand(mode === "peek" ? focused?.module.id : clickMusic ? "music" : undefined);
+								ctl.expand(mode === "peek" ? focused?.module.id : clickMusic ? "music" : undefined, source);
 								return;
 							}
-							// A second tap on the panel background dismisses touch-open
-							// panels without placing a separate control over their content.
+							// Do not intercept controls or let a background tap skip an automatic reminder.
 							if (
-								touchRequested.current &&
-								mode === "expanded" &&
-								!updateVersion &&
-								!event.defaultPrevented &&
-								["touch", "pen"].includes((event.nativeEvent as PointerEvent).pointerType) &&
+								dismissOnOutsideTap &&
+								source === "touch" &&
 								event.target instanceof Element &&
 								!event.target.closest(
 									"button, a, input, textarea, select, label, [contenteditable], [role], [tabindex], [data-no-drag]",

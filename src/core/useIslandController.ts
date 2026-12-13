@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type WheelEvent } from "react";
 import { command, isTauri, useTauriEvent } from "./bridge";
+import type { IslandOpenSource } from "./islandTouchDismiss";
 import { usePluginModuleEntries } from "./plugins/registry";
 import {
 	generalSettings,
@@ -147,11 +148,11 @@ export function useIslandController(modules: IslandModule[]) {
 	);
 
 	const expand = useCallback(
-		(moduleId?: string) => {
+		(moduleId?: string, source?: IslandOpenSource) => {
 			shortcutModule.current = null;
 			if (moduleId) tabMemory.openOn(moduleId);
 			endPeek();
-			hover.expand();
+			hover.expand(source);
 		},
 		[tabMemory.openOn, endPeek, hover.expand],
 	);
@@ -222,6 +223,8 @@ export function useIslandController(modules: IslandModule[]) {
 		launcher: mode === "expanded" && focusedId === LAUNCHER,
 		mode,
 		hidePopupToolbar: forceExpanded || (mode === "peek" && automaticPeek),
+		touchOpened: hover.touchOpened,
+		releaseTouch: hover.releaseTouch,
 		primary,
 		secondary,
 		focused,

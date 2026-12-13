@@ -2,6 +2,7 @@ import { AnimatePresence, motion, type Transition } from "motion/react";
 import type { ReactNode } from "react";
 import type { Appearance } from "../../core/appearance";
 import { useT } from "../../core/i18n";
+import { type IslandOpenSource, pointerOpenSource } from "../../core/islandTouchDismiss";
 import type { ModuleEntry, SplitDetail } from "../../core/types";
 import { Marquee } from "../Marquee";
 import { cornerRadius, fitSideIslandIcon, SIDE_ICON_BASE_SIZE, type sideIslandLayout } from "./geometry";
@@ -18,7 +19,7 @@ interface BubbleProps {
 	transition: Transition;
 	look: Appearance;
 	showRim: boolean;
-	onOpen: (moduleId: string) => void;
+	onOpen: (moduleId: string, source?: IslandOpenSource) => void;
 	hoverEnabled?: boolean;
 }
 
@@ -175,10 +176,12 @@ export function AmbientBubbles({
 								transition: { duration: 0.08, ease: "easeIn" },
 							}}
 							transition={bubble.transition}
-							onPointerEnter={hoverEnabled ? () => bubble.onOpen(module.id) : undefined}
+							onPointerEnter={(event) => {
+								if (hoverEnabled && event.pointerType === "mouse") bubble.onOpen(module.id);
+							}}
 							onClick={(event) => {
 								event.stopPropagation();
-								bubble.onOpen(module.id);
+								bubble.onOpen(module.id, pointerOpenSource((event.nativeEvent as PointerEvent).pointerType));
 							}}
 						>
 							{view.ambient}
@@ -288,10 +291,12 @@ export function SideBubbles({
 							}}
 							transition={transition}
 							whileTap={notch ? undefined : { scale: 0.94 }}
-							onPointerEnter={!swipeEnabled && hoverEnabled && id ? () => onOpen(id) : undefined}
+							onPointerEnter={(event) => {
+								if (!swipeEnabled && hoverEnabled && id && event.pointerType === "mouse") onOpen(id);
+							}}
 							onClick={(event) => {
 								event.stopPropagation();
-								if (id) onOpen(id);
+								if (id) onOpen(id, pointerOpenSource((event.nativeEvent as PointerEvent).pointerType));
 							}}
 						>
 							{notch && <NotchEars ear={ear} earHeight={earHeight} tint={tint} transition={transition} />}
