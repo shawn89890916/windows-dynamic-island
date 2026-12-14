@@ -32,8 +32,8 @@ jobs:
         with:
           name: timer-1.2.2-publish
           path: |
-            dist/com.island.timer-1.2.2.island-plugin.json
-            catalog.json
+            plugins/dist/com.island.timer-1.2.2.island-plugin.json
+            plugins/catalog.json
           if-no-files-found: error
           retention-days: 3
 
