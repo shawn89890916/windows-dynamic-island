@@ -38,7 +38,7 @@ await writeFile(
 		"island.hideInFullscreen": false,
 		"island.expandOnHover": false,
 		"island.switchPanelsOnHover": false,
-		"island.pinnedAlways": ["music", "clock", "monitor", "clipboard", "hydration", "ai-agents"],
+		"island.pinnedAlways": ["music", "clock", "monitor", "clipboard", "hydration", "ai-agents", "com.island.timer"],
 		"module.monitor.enabled": true,
 		"module.clipboard.enabled": true,
 		"module.hydration.enabled": true,
