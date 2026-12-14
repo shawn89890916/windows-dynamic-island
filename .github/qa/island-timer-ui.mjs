@@ -120,6 +120,7 @@ try {
 	);
 	browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 20_000 });
 	const island = await byLabel("island");
+	await island.context().grantPermissions(["notifications"]);
 	await island.locator("[data-island-surface]").waitFor({ state: "visible" });
 	// CDP mouse events alone do not move the native pointer used by the island's hover sensor.
 	const point = await island.locator("[data-swipe-surface]").first().evaluate(el => {
@@ -217,6 +218,18 @@ try {
 	await screenshot(island, "timer-running");
 	log.push(`PASS running layout: ${JSON.stringify(running)}`);
 
+	const reopen = async () => {
+		if (await runningCard.isVisible()) return;
+		console.log("After transition", await island.evaluate(()=>document.body.innerText.slice(0,200)));
+		if (!(await timerTab.isVisible())) {
+			const target = island.locator("[data-swipe-surface]").first();
+			await target.click();
+		}
+		if (!(await runningCard.isVisible())) await timerTab.click();
+		await runningCard.waitFor();
+		await sleep(350);
+	};
+	await reopen();
 	await runningCard.locator("button").nth(1).click();
 	await runningCard.getByRole("button", { name: "Resume", exact: true }).waitFor();
 	const paused = await measureRunning();
@@ -231,6 +244,7 @@ try {
 	await setSetting(island, "island.size.windows.expanded.widthPercent", 76);
 	await setSetting(island, "island.size.windows.expanded.heightPercent", 78);
 	await sleep(350);
+	await reopen();
 	const scaled = await measureRunning();
 	assertInside(scaled.shell, scaled.card, "Scaled paused card");
 	assert.ok(Math.abs(scaled.digits.cx - scaled.card.cx) < 1.5, "Scaled digits must remain centered");
@@ -241,6 +255,7 @@ try {
 	await setSetting(island, "island.size.dynamic.expanded.widthPercent", 88);
 	await setSetting(island, "island.size.dynamic.expanded.heightPercent", 78);
 	await sleep(350);
+	await reopen();
 	const notch = await measureRunning();
 	assertInside(notch.shell, notch.card, "Notch paused card");
 	assert.ok(Math.abs(notch.digits.cx - notch.card.cx) < 1.5, "Notch digits must remain centered");
@@ -251,6 +266,7 @@ try {
 } catch (error) {
 	failures.push(String(error));
 	console.error(error);
+	for(const page of browser?.contexts()[0]?.pages()??[]) console.log("Live view",await page.evaluate(()=>document.body.innerText.slice(0,200)).catch(String));
 	for(const page of browser?.contexts()[0]?.pages() ?? []) { await screenshot(page,"failure-"+browser.contexts()[0].pages().indexOf(page)).catch(()=>{}); }
 } finally {
 	await writeFile(path.join(evidence, "result.txt"), [...log, ...failures.map((failure) => `FAIL ${failure}`)].join("\n"));
