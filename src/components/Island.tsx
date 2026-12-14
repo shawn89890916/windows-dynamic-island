@@ -112,6 +112,9 @@ export function Island() {
 		window.addEventListener("resize", resize);
 		return () => window.removeEventListener("resize", resize);
 	}, []);
+	useTauriEvent("island://refresh-overlay", () =>
+		setViewport({ width: window.innerWidth, height: window.innerHeight }),
+	);
 	const look = macCompact ? { ...baseLook, style: "windows" as const, idleClock: false, rim: [] } : baseLook;
 	const glassPluginEnabled = plugins.some(
 		(plugin) => plugin.manifest.id === "com.island.desktop-glass" && plugin.enabled && Boolean(plugin.packageSha256),
@@ -142,10 +145,11 @@ export function Island() {
 				widthPercent: size.width,
 				heightPercent: size.height,
 				regions: collectIslandRegions(),
+				frontendGeometry: collectFrontendGeometry(viewport),
 			});
 		}, 250);
 		return () => window.clearTimeout(timer);
-	}, [mode, look.style, taskCount, ctl.activeTasks.length, size.width, size.height]);
+	}, [mode, look.style, taskCount, ctl.activeTasks.length, size.width, size.height, viewport]);
 	useEffect(() => {
 		if (!isTauri) return;
 		const report = (error: unknown, source = "") => {
@@ -684,6 +688,35 @@ function collectIslandRegions() {
 		regions.push(toIslandRegion(element, `side-island-${index + 1}`));
 	}
 	return regions;
+}
+
+function collectFrontendGeometry(viewport: { width: number; height: number }) {
+	const root = document.documentElement;
+	const surface = document.querySelector<HTMLElement>("[data-island-surface]");
+	const rect = surface?.getBoundingClientRect();
+	const style = surface ? getComputedStyle(surface) : null;
+	return {
+		viewportWidth: viewport.width,
+		viewportHeight: viewport.height,
+		devicePixelRatio: window.devicePixelRatio,
+		documentClientWidth: root.clientWidth,
+		documentClientHeight: root.clientHeight,
+		documentScrollWidth: root.scrollWidth,
+		documentScrollHeight: root.scrollHeight,
+		surface:
+			rect && style
+				? {
+						x: rect.x,
+						y: rect.y,
+						width: rect.width,
+						height: rect.height,
+						borderRadius: style.borderRadius,
+						overflow: style.overflow,
+						clipPath: style.clipPath,
+						transform: style.transform,
+					}
+				: null,
+	};
 }
 
 function toIslandRegion(element: HTMLElement, label: string) {

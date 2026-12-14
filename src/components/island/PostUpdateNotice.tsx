@@ -8,6 +8,13 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.53": {
+		en: [
+			"Closing Settings now refreshes the island layout and click targets.",
+			"Export a report from Settings → Diagnostics to investigate clipping or missing corners.",
+		],
+		zh: ["关闭设置后会重新校准灵动岛布局和点击区域。", "遇到内容裁切或圆角消失时，可在设置 → 诊断中导出报告。"],
+	},
 	"0.9.52": {
 		en: [
 			"The Timer's running and paused view now centers the countdown, keeps its controls visible, and uses the shared expanded width.",

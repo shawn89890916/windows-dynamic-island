@@ -3,7 +3,7 @@
 use std::{
     collections::{HashMap, VecDeque},
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, atomic::{AtomicBool, Ordering}},
+    sync::{Arc, Mutex, OnceLock, atomic::{AtomicBool, Ordering}},
     time::{Duration, Instant},
 };
 
@@ -61,7 +61,19 @@ struct IslandUiState {
     width_percent: Option<f64>,
     height_percent: Option<f64>,
     regions: Vec<IslandRegion>,
+    frontend_geometry: Option<serde_json::Value>,
 }
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct SystemEnvironment {
+    app_version: &'static str,
+    windows_version: Option<String>,
+    webview2_runtime: Option<String>,
+    gpu_adapters: Vec<String>,
+}
+
+static SYSTEM_ENVIRONMENT: OnceLock<SystemEnvironment> = OnceLock::new();
 
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -323,6 +335,7 @@ pub fn diagnostics_island_state(
     width_percent: Option<f64>,
     height_percent: Option<f64>,
     regions: Vec<IslandRegion>,
+    frontend_geometry: Option<serde_json::Value>,
 ) {
     let Some(diagnostics) = app.try_state::<Diagnostics>() else {
         return;
@@ -342,6 +355,7 @@ pub fn diagnostics_island_state(
         width_percent,
         height_percent,
         regions,
+        frontend_geometry,
     };
     let state = inner.island.clone();
     drop(inner);
@@ -437,6 +451,11 @@ pub fn diagnostics_snapshot(app: AppHandle, diagnostics: State<'_, Diagnostics>)
         &app.state::<crate::island_intelligence::EffectWindows>(),
     );
 
+    // Environment discovery can invoke Windows registry and display APIs.
+    // Cache it after the first explicit Diagnostics snapshot so it never runs
+    // during normal startup or repeatedly while the Diagnostics page is open.
+    let environment = SYSTEM_ENVIRONMENT.get_or_init(collect_system_environment);
+
     let (cpu_percent, history, island, rendering_errors, should_log_detailed, warnings) = {
         let mut inner = diagnostics.inner.lock().unwrap();
         let should_log = detailed
@@ -485,6 +504,26 @@ pub fn diagnostics_snapshot(app: AppHandle, diagnostics: State<'_, Diagnostics>)
         );
     }
 
+    if let Some(geometry) = &island.frontend_geometry
+        && let Some(webview_width) = geometry.get("viewportWidth").and_then(serde_json::Value::as_f64)
+        && let Some(native) = active_windows.iter().find(|window| window.label == "island")
+        && let (Some(native_width), Some(dpi_scale)) = (native.width, native.dpi_scale)
+    {
+        let expected_native_width = webview_width * dpi_scale;
+        if (native_width as f64 - expected_native_width).abs() > 3.0 {
+            diagnostics.record_throttled(
+                "native-webview-size-mismatch",
+                Duration::from_secs(10),
+                "warning",
+                "rendering",
+                &format!(
+                    "Island native/WebView width differs: native={} px, WebView={:.1} CSS px at {:.2} DPI.",
+                    native_width, webview_width, dpi_scale
+                ),
+            );
+        }
+    }
+
     serde_json::json!({
         "uptimeSeconds": diagnostics.started.elapsed().as_secs(),
         "cpuPercent": cpu_percent,
@@ -498,6 +537,7 @@ pub fn diagnostics_snapshot(app: AppHandle, diagnostics: State<'_, Diagnostics>)
         "activeWindows": active_window_count,
         "activeActivities": active_activities,
         "renderingErrors": rendering_errors,
+        "system": environment,
         "islandIntelligence": island_intelligence,
         "windows": active_windows,
         "island": {
@@ -510,10 +550,78 @@ pub fn diagnostics_snapshot(app: AppHandle, diagnostics: State<'_, Diagnostics>)
             "widthPercent": island.width_percent,
             "heightPercent": island.height_percent,
             "regions": island.regions,
+            "frontendGeometry": island.frontend_geometry,
         },
         "history": history,
         "sampledAt": chrono::Local::now().to_rfc3339(),
     })
+}
+
+fn collect_system_environment() -> SystemEnvironment {
+    #[cfg(windows)]
+    {
+        let windows_version = windows_registry::LOCAL_MACHINE.open(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion").ok().map(|key| {
+            let build = key.get_string("CurrentBuild").unwrap_or_default();
+            let product = key.get_string("ProductName").unwrap_or_default();
+            let product = if build.parse::<u32>().is_ok_and(|n| n >= 22000) {
+                product.replace("Windows 10", "Windows 11")
+            } else { product };
+            let release = key.get_string("DisplayVersion").unwrap_or_default();
+            let revision = key.get_u32("UBR").map(|n| format!(".{n}")).unwrap_or_default();
+            format!("{product} {release} build {build}{revision}")
+        });
+        let webview2_runtime = tauri::webview_version().ok();
+        let gpu_adapters = gpu_adapters();
+        SystemEnvironment {
+            app_version: env!("CARGO_PKG_VERSION"),
+            windows_version,
+            webview2_runtime,
+            gpu_adapters,
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        SystemEnvironment {
+            app_version: env!("CARGO_PKG_VERSION"),
+            windows_version: None,
+            webview2_runtime: None,
+            gpu_adapters: Vec::new(),
+        }
+    }
+}
+
+#[cfg(windows)]
+fn gpu_adapters() -> Vec<String> {
+    use windows::{
+        Win32::Graphics::Gdi::{DISPLAY_DEVICEW, EnumDisplayDevicesW},
+        core::PCWSTR,
+    };
+
+    fn from_wide(value: &[u16]) -> String {
+        let length = value.iter().position(|character| *character == 0).unwrap_or(value.len());
+        String::from_utf16_lossy(&value[..length]).trim().to_string()
+    }
+
+    let mut result = Vec::new();
+    for index in 0..16 {
+        let mut device = DISPLAY_DEVICEW { cb: std::mem::size_of::<DISPLAY_DEVICEW>() as u32, ..Default::default() };
+        if !unsafe { EnumDisplayDevicesW(PCWSTR::null(), index, &mut device, 0) }.as_bool() {
+            break;
+        }
+        let name = from_wide(&device.DeviceString);
+        if name.is_empty() {
+            continue;
+        }
+        let key = from_wide(&device.DeviceKey);
+        let driver = key.strip_prefix(r"\Registry\Machine\")
+            .and_then(|path| windows_registry::LOCAL_MACHINE.open(path).ok())
+            .and_then(|entry| entry.get_string("DriverVersion").ok());
+        result.push(match driver {
+            Some(driver) => format!("{name} (driver {driver})"),
+            None => name,
+        });
+    }
+    result
 }
 
 #[derive(Default)]

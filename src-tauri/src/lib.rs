@@ -102,29 +102,29 @@ pub fn run() {
                 window::make_overlay(&win);
                 let diagnostic_handle = handle.clone();
                 win.on_window_event(move |event| match event {
-                    WindowEvent::Moved(_) => diagnostics::record_throttled(
+                    WindowEvent::Moved(position) => diagnostics::record_throttled(
                         &diagnostic_handle,
                         "island-moved",
                         std::time::Duration::from_secs(3),
                         "info",
                         "window",
-                        "Island window moved.",
+                        &format!("Island native position changed to {}, {}.", position.x, position.y),
                     ),
-                    WindowEvent::Resized(_) => diagnostics::record_throttled(
+                    WindowEvent::Resized(size) => diagnostics::record_throttled(
                         &diagnostic_handle,
                         "island-resized",
                         std::time::Duration::from_secs(3),
                         "info",
                         "window",
-                        "Island window size changed.",
+                        &format!("Island native size changed to {} × {} physical pixels.", size.width, size.height),
                     ),
-                    WindowEvent::ScaleFactorChanged { .. } => diagnostics::record_throttled(
+                    WindowEvent::ScaleFactorChanged { scale_factor, .. } => diagnostics::record_throttled(
                         &diagnostic_handle,
                         "island-dpi",
                         std::time::Duration::from_secs(3),
                         "info",
                         "display",
-                        "Island DPI scale changed.",
+                        &format!("Island DPI scale changed to {:.2}.", scale_factor),
                     ),
                     WindowEvent::Focused(focused) => diagnostics::record_throttled(
                         &diagnostic_handle,

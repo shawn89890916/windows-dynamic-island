@@ -33,6 +33,31 @@ type WindowInfo = {
 };
 type LogEntry = { timestamp: string; level: string; category: string; message: string };
 type IslandRegion = { label: string; x: number; y: number; width: number; height: number; visible: boolean };
+type SystemEnvironment = {
+	appVersion: string;
+	windowsVersion: string | null;
+	webview2Runtime: string | null;
+	gpuAdapters: string[];
+};
+type FrontendGeometry = {
+	viewportWidth: number;
+	viewportHeight: number;
+	devicePixelRatio: number;
+	documentClientWidth: number;
+	documentClientHeight: number;
+	documentScrollWidth: number;
+	documentScrollHeight: number;
+	surface: {
+		x: number;
+		y: number;
+		width: number;
+		height: number;
+		borderRadius: string;
+		overflow: string;
+		clipPath: string;
+		transform: string;
+	} | null;
+};
 type Snapshot = {
 	uptimeSeconds: number;
 	cpuPercent: number | null;
@@ -46,6 +71,7 @@ type Snapshot = {
 	activeWindows: number;
 	activeActivities: number;
 	renderingErrors: number;
+	system: SystemEnvironment;
 	islandIntelligence: {
 		installed: boolean;
 		enabled: boolean;
@@ -73,6 +99,7 @@ type Snapshot = {
 		widthPercent: number | null;
 		heightPercent: number | null;
 		regions: IslandRegion[];
+		frontendGeometry: FrontendGeometry | null;
 	};
 	history: Sample[];
 	sampledAt: string;
@@ -179,6 +206,32 @@ export function DiagnosticsPage({ values }: { values: Record<string, unknown> })
 		anchor.click();
 		URL.revokeObjectURL(url);
 	}
+	async function exportReport() {
+		setBusy(true);
+		try {
+			const [latestSnapshot, latestLogs] = await Promise.all([
+				command<Snapshot>("diagnostics_snapshot"),
+				command<LogEntry[]>("diagnostics_logs"),
+			]);
+			if (latestSnapshot) setSnapshot(latestSnapshot);
+			if (latestLogs) setLogs(latestLogs);
+			const content = JSON.stringify(
+				{ exportedAt: new Date().toISOString(), snapshot: latestSnapshot ?? snapshot, logs: latestLogs ?? logs },
+				null,
+				2,
+			);
+			const url = URL.createObjectURL(new Blob([content], { type: "application/json" }));
+			const anchor = document.createElement("a");
+			anchor.href = url;
+			anchor.download = `island-diagnostic-report-${new Date().toISOString().replaceAll(":", "-")}.json`;
+			anchor.click();
+			URL.revokeObjectURL(url);
+		} catch (cause) {
+			setError(cause instanceof Error ? cause.message : String(cause));
+		} finally {
+			setBusy(false);
+		}
+	}
 	async function clearLogs() {
 		await command("diagnostics_clear_logs");
 		setLogs([]);
@@ -233,6 +286,18 @@ export function DiagnosticsPage({ values }: { values: Record<string, unknown> })
 							height: snapshot?.island.heightPercent ?? "—",
 						})}
 					</span>
+				</div>
+			</Card>
+
+			<Card collapsible defaultOpen heading={t("diagnostics.environmentTitle")}>
+				<div className="grid grid-cols-2 gap-2 py-3 sm:grid-cols-3">
+					<Metric label={t("diagnostics.appVersion")} value={snapshot?.system.appVersion ?? "N/A"} />
+					<Metric label={t("diagnostics.windowsVersion")} value={snapshot?.system.windowsVersion ?? "N/A"} />
+					<Metric label={t("diagnostics.webviewRuntime")} value={snapshot?.system.webview2Runtime ?? "N/A"} />
+					<Metric
+						label={t("diagnostics.gpuAdapters")}
+						value={snapshot?.system.gpuAdapters.length ? snapshot.system.gpuAdapters.join(" · ") : "N/A"}
+					/>
 				</div>
 			</Card>
 
@@ -303,6 +368,14 @@ export function DiagnosticsPage({ values }: { values: Record<string, unknown> })
 
 			<Card collapsible defaultOpen heading={t("diagnostics.windowTitle")}>
 				<div className="flex flex-col gap-2 py-3">
+					{snapshot?.island.frontendGeometry && (
+						<div className="rounded-lg bg-[var(--settings-surface-raised)] px-3 py-2.5">
+							<div className="mb-2 text-[11px] font-medium text-text-dim">{t("diagnostics.webviewGeometry")}</div>
+							<pre className="max-h-48 overflow-auto whitespace-pre-wrap break-words text-[10px] leading-relaxed text-text-dim">
+								{JSON.stringify(snapshot.island.frontendGeometry, null, 2)}
+							</pre>
+						</div>
+					)}
 					{snapshot?.island.regions.length ? (
 						<div className="mb-1 rounded-lg bg-[var(--settings-surface-raised)] px-3 py-2.5">
 							<div className="mb-2 text-[11px] font-medium text-text-dim">{t("diagnostics.visualRegions")}</div>
@@ -358,6 +431,9 @@ export function DiagnosticsPage({ values }: { values: Record<string, unknown> })
 					</ActionButton>
 					<ActionButton icon={<DownloadIcon size={14} />} onClick={() => void exportLogs()}>
 						{t("diagnostics.exportLogs")}
+					</ActionButton>
+					<ActionButton icon={<DownloadIcon size={14} />} onClick={() => void exportReport()}>
+						{t("diagnostics.exportReport")}
 					</ActionButton>
 					<ActionButton icon={<ClipboardIcon size={14} />} onClick={() => void copyDiagnostics()}>
 						{t("diagnostics.copyDiagnostics")}
