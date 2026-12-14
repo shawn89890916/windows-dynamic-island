@@ -1,0 +1,74 @@
+name: Publish Island Timer 1.2.2
+
+on:
+  push:
+    branches: [release-candidate/timer-1.2.2]
+    paths:
+      - "plugins/catalog.source.ts"
+      - ".github/workflows/publish-timer-1.2.2.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-island-timer-1.2.2
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - name: Test the Timer UI and plugin build
+        run: |
+          bun test src/core/plugins/widgets/timerUi.test.ts
+          bun run plugins:build --only=com.island.timer
+          node -e 'const fs=require("node:fs");const p=JSON.parse(fs.readFileSync("plugins/dist/com.island.timer-1.2.2.island-plugin.json","utf8"));if(p.manifest.version!=="1.2.2"||!p.code.includes("data-timer-running-readout"))process.exit(1);console.log("Timer 1.2.2 package contains the tested run and pause view")'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: timer-1.2.2-publish
+          path: |
+            plugins/dist/com.island.timer-1.2.2.island-plugin.json
+            plugins/catalog.json
+          if-no-files-found: error
+          retention-days: 3
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: timer-1.2.2-publish
+          path: package
+      - name: Merge the new Timer package into the live marketplace catalogue
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          pkg=package/plugins/dist/com.island.timer-1.2.2.island-plugin.json
+          candidate=package/plugins/catalog.json
+          jq -e '.manifest.id == "com.island.timer" and .manifest.version == "1.2.2" and (.manifest.changelog[0].version == "1.2.2")' "$pkg" >/dev/null
+          jq -e --slurpfile candidate "$candidate" '
+            ($candidate[0].plugins[] | select(.id == "com.island.timer" and .version == "1.2.2")) as $timer |
+            select([.plugins[] | select(.id == $timer.id and .version == "1.2.1")] | length == 1) |
+            (.plugins[] | select(.id == $timer.id and .version == "1.2.1")) = $timer |
+            select(any(.plugins[]; .id == $timer.id and .version == "1.2.2" and .sha256 == $timer.sha256))
+          ' <(gh release download plugins --pattern catalog.json --repo "$GITHUB_REPOSITORY" --dir live && cat live/catalog.json) > merged-catalog.json
+          gh release upload plugins "$pkg" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload plugins merged-catalog.json#catalog.json --repo "$GITHUB_REPOSITORY" --clobber
+          mkdir -p verified
+          gh release download plugins --repo "$GITHUB_REPOSITORY" --pattern 'com.island.timer-1.2.2.island-plugin.json' --pattern catalog.json --dir verified
+          cmp --silent "$pkg" verified/com.island.timer-1.2.2.island-plugin.json
+          cmp --silent merged-catalog.json verified/catalog.json
+          jq -e '.plugins[] | select(.id == "com.island.timer" and .version == "1.2.2")' verified/catalog.json >/dev/null
