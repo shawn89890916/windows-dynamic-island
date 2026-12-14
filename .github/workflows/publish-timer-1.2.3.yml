@@ -11,6 +11,7 @@ on:
       - "plugins/widget-entries.ts"
       - "scripts/build-plugins.ts"
       - "src/core/plugins/widgets/TimerWidget.tsx"
+      - "src/core/plugins/widgets/timerUi.test.ts"
       - "src/styles.css"
       - "package.json"
       - "bun.lock"
