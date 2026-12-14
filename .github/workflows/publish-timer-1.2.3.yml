@@ -81,29 +81,10 @@ jobs:
           $env:ISLAND_QA_EXE = Join-Path $env:GITHUB_WORKSPACE 'src-tauri/target/release/dynamic-island.exe'
           $env:ISLAND_QA_TIMER_PACKAGE = Join-Path $env:GITHUB_WORKSPACE 'timer-plugin-release/com.island.timer-1.2.3.island-plugin.json'
           $env:ISLAND_QA_PLAYWRIGHT = Join-Path $env:RUNNER_TEMP 'island-timer-playwright'
-          $webViewPolicyKey = 'HKCU:\Software\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
-          $webViewPolicyName = 'dynamic-island.exe'
-          $oldWebViewPolicy = $null
-          if (Test-Path $webViewPolicyKey) {
-            $oldWebViewPolicy = (Get-ItemProperty -Path $webViewPolicyKey -Name $webViewPolicyName -ErrorAction SilentlyContinue).$webViewPolicyName
-          }
-          New-Item -Path $webViewPolicyKey -Force | Out-Null
-          New-ItemProperty -Path $webViewPolicyKey -Name $webViewPolicyName -Value '--remote-debugging-port=9231 --remote-debugging-address=127.0.0.1' -PropertyType String -Force | Out-Null
-          try {
           npm install --prefix $env:ISLAND_QA_PLAYWRIGHT playwright-core@1.58.2 --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { throw 'Playwright CDP client installation failed' }
           node .github/qa/island-timer-ui.mjs
           if ($LASTEXITCODE -ne 0) { throw 'Timer UI runtime acceptance failed' }
-          } finally {
-            if ($null -eq $oldWebViewPolicy) {
-              Remove-ItemProperty -Path $webViewPolicyKey -Name $webViewPolicyName -ErrorAction SilentlyContinue
-            } else {
-              Set-ItemProperty -Path $webViewPolicyKey -Name $webViewPolicyName -Value $oldWebViewPolicy
-            }
-            if ((Get-ItemProperty -Path $webViewPolicyKey -ErrorAction SilentlyContinue).Property.Count -le 0) {
-              Remove-Item -Path $webViewPolicyKey -Force -ErrorAction SilentlyContinue
-            }
-          }
       - uses: actions/upload-artifact@v4
         if: always()
         with:
