@@ -32,8 +32,8 @@ jobs:
         with:
           name: timer-1.2.2-publish
           path: |
-            plugins/dist/com.island.timer-1.2.2.island-plugin.json
-            plugins/catalog.json
+            dist/com.island.timer-1.2.2.island-plugin.json
+            catalog.json
           if-no-files-found: error
           retention-days: 3
 
@@ -56,19 +56,20 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          pkg=package/plugins/dist/com.island.timer-1.2.2.island-plugin.json
-          candidate=package/plugins/catalog.json
+          pkg=package/dist/com.island.timer-1.2.2.island-plugin.json
+          candidate=package/catalog.json
           jq -e '.manifest.id == "com.island.timer" and .manifest.version == "1.2.2" and (.manifest.changelog[0].version == "1.2.2")' "$pkg" >/dev/null
+          gh release download plugins --pattern catalog.json --repo "$GITHUB_REPOSITORY" --dir live
           jq -e --slurpfile candidate "$candidate" '
             ($candidate[0].plugins[] | select(.id == "com.island.timer" and .version == "1.2.2")) as $timer |
             select([.plugins[] | select(.id == $timer.id and .version == "1.2.1")] | length == 1) |
             (.plugins[] | select(.id == $timer.id and .version == "1.2.1")) = $timer |
             select(any(.plugins[]; .id == $timer.id and .version == "1.2.2" and .sha256 == $timer.sha256))
-          ' <(gh release download plugins --pattern catalog.json --repo "$GITHUB_REPOSITORY" --dir live && cat live/catalog.json) > merged-catalog.json
+          ' live/catalog.json > live/merged.json
           gh release upload plugins "$pkg" --repo "$GITHUB_REPOSITORY" --clobber
-          gh release upload plugins merged-catalog.json#catalog.json --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload plugins live/merged.json --repo "$GITHUB_REPOSITORY" --clobber
           mkdir -p verified
           gh release download plugins --repo "$GITHUB_REPOSITORY" --pattern 'com.island.timer-1.2.2.island-plugin.json' --pattern catalog.json --dir verified
           cmp --silent "$pkg" verified/com.island.timer-1.2.2.island-plugin.json
-          cmp --silent merged-catalog.json verified/catalog.json
+          cmp --silent live/merged.json verified/catalog.json
           jq -e '.plugins[] | select(.id == "com.island.timer" and .version == "1.2.2")' verified/catalog.json >/dev/null
