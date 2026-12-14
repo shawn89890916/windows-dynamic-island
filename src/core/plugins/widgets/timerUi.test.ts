@@ -25,7 +25,7 @@ describe("TimerWidget UI invariants", () => {
 		expect(source).toContain("grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]");
 		expect(source).toContain('data-timer-panel={idle ? "idle" : "active"}');
 		expect(source).toContain("isTimerPaused(timer)");
-		expect(source).toContain("text-[#FF9F0A]");
-		expect(source).toContain("text-[#30D158]");
+		expect(source).toContain('const runningPauseButton = "bg-[#392A16] text-[#F5AD48]');
+		expect(source).toContain('const runningResumeButton = "bg-[#203520] text-[#77CE6B]');
 	});
 });
