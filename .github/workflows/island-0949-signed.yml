@@ -194,7 +194,7 @@ jobs:
             $blackhole = ($blocked | ForEach-Object { "127.0.0.1 $_`r`n::1 $_" }) -join "`r`n"
             [System.IO.File]::AppendAllText($hostsFile, "`r`n$blackhole`r`n")
             Clear-DnsClientCache
-            & $env:ISLAND_QA_GSUDO --integrity Medium --direct node.exe .github/qa/island-0944-installed.mjs
+            & $env:ISLAND_QA_GSUDO --integrity Medium --direct node.exe .github/qa/island-0949-installed.mjs
             if ($LASTEXITCODE -ne 0) { throw 'Windows installed marketplace/desktop acceptance failed; do not publish' }
           } finally {
             [System.IO.File]::WriteAllBytes($hostsFile, $hostsBackup)

@@ -8,6 +8,10 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.49": {
+		en: ["Tap outside to close a touch-opened island. Automatic reminders stay visible."],
+		zh: ["触屏打开灵动岛后，点外面可收起；自动提醒不会被误关。"],
+	},
 	"0.9.32": {
 		en: [
 			"Ten kinds of popup now use distinct, short content animations.",
