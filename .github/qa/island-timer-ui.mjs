@@ -104,7 +104,7 @@ try {
 			request.on("error", () => resolve(false));
 			request.on("timeout", () => { request.destroy(); resolve(false); });
 		}),
-		"WebView2 remote debugging endpoint did not start",
+		`WebView2 remote debugging endpoint did not start (app exit code: ${app.exitCode ?? "running"}; output: ${appOutput.slice(-2500) || "no native output"})`,
 		75_000,
 	);
 	browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 20_000 });

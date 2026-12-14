@@ -22,7 +22,7 @@ describe("TimerWidget UI invariants", () => {
 	it("uses a centered, responsive run/pause layout with accessible side controls", () => {
 		expect(source).toContain("data-timer-running-readout");
 		expect(source).toContain("runningOrPaused");
-		expect(source).toContain("grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)]");
+		expect(source).toContain("grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]");
 		expect(source).toContain('data-timer-panel={idle ? "idle" : "active"}');
 		expect(source).toContain("isTimerPaused(timer)");
 		expect(source).toContain("text-[#FF9F0A]");
