@@ -65,11 +65,12 @@ jobs:
             select([.plugins[] | select(.id == $timer.id and .version == "1.2.1")] | length == 1) |
             (.plugins[] | select(.id == $timer.id and .version == "1.2.1")) = $timer |
             select(any(.plugins[]; .id == $timer.id and .version == "1.2.2" and .sha256 == $timer.sha256))
-          ' live/catalog.json > live/merged.json
+          ' live/catalog.json > live/catalog.next.json
+          mv live/catalog.next.json live/catalog.json
           gh release upload plugins "$pkg" --repo "$GITHUB_REPOSITORY" --clobber
-          gh release upload plugins live/merged.json --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload plugins live/catalog.json --repo "$GITHUB_REPOSITORY" --clobber
           mkdir -p verified
           gh release download plugins --repo "$GITHUB_REPOSITORY" --pattern 'com.island.timer-1.2.2.island-plugin.json' --pattern catalog.json --dir verified
           cmp --silent "$pkg" verified/com.island.timer-1.2.2.island-plugin.json
-          cmp --silent live/merged.json verified/catalog.json
+          cmp --silent live/catalog.json verified/catalog.json
           jq -e '.plugins[] | select(.id == "com.island.timer" and .version == "1.2.2")' verified/catalog.json >/dev/null
