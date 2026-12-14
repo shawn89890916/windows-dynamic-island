@@ -1,0 +1,62 @@
+---
+import { readFileSync, readdirSync } from "node:fs";
+import Base from "../layouts/Base.astro";
+import { REPO, href, type Lang } from "../i18n";
+
+interface Props { lang: Lang; }
+const { lang } = Astro.props;
+const directory = new URL("../../../docs/changelog/", import.meta.url);
+const entries = readdirSync(directory)
+	.filter((name) => name.endsWith(".md"))
+	.map((name) => {
+		const text = readFileSync(new URL(name, directory), "utf8");
+		const version = text.match(/^#\s+v?(\d+\.\d+\.\d+)\s*$/m)?.[1];
+		if (!version) return null;
+		const sections = [...text.matchAll(/^##\s+(中文|English)\s*\n([\s\S]*?)(?=^##\s+|$)/gm)];
+		const notes = Object.fromEntries(sections.map((match) => [match[1], [...match[2].matchAll(/^-\s+(.+)$/gm)].map((line) => line[1].trim())]));
+		return { version, zh: notes["中文"] ?? [], en: notes.English ?? [] };
+	})
+	.filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+	.sort((a, b) => b.version.localeCompare(a.version, "en", { numeric: true }));
+---
+
+<Base lang={lang} title="Island for Windows — Changelog" page="changelog">
+	<main class="wrap changelog">
+		<a class="back" href={href(lang)}>{lang === "en" ? "← Home" : "← 首页"}</a>
+		<header>
+			<p class="eyebrow">ISLAND FOR WINDOWS</p>
+			<h1>{lang === "en" ? "Changelog" : "更新日志"}</h1>
+			<p class="lead">{lang === "en" ? "Release notes for Island for Windows." : "Island for Windows 版本更新记录。"}</p>
+		</header>
+		{entries.map((entry) => (
+			<article>
+				<h2>v{entry.version}</h2>
+				<section lang="zh-CN">
+					<h3>简体中文</h3>
+					<ul>{entry.zh.map((note) => <li>{note}</li>)}</ul>
+				</section>
+				<section lang="en">
+					<h3>English</h3>
+					<ul>{entry.en.map((note) => <li>{note}</li>)}</ul>
+				</section>
+			</article>
+		))}
+		<footer><a href={`${REPO}/releases`}>{lang === "en" ? "All releases on GitHub" : "在 GitHub 查看所有版本"}</a></footer>
+	</main>
+</Base>
+
+<style>
+	.changelog { padding-top: clamp(64px, 10vw, 120px); padding-bottom: 72px; }
+	.back { color: var(--text-dim); text-decoration: none; font-size: .9rem; }
+	header { margin: 48px 0 56px; }
+	.eyebrow { color: var(--accent); font-size: .75rem; font-weight: 700; letter-spacing: .12em; }
+	h1 { margin: 8px 0 0; font-size: clamp(2.5rem, 6vw, 4rem); line-height: 1; letter-spacing: -.04em; }
+	.lead { color: var(--text-dim); margin-top: 16px; }
+	article { border-top: 1px solid var(--hairline); padding: 28px 0 32px; }
+	article h2 { margin: 0 0 22px; font-size: 1.6rem; }
+	section + section { margin-top: 20px; }
+	h3 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-faint); }
+	ul { margin: 10px 0 0; padding-left: 1.25rem; color: var(--text-dim); }
+	li + li { margin-top: 6px; }
+	footer { padding-top: 24px; color: var(--text-dim); }
+</style>

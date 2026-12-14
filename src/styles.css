@@ -104,6 +104,17 @@
 		scrollbar-width: none;
 	}
 
+	/* Keep island panel scrolling available without exposing nested scrollbar chrome. */
+	.island-panel,
+	.island-panel * {
+		-ms-overflow-style: none;
+		scrollbar-width: none;
+	}
+	.island-panel::-webkit-scrollbar,
+	.island-panel *::-webkit-scrollbar {
+		display: none;
+	}
+
 	/* A stable line box also leaves room for Chinese glyphs and diacritics. */
 	html {
 		line-height: 1.4;
@@ -146,6 +157,39 @@
 	--island-inset: 16px;
 	--island-inset-radius: max(0px, calc(var(--island-outer-radius, 32px) - var(--island-inset)));
 	padding: var(--island-inset);
+}
+
+/* Timer readouts size themselves against the panel body left below the shared toolbar. */
+[data-timer-panel] {
+	container: timer-panel / size;
+}
+@container timer-panel (max-height: 150px) {
+	[data-timer-running-readout] {
+		gap: 5px 8px;
+		padding-block: 7px;
+		padding-inline: 10px;
+	}
+	[data-timer-running-readout] [data-timer-readout] {
+		font-size: clamp(24px, min(11cqw, 35cqh), 48px);
+	}
+	[data-timer-running-readout] button {
+		width: 42px;
+		height: 42px;
+	}
+}
+@container timer-panel (max-height: 112px) {
+	[data-timer-running-readout] {
+		gap: 4px 6px;
+		padding-block: 5px;
+		padding-inline: 8px;
+	}
+	[data-timer-running-readout] [data-timer-readout] {
+		font-size: clamp(22px, min(10cqw, 32cqh), 38px);
+	}
+	[data-timer-running-readout] button {
+		width: 36px;
+		height: 36px;
+	}
 }
 /* Keep artwork and glyphs inside the same 22 px slot, with a 3 px optical inset. */
 .island-app-icon {

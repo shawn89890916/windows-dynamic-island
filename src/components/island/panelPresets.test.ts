@@ -50,7 +50,7 @@ test("keeps dense alerts spacious and short previews compact", () => {
 	expect(panelPresetFor("com.island.island-prompter", true)).toBe("spacious");
 	expect(panelPresetFor("com.island.island-drop")).toBe("spacious");
 	expect(panelPresetFor("com.island.island-drop", true)).toBe("compact");
-	expect(panelPresetFor("com.island.timer")).toBe("compact");
+	expect(panelPresetFor("com.island.timer")).toBe("standard");
 	expect(panelPresetFor("com.island.pomodoro")).toBe("compact");
 	expect(panelPresetFor("com.unknown.plugin")).toBe("standard");
 	expect(panelPresetFor("com.unknown.plugin", true)).toBe("compact");

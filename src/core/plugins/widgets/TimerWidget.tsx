@@ -921,6 +921,7 @@ function TimerReadout({
 	const snoozed = timer.snoozeEndAt != null;
 	const completed = timer.completed && !snoozed;
 	const paused = isTimerPaused(timer);
+	const runningOrPaused = timer.running || paused;
 	const restart = timer.completed;
 	const actionLabel = restart
 		? t("pluginQuality.timerUi.restart")
@@ -938,6 +939,76 @@ function TimerReadout({
 					? localClock(timer.endAt)
 					: t(modeKey(timer.mode));
 	const progress = snoozed || timer.mode === "stopwatch" ? 0 : timerRemainingProgress(timer);
+	if (runningOrPaused) {
+		const displayTime = formatTimerTime(timer.remainingSeconds);
+		const subtitle = paused
+			? t("pluginQuality.timerUi.paused")
+			: timer.mode === "stopwatch"
+				? t("pluginQuality.timerUi.elapsed")
+				: t("pluginQuality.timerUi.remaining");
+		return (
+			<section
+				data-timer-running-readout
+				className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-center gap-x-2 gap-y-2 rounded-2xl border border-white/8 bg-white/5 px-3 py-2.5"
+			>
+				<div className="col-start-1 row-span-2 flex min-w-0 items-center justify-start">
+					<TimerButton
+						label={t("pluginQuality.timerUi.cancelTimer")}
+						color="bg-[#2C2C2E] text-[#F5F5F7]/80 hover:bg-[#3A3A3C]"
+						onClick={onDismiss}
+					>
+						<XIcon size={19} aria-hidden />
+					</TimerButton>
+				</div>
+				<div className="col-start-2 row-start-1 min-w-0 text-center">
+					<div
+						data-timer-readout
+						className={`whitespace-nowrap text-[clamp(26px,min(11cqw,40cqh),58px)] font-semibold leading-none tracking-[-0.045em] tabular-nums ${paused ? "text-white/65" : "text-white"}`}
+					>
+						{displayTime}
+					</div>
+				</div>
+				<div className="col-start-3 row-span-2 flex min-w-0 items-center justify-end">
+					<TimerButton
+						label={actionLabel}
+						color={paused ? greenButton : orangeButton}
+						onClick={() => (timer.running ? pauseTimer(timer) : startTimer(timer))}
+					>
+						<AnimatePresence initial={false} mode="wait">
+							<motion.span
+								key={timer.running ? "pause" : "resume"}
+								className="grid place-items-center"
+								initial={reduce ? false : { scale: 0.9, opacity: 0 }}
+								animate={{ scale: 1, opacity: 1 }}
+								exit={reduce ? undefined : { scale: 0.9, opacity: 0 }}
+								transition={{ duration: reduce ? 0 : 0.1, ease: "easeOut" }}
+							>
+								{timer.running ? (
+									<PauseIcon size={19} fill="currentColor" aria-hidden />
+								) : (
+									<PlayIcon size={19} fill="currentColor" aria-hidden />
+								)}
+							</motion.span>
+						</AnimatePresence>
+					</TimerButton>
+				</div>
+				<div
+					className={`col-start-2 row-start-2 flex min-w-0 items-center justify-center gap-1 text-center text-[11px] leading-tight tabular-nums ${paused ? "text-white/50" : "text-white/55"}`}
+				>
+					<span className="truncate">{subtitle}</span>
+					{timer.mode !== "stopwatch" && <span className="shrink-0">· {formatTimerTime(timer.durationSeconds)}</span>}
+				</div>
+				{timer.mode !== "stopwatch" && (
+					<div aria-hidden className="col-span-3 row-start-3 h-0.5 min-w-0 overflow-hidden rounded-full bg-white/10">
+						<div
+							className="h-full origin-left rounded-full bg-[#FF9F0A] motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-linear"
+							style={{ transform: `scaleX(${progress / 100})` }}
+						/>
+					</div>
+				)}
+			</section>
+		);
+	}
 	return (
 		<div className="flex min-w-0 items-center justify-between gap-4">
 			<div className="flex shrink-0 items-center gap-2.5">
@@ -1051,7 +1122,10 @@ function TimerActions({
 		action();
 	}
 	return (
-		<div ref={wrapper} className={`absolute z-10 ${idle ? "top-1 right-4" : "bottom-0 left-4"}`}>
+		<div
+			ref={wrapper}
+			className={`absolute z-10 ${idle || timer.running || isTimerPaused(timer) ? "top-1 right-4" : "bottom-0 left-4"}`}
+		>
 			<button
 				ref={trigger}
 				type="button"

@@ -68,49 +68,79 @@ export function AgentCard({
 				{snapshot.setup && <SetupButton setup={snapshot.setup} color={agent.color} />}
 			</div>
 
-			{t && (
-				<div className="flex min-w-0 flex-col rounded-2xl border border-white/8 bg-white/5 px-3 py-3">
-					<div className="relative min-h-[38px] flex-1 [container-type:size]" data-token-summary>
-						<div className="absolute inset-0 flex min-w-0 flex-col items-center justify-center gap-0.5 text-center">
-							<span className="max-w-full truncate text-[12px] font-medium text-text-dim">
-								{tr("agents.tokensToday")}
-							</span>
-							<AnimatedNumber
-								value={total}
-								format={formatTokens}
-								tight
-								className="text-[min(40px,24cqw,calc(100cqh_-_19px))]/none font-[700] tracking-[-0.055em] text-white tabular-nums"
-							/>
-							{responses != null && (
-								<span className="max-w-full truncate text-[11px] text-text-faint">
-									{tr(responses === 1 ? "agents.usage.response" : "agents.usage.responses", { n: responses })}
+			{t &&
+				(summary ? (
+					<div className="flex min-w-0 flex-col rounded-2xl border border-white/8 bg-white/5 px-3 py-3">
+						<div className="relative min-h-[38px] flex-1 [container-type:size]" data-token-summary>
+							<div className="absolute inset-0 flex min-w-0 flex-col items-center justify-center gap-0.5 text-center">
+								<span className="max-w-full truncate text-[12px] font-medium text-text-dim">
+									{tr("agents.tokensToday")}
 								</span>
-							)}
+								<AnimatedNumber
+									value={total}
+									format={formatTokens}
+									tight
+									className="text-[min(40px,24cqw,calc(100cqh_-_19px))]/none font-[700] tracking-[-0.055em] text-white tabular-nums"
+								/>
+								{responses != null && (
+									<span className="max-w-full truncate text-[11px] text-text-faint">
+										{tr(responses === 1 ? "agents.usage.response" : "agents.usage.responses", { n: responses })}
+									</span>
+								)}
+							</div>
 						</div>
 					</div>
-					{!summary && (
-						<dl className="mt-1 grid grid-cols-[auto_auto] gap-x-3 gap-y-0.5 text-[11.5px] [&_dd]:text-right [&_dd]:text-text-dim [&_dd]:tabular-nums [&_dt]:text-text-faint">
-							<dt>{tr("agents.tokens.input")}</dt>
-							<dd>
-								<AnimatedNumber value={t.input} format={formatTokens} />
-							</dd>
-							<dt>{tr("agents.tokens.output")}</dt>
-							<dd>
-								<AnimatedNumber value={t.output} format={formatTokens} />
-							</dd>
-							<dt>{tr("agents.tokens.cacheRead")}</dt>
-							<dd>
-								<AnimatedNumber value={t.cacheRead} format={formatTokens} />
-							</dd>
-							<dt>{tr("agents.tokens.cacheWrite")}</dt>
-							<dd>
-								<AnimatedNumber value={t.cacheWrite} format={formatTokens} />
-							</dd>
-						</dl>
-					)}
-				</div>
-			)}
+				) : (
+					<div
+						className="flex min-h-0 min-w-0 flex-col rounded-2xl border border-white/8 bg-white/5 px-3 py-3"
+						data-token-card-details
+					>
+						<div className="relative min-h-[40px] min-w-0 flex-1 [container-type:size]" data-token-summary>
+							<div className="absolute inset-0 flex min-w-0 flex-col items-center justify-center gap-0 text-center">
+								<span className="max-w-full truncate text-[11px] font-medium text-text-dim">
+									{tr("agents.tokensToday")}
+								</span>
+								<AnimatedNumber
+									value={total}
+									format={formatTokens}
+									tight
+									className="text-[min(34px,23cqw,calc(100cqh_-_32px))]/none font-[700] tracking-[-0.055em] text-white tabular-nums"
+								/>
+								{responses != null && (
+									<span className="max-w-full truncate text-[10px] text-text-faint">
+										{tr(responses === 1 ? "agents.usage.response" : "agents.usage.responses", { n: responses })}
+									</span>
+								)}
+							</div>
+						</div>
+						<TokenBreakdown tokens={t} />
+					</div>
+				))}
 		</div>
+	);
+}
+
+function TokenBreakdown({ tokens }: { tokens: NonNullable<AgentSnapshot["tokensToday"]> }) {
+	const tr = useT();
+	return (
+		<dl className="mt-1 grid shrink-0 grid-cols-[minmax(0,1fr)_auto] gap-x-2 gap-y-0 text-[10px]/[1.2] [&_dd]:text-right [&_dd]:text-text-dim [&_dd]:tabular-nums [&_dt]:min-w-0 [&_dt]:truncate [&_dt]:text-text-faint">
+			<dt>{tr("agents.tokens.input")}</dt>
+			<dd>
+				<AnimatedNumber value={tokens.input} format={formatTokens} />
+			</dd>
+			<dt>{tr("agents.tokens.output")}</dt>
+			<dd>
+				<AnimatedNumber value={tokens.output} format={formatTokens} />
+			</dd>
+			<dt>{tr("agents.tokens.cacheRead")}</dt>
+			<dd>
+				<AnimatedNumber value={tokens.cacheRead} format={formatTokens} />
+			</dd>
+			<dt>{tr("agents.tokens.cacheWrite")}</dt>
+			<dd>
+				<AnimatedNumber value={tokens.cacheWrite} format={formatTokens} />
+			</dd>
+		</dl>
 	);
 }
 
