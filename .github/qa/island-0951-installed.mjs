@@ -141,10 +141,10 @@ try {
 	const island = await byLabel("island");
 	const updateNotice = island.locator("[data-post-update-notice]");
 	await updateNotice.getByRole("heading", { name: "Updated · v0.9.51" }).waitFor();
-	assert.match(await updateNotice.innerText(), /Windows location/);
+	assert.match(await updateNotice.innerText(), /AI agent usage cards/);
  await settingsValue(island,"app.language","zh-CN");
  await updateNotice.getByRole("heading",{name:"更新完成 · v0.9.51"}).waitFor();
- assert.match(await updateNotice.innerText(),/实时天气/);
+ assert.match(await updateNotice.innerText(),/AI 智能体用量卡片/);
  await settingsValue(island,"app.language","en");
 	await updateNotice.getByRole("button", { name: "Close update summary" }).evaluate((button) => button.click());
 	await updateNotice.waitFor({ state: "hidden" });
