@@ -145,13 +145,14 @@ try {
 	assert.equal(saved[0].enabled, true);
 	await invoke(settings, "plugin_load", { id: "com.island.timer" });
 
-	await invoke(island, "plugin:event|emit", {event:"island://toggle-module",payload:"clock"});
+	await invoke(island, "plugin:event|emit", {event:"island://toggle-module",payload:"com.island.timer"});
 	const timerTab = island.getByRole("button", { name: "Island Timer", exact: true });
 	await timerTab.waitFor({ state: "visible" });
-	await timerTab.click();
+	await timerTab.hover();
 	const setup = island.locator("[data-timer-setup-card]");
 	await setup.waitFor({ state: "visible" });
-	await sleep(500);
+	await setup.getByRole("button",{name:"10 minutes",exact:true}).or(setup.locator("[data-timer-presets] button").nth(2)).first().click();
+	await sleep(350);
 	const setupState = await island.evaluate(() => {
 		const rect = (element) => {
 			const box = element.getBoundingClientRect();
@@ -163,7 +164,7 @@ try {
 		const presets = card?.querySelector("[data-timer-presets]");
 		const mode = document.querySelector("[data-timer-mode-row]");
 		const children = card ? [...card.children] : [];
-		if (!shell || !card || !wheel || !presets || !mode || children.length !== 2) throw Error("Timer setup layout is incomplete");
+		if (!shell || !card || !wheel || !presets || !mode || children.length !== 2) throw Error("Timer layout missing "+JSON.stringify({shell:!!shell,card:!!card,wheel:!!wheel,presets:!!presets,mode:!!mode,count:children.length,text:document.body.innerText.slice(0,250)}));
 		return { shell: rect(shell), card: rect(card), wheel: rect(wheel), presets: rect(presets), mode: rect(mode), columns: children.map(rect),
 			wheelInputs: card.querySelectorAll('[data-timer-wheel] input[role="spinbutton"]').length,
 			presetCount: presets.querySelectorAll("button").length,
@@ -199,7 +200,7 @@ try {
 		if (!shell || !card || !digits || buttons.length !== 2 || !progress) throw Error("Timer running layout is incomplete");
 		return { shell: rect(shell), card: rect(card), digits: rect(digits), buttons: buttons.map(rect), text: card.innerText, progress: rect(progress) };
 	});
-	await sleep(500);
+	await sleep(350);
 	const running = await measureRunning();
 	assertInside(running.shell, running.card, "Running card");
 	assert.ok(Math.abs(running.digits.cx - running.card.cx) < 1.5, "Running digits must be centered in the entire card");
