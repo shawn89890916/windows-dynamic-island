@@ -152,13 +152,23 @@ try {
 	assert.equal(saved[0].enabled, true);
 	await invoke(settings, "plugin_load", { id: "com.island.timer" });
 
-	await invoke(island, "plugin:event|emit", {event:"island://toggle-module",payload:"com.island.timer"});
+	const cdp = await island.context().newCDPSession(island);
+	await cdp.send("Emulation.setTouchEmulationEnabled", {enabled:true,maxTouchPoints:1});
+	const tap = async locator => {
+		await locator.waitFor({state:"visible"});
+		const box = await locator.boundingBox();
+		await cdp.send("Input.dispatchTouchEvent",{type:"touchStart",touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2}]});
+		await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
+	};
+	await tap(island.locator("[data-swipe-surface]").first());
 	const timerTab = island.getByRole("button", { name: "Island Timer", exact: true });
 	await timerTab.waitFor({ state: "visible" });
-	await timerTab.hover();
+	await sleep(450);
+	await tap(timerTab);
 	const setup = island.locator("[data-timer-setup-card]");
 	await setup.waitFor({ state: "visible" });
-	await setup.locator("[data-timer-presets] button").nth(2).click();
+	await sleep(400);
+	await tap(setup.locator("[data-timer-presets] button").nth(2));
 	await sleep(350);
 	const setupState = await island.evaluate(() => {
 		const rect = (element) => {
@@ -191,7 +201,7 @@ try {
 	await screenshot(island, "timer-setup");
 	log.push(`PASS setup layout: ${JSON.stringify(setupState)}`);
 
-	await setup.getByRole("button", { name: /^Start/i }).click();
+	await tap(setup.getByRole("button", { name: /^Start/i }));
 	const runningCard = island.locator("[data-timer-running-readout]");
 	await runningCard.waitFor({ state: "visible" });
 	const measureRunning = async () => island.evaluate(() => {
@@ -223,14 +233,14 @@ try {
 		console.log("After transition", await island.evaluate(()=>document.body.innerText.slice(0,200)));
 		if (!(await timerTab.isVisible())) {
 			const target = island.locator("[data-swipe-surface]").first();
-			await target.click();
+			await tap(target);
 		}
-		if (!(await runningCard.isVisible())) await timerTab.click();
+		if (!(await runningCard.isVisible())) await tap(timerTab);
 		await runningCard.waitFor();
 		await sleep(350);
 	};
 	await reopen();
-	await runningCard.locator("button").nth(1).click();
+	await tap(runningCard.locator("button").nth(1));
 	await runningCard.getByRole("button", { name: "Resume", exact: true }).waitFor();
 	const paused = await measureRunning();
 	assertInside(paused.shell, paused.card, "Paused card");
