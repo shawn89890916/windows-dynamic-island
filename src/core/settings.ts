@@ -114,6 +114,11 @@ export async function startSettings() {
 	notify();
 }
 
+/** Wait before transferring settings so queued renderer edits reach disk first. */
+export async function flushSettingsWrites() {
+	await persistenceQueue;
+}
+
 export function readSetting<T>(all: Values, def: SettingDef<T>): T {
 	return (def.key in all ? all[def.key] : def.default) as T;
 }
@@ -128,6 +133,10 @@ export function readNumberSetting(all: Values, def: NumberSettingDef): number {
 /** Whole settings map (re-renders on any change). */
 export function useSettings(): Values {
 	return useSyncExternalStore(subscribe, () => values);
+}
+
+export function useSettingsReady(): boolean {
+	return useSyncExternalStore(subscribe, () => settingsLoaded);
 }
 
 export function getSetting<T>(def: SettingDef<T>): T {

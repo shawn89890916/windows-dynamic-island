@@ -2,11 +2,23 @@ import { DropletIcon } from "lucide-react";
 /** Hydration timer and its on-demand reminder panel. */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useT } from "../../core/i18n";
-import { moduleEnabled, useSetting } from "../../core/settings";
+import { moduleEnabled, useSetting, useSettingsReady } from "../../core/settings";
+import {
+	loadNativeTimerRuntime,
+	readLocalTimerValue,
+	saveNativeTimerRuntime,
+	writeLocalTimerValue,
+} from "../../core/timerRuntime";
 import type { IslandModule, ModuleView } from "../../core/types";
 import { useNow } from "../ai-agents/common/format";
 import { HydrationPanel } from "./components/HydrationPanel";
 import { HydrationSettings } from "./components/HydrationSettings";
+import {
+	HYDRATION_STORAGE_KEY,
+	parseReminderRuntime,
+	type ReminderRuntime,
+	restoreReminderRuntime,
+} from "./reminderRuntime";
 import { getPausedReminderRemaining, getReminderSchedule } from "./reminderSchedule";
 import {
 	hydrationInterval,
@@ -44,51 +56,69 @@ function useHydrationTimer(
 ) {
 	const intervalMs = intervalMinutes * MINUTE;
 	const snoozeMs = snoozeMinutes * MINUTE;
-	const [earliest, setEarliest] = useState<number | null>(() =>
-		autoStart && enabled ? Date.now() + intervalMs : null,
-	);
-	const [pausedRemaining, setPausedRemaining] = useState<number | null>(null);
-	const [reminder, setReminder] = useState<{ deadline: number | null; due: boolean }>(noReminder);
-	// Each pause/restart invalidates any timeout created for an older deadline.
-	const generation = useRef(0);
 	const config = `${intervalMinutes}:${autoStart}:${enabled}`;
-	const previousConfig = useRef(config);
+	const settingsReady = useSettingsReady();
+	const [runtime, setRuntime] = useState<ReminderRuntime | null>(null);
+	const [reminder, setReminder] = useState<{ deadline: number | null; due: boolean }>(noReminder);
+	const generation = useRef(0);
+	const loaded = useRef<Promise<unknown> | null>(null);
 
-	// A configuration change intentionally starts a fresh interval, so a new
-	// duration takes effect immediately and disabling the module stops its timer.
-	useEffect(() => {
-		if (previousConfig.current === config) return;
-		previousConfig.current = config;
+	const commit = useCallback((next: ReminderRuntime) => {
 		generation.current += 1;
 		setReminder(noReminder);
-		setPausedRemaining(null);
-		setEarliest(autoStart && enabled ? Date.now() + intervalMs : null);
-	}, [autoStart, config, enabled, intervalMs]);
+		setRuntime(next);
+		writeLocalTimerValue(HYDRATION_STORAGE_KEY, next);
+		void saveNativeTimerRuntime("hydration", next).catch(() => {});
+	}, []);
+
+	// Defaults render before native settings load. Do not persist them over a
+	// saved session, and discard an async load superseded by a new preference.
+	useEffect(() => {
+		if (!settingsReady || runtime?.config === config) return;
+		if (runtime) {
+			commit(restoreReminderRuntime(null, config, autoStart, enabled, intervalMs, Date.now()));
+			return;
+		}
+		let cancelled = false;
+		loaded.current ??= loadNativeTimerRuntime("hydration");
+		void loaded.current.then((native) => {
+			if (cancelled) return;
+			const local = parseReminderRuntime(readLocalTimerValue(HYDRATION_STORAGE_KEY));
+			const saved = local ?? parseReminderRuntime(native);
+			commit(restoreReminderRuntime(saved, config, autoStart, enabled, intervalMs, Date.now()));
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [settingsReady, runtime, config, autoStart, enabled, intervalMs, commit]);
+
+	const earliest = runtime?.config === config ? runtime.earliest : null;
+	const pausedRemaining = runtime?.config === config ? runtime.pausedRemaining : null;
 
 	useEffect(() => {
-		if (!enabled || earliest === null || !Number.isFinite(earliest)) return;
+		if (!enabled || earliest === null) return;
 		let timeout: number;
 		const currentGeneration = generation.current;
 		const refresh = () => {
 			if (currentGeneration !== generation.current) return;
+			window.clearTimeout(timeout);
 			const now = Date.now();
 			const { deadline, due, wakeAt } = getReminderSchedule(earliest, now, start, end);
 			setReminder({ deadline, due });
-			if (wakeAt !== null) timeout = window.setTimeout(refresh, wakeAt - now);
+			if (wakeAt !== null) timeout = window.setTimeout(refresh, Math.min(wakeAt - now, 2147483647));
 		};
 		refresh();
-		return () => window.clearTimeout(timeout);
+		document.addEventListener("visibilitychange", refresh);
+		return () => {
+			document.removeEventListener("visibilitychange", refresh);
+			window.clearTimeout(timeout);
+		};
 	}, [earliest, enabled, start, end]);
 
-	const begin = useCallback(
-		(duration = intervalMs) => {
-			generation.current += 1;
-			setReminder(noReminder);
-			setPausedRemaining(null);
-			setEarliest(Date.now() + duration);
-		},
-		[intervalMs],
-	);
+	const begin = (duration = intervalMs) => {
+		if (!enabled || !runtime || runtime.config !== config) return;
+		commit({ config, earliest: Date.now() + duration, pausedRemaining: null });
+	};
 
 	return {
 		...reminder,
@@ -100,10 +130,8 @@ function useHydrationTimer(
 		snooze: () => begin(snoozeMs),
 		resume: () => begin(pausedRemaining ?? intervalMs),
 		pause: () => {
-			generation.current += 1;
-			setReminder(noReminder);
-			setPausedRemaining(getPausedReminderRemaining(earliest, Date.now(), start, end));
-			setEarliest(null);
+			if (!runtime || runtime.config !== config || !enabled) return;
+			commit({ config, earliest: null, pausedRemaining: getPausedReminderRemaining(earliest, Date.now(), start, end) });
 		},
 	};
 }

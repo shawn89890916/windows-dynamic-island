@@ -8,6 +8,7 @@ import {
 	pausedCompactDeadline,
 	removeReminder,
 	snoozeDeadline,
+	type TimerState,
 	timerRemainingProgress,
 } from "./timerState";
 
@@ -119,4 +120,45 @@ describe("timer readout and paused compact activity", () => {
 		expect(timerRemainingProgress(timer({ remainingSeconds: 75 }))).toBe(100);
 		expect(timerRemainingProgress(timer({ remainingSeconds: 0 }))).toBe(0);
 	});
+});
+
+it("a reloaded stopwatch includes elapsed wall time, while paused time stays fixed", () => {
+	const startedAt = 1000;
+	const source: TimerState = {
+		timers: [
+			{
+				id: "running",
+				name: "",
+				mode: "stopwatch",
+				durationSeconds: 0,
+				remainingSeconds: 2,
+				startedAt,
+				endAt: null,
+				running: true,
+				completed: false,
+				hasStarted: true,
+				lastCompletedAt: null,
+			},
+			{
+				id: "paused",
+				name: "",
+				mode: "stopwatch",
+				durationSeconds: 0,
+				remainingSeconds: 3,
+				startedAt: null,
+				endAt: null,
+				running: false,
+				completed: false,
+				hasStarted: true,
+				lastCompletedAt: null,
+				pausedAt: 4000,
+			},
+		],
+		selectedId: "running",
+		reminderQueue: [],
+	};
+	const restored: TimerState = JSON.parse(JSON.stringify(source));
+	const advanced = advanceTimerState(restored, 21000);
+	expect(advanced.state.timers.map((timer) => timer.remainingSeconds)).toEqual([20, 3]);
+	expect(advanced.alerts).toEqual([]);
 });

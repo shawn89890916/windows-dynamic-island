@@ -4,6 +4,7 @@ import { command, isTauri } from "../bridge";
 import { languageSetting, resolveLocale, translator, useT } from "../i18n";
 import { createStore } from "../island";
 import { communityPluginsCanRun, getSetting } from "../settings";
+import { restoreInstalledPomodoroBeforeLoad, startInstalledTimerPersistence } from "../timerRuntime";
 import { resolvePluginSettings, useResolvedPluginSettings } from "./registry";
 import { ensurePluginSDK } from "./sdk";
 import type { InstalledPlugin, IslandOverlayLayout, LoadedPluginPackage } from "./types";
@@ -94,6 +95,8 @@ export function loadPlugin(plugin: InstalledPlugin): Promise<PluginModule> {
 	const generation = generations.get(id) || 0;
 	const load = (async () => {
 		const loaded = await readPackage(plugin);
+		if (id === "com.island.timer") await startInstalledTimerPersistence();
+		if (id === "com.island.pomodoro") await restoreInstalledPomodoroBeforeLoad();
 		if (!communityPluginsCanRun()) throw Error("communityPluginsRestricted");
 		if ((generations.get(id) || 0) !== generation) throw Error("插件已停用或卸载");
 		if (loaded.manifest.id !== id || loaded.manifest.version !== version || loaded.sha256 !== plugin.packageSha256)

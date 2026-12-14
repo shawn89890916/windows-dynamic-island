@@ -32,6 +32,7 @@ import {
 import { AVOIDANCE_SHORTCUTS } from "../../core/shortcuts";
 import { NOTIFICATIONS_PROVIDER, type NotificationsState } from "../../modules/notifications/types";
 import { Title } from "../components/Heading";
+import { SettingsBackupCard } from "../components/SettingsBackupCard";
 import { useSettingsToast } from "../components/SettingsToast";
 import { ShortcutRow } from "../components/ShortcutRow";
 import { Toggle, ToggleRow } from "../components/Toggle";
@@ -95,6 +96,7 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 					value={readSetting(values, generalSettings.hideInFullscreen)}
 				/>
 			</Card>
+			<SettingsBackupCard />
 			<Card heading={t("settings.swipeToHide.interaction")} collapsible>
 				{[
 					generalSettings.expandOnHover,

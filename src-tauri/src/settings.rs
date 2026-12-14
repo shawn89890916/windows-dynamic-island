@@ -4,6 +4,8 @@
 //! frontend (each module declares its own settings). Every change is broadcast
 //! as `settings://changed` so all windows stay in sync.
 
+pub(crate) mod backup;
+
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -154,7 +156,7 @@ fn replace_file(src: &Path, dst: &Path) -> std::io::Result<()> {
     unreachable!()
 }
 
-fn persist_file(path: &Path, tmp: &Path, bytes: &[u8]) -> Result<(), String> {
+pub(crate) fn persist_file(path: &Path, tmp: &Path, bytes: &[u8]) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         std::fs::create_dir_all(dir).map_err(|_| "Could not create settings directory")?;
     }

@@ -17,7 +17,7 @@ fn reference_id(value: &str) -> Option<&str> {
         .filter(|id| id.len() == 32 && id.bytes().all(|byte| byte.is_ascii_hexdigit()))
 }
 
-fn plugin_secret_field(key: &str, declared_password: bool) -> bool {
+pub(crate) fn plugin_secret_field(key: &str, declared_password: bool) -> bool {
     let name: String = key
         .chars()
         .filter(char::is_ascii_alphanumeric)

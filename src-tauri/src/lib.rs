@@ -24,6 +24,7 @@ mod setup_detect;
 mod sound;
 mod status_ring;
 mod store;
+mod timer_runtime;
 mod tray;
 mod update_notice;
 mod updater;
@@ -85,6 +86,7 @@ pub fn run() {
             let handle = app.handle().clone();
             download_cleanup::remove_legacy_tracker();
             app.manage(settings::Settings::load(&handle));
+            app.manage(timer_runtime::TimerRuntime::new(&handle));
             app.manage(diagnostics::Diagnostics::new(&handle));
             diagnostics::record(&handle, "info", "application", "Application started.");
             diagnostics::start_sampler(handle.clone());
@@ -176,9 +178,15 @@ pub fn run() {
             diagnostics::diagnostics_island_state,
             diagnostics::diagnostics_frontend_error,
             diagnostics::diagnostics_upload_event,
+            timer_runtime::load_timer_runtime,
+            timer_runtime::save_timer_runtime,
+            timer_runtime::confirm_timer_runtime_flush,
             settings::get_settings,
             settings::set_setting,
             settings::open_settings,
+            settings::backup::export_settings_backup,
+            settings::backup::import_settings_backup,
+            settings::backup::restart_after_settings_import,
             settings::restart_with_plugin_mode,
             settings::get_autostart,
             settings::set_autostart,

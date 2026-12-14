@@ -5,6 +5,7 @@ import { Island } from "./components/Island";
 import { StatusRingTaskbar } from "./components/island/StatusRingTaskbar";
 import { isTauri, startBridge } from "./core/bridge";
 import { startSettings } from "./core/settings";
+import { startTimerRuntimeFlushListener } from "./core/timerRuntime";
 import { PipApp } from "./pip/PipApp";
 import { discardSettingsNavigation } from "./settings/navigation";
 import { SettingsApp } from "./settings/SettingsApp";
@@ -28,6 +29,7 @@ const isIntelligenceOverlay = (label: string) => label.startsWith("island-intell
 const initialization = Promise.allSettled([
 	initialLabel !== "status-ring" && !isIntelligenceOverlay(initialLabel) ? startBridge() : Promise.resolve(),
 	!isIntelligenceOverlay(initialLabel) ? startSettings() : Promise.resolve(),
+	initialLabel === "island" ? startTimerRuntimeFlushListener() : Promise.resolve(),
 ]).then((results) => {
 	for (const result of results) {
 		if (result.status === "rejected") console.error("Island startup state could not be loaded:", result.reason);

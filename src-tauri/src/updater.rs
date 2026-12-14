@@ -110,18 +110,22 @@ pub fn ready_update(app: AppHandle) -> Option<String> {
 
 /// Install the pending update from the About page.
 #[tauri::command]
-pub fn install_update(app: AppHandle) -> Result<(), String> {
-    install(&app)
+pub async fn install_update(app: AppHandle) -> Result<(), String> {
+    install(&app).await
 }
 
 /// Install the verified bytes already in memory. The Windows installer takes
 /// over and starts the app again when it finishes.
-pub fn install(app: &AppHandle) -> Result<(), String> {
+pub async fn install(app: &AppHandle) -> Result<(), String> {
     let pending = app.try_state::<Pending>().ok_or("No downloaded update")?;
     let _operation = pending
         .operation
         .try_lock()
         .map_err(|_| "Update operation in progress")?;
+    if pending.version().is_none() {
+        return Err("No downloaded update".into());
+    }
+    crate::timer_runtime::flush_before_restart(app).await;
     let (update, bytes) = pending
         .installer
         .lock()

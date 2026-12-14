@@ -87,11 +87,20 @@ pub fn setup(app: &AppHandle) -> tauri::Result<()> {
                 let _ = app.emit(RECENTER_EVENT, ());
             }
             "update" => {
-                if let Err(e) = crate::updater::install(app) {
-                    log::warn!("update install failed: {e}");
-                }
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    if let Err(e) = crate::updater::install(&app).await {
+                        log::warn!("update install failed: {e}");
+                    }
+                });
             }
-            "quit" => app.exit(0),
+            "quit" => {
+                let app = app.clone();
+                tauri::async_runtime::spawn(async move {
+                    crate::timer_runtime::flush_before_restart(&app).await;
+                    app.exit(0);
+                });
+            }
             _ => {}
         });
     if let Some(icon) = app.default_window_icon() {

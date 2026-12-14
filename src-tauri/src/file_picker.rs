@@ -64,6 +64,7 @@ pub async fn pick_file(
 enum PickerKind {
     Plugin,
     Schedule,
+    SettingsBackup,
     Image,
     Sound,
     Text,
@@ -74,6 +75,7 @@ impl PickerKind {
         match value {
             "plugin" => Some(Self::Plugin),
             "schedule" => Some(Self::Schedule),
+            "settings-backup" => Some(Self::SettingsBackup),
             "image" => Some(Self::Image),
             "sound" => Some(Self::Sound),
             "text" => Some(Self::Text),
@@ -86,6 +88,7 @@ impl PickerKind {
         match self {
             Self::Plugin => ("Plugin package (JSON)", "*.json;*.island-plugin.json"),
             Self::Schedule => ("Schedule (CSV, Excel)", "*.csv;*.xlsx"),
+            Self::SettingsBackup => ("Island settings (JSON)", "*.json"),
             Self::Image => ("Images", "*.png;*.jpg;*.jpeg;*.webp;*.gif;*.bmp;*.tif;*.tiff;*.avif;*.heic;*.heif;*.svg;*.ico"),
             Self::Sound => ("Audio (MP3, WAV, WMA)", "*.mp3;*.wav;*.wma"),
             Self::Text => ("Text and Markdown", "*.txt;*.md"),
@@ -95,7 +98,7 @@ impl PickerKind {
     fn accepts(self, extension: &str) -> bool {
         let extension = extension.to_ascii_lowercase();
         match self {
-            Self::Plugin => extension == "json",
+            Self::Plugin | Self::SettingsBackup => extension == "json",
             Self::Schedule => matches!(extension.as_str(), "csv" | "xlsx"),
             Self::Image => matches!(
                 extension.as_str(),
@@ -149,10 +152,32 @@ fn pick_and_read(
     max_bytes: u64,
     app: AppHandle,
 ) -> Result<Option<PickedFile>, String> {
-    choose_paths(owner, Some(kind), false, app)?
+    choose_paths(owner, Some(kind), false, false, app)?
         .first()
         .map(|path| picked_file(path, kind, max_bytes))
         .transpose()
+}
+
+pub(crate) async fn pick_settings_path(
+    window: WebviewWindow,
+    save_backup: bool,
+) -> Result<Option<std::path::PathBuf>, String> {
+    use tauri::Manager;
+    let owner = window.hwnd().map_err(|_| "Could not attach file picker")?.0 as isize;
+    let app = window.app_handle().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        std::thread::Builder::new()
+            .name("island-settings-file-picker".into())
+            .spawn(move || {
+                choose_paths(owner, Some(PickerKind::SettingsBackup), false, save_backup, app)
+                    .map(|paths| paths.into_iter().next())
+            })
+            .map_err(|_| "Could not start file picker".to_string())?
+            .join()
+            .map_err(|_| "File picker stopped unexpectedly".to_string())?
+    })
+    .await
+    .map_err(|_| "File picker worker stopped unexpectedly".to_string())?
 }
 
 pub async fn pick_paths(
@@ -162,7 +187,7 @@ pub async fn pick_paths(
     use tauri::Manager;
     let owner = window.hwnd().map_err(|_| "Could not attach file picker")?.0 as isize;
     let app = window.app_handle().clone();
-    tauri::async_runtime::spawn_blocking(move || choose_paths(owner, None, folders, app))
+    tauri::async_runtime::spawn_blocking(move || choose_paths(owner, None, folders, false, app))
         .await
         .map_err(|_| "File picker worker stopped unexpectedly".to_string())?
 }
@@ -172,6 +197,7 @@ fn choose_paths(
     owner: isize,
     kind: Option<PickerKind>,
     folders: bool,
+    save_backup: bool,
     app: AppHandle,
 ) -> Result<Vec<std::path::PathBuf>, String> {
     use windows::Win32::Foundation::HWND;
@@ -182,10 +208,10 @@ fn choose_paths(
     use windows::Win32::UI::Input::KeyboardAndMouse::{EnableWindow, IsWindowEnabled};
     use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
     use windows::Win32::UI::Shell::{
-        FOS_ALLOWMULTISELECT, FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, FileOpenDialog,
-        IFileOpenDialog, SIGDN_FILESYSPATH,
+        FOS_ALLOWMULTISELECT, FOS_FORCEFILESYSTEM, FOS_OVERWRITEPROMPT, FOS_PICKFOLDERS, FileOpenDialog,
+        FileSaveDialog, IFileDialog, IFileOpenDialog, IFileSaveDialog, SIGDN_FILESYSPATH,
     };
-    use windows::core::{HRESULT, PCWSTR};
+    use windows::core::{HRESULT, Interface, PCWSTR, w};
 
     struct Apartment(bool);
     impl Drop for Apartment {
@@ -227,8 +253,17 @@ fn choose_paths(
             &format!("Native picker owner enabled before open: {owner_enabled}."),
         );
         let restore_owner = RestoreOwner(owner, owner_enabled, app.clone());
-        let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)
-            .map_err(|_| "Could not create the native file picker")?;
+        let dialog: IFileDialog = if save_backup {
+            let save: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)
+                .map_err(|_| "Could not create the native save dialog")?;
+            save.SetFileName(w!("Island-settings.json")).map_err(|_| "Could not name the backup")?;
+            save.SetDefaultExtension(w!("json")).map_err(|_| "Could not configure the native save dialog")?;
+            save.cast()
+        } else {
+            let open: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)
+                .map_err(|_| "Could not create the native file picker")?;
+            open.cast()
+        }.map_err(|_| "Could not open the native dialog")?;
         if let Some(kind) = kind {
             let (label, pattern) = kind.filter();
             let label = windows::core::HSTRING::from(label);
@@ -241,7 +276,9 @@ fn choose_paths(
                 .SetFileTypes(&filters)
                 .map_err(|_| "Could not configure the native file picker")?;
         }
-        let extra = if folders {
+        let extra = if save_backup {
+            FOS_OVERWRITEPROMPT
+        } else if folders {
             FOS_PICKFOLDERS
         } else if kind.is_none() {
             FOS_ALLOWMULTISELECT
@@ -279,7 +316,16 @@ fn choose_paths(
             "file-picker",
             "Native file picker modal state exited.",
         );
-        let items = dialog
+        if save_backup {
+            let item = dialog.GetResult().map_err(|_| "The selected file could not be read")?;
+            let name = item.GetDisplayName(SIGDN_FILESYSPATH)
+                .map_err(|_| "The selected file path could not be read")?;
+            let path = name.to_string();
+            CoTaskMemFree(Some(name.0 as _));
+            return Ok(vec![path.map_err(|_| "The selected file path was invalid")?.into()]);
+        }
+        let open: IFileOpenDialog = dialog.cast().map_err(|_| "The selected files could not be read")?;
+        let items = open
             .GetResults()
             .map_err(|_| "The selected files could not be read")?;
         let count = items
