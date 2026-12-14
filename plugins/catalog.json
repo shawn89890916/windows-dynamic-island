@@ -1330,7 +1330,7 @@
       "name": "实时天气",
       "titleKey": "marketplace.plugins.weather.name",
       "descKey": "marketplace.plugins.weather.desc",
-      "version": "1.2.5",
+      "version": "1.2.7",
       "description": "实时获取当前城市天气、温度与体感，暴雨/暴雪/雷暴/大风自动在灵动岛展开预警。",
       "author": {
         "name": "MeteoLab",
@@ -1418,9 +1418,9 @@
         "在灵动岛窗口执行代码",
         "使用宿主提供的界面与系统接口"
       ],
-      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.weather.island-plugin.json",
-      "sha256": "4663392df329d41aaedb356277a0173959c8477e1dac8540dbc3270b6ad3c325",
-      "packageSize": 59614,
+      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.weather-1.2.7.island-plugin.json",
+      "sha256": "8ec87feaeea8cf5f4c47d19145340719b88732bc47a2afd9cb763c034b67d590",
+      "packageSize": 62008,
       "screenshots": [
         {
           "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.31/plugins/previews/assets/com.island.weather-default.webp",

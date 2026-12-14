@@ -2263,6 +2263,7 @@
     decimal: ".",
   },
 
+  weatherLocation: {"title":"Weather location","windows":"Follow Windows location","manual":"Manual","search":"Search by city name or Pinyin","country":"Country / region","region":"State / province","city":"City","other":"Other","current":"Current city","nearby":"Nearest city","denied":"Allow desktop location access in Windows privacy settings or choose Manual.","failed":"Cannot locate a nearby city. Check location services and network or choose Manual.","directory":"City directory unavailable. Retry or search by name.","searchError":"Search unavailable. Retry or use the selectors."},
   setupUx: {
     assistantTitle: "Quick Setup & Auto-Detect",
     statusReady: "Ready",

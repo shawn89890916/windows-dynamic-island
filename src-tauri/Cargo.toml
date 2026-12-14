@@ -1,6 +1,6 @@
 [package]
 name = "dynamic-island"
-version = "0.9.49"
+version = "0.9.50"
 description = "Island for Windows"
 license = "GPL-3.0-or-later"
 edition = "2024"
@@ -59,6 +59,7 @@ windows = { version = "0.62", features = [
   "Devices_Bluetooth",
   "Devices_Bluetooth_Advertisement",
   "Devices_Enumeration",
+  "Devices_Geolocation",
   "Win32_Devices_Display",
   "Foundation",
   "Foundation_Collections",

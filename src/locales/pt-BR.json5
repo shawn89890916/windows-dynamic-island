@@ -1542,6 +1542,7 @@
     decimal: ",",
   },
 
+  weatherLocation: {"title":"Local do clima","windows":"Localização do Windows","manual":"Manual","search":"Buscar cidade ou pinyin","country":"País / região","region":"Estado","city":"Cidade","other":"Outro","current":"Cidade atual","nearby":"Cidade próxima","denied":"Permita o acesso à localização no Windows ou escolha Manual.","failed":"Localização indisponível. Verifique a rede ou escolha Manual.","directory":"Lista indisponível. Tente novamente ou pesquise.","searchError":"Pesquisa indisponível. Use os seletores."},
   setupUx: {
     assistantTitle: "Assistente de Configuração e Detecção",
     statusReady: "Pronto",

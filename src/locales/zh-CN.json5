@@ -2259,6 +2259,7 @@
     decimal: ".",
   },
 
+  weatherLocation: {"title":"天气位置","windows":"跟随 Windows 位置","manual":"手动选择","search":"搜索城市，支持中文、英文或拼音","country":"国家 / 地区","region":"省 / 州","city":"城市","other":"其他","current":"当前城市","nearby":"定位附近城市","denied":"请在 Windows 隐私设置中允许桌面应用访问位置，或切换到手动选择。","failed":"未能定位附近城市。请检查位置服务或网络，也可手动选择。","directory":"城市目录暂时无法加载，请重试或搜索城市。","searchError":"搜索暂时不可用，请重试或使用下方选择器。"},
   setupUx: {
     assistantTitle: "配置向导与一键探测",
     statusReady: "已就绪",

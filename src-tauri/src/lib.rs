@@ -154,6 +154,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             providers::get_snapshot,
+            plugins::weather_position,
             status_ring::status_ring_read,
             status_ring::status_ring_read_all,
             status_ring::status_ring_set_taskbar,

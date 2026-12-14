@@ -399,7 +399,7 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "实时天气",
 		titleKey: "marketplace.plugins.weather.name",
 		descKey: "marketplace.plugins.weather.desc",
-		version: "1.2.6",
+		version: "1.2.7",
 		description: "实时获取当前城市天气、温度与体感，暴雨/暴雪/雷暴/大风自动在灵动岛展开预警。",
 		author: {
 			name: "MeteoLab",

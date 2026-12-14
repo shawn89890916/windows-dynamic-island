@@ -355,6 +355,58 @@ fn read_catalog(mut read: impl FnMut(&str) -> Result<Value, String>) -> Result<V
 }
 
 #[tauri::command]
+pub async fn weather_position(window: tauri::WebviewWindow) -> Result<[f64; 2], String> {
+    allow_window(&window, false)?;
+    require_community_plugins(&window)?;
+    if window.label() != crate::settings::SETTINGS_LABEL {
+        let plugins = window
+            .state::<crate::settings::Settings>()
+            .get("plugins.installed");
+        if !plugins
+            .as_ref()
+            .and_then(Value::as_array)
+            .is_some_and(|list| {
+                list.iter().any(|p| {
+                    p["manifest"]["id"] == "com.island.weather"
+                        && p["enabled"] == true
+                        && p["customSettings"]["locationMode"] == "windows"
+                })
+            })
+        {
+            return Err("denied".into());
+        }
+    }
+    use windows::{Devices::Geolocation::Geolocator, Foundation::TimeSpan};
+    let reason = |e: windows_core::Error| {
+        if e.code().0 == 0x80070005u32 as i32 {
+            "denied"
+        } else {
+            "location"
+        }
+    };
+    let locator = Geolocator::new().map_err(reason)?;
+    let point = locator
+        .GetGeopositionAsyncWithAgeAndTimeout(
+            TimeSpan {
+                Duration: 3_000_000_000,
+            },
+            TimeSpan {
+                Duration: 120_000_000,
+            },
+        )
+        .map_err(reason)?
+        .await
+        .map_err(reason)?
+        .Coordinate()
+        .map_err(reason)?;
+    Ok([
+        point.Latitude().map_err(reason)?,
+        point.Longitude().map_err(reason)?,
+    ]
+    .map(|v| (v * 100.0).round() / 100.0))
+}
+
+#[tauri::command]
 pub async fn plugin_catalog(window: tauri::WebviewWindow) -> Result<Value, String> {
     allow_window(&window, false)?;
     tauri::async_runtime::spawn_blocking(fetch_catalog)

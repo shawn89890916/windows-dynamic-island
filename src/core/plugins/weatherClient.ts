@@ -6,6 +6,7 @@ export type WeatherCity = {
 	admin1?: string;
 	admin2?: string;
 	country?: string;
+	country_code?: string;
 };
 
 export type WeatherForecast = {
@@ -84,9 +85,23 @@ export async function fetchWeatherForecast(
 	locale: string,
 	signal?: AbortSignal,
 	force = false,
+	saved?: WeatherCity,
 ): Promise<WeatherResult> {
+	const stored =
+		saved &&
+		saved.id === selectedLocationId &&
+		saved.name === city &&
+		Number.isFinite(saved.latitude) &&
+		Number.isFinite(saved.longitude)
+			? saved
+			: undefined;
 	const trimmedCity = city.trim();
-	const cacheKey = `${trimmedCity.toLowerCase()}:${Number.isFinite(selectedLocationId) ? selectedLocationId : 0}:${fahrenheit ? "F" : "C"}:${locale.split("-")[0]}`;
+	const cacheKey =
+		String(stored?.latitude) +
+		":" +
+		String(stored?.longitude) +
+		":" +
+		`${trimmedCity.toLowerCase()}:${Number.isFinite(selectedLocationId) ? selectedLocationId : 0}:${fahrenheit ? "F" : "C"}:${locale.split("-")[0]}`;
 	const cached = !force ? weatherCache.get(cacheKey) : undefined;
 	if (cached && Date.now() - cached.at < CACHE_TTL_MS) {
 		return cached.value;
@@ -95,10 +110,14 @@ export async function fetchWeatherForecast(
 	if (pending) return pending;
 
 	const task = (async () => {
-		const geocode = new URLSearchParams({ name: trimmedCity, count: "10", language: locale.split("-")[0] });
-		const geo = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${geocode}`, { signal });
-		if (!geo.ok) throw Error("unavailable");
-		const { results: cities = [] } = (await geo.json()) as { results?: WeatherCity[] };
+		let cities: WeatherCity[] = [];
+		if (stored) cities = [stored];
+		else {
+			const geocode = new URLSearchParams({ name: trimmedCity, count: "10", language: locale.split("-")[0] });
+			const geo = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${geocode}`, { signal });
+			if (!geo.ok) throw Error("unavailable");
+			cities = (await geo.json()).results ?? [];
+		}
 		if (!cities.length) throw Error("cityNotFound");
 		const location =
 			cities.find((result) => result.id === selectedLocationId) ?? (cities.length === 1 ? cities[0] : undefined);
@@ -119,6 +138,7 @@ export async function fetchWeatherForecast(
 			throw Error("unavailable");
 		}
 		const result: WeatherResult = { cities, location, forecast };
+		if (weatherCache.size >= 24) weatherCache.delete(weatherCache.keys().next().value ?? "");
 		weatherCache.set(cacheKey, { at: Date.now(), value: result });
 		return result;
 	})();
@@ -129,25 +149,4 @@ export async function fetchWeatherForecast(
 	} finally {
 		inflight.delete(cacheKey);
 	}
-}
-
-export async function detectLocalCity(signal?: AbortSignal): Promise<string | null> {
-	const endpoints: { url: string; pick: (data: Record<string, unknown>) => unknown }[] = [
-		{ url: "https://get.geojs.io/v1/ip/geo.json", pick: (d) => d.city },
-		{ url: "https://ipwho.is/", pick: (d) => (d.success === false ? null : d.city) },
-	];
-	for (const endpoint of endpoints) {
-		try {
-			const res = await fetch(endpoint.url, { signal: signal ?? AbortSignal.timeout(4000) });
-			if (!res.ok) continue;
-			const data = (await res.json()) as Record<string, unknown>;
-			const city = endpoint.pick(data);
-			if (typeof city === "string" && city.trim()) {
-				return city.trim();
-			}
-		} catch {
-			if (signal?.aborted) return null;
-		}
-	}
-	return null;
 }

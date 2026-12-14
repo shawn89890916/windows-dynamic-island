@@ -3,7 +3,6 @@ import {
 	CheckCircle2Icon,
 	ExternalLinkIcon,
 	FolderOpenIcon,
-	MapPinIcon,
 	RefreshCwIcon,
 	ShieldCheckIcon,
 	SparklesIcon,
@@ -15,7 +14,6 @@ import { command, isTauri, openExternal, providerAction, useProvider } from "../
 import { useT } from "../../core/i18n";
 import { getPluginSetupStatus, pluginSupportsGuidedSetup } from "../../core/plugins/setupStatus";
 import type { InstalledPlugin } from "../../core/plugins/types";
-import { detectLocalCity } from "../../core/plugins/weatherClient";
 import { NOTIFICATIONS_PROVIDER, type NotificationsState } from "../../modules/notifications/types";
 import { useSettingsToast } from "./SettingsToast";
 
@@ -43,8 +41,6 @@ interface EverythingDetectResult {
 	running: boolean;
 	totalResults?: number | null;
 }
-
-const PRESET_CITIES = ["Beijing", "Shanghai", "Shenzhen", "Hangzhou", "Tokyo", "London"];
 
 export function PluginSetupAssistant({
 	plugin,
@@ -153,28 +149,6 @@ export function PluginSetupAssistant({
 		}
 	};
 
-	const handleDetectCity = async () => {
-		setDetecting(true);
-		setStatusMessage(null);
-		try {
-			const city = await detectLocalCity();
-			if (city) {
-				await onApplyBatch({ city });
-				const msg = t("setupUx.weatherCityFound", { city });
-				setStatusMessage(msg);
-				notify({ message: msg });
-			} else {
-				const msg = t("setupUx.weatherCityNotFound");
-				setStatusMessage(msg);
-				notify({ message: msg, error: true });
-			}
-		} catch {
-			notify({ message: t("setupUx.detectFailed"), error: true });
-		} finally {
-			setDetecting(false);
-		}
-	};
-
 	const access = notifState?.access ?? (isTauri ? "noIdentity" : "allowed");
 	const imAllowed = access === "allowed";
 	const wechatOnline = notifState?.imRunning?.wechat ?? false;
@@ -223,12 +197,6 @@ export function PluginSetupAssistant({
 						<Button disabled={detecting} onClick={() => void loadVaults()}>
 							<RefreshCwIcon size={13} className={detecting ? "animate-spin" : undefined} />
 							{t("setupUx.rescanVaults")}
-						</Button>
-					)}
-					{id === "com.island.weather" && (
-						<Button variant="primary" disabled={detecting} onClick={() => void handleDetectCity()}>
-							<MapPinIcon size={13} />
-							{t(detecting ? "setupUx.detecting" : "setupUx.autoDetectCity")}
 						</Button>
 					)}
 					{id === "com.island.steam-friends" && (
@@ -291,30 +259,6 @@ export function PluginSetupAssistant({
 					) : (
 						<p className="text-xs text-text-faint">{t("setupUx.noVaultsFound")}</p>
 					)}
-				</div>
-			)}
-
-			{id === "com.island.weather" && (
-				<div className="mt-3 flex flex-wrap items-center gap-1.5 border-t border-hairline pt-3">
-					<span className="mr-1 text-xs text-text-faint">{t("setupUx.quickCities")}</span>
-					{PRESET_CITIES.map((cityName) => {
-						const active =
-							String(formValues.city ?? "")
-								.trim()
-								.toLowerCase() === cityName.toLowerCase();
-						return (
-							<button
-								key={cityName}
-								type="button"
-								onClick={() => void onApplyBatch({ city: cityName })}
-								className={`rounded-md px-2 py-0.5 text-xs transition-colors cursor-pointer ${
-									active ? "bg-accent/20 text-accent font-medium" : "bg-white/6 text-text-dim hover:bg-white/12"
-								}`}
-							>
-								{cityName}
-							</button>
-						);
-					})}
 				</div>
 			)}
 

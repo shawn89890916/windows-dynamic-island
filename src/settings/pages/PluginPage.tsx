@@ -44,6 +44,7 @@ import { PomodoroStatistics } from "../components/PomodoroStatistics";
 import { useSettingsToast } from "../components/SettingsToast";
 import { Toggle } from "../components/Toggle";
 
+import { WeatherLocation } from "../components/WeatherLocation";
 export function PluginPage({
 	pluginId: propPluginId,
 	values = {},
@@ -97,6 +98,7 @@ export function PluginPage({
 	const intelligenceSettings = Boolean(plugin && manifest.id === "com.island.island-intelligence");
 	const title = pluginText(t, settingsManifest.titleKey, settingsManifest.name);
 	const desc = pluginText(t, settingsManifest.descKey, settingsManifest.description);
+	const weather = manifest.id === "com.island.weather";
 	const guide = settingsManifest.guide || catalogItem?.guide;
 	const updateAvailable =
 		!restricted &&
@@ -125,6 +127,7 @@ export function PluginPage({
 		for (const s of settingsManifest.settings) {
 			defaults[s.key] = s.default;
 		}
+		if (weather) Object.assign(defaults, { weatherPlace: null, locationId: 0, locationMode: "manual", locatedAt: 0 });
 		setFormValues(defaults);
 		if (plugin) {
 			try {
@@ -309,7 +312,8 @@ export function PluginPage({
 				<>
 					{!intelligenceSettings && <Card>{hostPluginControls}</Card>}
 
-					{!restricted && !intelligenceSettings && (
+					{!restricted && weather && <WeatherLocation values={formValues} save={handleBatchSettingChange} />}
+					{!restricted && !weather && !intelligenceSettings && (
 						<PluginSetupAssistant
 							plugin={plugin}
 							formValues={formValues}
@@ -347,7 +351,9 @@ export function PluginPage({
 						settingsManifest.settings &&
 						settingsManifest.settings.length > 0 &&
 						(() => {
-							const primaryFields = settingsManifest.settings.filter((f) => !f.advanced);
+							const primaryFields = settingsManifest.settings.filter(
+								(f) => !f.advanced && !(weather && f.key === "city"),
+							);
 							const advancedFields = settingsManifest.settings.filter((f) => f.advanced);
 							const renderField = (field: PluginSettingField) => (
 								<SettingRow
@@ -387,7 +393,7 @@ export function PluginPage({
 
 					{targetId === "com.island.pomodoro" && <PomodoroStatistics snapshot={values["pomodoro.state"]} />}
 					{/* Card 3: Collapsible Tutorial & Setup Guide */}
-					{guide && (
+					{guide && !weather && (
 						<Card
 							heading={t("marketplace.ui.setupGuide")}
 							collapsible

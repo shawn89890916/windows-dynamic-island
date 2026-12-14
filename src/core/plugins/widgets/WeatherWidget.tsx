@@ -8,21 +8,22 @@ import {
 	RefreshCwIcon,
 	SunIcon,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { command } from "../../bridge";
-import { useLocale, useT } from "../../i18n";
+import { translator, useLocale, useT } from "../../i18n";
 import { useIsland } from "../../island";
 import { pushPluginAlert, setPluginActivity } from "../activity";
 import { updatePluginSettings } from "../registry";
 import {
 	classifyWeatherCode,
-	detectLocalCity,
 	detectSevereWeather,
 	fetchWeatherForecast,
 	formatWeatherCityLabel,
 	type SevereWeatherKind,
+	type WeatherCity,
 	type WeatherConditionKind,
 } from "../weatherClient";
+import { locationPatch, windowsCity } from "../weatherDirectory";
 import { NeedsConfigCard } from "./NeedsConfigCard";
 import { usePanelSummary } from "./usePanelSummary";
 import { usePluginRefresh } from "./usePluginRefresh";
@@ -64,25 +65,41 @@ const SEVERE_LEVEL_KEYS = {
 } as const;
 
 export function WeatherBackground({ settings }: { settings: Record<string, unknown> }) {
-	const t = useT();
 	const locale = useLocale();
+	const t = useMemo(() => translator(locale), [locale]);
+	const follow = settings.locationMode === "windows";
+	const locatedAt = Number(settings.locatedAt) || 0;
 	const city = String(settings.city ?? "").trim();
 	const selected = Number(settings.locationId);
+	const place = settings.weatherPlace as WeatherCity | undefined;
 	const fahrenheit = settings.unit === "fahrenheit";
 	const showInCompact = settings.showInCompact === true;
 	const severeAlertEnabled = settings.severeAlert !== false && settings.alertRain !== false;
 
 	useEffect(() => {
-		if (!city) {
+		if (!city && !follow) {
 			setPluginActivity(pluginId, null);
 			return;
 		}
 		let disposed = false;
 		const controller = new AbortController();
 
+		let checked = locatedAt;
 		const poll = async () => {
+			if (follow && Date.now() - checked >= 3600000) {
+				checked = Date.now();
+				try {
+					const nearby = await windowsCity(locale);
+					if (disposed) return;
+					await updatePluginSettings(pluginId, { ...locationPatch(nearby), locatedAt: checked });
+					return;
+				} catch {
+					/* Keep the last confirmed city when the location service fails. */
+				}
+			}
+			if (!city || disposed) return;
 			try {
-				const result = await fetchWeatherForecast(city, selected, fahrenheit, locale, controller.signal);
+				const result = await fetchWeatherForecast(city, selected, fahrenheit, locale, controller.signal, false, place);
 				if (disposed || !result.forecast) {
 					if (!disposed) setPluginActivity(pluginId, null);
 					return;
@@ -139,7 +156,7 @@ export function WeatherBackground({ settings }: { settings: Record<string, unkno
 			controller.abort();
 			window.clearInterval(timer);
 		};
-	}, [city, selected, fahrenheit, locale, showInCompact, severeAlertEnabled, t]);
+	}, [city, selected, place, fahrenheit, locale, showInCompact, severeAlertEnabled, t, follow, locatedAt]);
 
 	useEffect(() => () => setPluginActivity(pluginId, null), []);
 	return null;
@@ -152,10 +169,11 @@ export function WeatherWidget({ settings }: { settings: Record<string, unknown> 
 	const locale = useLocale();
 	const city = String(settings.city ?? "").trim();
 	const selected = Number(settings.locationId);
+	const place = settings.weatherPlace as WeatherCity | undefined;
 	const fahrenheit = settings.unit === "fahrenheit";
 	const getForecast = useCallback(
-		async (signal: AbortSignal) => fetchWeatherForecast(city, selected, fahrenheit, locale, signal, false),
-		[city, selected, fahrenheit, locale],
+		async (signal: AbortSignal) => fetchWeatherForecast(city, selected, fahrenheit, locale, signal, false, place),
+		[city, selected, place, fahrenheit, locale],
 	);
 	const { data, updated, loading, error, refresh } = usePluginRefresh(
 		`weather:${city}:${selected}:${fahrenheit}:${locale}`,
@@ -174,14 +192,6 @@ export function WeatherWidget({ settings }: { settings: Record<string, unknown> 
 				title={t("marketplace.widgets.pluginExtras.weather.needsTitle")}
 				description={t("marketplace.widgets.pluginExtras.weather.needsDescription")}
 				icon={<CloudSunIcon size={18} />}
-				autoDetectLabel={t("setupUx.autoDetectCity")}
-				onAutoDetect={async () => {
-					const detected = await detectLocalCity();
-					return detected ? { city: detected } : null;
-				}}
-				settingsDefs={[
-					{ key: "city", label: t("marketplace.widgets.pluginExtras.weather.cityLabel"), type: "text", default: "" },
-				]}
 				currentSettings={settings}
 			/>
 		);
@@ -213,7 +223,9 @@ export function WeatherWidget({ settings }: { settings: Record<string, unknown> 
 						}}
 						onChange={(event) => {
 							setSaveFailed(false);
-							void updatePluginSettings(pluginId, { locationId: Number(event.target.value) }).catch(() =>
+							const found = data.cities.find((c) => c.id === Number(event.target.value));
+							if (!found) return;
+							void updatePluginSettings(pluginId, { ...locationPatch(found), locationMode: "manual" }).catch(() =>
 								setSaveFailed(true),
 							);
 						}}

@@ -13,7 +13,6 @@ const GUIDED_SETUP_PLUGINS = new Set([
 	"com.island.vpn",
 	"com.island.obsidian",
 	"com.island.everything",
-	"com.island.weather",
 	"com.island.steam-friends",
 	"com.island.navopath",
 	"com.island.crypto-ticker",
