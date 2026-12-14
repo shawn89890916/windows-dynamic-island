@@ -606,7 +606,9 @@ const roundButton =
 	"grid size-12 shrink-0 cursor-pointer place-items-center rounded-full transition-colors motion-reduce:transition-none disabled:cursor-default disabled:opacity-35";
 const orangeButton = "bg-[#FF9F0A]/22 text-[#FF9F0A] hover:bg-[#FF9F0A]/30";
 const neutralButton = "bg-white/14 text-[#F5F5F7] hover:bg-white/20";
-const greenButton = "bg-[#30D158]/20 text-[#30D158] hover:bg-[#30D158]/28";
+const setupStartButton = "bg-[#203520] text-[#77CE6B] hover:bg-[#294329]";
+const runningPauseButton = "bg-[#392A16] text-[#F5AD48] hover:bg-[#48351E]";
+const runningResumeButton = "bg-[#203520] text-[#77CE6B] hover:bg-[#294329]";
 const quietButton = "cursor-pointer rounded-full bg-[#2C2C2E] px-2 py-1 text-xs text-[#F5F5F7]/75 hover:bg-[#3A3A3C]";
 const completionPulse = "motion-safe:animate-[pulse_2.5s_ease-in-out_infinite]";
 
@@ -678,7 +680,8 @@ function TimerWheel({
 	return (
 		<div
 			ref={track}
-			className="relative grid min-w-0 grid-rows-[17px_30px_17px] items-center justify-items-center tabular-nums"
+			data-timer-wheel
+			className="relative grid min-w-0 grid-rows-[24px_44px_24px] items-center justify-items-center tabular-nums"
 		>
 			{[-1, 1].map((offset) => (
 				<button
@@ -691,14 +694,14 @@ function TimerWheel({
 						onChange(wrap(offset));
 					}}
 					className={
-						"relative grid w-full cursor-pointer place-items-center text-[12px] leading-none text-[#F5F5F7]/28 hover:text-[#F5F5F7]/56 " +
+						"relative grid w-full cursor-pointer place-items-center text-[18px] font-medium leading-none tracking-[-0.025em] text-[#999999]/55 hover:text-[#999999] tabular-nums " +
 						(offset < 0 ? "row-start-1" : "row-start-3")
 					}
 				>
 					{twoDigits(wrap(offset))}
 				</button>
 			))}
-			<div className="relative row-start-2 flex min-w-0 items-center gap-0.5">
+			<div className="relative row-start-2 flex min-w-0 items-center justify-center gap-1">
 				<input
 					type="text"
 					inputMode="numeric"
@@ -738,11 +741,12 @@ function TimerWheel({
 						}
 					}}
 					className={
-						"w-[2.2ch] rounded bg-transparent text-center text-[20px] font-normal leading-none text-[#F5F5F7] " +
+						"w-[2.2ch] rounded bg-transparent text-center text-[clamp(24px,6.55cqw,34px)] font-semibold leading-none tracking-[-0.025em] text-white tabular-nums " +
 						focusRing
 					}
+					style={{ fontVariantNumeric: "tabular-nums", fontFeatureSettings: '"zero" 0, "tnum" 1' }}
 				/>
-				<span aria-hidden className="text-[11px] text-[#F5F5F7]/56">
+				<span aria-hidden className="shrink-0 text-[12px] font-medium leading-none text-[#999999]">
 					{label}
 				</span>
 			</div>
@@ -771,11 +775,13 @@ function TimerSetup({
 	defaultDuration,
 	reduce,
 	t,
+	moreActions,
 }: {
 	timer: TimerEntry;
 	defaultDuration: number;
 	reduce: boolean;
 	t: Translate;
+	moreActions: ReactNode;
 }) {
 	const segment = useId();
 	const [now, setNow] = useState(Date.now);
@@ -794,9 +800,9 @@ function TimerSetup({
 		return () => window.clearInterval(interval);
 	}, [clockMode]);
 	return (
-		<div className="grid min-w-0 grid-cols-[minmax(0,294px)_auto] items-center justify-between gap-3 py-1">
-			<div className="grid min-w-0 gap-1">
-				<fieldset className="grid grid-cols-2 rounded-[9px] bg-[#1C1C1E] p-0.5">
+		<div data-timer-setup className="grid w-full min-w-0 gap-2 py-1">
+			<div data-timer-mode-row className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+				<fieldset className="grid h-9 min-w-0 grid-cols-2 rounded-lg border border-[#292929] bg-[#111111] p-0.5">
 					<legend className="sr-only">{t("pluginQuality.timerUi.mode")}</legend>
 					{(["countdown", "clock"] as const).map((mode) => (
 						<button
@@ -804,105 +810,104 @@ function TimerSetup({
 							type="button"
 							aria-pressed={timer.mode === mode}
 							onClick={() => changeMode(timer, mode, defaultDuration)}
-							className={
-								"relative isolate min-w-0 cursor-pointer rounded-[7px] px-1.5 py-1 text-[12px] font-medium leading-none " +
-								focusRing
-							}
+							className={`relative isolate min-w-0 cursor-pointer rounded-md px-1.5 py-1 text-[12px] font-medium leading-none ${focusRing}`}
 						>
 							{timer.mode === mode && (
 								<motion.span
 									layoutId={reduce ? undefined : segment}
 									transition={{ duration: reduce ? 0 : 0.19, ease: "easeOut" }}
-									className="absolute inset-0 -z-1 rounded-[inherit] bg-[#3A3A3C]"
+									className="absolute inset-0 -z-1 rounded-[inherit] bg-[#282828]"
 								/>
 							)}
-							<span className={timer.mode === mode ? "text-[#F5F5F7]" : "text-[#F5F5F7]/56"}>{t(modeKey(mode))}</span>
+							<span className={timer.mode === mode ? "text-white" : "text-[#999999]"}>{t(modeKey(mode))}</span>
 						</button>
 					))}
 				</fieldset>
-				{timer.mode !== "stopwatch" ? (
-					<div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
+				{moreActions}
+			</div>
+			<section
+				data-timer-setup-card
+				className="grid w-full min-w-0 grid-cols-[minmax(0,4fr)_minmax(52px,1fr)] items-center gap-1.5 rounded-2xl border border-[#292929] bg-[#111111] p-2"
+			>
+				<div className="grid min-w-0 gap-2">
+					<div data-timer-wheel-group className={`relative grid min-w-0 ${clockMode ? "grid-cols-2" : "grid-cols-3"}`}>
 						<div
-							className={
-								"relative grid min-w-0 rounded-xl bg-[#1C1C1E] " +
-								(clockMode ? "grid-cols-2" : "col-span-2 grid-cols-3")
-							}
-						>
-							<div className="pointer-events-none absolute inset-x-1 top-1/2 h-[30px] -translate-y-1/2 rounded-lg bg-white/8" />
-							{clockMode ? (
-								<>
-									<TimerWheel
-										label={t("marketplace.widgets.timer.hours")}
-										max={23}
-										value={hour}
-										onChange={(value) => setTargetClock(timer.id, `${twoDigits(value)}:${twoDigits(minute)}`)}
-									/>
-									<TimerWheel
-										label={t("marketplace.widgets.timer.minutes")}
-										max={59}
-										value={minute}
-										onChange={(value) => setTargetClock(timer.id, `${twoDigits(hour)}:${twoDigits(value)}`)}
-									/>
-								</>
-							) : (
-								parts.map(({ unit, max, value }, index) => (
-									<TimerWheel
-										key={unit}
-										label={t(timeFieldKeys[unit])}
-										max={max}
-										value={value}
-										onChange={(next) => setDuration(timer.id, total + (next - value) * weights[index])}
-									/>
-								))
-							)}
-						</div>
-						{clockMode && (
-							<span className="max-w-23 text-[11px] leading-tight text-[#F5F5F7]/56 tabular-nums">
-								{t("pluginQuality.timerUi.estimatedMinutes", { n: Math.ceil((target - now) / 60_000) })}
-							</span>
+							data-timer-wheel-selection
+							aria-hidden
+							className="pointer-events-none absolute inset-x-1 top-1/2 z-0 h-[44px] -translate-y-1/2 rounded-xl bg-[#282828]"
+						/>
+						{clockMode ? (
+							<>
+								<TimerWheel
+									label={t("marketplace.widgets.timer.hours")}
+									max={23}
+									value={hour}
+									onChange={(value) => setTargetClock(timer.id, `${twoDigits(value)}:${twoDigits(minute)}`)}
+								/>
+								<TimerWheel
+									label={t("marketplace.widgets.timer.minutes")}
+									max={59}
+									value={minute}
+									onChange={(value) => setTargetClock(timer.id, `${twoDigits(hour)}:${twoDigits(value)}`)}
+								/>
+							</>
+						) : timer.mode === "stopwatch" ? (
+							<div className="relative z-10 col-span-3 flex h-18 items-center justify-center text-[clamp(30px,7cqw,38px)] font-semibold leading-none tracking-[-0.04em] text-white tabular-nums">
+								{formatTimerTime(timer.remainingSeconds)}
+							</div>
+						) : (
+							parts.map(({ unit, max, value }, index) => (
+								<TimerWheel
+									key={unit}
+									label={t(timeFieldKeys[unit])}
+									max={max}
+									value={value}
+									onChange={(next) => setDuration(timer.id, total + (next - value) * weights[index])}
+								/>
+							))
 						)}
 					</div>
-				) : (
-					<div className="flex h-16 items-center justify-between gap-2 px-2">
-						<span className="text-[12px] text-[#F5F5F7]/56">{t(modeKey(timer.mode))}</span>
-						<span className="text-[38px] font-light tabular-nums">{formatTimerTime(timer.remainingSeconds)}</span>
-					</div>
-				)}
-				{!clockMode && timer.mode !== "stopwatch" && (
-					<div className="flex min-w-0 items-center gap-1">
-						{[1, 5, 10, 15, 30].map((minutes) => (
-							<button
-								key={minutes}
-								type="button"
-								aria-pressed={total === minutes * 60}
-								aria-label={t("pluginQuality.timerUi.minutes", { n: minutes })}
-								className={[
-									quietButton,
-									"min-w-0 px-1.5 py-0.5 tabular-nums aria-pressed:bg-[#FF9F0A]/22 aria-pressed:text-[#FF9F0A]",
-									focusRing,
-								].join(" ")}
-								onClick={() => setDuration(timer.id, minutes * 60)}
-							>
-								{minutes}m
-							</button>
-						))}
-					</div>
-				)}
-			</div>
-			<TimerButton
-				label={t("marketplace.widgets.timer.start")}
-				color={greenButton}
-				disabled={timer.mode === "countdown" && total === 0}
-				onClick={() =>
-					startTimer({
-						...timer,
-						clockTime: clockMode ? clock : timer.clockTime,
-						...(timer.mode === "countdown" ? { durationSeconds: total, remainingSeconds: total } : {}),
-					})
-				}
-			>
-				<PlayIcon size={19} fill="currentColor" aria-hidden />
-			</TimerButton>
+					{clockMode ? (
+						<div className="text-center text-[11px] leading-none text-[#999999] tabular-nums">
+							{t("pluginQuality.timerUi.estimatedMinutes", { n: Math.ceil((target - now) / 60_000) })}
+						</div>
+					) : timer.mode !== "stopwatch" ? (
+						<div data-timer-presets className="grid min-w-0 grid-cols-5 gap-1">
+							{[1, 5, 10, 15, 30].map((minutes) => (
+								<button
+									key={minutes}
+									type="button"
+									aria-pressed={total === minutes * 60}
+									aria-label={t("pluginQuality.timerUi.minutes", { n: minutes })}
+									className={[
+										"min-w-0 rounded-md border border-[#292929] bg-[#191919] px-1 py-1 text-[11px] font-medium leading-none text-[#999999] aria-pressed:bg-[#282828] aria-pressed:text-white",
+										focusRing,
+									].join(" ")}
+									onClick={() => setDuration(timer.id, minutes * 60)}
+								>
+									{minutes}m
+								</button>
+							))}
+						</div>
+					) : null}
+				</div>
+				<div className="flex min-w-0 items-center justify-center">
+					<TimerButton
+						label={t("marketplace.widgets.timer.start")}
+						color={setupStartButton}
+						disabled={timer.mode === "countdown" && total === 0}
+						onClick={() =>
+							startTimer({
+								...timer,
+								clockTime: clockMode ? clock : timer.clockTime,
+								...(timer.mode === "countdown" ? { durationSeconds: total, remainingSeconds: total } : {}),
+							})
+						}
+					>
+						<PlayIcon size={19} fill="currentColor" aria-hidden />
+					</TimerButton>
+				</div>
+			</section>
 		</div>
 	);
 }
@@ -941,20 +946,15 @@ function TimerReadout({
 	const progress = snoozed || timer.mode === "stopwatch" ? 0 : timerRemainingProgress(timer);
 	if (runningOrPaused) {
 		const displayTime = formatTimerTime(timer.remainingSeconds);
-		const subtitle = paused
-			? t("pluginQuality.timerUi.paused")
-			: timer.mode === "stopwatch"
-				? t("pluginQuality.timerUi.elapsed")
-				: t("pluginQuality.timerUi.remaining");
 		return (
 			<section
 				data-timer-running-readout
-				className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_minmax(0,auto)_minmax(0,1fr)] items-center gap-x-2 gap-y-2 rounded-2xl border border-white/8 bg-white/5 px-3 py-2.5"
+				className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_3px] items-center gap-x-2 gap-y-3 rounded-2xl border border-[#292929] bg-[#111111] px-3 py-3"
 			>
-				<div className="col-start-1 row-span-2 flex min-w-0 items-center justify-start">
+				<div className="col-start-1 row-start-1 flex min-w-0 items-center justify-start">
 					<TimerButton
 						label={t("pluginQuality.timerUi.cancelTimer")}
-						color="bg-[#2C2C2E] text-[#F5F5F7]/80 hover:bg-[#3A3A3C]"
+						color="bg-[#2C2C2E] text-[#AAAAAA] hover:bg-[#3A3A3C]"
 						onClick={onDismiss}
 					>
 						<XIcon size={19} aria-hidden />
@@ -963,15 +963,16 @@ function TimerReadout({
 				<div className="col-start-2 row-start-1 min-w-0 text-center">
 					<div
 						data-timer-readout
-						className={`whitespace-nowrap text-[clamp(26px,min(11cqw,40cqh),58px)] font-semibold leading-none tracking-[-0.045em] tabular-nums ${paused ? "text-white/65" : "text-white"}`}
+						className={`whitespace-nowrap text-[clamp(32px,min(12.1cqw,42cqh),63px)] font-semibold leading-none tracking-[-0.045em] tabular-nums ${paused ? "text-[#AAAAAA]" : "text-white"}`}
+						style={{ fontVariantNumeric: "tabular-nums", fontFeatureSettings: '"zero" 0, "tnum" 1' }}
 					>
 						{displayTime}
 					</div>
 				</div>
-				<div className="col-start-3 row-span-2 flex min-w-0 items-center justify-end">
+				<div className="col-start-3 row-start-1 flex min-w-0 items-center justify-end">
 					<TimerButton
 						label={actionLabel}
-						color={paused ? greenButton : orangeButton}
+						color={paused ? runningResumeButton : runningPauseButton}
 						onClick={() => (timer.running ? pauseTimer(timer) : startTimer(timer))}
 					>
 						<AnimatePresence initial={false} mode="wait">
@@ -992,16 +993,14 @@ function TimerReadout({
 						</AnimatePresence>
 					</TimerButton>
 				</div>
-				<div
-					className={`col-start-2 row-start-2 flex min-w-0 items-center justify-center gap-1 text-center text-[11px] leading-tight tabular-nums ${paused ? "text-white/50" : "text-white/55"}`}
-				>
-					<span className="truncate">{subtitle}</span>
-					{timer.mode !== "stopwatch" && <span className="shrink-0">· {formatTimerTime(timer.durationSeconds)}</span>}
-				</div>
 				{timer.mode !== "stopwatch" && (
-					<div aria-hidden className="col-span-3 row-start-3 h-0.5 min-w-0 overflow-hidden rounded-full bg-white/10">
+					<div
+						data-timer-progress
+						aria-hidden
+						className="col-span-3 row-start-2 h-[3px] min-w-0 overflow-hidden rounded-full bg-[#292929]"
+					>
 						<div
-							className="h-full origin-left rounded-full bg-[#FF9F0A] motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-linear"
+							className="h-full origin-left rounded-full bg-[#EFA94D] motion-safe:transition-transform motion-safe:duration-500 motion-safe:ease-linear"
 							style={{ transform: `scaleX(${progress / 100})` }}
 						/>
 					</div>
@@ -1081,12 +1080,14 @@ function TimerActions({
 	idle,
 	settings,
 	t,
+	inline = false,
 }: {
 	timer: TimerEntry;
 	timers: TimerEntry[];
 	idle: boolean;
 	settings: Record<string, unknown>;
 	t: Translate;
+	inline?: boolean;
 }) {
 	const { keepOpen } = pluginSdk.Island.useIsland();
 	const [open, setOpen] = useState(false);
@@ -1122,10 +1123,7 @@ function TimerActions({
 		action();
 	}
 	return (
-		<div
-			ref={wrapper}
-			className={`absolute z-10 ${idle || timer.running || isTimerPaused(timer) ? "top-1 right-4" : "bottom-0 left-4"}`}
-		>
+		<div ref={wrapper} className={inline ? "relative z-10 shrink-0" : "absolute top-1 right-4 z-10"}>
 			<button
 				ref={trigger}
 				type="button"
@@ -1264,6 +1262,17 @@ export function TimerWidget({ settings = {} }: { settings?: Record<string, unkno
 							t={t}
 							reduce={reduce}
 							defaultDuration={defaultTimerSeconds(settings)}
+							moreActions={
+								<TimerActions
+									key={`${timer.id}:setup`}
+									timer={timer}
+									timers={snapshot.timers}
+									idle={idle}
+									settings={settings}
+									t={t}
+									inline
+								/>
+							}
 						/>
 					) : (
 						<TimerReadout
@@ -1278,14 +1287,16 @@ export function TimerWidget({ settings = {} }: { settings?: Record<string, unkno
 					)}
 				</motion.div>
 			</AnimatePresence>
-			<TimerActions
-				key={timer.id + (idle ? ":setup" : ":readout")}
-				timer={timer}
-				timers={snapshot.timers}
-				idle={idle}
-				settings={settings}
-				t={t}
-			/>
+			{!idle && (
+				<TimerActions
+					key={`${timer.id}:readout`}
+					timer={timer}
+					timers={snapshot.timers}
+					idle={idle}
+					settings={settings}
+					t={t}
+				/>
+			)}
 		</div>
 	);
 }

@@ -163,6 +163,107 @@
 [data-timer-panel] {
 	container: timer-panel / size;
 }
+/* The setup controls must fit the body below the shared toolbar at user scales. */
+@container timer-panel (max-height: 210px) {
+	[data-timer-setup] {
+		gap: 6px;
+		padding-block: 0;
+	}
+	[data-timer-setup-card] {
+		gap: 4px;
+		padding: 6px;
+	}
+	[data-timer-wheel] {
+		grid-template-rows: 20px 38px 20px;
+	}
+	[data-timer-wheel] input {
+		font-size: clamp(20px, 5.8cqw, 30px);
+	}
+	[data-timer-wheel-selection] {
+		height: 38px;
+	}
+	[data-timer-presets] {
+		gap: 3px;
+	}
+	[data-timer-presets] button {
+		padding-block: 4px;
+	}
+}
+@container timer-panel (max-height: 150px) {
+	[data-timer-setup] {
+		gap: 4px;
+	}
+	[data-timer-setup-card] {
+		gap: 3px;
+		padding: 4px;
+	}
+	[data-timer-wheel] {
+		grid-template-rows: 16px 30px 16px;
+	}
+	[data-timer-wheel] button {
+		font-size: 13px;
+	}
+	[data-timer-wheel] input {
+		font-size: clamp(18px, 5cqw, 25px);
+	}
+	[data-timer-wheel] input + span {
+		font-size: 10px;
+	}
+	[data-timer-wheel-selection] {
+		height: 30px;
+	}
+	[data-timer-presets] {
+		gap: 2px;
+	}
+	[data-timer-presets] button {
+		padding: 3px 2px;
+		font-size: 10px;
+	}
+	[data-timer-setup-card] > :last-child button {
+		width: 38px;
+		height: 38px;
+	}
+}
+@container timer-panel (max-height: 112px) {
+	[data-timer-setup] {
+		gap: 2px;
+	}
+	[data-timer-mode-row] fieldset {
+		height: 30px;
+	}
+	[data-timer-setup-card] {
+		gap: 2px;
+		padding: 3px;
+		border-radius: 12px;
+	}
+	[data-timer-wheel] {
+		grid-template-rows: 14px 24px 14px;
+	}
+	[data-timer-wheel] button {
+		font-size: 11px;
+	}
+	[data-timer-wheel] input {
+		font-size: clamp(16px, 4.5cqw, 21px);
+	}
+	[data-timer-wheel] input + span {
+		font-size: 9px;
+	}
+	[data-timer-wheel-selection] {
+		height: 24px;
+		border-radius: 8px;
+	}
+	[data-timer-presets] {
+		gap: 1px;
+	}
+	[data-timer-presets] button {
+		padding: 2px 1px;
+		font-size: 9px;
+	}
+	[data-timer-setup-card] > :last-child button {
+		width: 34px;
+		height: 34px;
+	}
+}
 @container timer-panel (max-height: 150px) {
 	[data-timer-running-readout] {
 		gap: 5px 8px;

@@ -1,0 +1,137 @@
+name: Timer 1.2.3 · verify and publish marketplace update
+
+on:
+  push:
+    branches: [release-candidate/timer-1.2.3]
+    paths:
+      - ".github/workflows/publish-timer-1.2.3.yml"
+      - ".github/qa/island-timer-ui.mjs"
+      - "plugins/catalog.source.ts"
+      - "plugins/catalog.json"
+      - "plugins/widget-entries.ts"
+      - "scripts/build-plugins.ts"
+      - "src/core/plugins/widgets/TimerWidget.tsx"
+      - "src/styles.css"
+      - "package.json"
+      - "bun.lock"
+      - "src-tauri/**"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: timer-1.2.3-marketplace
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: github.repository == 'shawn89890916/windows-dynamic-island'
+    runs-on: windows-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+      - name: Install pinned Rust toolchain
+        working-directory: src-tauri
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+      - run: bun install --frozen-lockfile
+      - name: Validate source
+        run: |
+          bun run lint
+          bun test
+          bun run build
+      - name: Validate Windows backend
+        working-directory: src-tauri
+        run: |
+          cargo clippy --locked -- -D warnings
+          cargo test --locked --lib
+      - name: Build Timer plugin package
+        run: bun run plugins:build --only=com.island.timer
+      - name: Stage and validate Timer 1.2.3 package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $package = 'plugins/dist/com.island.timer-1.2.3.island-plugin.json'
+          if (!(Test-Path $package)) { throw 'Timer 1.2.3 package was not generated' }
+          $document = Get-Content $package -Raw | ConvertFrom-Json
+          if ($document.manifest.id -ne 'com.island.timer' -or $document.manifest.version -ne '1.2.3') { throw 'Timer package identity/version mismatch' }
+          New-Item -ItemType Directory -Path timer-plugin-release -Force | Out-Null
+          Copy-Item $package timer-plugin-release/
+          Copy-Item plugins/catalog.json timer-plugin-release/
+          $catalogue = Get-Content timer-plugin-release/catalog.json -Raw | ConvertFrom-Json
+          $entry = $catalogue.plugins | Where-Object id -eq 'com.island.timer'
+          if ($entry.version -ne '1.2.3' -or !$entry.sha256) { throw 'Generated catalog does not reference the package hash' }
+      - name: Build a local Windows app for real WebView2 interaction checks
+        run: bun run app:build:local --no-bundle
+      - name: Run Timer setup, running, and paused UI checks in the Windows app
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:ISLAND_QA_EXE = Join-Path $env:GITHUB_WORKSPACE 'src-tauri/target/release/dynamic-island.exe'
+          $env:ISLAND_QA_TIMER_PACKAGE = Join-Path $env:GITHUB_WORKSPACE 'timer-plugin-release/com.island.timer-1.2.3.island-plugin.json'
+          $env:ISLAND_QA_PLAYWRIGHT = Join-Path $env:RUNNER_TEMP 'island-timer-playwright'
+          npm install --prefix $env:ISLAND_QA_PLAYWRIGHT playwright-core@1.58.2 --no-audit --no-fund
+          if ($LASTEXITCODE -ne 0) { throw 'Playwright CDP client installation failed' }
+          node .github/qa/island-timer-ui.mjs
+          if ($LASTEXITCODE -ne 0) { throw 'Timer UI runtime acceptance failed' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: timer-1.2.3-windows-ui-evidence-${{ github.run_attempt }}
+          path: timer-ui-evidence/
+          if-no-files-found: warn
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: timer-1.2.3-marketplace-package
+          path: timer-plugin-release/
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    if: >-
+      ${{ !cancelled() && github.repository == 'shawn89890916/windows-dynamic-island' &&
+          needs.verify.result == 'success' }}
+    needs: [verify]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: timer-1.2.3-marketplace-package
+          path: timer-plugin-release
+      - name: Publish Timer package and update the marketplace catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          package=timer-plugin-release/com.island.timer-1.2.3.island-plugin.json
+          candidate_catalog=timer-plugin-release/catalog.json
+          [[ -s "$package" && -s "$candidate_catalog" ]]
+          timer=$(jq -ce '.plugins | map(select(.id == "com.island.timer" and .version == "1.2.3")) | if length == 1 then .[0] else error("expected exactly one Timer 1.2.3 descriptor") end' "$candidate_catalog")
+          package_hash=$(sha256sum "$package" | cut -d' ' -f1)
+          [[ "$package_hash" == "$(jq -r .sha256 <<<"$timer")" ]]
+          mkdir existing-catalog verified
+          gh release download plugins --repo "$GITHUB_REPOSITORY" --pattern catalog.json --dir existing-catalog
+          jq --argjson timer "$timer" '
+            if ([.plugins[] | select(.id == $timer.id)] | length) != 1 then error("existing marketplace catalog must contain exactly one Timer entry")
+            else .plugins |= map(if .id == $timer.id then $timer else . end)
+            end
+          ' existing-catalog/catalog.json > catalog.json
+          gh release upload plugins "$package" catalog.json --repo "$GITHUB_REPOSITORY" --clobber
+          gh release download plugins --repo "$GITHUB_REPOSITORY" --pattern 'com.island.timer-1.2.3.island-plugin.json' --pattern catalog.json --dir verified
+          cmp --silent "$package" verified/com.island.timer-1.2.3.island-plugin.json
+          cmp --silent catalog.json verified/catalog.json
+          jq -e '.plugins[] | select(.id == "com.island.timer" and .version == "1.2.3")' verified/catalog.json >/dev/null
