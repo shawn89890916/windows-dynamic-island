@@ -240,24 +240,13 @@ jobs:
           if-no-files-found: warn
           retention-days: 5
 
-  website:
-    name: Verify the official website changelog
-    needs: [resolve, acceptance]
-    runs-on: ubuntu-latest
-    steps:
-      - name: Verify the live version and Timer entry
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl -fsSL --retry 3 --max-time 25 https://island.navopath.com/changelog -o live-changelog.html
-          grep -Eq 'id="v0\.9\.52"[^<]*.*计时器' live-changelog.html
-
+  # The user requested publishing v0.9.52 without deploying Cloudflare.
   publish:
     name: Promote verified bytes without rebuilding
-    needs: [resolve, acceptance, website]
+    needs: [resolve, acceptance]
     if: >-
       ${{ !cancelled() && github.repository == 'shawn89890916/windows-dynamic-island' &&
-          needs.resolve.result == 'success' && needs.acceptance.result == 'success' && needs.website.result == 'success' }}
+          needs.resolve.result == 'success' && needs.acceptance.result == 'success' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
