@@ -6,6 +6,14 @@
 * If you commit any changes to this repo, use the default commit message format: `<gitmoji> <commit message>`. For example, if you are fixing a bug, your commit message should look like this: `🐛 fixed (something)` or if you add a new feature `✨ added (something)`.
 * Fill in the PR template (`.github/pull_request_template.md`) and only tick the boxes you actually did.
 
+### Release notes: website and in-app summary
+
+Every app update, including bug-fix releases, must update **both** the [official website changelog](https://island.navopath.com/changelog) and the **in-app post-update summary** before it is published.
+
+- Use the exact version being shipped for both. Keep the Chinese and English entries aligned, with one to three concise user-facing highlights in the in-app summary. Describe what changed and what users need to do, if anything.
+- Update the official website changelog source as part of the release. Add the same version and highlights to `src/components/island/PostUpdateNotice.tsx` in the build's source, or its canonical data source if it moves. GitHub Release notes, a PR description, or a link to the website do not replace either surface.
+- Before publishing, verify a Windows upgrade from the previous release shows the new version and its own highlights in-app in Chinese and English. Verify the website changelog displays that same version and matching changes when the update goes live. Treat a missing entry, wrong version, or untranslated summary as a release blocker.
+
 ### Before committing
 Every change MUST pass the same checks the CI runs (`.github/workflows/check.yml`). Run them and fix what they report before you commit:
 
