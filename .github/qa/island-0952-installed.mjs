@@ -511,7 +511,7 @@ try {
 			source: "marketplace", packageSha256: updated.sha256 };
 		const savedPlugins = await invoke(settings, "plugin_save_settings", { plugins: [installRecord], expected: [] });
 		assert.equal(savedPlugins[0].packageSha256, updated.sha256);
-		const timerTab = island.getByRole("button", { name: "Timer", exact: true });
+		const timerTab = island.getByRole("button", { name: "Island Timer", exact: true });
 		await timerTab.waitFor({ state: "visible" });
 		await timerTab.click();
 		const timerPanel = island.locator("[data-timer-running-readout]");
