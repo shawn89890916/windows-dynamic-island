@@ -88,7 +88,7 @@ function webViewProcessInfo() {
 	try {
 		return execFileSync("powershell.exe", ["-NoProfile", "-Command", "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'msedgewebview2.exe' } | Select-Object -ExpandProperty CommandLine"], {
 			encoding: "utf8",
-			timeout: 5_000,
+			timeout: 20_000,
 		}).trim().slice(-2_500);
 	} catch (error) {
 		return `process query failed: ${String(error)}`;

@@ -1,0 +1,24 @@
+{
+	"app": {
+		"windows": [
+			{
+				"label": "island",
+				"title": "Island for Windows",
+				"width": 820,
+				"height": 760,
+				"x": 0,
+				"y": 0,
+				"decorations": false,
+				"transparent": true,
+				"alwaysOnTop": true,
+				"skipTaskbar": true,
+				"resizable": false,
+				"maximizable": false,
+				"minimizable": false,
+				"shadow": false,
+				"focus": true,
+				"visible": true
+			}
+		]
+	}
+}

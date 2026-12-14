@@ -6,6 +6,7 @@ on:
     paths:
       - ".github/workflows/publish-timer-1.2.3.yml"
       - ".github/qa/island-timer-ui.mjs"
+      - ".github/qa/tauri-visible.conf.json"
       - "plugins/catalog.source.ts"
       - "plugins/catalog.json"
       - "plugins/widget-entries.ts"
@@ -71,7 +72,7 @@ jobs:
           $entry = $catalogue.plugins | Where-Object id -eq 'com.island.timer'
           if ($entry.version -ne '1.2.3' -or !$entry.sha256) { throw 'Generated catalog does not reference the package hash' }
       - name: Build a local Windows app for real WebView2 interaction checks
-        run: bun run app:build:local --no-bundle
+        run: bun run app:build:local --no-bundle --config .github/qa/tauri-visible.conf.json
       - name: Run Timer setup, running, and paused UI checks in the Windows app
         shell: pwsh
         run: |
