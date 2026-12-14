@@ -145,11 +145,13 @@ try {
 	assert.equal(saved[0].enabled, true);
 	await invoke(settings, "plugin_load", { id: "com.island.timer" });
 
+	await invoke(island, "plugin:event|emit", {event:"island://toggle-module",payload:"clock"});
 	const timerTab = island.getByRole("button", { name: "Island Timer", exact: true });
 	await timerTab.waitFor({ state: "visible" });
 	await timerTab.click();
 	const setup = island.locator("[data-timer-setup-card]");
 	await setup.waitFor({ state: "visible" });
+	await sleep(500);
 	const setupState = await island.evaluate(() => {
 		const rect = (element) => {
 			const box = element.getBoundingClientRect();
@@ -166,7 +168,7 @@ try {
 			wheelInputs: card.querySelectorAll('[data-timer-wheel] input[role="spinbutton"]').length,
 			presetCount: presets.querySelectorAll("button").length,
 			modeSegments: mode.querySelectorAll("fieldset button").length,
-			actionInline: mode.querySelector('button[aria-label="More actions"]') !== null,
+			actionInline: mode.querySelector('button[aria-label="Timer actions"]') !== null,
 		};
 	});
 	assertInside(setupState.shell, setupState.card, "Setup card");
@@ -197,6 +199,7 @@ try {
 		if (!shell || !card || !digits || buttons.length !== 2 || !progress) throw Error("Timer running layout is incomplete");
 		return { shell: rect(shell), card: rect(card), digits: rect(digits), buttons: buttons.map(rect), text: card.innerText, progress: rect(progress) };
 	});
+	await sleep(500);
 	const running = await measureRunning();
 	assertInside(running.shell, running.card, "Running card");
 	assert.ok(Math.abs(running.digits.cx - running.card.cx) < 1.5, "Running digits must be centered in the entire card");
@@ -240,6 +243,7 @@ try {
 } catch (error) {
 	failures.push(String(error));
 	console.error(error);
+	for(const page of browser?.contexts()[0]?.pages() ?? []) { await screenshot(page,"failure-"+browser.contexts()[0].pages().indexOf(page)).catch(()=>{}); }
 } finally {
 	await writeFile(path.join(evidence, "result.txt"), [...log, ...failures.map((failure) => `FAIL ${failure}`)].join("\n"));
 	if (browser) await Promise.race([browser.close().catch(() => {}), sleep(3000)]);

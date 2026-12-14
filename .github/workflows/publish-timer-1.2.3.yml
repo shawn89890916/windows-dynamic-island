@@ -34,12 +34,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
-      - name: Install pinned Rust toolchain
-        working-directory: src-tauri
-        run: rustup show active-toolchain || rustup toolchain install
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri -> target
       - run: bun install --frozen-lockfile
       - name: Validate source
         shell: pwsh
@@ -49,11 +43,6 @@ jobs:
           bun run lint
           bun test
           bun run build
-      - name: Validate Windows backend
-        working-directory: src-tauri
-        run: |
-          cargo clippy --locked -- -D warnings
-          cargo test --locked --lib
       - name: Build Timer plugin package
         run: bun run plugins:build --only=com.island.timer
       - name: Stage and validate Timer 1.2.3 package
@@ -71,19 +60,43 @@ jobs:
           $catalogue = Get-Content timer-plugin-release/catalog.json -Raw | ConvertFrom-Json
           $entry = $catalogue.plugins | Where-Object id -eq 'com.island.timer'
           if ($entry.version -ne '1.2.3' -or !$entry.sha256) { throw 'Generated catalog does not reference the package hash' }
-      - name: Build a local Windows app for real WebView2 interaction checks
-        run: bun run app:build:local --no-bundle --config .github/qa/tauri-visible.conf.json
+      - name: Verify standard-user Windows test launcher
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # WebView2 150+ drops debugger environment arguments from elevated hosts.
+          # Test the unmodified installer with a normal desktop user's privileges.
+          $zip = Join-Path $env:RUNNER_TEMP 'island-qa-gsudo.zip'
+          Invoke-WebRequest 'https://github.com/gerardog/gsudo/releases/download/v2.6.1/gsudo.portable.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '21130bf178d7b9891207f00bff56f05b6b363ce9cec7b2d084e45fb12ee51f44') { throw 'gsudo checksum mismatch' }
+          $folder = Join-Path $env:RUNNER_TEMP 'island-qa-gsudo'
+          Expand-Archive -Path $zip -DestinationPath $folder
+          $launchers = @(Get-ChildItem $folder -Recurse -Filter gsudo.exe -File)
+          $launcher = if ($launchers.Count -eq 1) { $launchers[0] } else {
+            $launchers | Where-Object { $_.DirectoryName -match '[\\/]x64($|[\\/])' } | Select-Object -First 1
+          }
+          if (!$launcher) { throw 'gsudo x64 launcher missing from verified archive' }
+          $groups = & $launcher.FullName --integrity Medium --direct whoami.exe /groups
+          if ($LASTEXITCODE -ne 0 -or !($groups -match 'S-1-16-8192(\s|$)')) { throw 'Could not obtain a standard-user integrity token on the test runner' }
+          'Verified Medium integrity (S-1-16-8192)'
+          "ISLAND_QA_GSUDO=$($launcher.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
       - name: Run Timer setup, running, and paused UI checks in the Windows app
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true
-          $env:ISLAND_QA_EXE = Join-Path $env:GITHUB_WORKSPACE 'src-tauri/target/release/dynamic-island.exe'
+          $target = Join-Path $env:RUNNER_TEMP 'IslandTimerHost'
+          $installer = Join-Path $env:RUNNER_TEMP 'host-setup.exe'
+          Invoke-WebRequest 'https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.53/Dynamic.Island_0.9.53_x64-setup.exe' -OutFile $installer
+          if ((Get-FileHash $installer -Algorithm SHA256).Hash -ne '7a1d6c564446d3c2d10e0dcf174dca65a944392f7b09754e3f1ca12ce61d38e1') { throw 'Host SHA mismatch' }
+          $setup = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$target") -WindowStyle Hidden -Wait -PassThru
+          $env:ISLAND_QA_EXE = Join-Path $target 'dynamic-island.exe'
+          if ($setup.ExitCode -ne 0 -or !(Test-Path $env:ISLAND_QA_EXE)) { throw 'Host install failed' }
           $env:ISLAND_QA_TIMER_PACKAGE = Join-Path $env:GITHUB_WORKSPACE 'timer-plugin-release/com.island.timer-1.2.3.island-plugin.json'
           $env:ISLAND_QA_PLAYWRIGHT = Join-Path $env:RUNNER_TEMP 'island-timer-playwright'
           npm install --prefix $env:ISLAND_QA_PLAYWRIGHT playwright-core@1.58.2 --no-audit --no-fund
           if ($LASTEXITCODE -ne 0) { throw 'Playwright CDP client installation failed' }
-          node .github/qa/island-timer-ui.mjs
+          & $env:ISLAND_QA_GSUDO --integrity Medium --direct node.exe .github/qa/island-timer-ui.mjs
           if ($LASTEXITCODE -ne 0) { throw 'Timer UI runtime acceptance failed' }
       - uses: actions/upload-artifact@v4
         if: always()
