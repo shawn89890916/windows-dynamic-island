@@ -1,6 +1,5 @@
 import { motion } from "motion/react";
 import { useEffect, useState } from "react";
-import { SectionLabel } from "../../../../components/ui/text";
 import { command } from "../../../../core/bridge";
 import { cn } from "../../../../core/cn";
 import { useT } from "../../../../core/i18n";
@@ -43,7 +42,7 @@ export function AgentCard({
 			className={cn("grid grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] gap-2", !t && "grid-cols-1")}
 			style={{ "--agent": agent.color } as React.CSSProperties}
 		>
-			<div className="flex min-w-0 flex-col gap-1.5 rounded-[var(--island-inset-radius,16px)] bg-card px-3 py-2">
+			<div className="flex min-w-0 flex-col gap-1.5 rounded-2xl border border-white/8 bg-white/5 px-3 py-3">
 				<div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-(--agent)">
 					<agent.Icon size={18} />
 					{!summary && <span className="min-w-0 wrap-anywhere text-[13px] font-[650] text-text">{agent.name}</span>}
@@ -70,18 +69,20 @@ export function AgentCard({
 			</div>
 
 			{t && (
-				<div className="flex min-w-0 flex-col gap-1 rounded-[var(--island-inset-radius,16px)] bg-card px-3 py-2">
-					<SectionLabel>{tr("agents.tokensToday")}</SectionLabel>
+				<div className="flex min-w-0 flex-col rounded-2xl border border-white/8 bg-white/5 px-3 py-3">
 					<div className="relative min-h-[38px] flex-1 [container-type:size]" data-token-summary>
-						<div className="absolute inset-0 flex min-w-0 flex-col justify-center gap-1">
+						<div className="absolute inset-0 flex min-w-0 flex-col items-center justify-center gap-0.5 text-center">
+							<span className="max-w-full truncate text-[12px] font-medium text-text-dim">
+								{tr("agents.tokensToday")}
+							</span>
 							<AnimatedNumber
 								value={total}
 								format={formatTokens}
 								tight
-								className="text-[min(40px,24cqw,calc(100cqh_-_19px))]/none font-extrabold text-(--agent) tabular-nums"
+								className="text-[min(40px,24cqw,calc(100cqh_-_19px))]/none font-[700] tracking-[-0.055em] text-white tabular-nums"
 							/>
 							{responses != null && (
-								<span className="truncate text-[11px] text-text-faint">
+								<span className="max-w-full truncate text-[11px] text-text-faint">
 									{tr(responses === 1 ? "agents.usage.response" : "agents.usage.responses", { n: responses })}
 								</span>
 							)}

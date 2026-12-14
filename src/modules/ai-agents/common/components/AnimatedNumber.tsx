@@ -183,7 +183,7 @@ export function AnimatedNumber({
 	value: number;
 	format?: (value: number) => string;
 	className?: string;
-	/** Natural tabular glyph widths with -0.04em spacing between flex characters. */
+	/** Natural tabular glyph widths with compact spacing between flex characters. */
 	tight?: boolean;
 }) {
 	const text = format(value);
@@ -208,7 +208,7 @@ export function AnimatedNumber({
 	return (
 		<span
 			ref={root}
-			className={`inline-flex items-baseline whitespace-nowrap [font-variant-numeric:tabular-nums] ${tight ? "[--digit-width:1ch] [&>span:not(:last-child)]:-mr-[0.04em]" : ""} ${className ?? ""}`}
+			className={`inline-flex items-baseline whitespace-nowrap [font-variant-numeric:tabular-nums] ${tight ? "[--digit-width:1ch] [&>span:not(:last-child)]:-mr-[0.055em]" : ""} ${className ?? ""}`}
 			role="img"
 			aria-label={text}
 		>

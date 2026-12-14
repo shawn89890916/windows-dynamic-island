@@ -8,6 +8,10 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.51": {
+		en: ["AI agent usage cards now share Schedule Assistant's subtle card style, with centered token totals."],
+		zh: ["AI 智能体用量卡片统一为课表助手的细腻卡片样式，Token 总数居中显示。"],
+	},
 	"0.9.50": {
 		en: [
 			"Choose Windows location or search and browse cities in Live Weather. Update the weather plugin to 1.2.7 as well.",
