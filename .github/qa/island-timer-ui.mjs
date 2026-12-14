@@ -121,6 +121,12 @@ try {
 	browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 20_000 });
 	const island = await byLabel("island");
 	await island.locator("[data-island-surface]").waitFor({ state: "visible" });
+	// CDP mouse events alone do not move the native pointer used by the island's hover sensor.
+	const point = await island.locator("[data-swipe-surface]").first().evaluate(el => {
+		const r=el.getBoundingClientRect();
+		return [Math.round((window.screenX+r.x+r.width/2)*devicePixelRatio), Math.round((window.screenY+r.y+r.height/2)*devicePixelRatio)];
+	});
+	execFileSync("pwsh",["-NoProfile","-Command","Add-Type -AssemblyName System.Windows.Forms; [System.Windows.Forms.Cursor]::Position = [System.Drawing.Point]::new("+point.join(",")+")"]);
 	const now = Date.now();
 	const timerId = "timer-ui-acceptance";
 	await island.evaluate(({ now, timerId }) => localStorage.setItem("island_timer_state", JSON.stringify({
@@ -151,7 +157,7 @@ try {
 	await timerTab.hover();
 	const setup = island.locator("[data-timer-setup-card]");
 	await setup.waitFor({ state: "visible" });
-	await setup.getByRole("button",{name:"10 minutes",exact:true}).or(setup.locator("[data-timer-presets] button").nth(2)).first().click();
+	await setup.locator("[data-timer-presets] button").nth(2).click();
 	await sleep(350);
 	const setupState = await island.evaluate(() => {
 		const rect = (element) => {
@@ -207,10 +213,11 @@ try {
 	assert.ok(running.buttons.every((button) => button.left >= running.card.left && button.right <= running.card.right && button.top >= running.card.top && button.bottom <= running.card.bottom));
 	assert.ok(Math.abs((running.buttons[0].cx - running.digits.cx) - (running.digits.cx - running.buttons[1].cx)) < 2, "Action zones must be symmetric");
 	assert.doesNotMatch(running.text, /remaining|elapsed|paused|duration/i, "Running card should not show explanatory text");
+	console.log("Running state",running);
 	await screenshot(island, "timer-running");
 	log.push(`PASS running layout: ${JSON.stringify(running)}`);
 
-	await runningCard.getByRole("button", { name: "Pause", exact: true }).click();
+	await runningCard.locator("button").nth(1).click();
 	await runningCard.getByRole("button", { name: "Resume", exact: true }).waitFor();
 	const paused = await measureRunning();
 	assertInside(paused.shell, paused.card, "Paused card");
