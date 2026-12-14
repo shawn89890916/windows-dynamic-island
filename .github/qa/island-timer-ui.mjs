@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import http from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
@@ -84,6 +84,17 @@ async function screenshot(page, name) {
 	await page.screenshot({ path: path.join(evidence, `${name}.png`), timeout: 10_000 });
 }
 
+function webViewProcessInfo() {
+	try {
+		return execFileSync("powershell.exe", ["-NoProfile", "-Command", "Get-CimInstance Win32_Process | Where-Object { $_.Name -eq 'msedgewebview2.exe' } | Select-Object -ExpandProperty CommandLine"], {
+			encoding: "utf8",
+			timeout: 5_000,
+		}).trim().slice(-2_500);
+	} catch (error) {
+		return `process query failed: ${String(error)}`;
+	}
+}
+
 function assertInside(parent, child, label) {
 	assert.ok(child.left >= parent.left - 1 && child.right <= parent.right + 1, `${label} horizontal overflow`);
 	assert.ok(child.top >= parent.top - 1 && child.bottom <= parent.bottom + 1, `${label} vertical overflow`);
@@ -104,7 +115,7 @@ try {
 			request.on("error", () => resolve(false));
 			request.on("timeout", () => { request.destroy(); resolve(false); });
 		}),
-		`WebView2 remote debugging endpoint did not start (app exit code: ${app.exitCode ?? "running"}; output: ${appOutput.slice(-2500) || "no native output"})`,
+		`WebView2 remote debugging endpoint did not start (app exit code: ${app.exitCode ?? "running"}; output: ${appOutput.slice(-2500) || "no native output"}; WebView2: ${webViewProcessInfo() || "none"})`,
 		75_000,
 	);
 	browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`, { timeout: 20_000 });
