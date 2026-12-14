@@ -1,18 +1,16 @@
 ---
-import { readFileSync, readdirSync } from "node:fs";
 import Base from "../layouts/Base.astro";
-import { REPO, href, type Lang } from "../i18n";
+import { href, type Lang } from "../i18n";
 
 interface Props { lang: Lang; }
 const { lang } = Astro.props;
-const directory = new URL("../../../docs/changelog/", import.meta.url);
-const entries = readdirSync(directory)
-	.filter((name) => name.endsWith(".md"))
-	.map((name) => {
-		const text = readFileSync(new URL(name, directory), "utf8");
+const REPO = "https://github.com/shawn89890916/windows-dynamic-island";
+const files = import.meta.glob<string>("../../../docs/changelog/*.md", { eager: true, query: "?raw", import: "default" });
+const entries = Object.values(files)
+	.map((text) => {
 		const version = text.match(/^#\s+v?(\d+\.\d+\.\d+)\s*$/m)?.[1];
 		if (!version) return null;
-		const sections = [...text.matchAll(/^##\s+(中文|English)\s*\n([\s\S]*?)(?=^##\s+|$)/gm)];
+		const sections = [...text.matchAll(/^##\s+(中文|English)\s*\n([\s\S]*?)(?=^##\s+|(?![\s\S]))/gm)];
 		const notes = Object.fromEntries(sections.map((match) => [match[1], [...match[2].matchAll(/^-\s+(.+)$/gm)].map((line) => line[1].trim())]));
 		return { version, zh: notes["中文"] ?? [], en: notes.English ?? [] };
 	})

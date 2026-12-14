@@ -516,14 +516,15 @@ try {
 		await timerTab.click();
 		const timerPanel = island.locator("[data-timer-running-readout]");
 		await timerPanel.waitFor({ state: "visible" });
-		const expanded = await dims(560, 264);
+		// Windows applies its 80% width baseline before the user's uniform scale.
+		const expanded = await dims(560 * 0.8, 264);
 		const measureTimer = async () => island.evaluate(() => {
 			const shell = document.querySelector("[data-swipe-surface]");
 			const card = document.querySelector("[data-timer-running-readout]");
 			const digits = card?.querySelector("[data-timer-readout]");
 			const buttons = card ? [...card.querySelectorAll("button")] : [];
 			const toolbar = document.querySelector("[data-island-toolbar]");
-			const settings = toolbar?.querySelector('[data-island-toolbar-actions] button[title]');
+			const settings = toolbar?.querySelector('[data-island-toolbar-actions] button:last-child');
 			if (!shell || !card || !digits || buttons.length !== 2 || !toolbar || !settings) throw Error("Timer/toolbar layout is incomplete");
 			const box = (element) => { const r = element.getBoundingClientRect(); return { left:r.left, right:r.right, top:r.top, bottom:r.bottom, cx:(r.left+r.right)/2, cy:(r.top+r.bottom)/2 }; };
 			return { shell:box(shell), card:box(card), digits:box(digits), buttons:buttons.map(box), toolbar:box(toolbar), settings:box(settings),
@@ -550,7 +551,7 @@ try {
 		assert.match(paused.rightButtonClass, /text-\[#30D158\]/);
 		await screenshot(island, "timer-paused");
 		await settingsValue(island, "island.size.windows.expanded.uniformPercent", 90);
-		const scaled = await dims(504, 238);
+		const scaled = await dims(560 * 0.8 * 0.9, 264 * 0.9);
 		const scaledState = await measureTimer();
 		assertTimerLayout(scaledState);
 		assert.ok(scaledState.toolbar.bottom <= scaledState.shell.bottom);
