@@ -142,7 +142,7 @@ try {
 	const packageText = await readFile(process.env.ISLAND_QA_TIMER_PACKAGE, "utf8");
 	const imported = await invoke(settings, "plugin_import", { content: packageText });
 	assert.equal(imported.manifest.id, "com.island.timer");
-	assert.equal(imported.manifest.version, "1.2.4");
+	assert.equal(imported.manifest.version, "1.2.5");
 	const defaults = Object.fromEntries((imported.manifest.settings ?? []).map((field) => [field.key, field.default]));
 	const saved = await invoke(settings, "plugin_save_settings", {
 		plugins: [{ manifest: imported.manifest, installedAt: now, enabled: true, customSettings: defaults,
@@ -196,14 +196,45 @@ try {
 	assertInside(setupState.card, setupState.presets, "Preset row");
 	assert.equal(setupState.wheelInputs, 3);
 	assert.equal(setupState.presetCount, 5);
-	assert.equal(setupState.modeSegments, 2);
+	assert.equal(setupState.modeSegments, 3);
 	assert.ok(setupState.actionInline, "More actions must share the mode-selector row");
 	const wheelShare = setupState.columns[0].width / setupState.card.width;
 	assert.ok(wheelShare > 0.72 && wheelShare < 0.85, `Wheel should use roughly 80% of the setup card, got ${wheelShare}`);
-	await screenshot(island, "timer-setup");
+	const modes=island.locator("[data-timer-mode-row] fieldset button");
+	const capture=async name=>{
+		const clip=await island.locator("[data-swipe-surface]").first().boundingBox();
+		assert.ok(clip?.height>100);
+		const bytes=await island.screenshot({clip,path:path.join(evidence,name+".png"),omitBackground:true});
+		// Only emit cropped Timer fixtures from this isolated test profile.
+		for (const chunk of bytes.toString("base64").match(/.{1,3000}/g)) console.log("TIMER_PNG "+name+" "+chunk);
+	};
+	await tap(modes.nth(2));
+	await island.locator("[data-timer-period]").waitFor();
+	await sleep(250);
+	const period=island.locator("[data-timer-period]");
+	const before=await period.innerText();
+	await tap(period);
+	assert.notEqual(await period.innerText(),before);
+	await setSetting(island,"app.language","zh-CN");
+	await island.getByRole("button",{name:"闹钟",exact:true}).waitFor();
+	await sleep(280);
+	assert.equal(await period.count(),0);
+	assert.equal(await setup.locator('[role="spinbutton"]').count(),2);
+	assert.equal(await setup.locator("[data-timer-presets]").count(),0);
+	await capture("alarm");
+	await tap(modes.nth(1));
+	await island.locator("[data-timer-stopwatch]").waitFor();
+	await sleep(280);
+	assert.equal(await setup.locator("[data-timer-wheel-selection],[data-timer-presets]").count(),0);
+	assert.equal(await setup.locator("[data-timer-stopwatch]").innerText(),"00:00");
+	await capture("stopwatch");
+	await tap(modes.first());
+	await setup.locator("[data-timer-presets]").waitFor();
+	await sleep(280);
+	await capture("countdown");
 	log.push(`PASS setup layout: ${JSON.stringify(setupState)}`);
 
-	await tap(setup.getByRole("button", { name: /^Start/i }));
+	await tap(setup.locator(":scope > div:last-child button"));
 	const runningCard = island.locator("[data-timer-running-readout]");
 	await runningCard.waitFor({ state: "visible" });
 	const measureRunning = async () => island.evaluate(() => {
@@ -219,9 +250,10 @@ try {
 		if (!shell || !card || !digits || buttons.length !== 2 || !progress) throw Error("Timer running layout is incomplete");
 		return { mode: document.querySelector("[data-timer-active-mode] span")?.innerText, background: getComputedStyle(card).backgroundColor, shell: rect(shell), card: rect(card), digits: rect(digits), buttons: buttons.map(rect), text: card.innerText, progress: rect(progress) };
 	});
-	await sleep(350);
+	await sleep(240);
 	const running = await measureRunning();
-	assert.equal(running.mode, "Countdown");
+	await capture("running");
+	assert.equal(running.mode, "倒计时");
 	assert.equal(running.background, "rgba(0, 0, 0, 0)");
 	assertInside(running.shell, running.card, "Running card");
 	assert.ok(Math.abs(running.digits.cx - running.card.cx) < 1.5, "Running digits must be centered in the entire card");
@@ -229,7 +261,7 @@ try {
 	assert.ok(Math.abs((running.buttons[0].cx - running.digits.cx) - (running.digits.cx - running.buttons[1].cx)) < 2, "Action zones must be symmetric");
 	assert.doesNotMatch(running.text, /remaining|elapsed|paused|duration/i, "Running card should not show explanatory text");
 	console.log("Running state",running);
-	await screenshot(island, "timer-running");
+	await setSetting(island,"app.language","en");
 	log.push(`PASS running layout: ${JSON.stringify(running)}`);
 
 	const reopen = async () => {
