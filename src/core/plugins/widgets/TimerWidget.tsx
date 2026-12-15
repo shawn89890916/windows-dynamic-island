@@ -237,6 +237,7 @@ function dismissReminder(id: string) {
 
 function startTimer(timer: TimerEntry) {
 	if (timer.running) return;
+	window.dispatchEvent(new CustomEvent("coopanion:action", { detail: "timer.started" }));
 	stopAlarm(timer.id);
 	if (
 		timerPreferences.notificationEnabled &&
@@ -488,6 +489,12 @@ export function TimerBackground({ settings = {} }: { settings?: Record<string, u
 		const tick = () => {
 			const result = advanceTimerState(state, Date.now(), timerPreferences.completionAlertEnabled);
 			if (!result.changed) return;
+			if (
+				result.state.timers.some(
+					(item) => item.completed && state.timers.some((old) => old.id === item.id && old.running),
+				)
+			)
+				window.dispatchEvent(new CustomEvent("coopanion:action", { detail: "timer.completed" }));
 			state = result.state;
 			publish(result.persist);
 			for (const timer of result.alerts) alarm(timer, t);

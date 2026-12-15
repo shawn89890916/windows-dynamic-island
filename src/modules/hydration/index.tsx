@@ -96,7 +96,10 @@ function useHydrationTimer(
 		// `onClick` passes a MouseEvent as its first argument, so expose a
 		// zero-argument action rather than handing `begin` to the button.
 		start: () => begin(),
-		confirm: () => begin(),
+		confirm: () => {
+			window.dispatchEvent(new CustomEvent("coopanion:action", { detail: "hydration.completed" }));
+			begin();
+		},
 		snooze: () => begin(snoozeMs),
 		resume: () => begin(pausedRemaining ?? intervalMs),
 		pause: () => {
@@ -131,6 +134,10 @@ export const hydrationModule: IslandModule = {
 			limitHours ? start : null,
 			limitHours ? end : null,
 		);
+
+		useEffect(() => {
+			if (timer.due) window.dispatchEvent(new CustomEvent("coopanion:action", { detail: "hydration.due" }));
+		}, [timer.due]);
 
 		return {
 			active: false,

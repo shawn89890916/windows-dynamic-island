@@ -1,4 +1,5 @@
 import { RefreshCwIcon } from "lucide-react";
+import { useEffect } from "react";
 /**
  * Live activities — alerts and ongoing activities from the local HTTP API,
  * plus the system's own (volume, battery, Bluetooth headphones) and alerts
@@ -54,6 +55,10 @@ export const activitiesModule: IslandModule = {
 		};
 		const items = (state?.items ?? []).filter(shown);
 		const { alert, ongoing, top } = pickActivitySlots(items);
+		const lowBattery = items.some((a) => a.source === "battery" && a.id === "system.battery" && a.expand);
+		useEffect(() => {
+			if (lowBattery) window.dispatchEvent(new CustomEvent("coopanion:action", { detail: "power.low_battery" }));
+		}, [lowBattery]);
 
 		const icon = top?.image ? (
 			<img src={top.image} alt="" draggable={false} />

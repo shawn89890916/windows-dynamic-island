@@ -13,6 +13,7 @@ name = "dynamic_island_lib"
 crate-type = ["rlib"]
 
 [features]
+coopanion = []
 # Microsoft Store edition (MSIX): no self-update, startup via the package's
 # StartupTask, package identity from the MSIX itself. See `src/store.rs`.
 store = []

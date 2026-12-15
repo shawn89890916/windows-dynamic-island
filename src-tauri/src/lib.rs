@@ -1,3 +1,5 @@
+#[cfg(feature = "coopanion")]
+mod coopanion;
 mod autostart;
 mod avoidance;
 mod blur;
@@ -41,8 +43,18 @@ use providers::Providers;
 pub use providers::claude::statusline::BRIDGE_FLAG as STATUSLINE_BRIDGE_FLAG;
 pub use providers::claude::statusline::run_bridge as run_statusline_bridge;
 
+#[tauri::command]
+async fn coopanion_control(app: tauri::AppHandle, action: String, data: serde_json::Value) -> Result<(), String> {
+    #[cfg(feature = "coopanion")]
+    { coopanion::coopanion_control(app, action, data).await }
+    #[cfg(not(feature = "coopanion"))]
+    { let _ = (app, action, data); Err("This build does not include the optional Coopanion companion".into()) }
+}
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(feature = "coopanion")]
+    let builder = builder.plugin(coopanion::plugin());
+    builder
         // Must be registered first. Relaunching opens settings at its home page.
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             let _ = settings::open_home(app);
@@ -153,6 +165,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            coopanion_control,
             providers::get_snapshot,
             plugins::weather_position,
             status_ring::status_ring_read,

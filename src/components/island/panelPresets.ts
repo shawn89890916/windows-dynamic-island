@@ -54,6 +54,7 @@ export const PANEL_PRESET_BY_MODULE = {
 	"com.island.schedule-assistant": "spacious",
 	"com.island.status-ring": "compact",
 	"com.island.steam-friends": "standard",
+	"com.island.coopanion": "compact",
 	"com.island.timer": "standard",
 	"com.island.uniscout": "spacious",
 	"com.island.vpn": "standard",

@@ -164,6 +164,8 @@ for (const source of MARKETPLACE_CATALOG.filter((plugin) => !selectedId || plugi
 	};
 	const diagnose = diagnosticNames[source.id];
 	let background = "";
+	if (source.id === "com.island.coopanion")
+		background = "import {CoopanionBackground as Background} from '../../src/core/plugins/widgets/CoopanionWidget';";
 	if (source.id === "com.island.island-drop")
 		background =
 			"import {IslandDropBackground as Background,IslandDropConfigure} from '../../src/core/plugins/widgets/IslandDropWidget';";
@@ -229,6 +231,19 @@ for (const source of MARKETPLACE_CATALOG.filter((plugin) => !selectedId || plugi
 	const entry = `import * as React from 'react';import {${widget}${widgetExports}${intelligenceExports}} from '../../src/core/plugins/widgets/${widget}';${diagnose ? `import {${diagnose}} from '../diagnostics';` : ""}const sdk=globalThis.__ISLAND_PLUGIN_SDK__;${background}sdk.registerPlugin(${JSON.stringify(source.id)},${JSON.stringify(manifest.version)},{Panel:${widget}${source.id === "com.island.desktop-glass" ? ",Background:DesktopGlassBackground" : background ? ",Background" : ""}${islandAppearance}${credentialPolicy}${diagnose ? `,diagnose:${diagnose}` : ""}});`;
 	const entryPath = join(generated, `${source.id}.tsx`);
 	await writeFile(entryPath, entry);
+	const poses: Record<string, string> = {};
+	if (source.id === "com.island.coopanion" && process.env.COOPANION_FIGURE_DIR) {
+		for (const [state, file] of Object.entries({
+			idle: "idle",
+			drinking: "drinking",
+			waiting_approval: "alert",
+			low_battery: "sleepy",
+		})) {
+			const bytes = await readFile(join(process.env.COOPANION_FIGURE_DIR, `pet_${file}.png`));
+			if (bytes.length > 1024 * 1024 || bytes.readUInt32BE(0) !== 0x89504e47) throw Error("Invalid companion art");
+			poses[state] = `data:image/png;base64,${bytes.toString("base64")}`;
+		}
+	}
 	const result = await Bun.build({
 		entrypoints: [entryPath],
 		outdir: generated,
@@ -236,7 +251,7 @@ for (const source of MARKETPLACE_CATALOG.filter((plugin) => !selectedId || plugi
 		format: "iife",
 		minify: true,
 		plugins: [sdkPlugin],
-		define: { "process.env.NODE_ENV": '"production"' },
+		define: { "process.env.NODE_ENV": '"production"', COOPANION_POSES: JSON.stringify(poses) },
 	});
 	if (!result.success) throw new AggregateError(result.logs, `Plugin build failed ${source.id}`);
 	const code = await result.outputs.find((file) => file.path.endsWith(".js"))?.text();

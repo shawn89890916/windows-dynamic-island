@@ -140,6 +140,15 @@ export const aiAgentsModule: IslandModule = {
 			(s.status === "done" && now - (s.finishedAt ?? 0) < DONE_VISIBLE_MS);
 
 		const hot = useStickyHot(sessions.find(isHot));
+		const petStatus = hot?.session.status;
+		useEffect(() => {
+			if (petStatus === "done" || petStatus === "waiting")
+				window.dispatchEvent(
+					new CustomEvent("coopanion:action", {
+						detail: petStatus === "waiting" ? "ai.waiting_approval" : "ai.completed",
+					}),
+				);
+		}, [petStatus]);
 		const busyCount = sessions.filter((s) => s.session.status === "working" || s.session.status === "waiting").length;
 		const recent = sessions
 			.filter((s) => s.session.status !== "idle" || now - s.session.lastEventAt < RECENT_MS)
