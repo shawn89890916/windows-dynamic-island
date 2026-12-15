@@ -1,0 +1,22 @@
+[
+  {
+    "name": "com.island.coopanion.island-plugin.json",
+    "digest": "sha256:b28e8b6fe5514e78fda68363724f345758172abc6f29e3c6a3ff764d77499cb8"
+  },
+  {
+    "name": "Coopanion-0.2.28-win-x64-portable.zip",
+    "digest": "sha256:75bb8c2e6baddb1782791eb3339b23bf5e899843c53e411b42829b013d6281ca"
+  },
+  {
+    "name": "Coopanion-Island-Source.zip",
+    "digest": "sha256:157096a3a580f98524e0855529d13be6e9236cf8e08db81bb12a7354fb870765"
+  },
+  {
+    "name": "sidecar-media-final.txt",
+    "digest": "sha256:294f71393b16e86a7257d865eb3b0ac4e437668dce81747a7403fc7015133740"
+  },
+  {
+    "name": "sidecar-package-license-inventory.json",
+    "digest": "sha256:7afefc8e386fe36ab373428be75ce31728f798305c0f1dfedd2f4f3884ff7ffc"
+  }
+]
