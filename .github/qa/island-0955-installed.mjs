@@ -179,13 +179,24 @@ try {
 			assert.equal(await button.getAttribute("aria-pressed"),"true");
 		}else await settingsValue(island,key,side);
 		const viewport=await island.evaluate(()=>innerWidth);
+		let last;
 		const end=await until(async()=>{
-			const b=await box();
-			if(!b || Math.abs(b.width-before.width)>1) return null;
+			const b=await island.evaluate(()=>{
+				const main=document.querySelector("[data-swipe-surface]").getBoundingClientRect();
+				const rects=[...document.querySelectorAll("[data-swipe-surface],[data-island-secondary-bubble],[data-island-bubble-backdrop]")].map(e=>e.getBoundingClientRect());
+				const x=Math.min(...rects.map(r=>r.left));
+				return {x,y:main.y,width:Math.max(...rects.map(r=>r.right))-x,main:main.width,count:rects.length};
+			});
+			last=b;
+			if(!settings && Math.abs(b.main-before.width)>1) return null;
 			const expected=side==="left"?12:side==="right"?viewport-b.width-12:(viewport-b.width)/2;
 			return Math.abs(b.x-expected)<0.8?b:null;
-		},"Position did not reach "+side,5000);
-		top(before.y,end.y);
+		},"Position did not reach "+side,5000).catch(async error=>{
+			console.log("Preset failure", {before,last,side,viewport,stored:(await invoke(island,"get_settings",{}))[key]});
+			throw error;
+		});
+		if(!settings || Math.abs(end.main-before.width)<1) top(before.y,end.y);
+		console.log("Preset bounds",side,end);
 		assert.equal((await invoke(island,"get_settings",{}))[key],side);
 		return end.x;
 	};
