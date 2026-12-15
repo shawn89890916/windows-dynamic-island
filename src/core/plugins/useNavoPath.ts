@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { createStore } from "../island";
+import { isReadOnlyNavoPathEndpoint } from "./navopathConnection";
 import {
 	completeNavoPathTask,
 	createNavoPathTask,
@@ -47,6 +48,7 @@ function connectionFor(endpoint: string, token: string) {
 export function useNavoPath(endpoint: string, token: string, enabled = true, limit = 10) {
 	const connection = useMemo(() => connectionFor(endpoint, token), [endpoint, token]);
 	const state = connection.store.use();
+	const readOnly = isReadOnlyNavoPathEndpoint(endpoint);
 	const loadData = useCallback(async () => {
 		const current = connection.store.get();
 		if (!enabled || !token || current.adding || current.completingId) return;
@@ -93,7 +95,7 @@ export function useNavoPath(endpoint: string, token: string, enabled = true, lim
 
 	const mutate = async (action: () => Promise<unknown>, taskId?: string) => {
 		const current = connection.store.get();
-		if (!enabled || !token || current.adding || current.completingId) return false;
+		if (readOnly || !enabled || !token || current.adding || current.completingId) return false;
 		++connection.version;
 		connection.store.set({ ...current, loading: false, adding: !taskId, completingId: taskId || null });
 		try {
@@ -126,6 +128,7 @@ export function useNavoPath(endpoint: string, token: string, enabled = true, lim
 
 	return {
 		...state,
+		readOnly,
 		tasks: state.tasks.slice(0, limit),
 		loadData,
 		addTask: (title: string) => mutate(() => createNavoPathTask(endpoint, token, title)),

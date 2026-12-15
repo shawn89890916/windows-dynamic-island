@@ -658,8 +658,8 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "NavoPath 规划器",
 		titleKey: "marketplace.plugins.navopath.name",
 		descKey: "marketplace.plugins.navopath.desc",
-		version: "2.1.3",
-		description: "个人 AI 任务与时间线日程规划，直连 NavoPath 生产环境 MCP 接口，实时同步与一键打卡。",
+		version: "2.1.4",
+		description: "通过 NavoPath MCP 查看任务与时间线日程。新云端连接为只读。",
 		author: {
 			name: "Shawn Chen",
 			url: "https://github.com/shawn89890916/NavoPath-planner",
@@ -668,13 +668,14 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		icon: "NavoPath",
 		accentColor: "#A9A49B",
 		tags: ["日程", "规划", "待办", "MCP", "AI"],
+		expandedSize: { width: 580, height: 260 },
 		settings: [
 			{
 				key: "mcpEndpoint",
 				label: "MCP Streamable HTTP 服务端点",
 				labelKey: "marketplace.pluginSettings.navopath.endpoint",
 				type: "text",
-				default: "https://navopath-mcp.shawn89890916.workers.dev/mcp",
+				default: "https://connect.navopath.com/mcp",
 			},
 			{
 				key: "token",

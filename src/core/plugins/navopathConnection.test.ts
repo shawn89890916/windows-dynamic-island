@@ -1,5 +1,10 @@
 import { expect, test } from "bun:test";
-import { NAVOPATH_ENDPOINT, resolveNavoPathConnection } from "./navopathConnection";
+import {
+	isReadOnlyNavoPathEndpoint,
+	LEGACY_NAVOPATH_ENDPOINT,
+	NAVOPATH_ENDPOINT,
+	resolveNavoPathConnection,
+} from "./navopathConnection";
 
 test("a new user has no built-in credentials", () => {
 	expect(resolveNavoPathConnection()).toEqual({ endpoint: NAVOPATH_ENDPOINT, token: "", source: "legacy" });
@@ -25,4 +30,19 @@ test("legacy calendar credentials continue to work before migration", () => {
 			{ "calendar.navopath.token": "old", "calendar.navopath.endpoint": "https://old.example/mcp" },
 		),
 	).toEqual({ endpoint: "https://old.example/mcp", token: "old", source: "legacy" });
+});
+
+test("unspecified endpoint with an existing token stays on the original server", () => {
+	expect(resolveNavoPathConnection({ token: "existing" }).endpoint).toBe(LEGACY_NAVOPATH_ENDPOINT);
+	expect(resolveNavoPathConnection({}, { "calendar.navopath.token": "existing" }).endpoint).toBe(
+		LEGACY_NAVOPATH_ENDPOINT,
+	);
+	expect(resolveNavoPathConnection({ token: "new", mcpEndpoint: NAVOPATH_ENDPOINT }).endpoint).toBe(NAVOPATH_ENDPOINT);
+});
+
+test("only the two new gateway origins are read-only", () => {
+	expect(isReadOnlyNavoPathEndpoint(NAVOPATH_ENDPOINT)).toBe(true);
+	expect(isReadOnlyNavoPathEndpoint("https://navopath-connect.shawn89890916.workers.dev/mcp/")).toBe(true);
+	expect(isReadOnlyNavoPathEndpoint(LEGACY_NAVOPATH_ENDPOINT)).toBe(false);
+	expect(isReadOnlyNavoPathEndpoint("https://connect.navopath.com.example/mcp")).toBe(false);
 });

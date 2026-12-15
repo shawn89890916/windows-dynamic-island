@@ -8,6 +8,12 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.56": {
+		en: [
+			"New NavoPath connections use the new cloud to show tasks and schedules. Add or finish tasks in NavoPath. Existing connections are unchanged.",
+		],
+		zh: ["NavoPath 新连接默认使用新云端，可查看任务和日程；添加或完成任务请在 NavoPath 中操作。已保存的旧连接不变。"],
+	},
 	"0.9.55": {
 		en: [
 			"Choose Top Left, Top Center or Top Right under Appearance for the floating island. Notch placement is unchanged.",

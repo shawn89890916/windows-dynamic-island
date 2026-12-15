@@ -4,13 +4,12 @@ import navopathLogo from "../../../assets/navopath.png";
 import { command, openExternal } from "../../bridge";
 import { useT } from "../../i18n";
 import { useIsland } from "../../island";
+import { NAVOPATH_ENDPOINT } from "../navopathConnection";
 import { useNavoPath } from "../useNavoPath";
 import { useNavoPathConnection } from "../useNavoPathConnection";
 import { NeedsConfigCard } from "./NeedsConfigCard";
 import { usePanelSummary } from "./usePanelSummary";
 import "./NavoPathWidget.css";
-
-const DEFAULT_ENDPOINT = "https://navopath-mcp.shawn89890916.workers.dev/mcp";
 
 export function NavoPathWidget({ settings }: { settings: Record<string, unknown> }) {
 	const t = useT();
@@ -18,10 +17,8 @@ export function NavoPathWidget({ settings }: { settings: Record<string, unknown>
 	const inputRef = useRef<HTMLInputElement>(null);
 	const { endpoint, token } = useNavoPathConnection();
 	usePanelSummary("com.island.navopath", !token);
-	const { summary, tasks, loading, error, adding, completingId, loadData, addTask, completeTask } = useNavoPath(
-		endpoint,
-		token,
-	);
+	const { summary, tasks, loading, error, readOnly, adding, completingId, loadData, addTask, completeTask } =
+		useNavoPath(endpoint, token);
 	const [title, setTitle] = useState("");
 	const busy = adding || completingId !== null;
 	const status = error ? "disconnected" : summary ? "connected" : "connecting";
@@ -45,7 +42,7 @@ export function NavoPathWidget({ settings }: { settings: Record<string, unknown>
 				externalUrl="https://navopath.com/app"
 				externalLabel={t("marketplace.widgets.navopath.openApp")}
 				settingsDefs={[
-					{ key: "mcpEndpoint", label: t("calendar.navopath.endpointLabel"), type: "text", default: DEFAULT_ENDPOINT },
+					{ key: "mcpEndpoint", label: t("calendar.navopath.endpointLabel"), type: "text", default: NAVOPATH_ENDPOINT },
 					{ key: "token", label: t("calendar.navopath.tokenLabel"), type: "password", default: "" },
 				]}
 				currentSettings={settings}
@@ -110,19 +107,21 @@ export function NavoPathWidget({ settings }: { settings: Record<string, unknown>
 					<ul>
 						{tasks.map((task) => (
 							<li key={task.id}>
-								<button
-									type="button"
-									disabled={busy}
-									onClick={() => void completeTask(task.id)}
-									aria-label={`${t("marketplace.widgets.navopath.completeTask")}: ${task.title}`}
-									className="navopath-icon-button navopath-checkbox"
-								>
-									{completingId === task.id ? (
-										<LoaderCircleIcon size={17} className="animate-spin" />
-									) : (
-										<CircleIcon size={17} />
-									)}
-								</button>
+								{!readOnly && (
+									<button
+										type="button"
+										disabled={busy}
+										onClick={() => void completeTask(task.id)}
+										aria-label={`${t("marketplace.widgets.navopath.completeTask")}: ${task.title}`}
+										className="navopath-icon-button navopath-checkbox"
+									>
+										{completingId === task.id ? (
+											<LoaderCircleIcon size={17} className="animate-spin" />
+										) : (
+											<CircleIcon size={17} />
+										)}
+									</button>
+								)}
 								<span className="navopath-task-title" title={task.title}>
 									{task.title}
 								</span>
@@ -142,41 +141,45 @@ export function NavoPathWidget({ settings }: { settings: Record<string, unknown>
 					</p>
 				)}
 			</div>
-			<form
-				data-no-drag
-				className="navopath-add"
-				onSubmit={async (event) => {
-					event.preventDefault();
-					const value = title.trim();
-					if (value && !busy && (await addTask(value))) setTitle("");
-				}}
-			>
-				<input
-					ref={inputRef}
-					value={title}
-					maxLength={300}
-					readOnly={adding}
-					aria-label={t("marketplace.widgets.navopath.addPlaceholder")}
-					placeholder={t("marketplace.widgets.navopath.addPlaceholder")}
-					onChange={(event) => setTitle(event.target.value)}
-					onFocus={() => keepOpen(true, "navopath")}
-					onBlur={() => keepOpen(false, "navopath")}
-					onMouseDown={() => void command("focus_island")}
-					onKeyDown={(event) => {
-						event.stopPropagation();
-						if (event.key === "Escape") inputRef.current?.blur();
-						if (event.key === "Enter" && event.nativeEvent.isComposing) event.preventDefault();
+			{readOnly ? (
+				token && <p className="navopath-empty">{t("marketplace.widgets.navopath.readOnly")}</p>
+			) : (
+				<form
+					data-no-drag
+					className="navopath-add"
+					onSubmit={async (event) => {
+						event.preventDefault();
+						const value = title.trim();
+						if (value && !busy && (await addTask(value))) setTitle("");
 					}}
-				/>
-				<button
-					type="submit"
-					disabled={!title.trim() || busy}
-					className="navopath-icon-button"
-					aria-label={t("marketplace.widgets.navopath.addTask")}
 				>
-					{adding ? <LoaderCircleIcon size={17} className="animate-spin" /> : <PlusIcon size={17} />}
-				</button>
-			</form>
+					<input
+						ref={inputRef}
+						value={title}
+						maxLength={300}
+						readOnly={adding}
+						aria-label={t("marketplace.widgets.navopath.addPlaceholder")}
+						placeholder={t("marketplace.widgets.navopath.addPlaceholder")}
+						onChange={(event) => setTitle(event.target.value)}
+						onFocus={() => keepOpen(true, "navopath")}
+						onBlur={() => keepOpen(false, "navopath")}
+						onMouseDown={() => void command("focus_island")}
+						onKeyDown={(event) => {
+							event.stopPropagation();
+							if (event.key === "Escape") inputRef.current?.blur();
+							if (event.key === "Enter" && event.nativeEvent.isComposing) event.preventDefault();
+						}}
+					/>
+					<button
+						type="submit"
+						disabled={!title.trim() || busy}
+						className="navopath-icon-button"
+						aria-label={t("marketplace.widgets.navopath.addTask")}
+					>
+						{adding ? <LoaderCircleIcon size={17} className="animate-spin" /> : <PlusIcon size={17} />}
+					</button>
+				</form>
+			)}
 		</section>
 	);
 }

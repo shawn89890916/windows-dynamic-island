@@ -1031,6 +1031,7 @@ export type MessageKey =
 	| "marketplace.widgets.navopath.heroFocus"
 	| "marketplace.widgets.navopath.noTasks"
 	| "marketplace.widgets.navopath.completeTask"
+	| "marketplace.widgets.navopath.readOnly"
 	| "marketplace.widgets.navopath.allDone"
 	| "marketplace.widgets.navopath.addPlaceholder"
 	| "marketplace.widgets.everything.placeholder"

@@ -1979,8 +1979,8 @@
       "name": "NavoPath 规划器",
       "titleKey": "marketplace.plugins.navopath.name",
       "descKey": "marketplace.plugins.navopath.desc",
-      "version": "2.1.2",
-      "description": "个人 AI 任务与时间线日程规划，直连 NavoPath 生产环境 MCP 接口，实时同步与一键打卡。",
+      "version": "2.1.4",
+      "description": "通过 NavoPath MCP 查看任务与时间线日程。新云端连接为只读。",
       "author": {
         "name": "Shawn Chen",
         "url": "https://github.com/shawn89890916/NavoPath-planner"
@@ -1995,13 +1995,17 @@
         "MCP",
         "AI"
       ],
+      "expandedSize": {
+        "width": 580,
+        "height": 260
+      },
       "settings": [
         {
           "key": "mcpEndpoint",
           "label": "MCP Streamable HTTP 服务端点",
           "labelKey": "marketplace.pluginSettings.navopath.endpoint",
           "type": "text",
-          "default": "https://navopath-mcp.shawn89890916.workers.dev/mcp"
+          "default": "https://connect.navopath.com/mcp"
         },
         {
           "key": "token",
@@ -2011,10 +2015,6 @@
           "default": ""
         }
       ],
-      "expandedSize": {
-        "width": 580,
-        "height": 260
-      },
       "sdkVersion": 1,
       "guide": {
         "summary": "直连 NavoPath 个人 AI 规划器官方 MCP (Model Context Protocol) 接口，全自动拉取日程、待办与时间线任务。",
@@ -2048,7 +2048,7 @@
         "faq": [
           {
             "q": "提示 Token 无效或 MCP 连接失败？",
-            "a": "请检查 Token 格式是否以 nvp_ 开头，并确认网络可正常访问 navopath-mcp.shawn89890916.workers.dev 端点。"
+            "a": "请检查 Token 格式是否以 nvp_ 开头，并确认令牌来自服务地址对应的 NavoPath 账号。新账号使用 connect.navopath.com，旧地址不自动更换。"
           }
         ]
       },
@@ -2056,9 +2056,9 @@
         "在灵动岛窗口执行代码",
         "使用宿主提供的界面与系统接口"
       ],
-      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.navopath.island-plugin.json",
-      "sha256": "cd5300c07169b265aa4314403136036f4415245f5cfc3c0d40ee1c4af8a43aa4",
-      "packageSize": 58152,
+      "packageUrl": "https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.navopath-2.1.4.island-plugin.json",
+      "sha256": "a2dc0863cedfce3d33cf6c0663b80c5e47ba9ac68c389cc3d933e079031e457a",
+      "packageSize": 62467,
       "screenshots": [
         {
           "image": "https://raw.githubusercontent.com/shawn89890916/windows-dynamic-island/v0.9.31/plugins/previews/assets/com.island.navopath-default.webp",

@@ -929,7 +929,7 @@
       },
       navopath: {
         name: "NavoPath Planner",
-        desc: "AI task & timeline planner with live MCP sync and one-click task completion.",
+        desc: "View tasks and schedules via NavoPath MCP. New-cloud connections are read-only.",
       },
       everything: {
         name: "Everything Instant Search",
@@ -1174,6 +1174,7 @@
         heroFocus: "Current Focus",
         noTasks: "No open tasks",
         completeTask: "Mark as Done",
+        readOnly: "Read-only connection. Edit tasks in NavoPath.",
         allDone: "All done for today!",
         addPlaceholder: "+ Add task to NavoPath...",
       },

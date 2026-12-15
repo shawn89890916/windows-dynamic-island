@@ -350,7 +350,7 @@
       },
       navopath: {
         name: "Planejador NavoPath",
-        desc: "Planejador de tarefas e linha do tempo com sincronização MCP ao vivo.",
+        desc: "Veja tarefas e agendas pelo NavoPath MCP. Conexões da nova nuvem são somente leitura.",
       },
       everything: {
         name: "Busca Rápida Everything",
@@ -551,6 +551,7 @@
         heroFocus: "Foco Atual",
         noTasks: "Nenhuma tarefa ativa no momento",
         completeTask: "Marcar como Concluída",
+        readOnly: "Conexão somente leitura. Edite tarefas no NavoPath.",
         allDone: "Tudo concluído por hoje!",
         addPlaceholder: "+ Adicionar tarefa ao NavoPath...",
       },

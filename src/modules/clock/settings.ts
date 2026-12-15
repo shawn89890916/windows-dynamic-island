@@ -60,7 +60,7 @@ export const navopathSettings = {
 	endpoint: {
 		key: "calendar.navopath.endpoint",
 		label: "calendar.navopath.endpointLabel",
-		default: "https://navopath-mcp.shawn89890916.workers.dev/mcp",
+		default: "https://connect.navopath.com/mcp",
 	},
 	token: {
 		key: "calendar.navopath.token",

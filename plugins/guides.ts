@@ -190,7 +190,7 @@ export const PLUGIN_GUIDES: Record<string, PluginGuide> = {
 		faq: [
 			{
 				q: "提示 Token 无效或 MCP 连接失败？",
-				a: "请检查 Token 格式是否以 nvp_ 开头，并确认网络可正常访问 navopath-mcp.shawn89890916.workers.dev 端点。",
+				a: "请检查 Token 格式是否以 nvp_ 开头，并确认令牌来自服务地址对应的 NavoPath 账号。新账号使用 connect.navopath.com，旧地址不自动更换。",
 			},
 		],
 	},

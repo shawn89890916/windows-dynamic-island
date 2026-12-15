@@ -75,12 +75,8 @@ export function ClockPanel({
 	// NavoPath state
 	const navopathEnabled = useSetting(navopathSettings.enabled);
 	const { endpoint, token } = useNavoPathConnection();
-	const { summary, tasks, loading, error, adding, completingId, addTask, completeTask, loadData } = useNavoPath(
-		endpoint,
-		token,
-		navopathEnabled,
-		Number.MAX_SAFE_INTEGER,
-	);
+	const { summary, tasks, loading, error, readOnly, adding, completingId, addTask, completeTask, loadData } =
+		useNavoPath(endpoint, token, navopathEnabled, Number.MAX_SAFE_INTEGER);
 	const [newTaskTitle, setNewTaskTitle] = useState("");
 
 	const events = calendar?.events;
@@ -322,19 +318,21 @@ export function ClockPanel({
 								<ul>
 									{dateTasks.map((task) => (
 										<li key={task.id}>
-											<button
-												type="button"
-												className="navopath-icon-button navopath-checkbox"
-												disabled={busy}
-												onClick={(event) => void handleCompleteTask(task.id, event)}
-												aria-label={`${t("marketplace.widgets.navopath.completeTask")}: ${task.title}`}
-											>
-												{completingId === task.id ? (
-													<LoaderCircleIcon size={15} className="animate-spin" />
-												) : (
-													<CircleIcon size={15} />
-												)}
-											</button>
+											{!readOnly && (
+												<button
+													type="button"
+													className="navopath-icon-button navopath-checkbox"
+													disabled={busy}
+													onClick={(event) => void handleCompleteTask(task.id, event)}
+													aria-label={`${t("marketplace.widgets.navopath.completeTask")}: ${task.title}`}
+												>
+													{completingId === task.id ? (
+														<LoaderCircleIcon size={15} className="animate-spin" />
+													) : (
+														<CircleIcon size={15} />
+													)}
+												</button>
+											)}
 											{taskStartOnDate(task, focusDate) && (
 												<time className="navopath-task-date">{taskStartOnDate(task, focusDate)}</time>
 											)}
@@ -354,33 +352,37 @@ export function ClockPanel({
 								</p>
 							)}
 						</div>
-						<form data-no-drag onSubmit={handleCreateTask} className="navopath-add">
-							<input
-								value={newTaskTitle}
-								maxLength={300}
-								readOnly={adding}
-								disabled={!token}
-								onChange={(event) => setNewTaskTitle(event.target.value)}
-								onMouseDown={() => void command("focus_island")}
-								onFocus={() => keepOpen(true, "calendar-navopath")}
-								onBlur={() => keepOpen(false, "calendar-navopath")}
-								onKeyDown={(event) => {
-									event.stopPropagation();
-									if (event.key === "Escape") event.currentTarget.blur();
-									if (event.key === "Enter" && event.nativeEvent.isComposing) event.preventDefault();
-								}}
-								aria-label={t("calendar.navopath.addPlaceholder")}
-								placeholder={t("calendar.navopath.addPlaceholder")}
-							/>
-							<button
-								type="submit"
-								className="navopath-icon-button"
-								disabled={!token || busy || !newTaskTitle.trim()}
-								aria-label={t("marketplace.widgets.navopath.addTask")}
-							>
-								{adding ? <LoaderCircleIcon size={15} className="animate-spin" /> : <PlusIcon size={15} />}
-							</button>
-						</form>
+						{readOnly ? (
+							token && <p className="navopath-empty">{t("marketplace.widgets.navopath.readOnly")}</p>
+						) : (
+							<form data-no-drag onSubmit={handleCreateTask} className="navopath-add">
+								<input
+									value={newTaskTitle}
+									maxLength={300}
+									readOnly={adding}
+									disabled={!token}
+									onChange={(event) => setNewTaskTitle(event.target.value)}
+									onMouseDown={() => void command("focus_island")}
+									onFocus={() => keepOpen(true, "calendar-navopath")}
+									onBlur={() => keepOpen(false, "calendar-navopath")}
+									onKeyDown={(event) => {
+										event.stopPropagation();
+										if (event.key === "Escape") event.currentTarget.blur();
+										if (event.key === "Enter" && event.nativeEvent.isComposing) event.preventDefault();
+									}}
+									aria-label={t("calendar.navopath.addPlaceholder")}
+									placeholder={t("calendar.navopath.addPlaceholder")}
+								/>
+								<button
+									type="submit"
+									className="navopath-icon-button"
+									disabled={!token || busy || !newTaskTitle.trim()}
+									aria-label={t("marketplace.widgets.navopath.addTask")}
+								>
+									{adding ? <LoaderCircleIcon size={15} className="animate-spin" /> : <PlusIcon size={15} />}
+								</button>
+							</form>
+						)}
 					</section>
 				) : (
 					/* Standard Calendar Events Stream */

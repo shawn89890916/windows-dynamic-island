@@ -925,7 +925,7 @@
       },
       navopath: {
         name: "NavoPath 规划器",
-        desc: "个人 AI 任务与时间线日程规划，直连 NavoPath 生产环境 MCP 接口，实时同步与一键打卡。",
+        desc: "通过 NavoPath MCP 查看任务和日程。新云端连接为只读。",
       },
       everything: {
         name: "Everything 极速搜索",
@@ -1171,6 +1171,7 @@
         heroFocus: "当前聚焦任务",
         noTasks: "暂无待办任务",
         completeTask: "一键标记完成",
+        readOnly: "只读连接，请在 NavoPath 内编辑任务",
         allDone: "已全部完成，尽享高光时刻！",
         addPlaceholder: "添加待办…",
       },
