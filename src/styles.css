@@ -163,6 +163,25 @@
 [data-timer-panel] {
 	container: timer-panel / size;
 }
+/* Spend extra room on the wheel and presets rather than an empty band above the toolbar. */
+@container timer-panel (min-height: 168px) {
+	[data-timer-setup] [data-timer-wheel] {
+		grid-template-rows: min(13cqh, 31px) min(24cqh, 54px) min(13cqh, 31px);
+	}
+	[data-timer-setup] [data-timer-wheel-selection] {
+		height: min(24cqh, 54px);
+	}
+	[data-timer-setup] [data-timer-wheel] input {
+		font-size: min(7.5cqw, 17cqh, 36px);
+	}
+	[data-timer-setup] [data-timer-presets] button {
+		padding-block: min(3.5cqh, 8px);
+		font-size: 12px;
+	}
+	[data-timer-running-readout] {
+		padding-bottom: min(6cqh, 16px);
+	}
+}
 /* The setup controls must fit the body below the shared toolbar at user scales. */
 @container timer-panel (max-height: 210px) {
 	[data-timer-setup] {

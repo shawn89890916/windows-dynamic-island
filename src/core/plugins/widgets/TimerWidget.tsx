@@ -912,7 +912,7 @@ function TimerSetup({
 	const stopwatch = timer.mode === "stopwatch";
 	const alarm = timer.mode === "clock";
 	return (
-		<div data-timer-setup className="grid w-full min-w-0 gap-1">
+		<div data-timer-setup className="grid h-full min-h-0 w-full min-w-0 grid-rows-[auto_minmax(0,1fr)] gap-1">
 			<div data-timer-mode-row className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-1">
 				<fieldset className="grid h-8 min-w-0 grid-cols-3 gap-0.5">
 					<legend className="sr-only">{t("pluginQuality.timerUi.mode")}</legend>
@@ -951,12 +951,12 @@ function TimerSetup({
 				initial={reduce ? false : { opacity: 0, y: 2 }}
 				animate={{ opacity: 1, y: 0 }}
 				transition={{ duration: reduce ? 0 : 0.14 }}
-				className={`grid w-full min-w-0 items-center gap-1 ${stopwatch ? "grid-cols-[1fr_auto_1fr] py-[min(5cqh,12px)]" : "grid-cols-[minmax(0,4fr)_minmax(48px,1fr)]"}`}
+				className={`grid w-full min-w-0 items-center gap-1 ${stopwatch ? "grid-cols-[1fr_auto_1fr]" : "grid-cols-[minmax(0,4fr)_minmax(48px,1fr)]"}`}
 			>
 				{stopwatch ? (
 					<div
 						data-timer-stopwatch
-						className="col-start-2 whitespace-nowrap text-[min(13cqw,43cqh,63px)] font-semibold leading-none tracking-[-0.045em] text-white tabular-nums"
+						className="col-start-2 whitespace-nowrap text-[min(16cqw,51cqh,80px)] font-semibold leading-none tracking-[-0.045em] text-white tabular-nums"
 						style={{ fontFeatureSettings: '"zero" 0, "tnum" 1' }}
 					>
 						{formatTimerTime(timer.remainingSeconds)}
@@ -1024,7 +1024,7 @@ function TimerReadout({
 		return (
 			<section
 				data-timer-running-readout
-				className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_3px] items-center gap-x-2 gap-y-2 px-2 py-1"
+				className="grid min-h-0 w-full min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] items-center gap-x-2 gap-y-2 px-2 py-1"
 			>
 				<div className="col-start-1 row-start-1 flex min-w-0 items-center justify-start">
 					<TimerButton
@@ -1038,7 +1038,7 @@ function TimerReadout({
 				<div className="col-start-2 row-start-1 min-w-0 text-center">
 					<div
 						data-timer-readout
-						className={`whitespace-nowrap text-[clamp(22px,min(12.1cqw,42cqh),63px)] font-semibold leading-none tracking-[-0.045em] tabular-nums ${paused ? "text-[#AAAAAA]" : "text-white"}`}
+						className={`whitespace-nowrap ${displayTime.length > 5 ? "text-[clamp(22px,min(10cqw,50cqh),63px)]" : "text-[clamp(22px,min(15cqw,50cqh),78px)]"} font-semibold leading-none tracking-[-0.045em] tabular-nums ${paused ? "text-[#AAAAAA]" : "text-white"}`}
 						style={{ fontVariantNumeric: "tabular-nums", fontFeatureSettings: '"zero" 0, "tnum" 1' }}
 					>
 						{displayTime}
@@ -1307,7 +1307,7 @@ export function TimerWidget({ settings = {} }: { settings?: Record<string, unkno
 	const idle = !timer.running && !timer.completed && !isTimerPaused(timer);
 	return (
 		<div
-			className="@container relative grid h-full min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] items-start text-[#F5F5F7]"
+			className="@container relative grid h-full min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] text-[#F5F5F7]"
 			data-no-drag
 			data-timer-panel={idle ? "idle" : "active"}
 			onClick={(event) => event.stopPropagation()}
@@ -1315,7 +1315,7 @@ export function TimerWidget({ settings = {} }: { settings?: Record<string, unkno
 			<AnimatePresence initial={false}>
 				<motion.div
 					key={idle ? "setup" : "readout"}
-					className="col-start-1 row-start-1 px-4"
+					className="col-start-1 row-start-1 flex min-h-0 flex-col px-4"
 					initial={reduce ? false : { opacity: 0, y: 3 }}
 					animate={{ opacity: 1, y: 0 }}
 					exit={reduce ? undefined : { opacity: 0, y: -3, pointerEvents: "none" }}

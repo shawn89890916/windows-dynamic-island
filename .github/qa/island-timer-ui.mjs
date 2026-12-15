@@ -142,7 +142,7 @@ try {
 	const packageText = await readFile(process.env.ISLAND_QA_TIMER_PACKAGE, "utf8");
 	const imported = await invoke(settings, "plugin_import", { content: packageText });
 	assert.equal(imported.manifest.id, "com.island.timer");
-	assert.equal(imported.manifest.version, "1.2.5");
+	assert.equal(imported.manifest.version, "1.2.6");
 	const defaults = Object.fromEntries((imported.manifest.settings ?? []).map((field) => [field.key, field.default]));
 	const saved = await invoke(settings, "plugin_save_settings", {
 		plugins: [{ manifest: imported.manifest, installedAt: now, enabled: true, customSettings: defaults,
@@ -213,6 +213,13 @@ try {
 		await sleep(300);
 	};
 	const capture=async name=>{
+		const fill = await island.evaluate(()=>{
+			const rect = selector => document.querySelector(selector).getBoundingClientRect();
+			const body = rect('[data-timer-panel]');
+			const content = rect('[data-timer-setup-card],[data-timer-running-readout]');
+			return body.bottom-content.bottom;
+		});
+		assert.ok(Math.abs(fill)<2, name+" unused panel height "+fill);
 		const clip=await island.locator("[data-swipe-surface]").first().boundingBox();
 		assert.ok(clip?.height>100);
 		const bytes=await island.screenshot({clip,path:path.join(evidence,name+".png"),omitBackground:true});
