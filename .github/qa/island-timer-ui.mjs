@@ -217,12 +217,12 @@ try {
 		const buttons = card ? [...card.querySelectorAll("button")] : [];
 		const progress = card?.querySelector("[data-timer-progress]");
 		if (!shell || !card || !digits || buttons.length !== 2 || !progress) throw Error("Timer running layout is incomplete");
-		return { shell: rect(shell), card: rect(card), digits: rect(digits), buttons: buttons.map(rect), text: card.innerText, progress: rect(progress) };
+		return { mode: document.querySelector("[data-timer-active-mode] span")?.innerText, background: getComputedStyle(card).backgroundColor, shell: rect(shell), card: rect(card), digits: rect(digits), buttons: buttons.map(rect), text: card.innerText, progress: rect(progress) };
 	});
 	await sleep(350);
 	const running = await measureRunning();
-	assert.equal(await island.locator("[data-timer-active-mode] span").first().innerText(), "Countdown");
-	assert.equal(await runningCard.evaluate(el=>getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
+	assert.equal(running.mode, "Countdown");
+	assert.equal(running.background, "rgba(0, 0, 0, 0)");
 	assertInside(running.shell, running.card, "Running card");
 	assert.ok(Math.abs(running.digits.cx - running.card.cx) < 1.5, "Running digits must be centered in the entire card");
 	assert.ok(running.buttons.every((button) => button.left >= running.card.left && button.right <= running.card.right && button.top >= running.card.top && button.bottom <= running.card.bottom));
@@ -247,6 +247,7 @@ try {
 	await tap(runningCard.locator("button").nth(1));
 	await runningCard.getByRole("button", { name: "Resume", exact: true }).waitFor();
 	const paused = await measureRunning();
+	assert.equal(paused.mode, "Countdown");
 	assertInside(paused.shell, paused.card, "Paused card");
 	assert.ok(Math.abs(paused.digits.cx - paused.card.cx) < 1.5, "Paused digits must stay centered");
 	assert.doesNotMatch(paused.text, /remaining|elapsed|paused|duration/i, "Paused card should hide explanatory text");
