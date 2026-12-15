@@ -547,13 +547,14 @@ try {
 		await timerPanel.getByRole("button", { name: "Resume", exact: true }).waitFor();
 		const paused = await measureTimer();
 		assertTimerLayout(paused);
-		assert.match(paused.caption, /Paused/);
+		assert.match(paused.caption, /^\d{2}:\d{2}$/);
 		assert.match(paused.rightButtonClass, /text-\[#77CE6B\]/);
 		await screenshot(island, "timer-paused");
 		await settingsValue(island, "island.size.windows.expanded.uniformPercent", 90);
 		const scaled = await dims(560 * 0.8 * 0.9, 264 * 0.9);
 		const scaledState = await measureTimer();
 		assertTimerLayout(scaledState);
+		assert.equal(scaledState.caption, paused.caption);
 		assert.ok(scaledState.toolbar.bottom <= scaledState.shell.bottom);
 		await screenshot(island, "timer-paused-scale-90");
 		await settingsValue(island, "island.size.windows.expanded.uniformPercent", 100);
@@ -561,6 +562,7 @@ try {
 		await dims(560, 264);
 		const notchState = await measureTimer();
 		assertTimerLayout(notchState);
+		assert.equal(notchState.caption, paused.caption);
 		await screenshot(island, "timer-paused-notch");
 		await settingsValue(island, "appearance.style", "windows");
 		return { catalogSize: catalogue.plugins.length, installed: fresh.version, timer: old.manifest.version + " → " + updated.manifest.version,
