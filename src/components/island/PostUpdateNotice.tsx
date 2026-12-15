@@ -8,6 +8,12 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.57": {
+		en: [
+			"Install the optional Coopanion pet to dock it by the island, release it onto the desktop, or recall it. The pet does not start until you allow it.",
+		],
+		zh: ["可选安装 Coopanion 桌宠，在灵动岛与桌面之间切换。只有你允许后，桌宠才会启动。"],
+	},
 	"0.9.56": {
 		en: [
 			"New NavoPath connections use the new cloud to show tasks and schedules. Add or finish tasks in NavoPath. Existing connections are unchanged.",
