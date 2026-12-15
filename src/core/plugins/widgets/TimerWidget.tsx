@@ -669,7 +669,13 @@ function TimerWheel({
 	const hold = `timer-edit:${holdId}`;
 	const count = max - min + 1;
 	const wrap = (offset: number) => min + ((value - min + offset + count) % count);
-	useEffect(() => () => keepOpen(false, hold), [hold, keepOpen]);
+	const editing = useRef(false);
+	useEffect(
+		() => () => {
+			if (editing.current) keepOpen(false, hold);
+		},
+		[hold, keepOpen],
+	);
 	useEffect(() => {
 		const element = track.current;
 		if (!element) return;
@@ -727,10 +733,12 @@ function TimerWheel({
 						void pluginSdk.Bridge.command("focus_island");
 					}}
 					onFocus={(event) => {
+						editing.current = true;
 						keepOpen(true, hold);
 						event.currentTarget.select();
 					}}
 					onBlur={() => {
+						editing.current = false;
 						setDraft(undefined);
 						keepOpen(false, hold);
 					}}

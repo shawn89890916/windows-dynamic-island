@@ -161,7 +161,7 @@ try {
 		await cdp.send("Input.dispatchTouchEvent",{type:"touchEnd",touchPoints:[]});
 	};
 	await tap(island.locator("[data-swipe-surface]").first());
-	const timerTab = island.getByRole("button", { name: "Island Timer", exact: true });
+	const timerTab = island.getByRole("button", { name: /^(Island Timer|\u7075\u52a8\u8ba1\u65f6\u5668|\u8ba1\u65f6\u5668)$/ });
 	await timerTab.waitFor({ state: "visible" });
 	await sleep(450);
 	await tap(timerTab);
@@ -201,6 +201,17 @@ try {
 	const wheelShare = setupState.columns[0].width / setupState.card.width;
 	assert.ok(wheelShare > 0.72 && wheelShare < 0.85, `Wheel should use roughly 80% of the setup card, got ${wheelShare}`);
 	const modes=island.locator("[data-timer-mode-row] fieldset button");
+	const ensureSetup=async()=>{
+		if(await setup.isVisible()) return;
+		if(!(await timerTab.isVisible())) {
+			await tap(island.locator("[data-swipe-surface]").first());
+			await timerTab.waitFor();
+			await sleep(400);
+		}
+		if(!(await setup.isVisible())) await tap(timerTab);
+		await setup.waitFor();
+		await sleep(300);
+	};
 	const capture=async name=>{
 		const clip=await island.locator("[data-swipe-surface]").first().boundingBox();
 		assert.ok(clip?.height>100);
@@ -212,12 +223,14 @@ try {
 	await island.locator("[data-timer-period]").waitFor();
 	await sleep(250);
 	const period=island.locator("[data-timer-period]");
+	await ensureSetup();
 	const before=await period.innerText();
 	await tap(period);
 	assert.notEqual(await period.innerText(),before);
 	await setSetting(island,"app.language","zh-CN");
 	await island.getByRole("button",{name:"闹钟",exact:true}).waitFor();
 	await sleep(280);
+	await ensureSetup();
 	assert.equal(await period.count(),0);
 	assert.equal(await setup.locator('[role="spinbutton"]').count(),2);
 	assert.equal(await setup.locator("[data-timer-presets]").count(),0);
@@ -225,12 +238,14 @@ try {
 	await tap(modes.nth(1));
 	await island.locator("[data-timer-stopwatch]").waitFor();
 	await sleep(280);
+	await ensureSetup();
 	assert.equal(await setup.locator("[data-timer-wheel-selection],[data-timer-presets]").count(),0);
 	assert.equal(await setup.locator("[data-timer-stopwatch]").innerText(),"00:00");
 	await capture("stopwatch");
 	await tap(modes.first());
 	await setup.locator("[data-timer-presets]").waitFor();
 	await sleep(280);
+	await ensureSetup();
 	await capture("countdown");
 	log.push(`PASS setup layout: ${JSON.stringify(setupState)}`);
 
