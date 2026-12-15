@@ -13,7 +13,7 @@ concurrency:
 
 env:
   VERSION: "0.9.56"
-  BETA_SIDECAR_TREE_SHA256: 6e0bbeeaf21238a7d8be14bb00f6c4ce08f8aa19e649596c4690227a2bb301bb
+  BETA_SIDECAR_TREE_SHA256: de4e08338d87baeeafde058a737346d6ed8a8858bd232572fa04f271d58bcde7
   SOURCE_SHA: ${{ github.sha }}
   ARTIFACT_NAME: coopanion-signed-host-${{ github.sha }}
 
