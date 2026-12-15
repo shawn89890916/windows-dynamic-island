@@ -232,9 +232,9 @@ try {
 			await sleep(400);
 			assert.ok(await panel.isVisible(),"Touch-open must outlast a mouse exit");
 			assert.equal(await island.getByRole("button",{name:"Collapse island"}).count(),0);
-			const expanded=await box();
+			const expanded=await dims(416,256);
 			top(expanded.y,idle.y);
-		await position("left");await position("right");await position("center");
+			await position("left");await position("right");await position("center");
 			await screenshot(island,"touch-expanded");
 			const point=await surface.evaluate((el)=>{
 				const r=el.getBoundingClientRect();
