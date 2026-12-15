@@ -1,0 +1,82 @@
+name: Island 0.9.57 exact signed runtime acceptance
+
+on:
+  push:
+    branches: [review/coopanion-stable-runtime-0957]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: island-0957-runtime-acceptance
+  cancel-in-progress: false
+
+env:
+  GH_REPO: shawn89890916/windows-dynamic-island
+  CANDIDATE_RUN: "49675556575"
+  CANDIDATE_SHA: 1860ad2662920e2754ae89841bf250216fe0c93c
+
+jobs:
+  candidate:
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/coopanion-stable-runtime-0957' && github.sha == github.event.after && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Wait for exact sealed stable candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run watch "$CANDIDATE_RUN" --repo "$GH_REPO" --exit-status --interval 15
+          gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN" |
+            jq -e --arg sha "$CANDIDATE_SHA" '.head_sha == $sha and .head_branch == "review/coopanion-stable-0957" and .conclusion == "success" and .run_attempt == 1'
+  boot:
+    needs: candidate
+    runs-on: windows-latest
+    environment: windows-signed-candidate
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and boot exact signed stable Windows host
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          gh run download $env:CANDIDATE_RUN --repo $env:GH_REPO --name "island-0957-signed-host-$env:CANDIDATE_SHA" --dir sealed
+          node scripts/seal-release-candidate.mjs unseal sealed candidate 0.9.57 $env:CANDIDATE_SHA $env:GH_REPO
+          $before = node scripts/release-candidate.mjs verify candidate 0.9.57 $env:CANDIDATE_SHA $env:GH_REPO
+          $previous = Join-Path $env:RUNNER_TEMP 'island-0.9.56.exe'
+          Invoke-WebRequest 'https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.56/Dynamic.Island_0.9.56_x64-setup.exe' -OutFile $previous
+          if ((Get-FileHash -LiteralPath $previous).Hash -ne 'B0FB5CC0F89CC820907E103839642EE5371AF68BC446EDFDA367315647B9B147') { throw 'wrong predecessor' }
+          $zip = Join-Path $env:RUNNER_TEMP 'island-qa-gsudo.zip'
+          Invoke-WebRequest 'https://github.com/gerardog/gsudo/releases/download/v2.6.1/gsudo.portable.zip' -OutFile $zip
+          if ((Get-FileHash -LiteralPath $zip).Hash -ne '21130bf178d7b9891207f00bff56f05b6b363ce9cec7b2d084e45fb12ee51f44') { throw 'wrong QA launcher' }
+          $folder = Join-Path $env:RUNNER_TEMP 'island-qa-gsudo'
+          Expand-Archive -LiteralPath $zip -DestinationPath $folder
+          $launchers = @(Get-ChildItem $folder -Recurse -Filter gsudo.exe -File)
+          $launcher = if ($launchers.Count -eq 1) { $launchers[0] } else { $launchers | Where-Object FullName -Match '[\/]x64[\/]' }
+          if (!$launcher) { throw 'missing medium-integrity launcher' }
+          if (!((& $launcher.FullName --integrity Medium --direct whoami.exe /groups) -match 'S-1-16-8192(\s|$)')) { throw 'unexpected QA integrity' }
+          $target = Join-Path $env:RUNNER_TEMP 'IslandCandidateRuntime'
+          $env:ISLAND_QA_EXE = Join-Path $target 'dynamic-island.exe'
+          $profile = Join-Path $env:APPDATA 'com.heyyczer.dynamicisland'
+          if (Test-Path -LiteralPath $profile) { throw 'QA must use an empty hosted runner' }
+          $installer = (Resolve-Path -LiteralPath 'candidate/Dynamic.Island_0.9.57_x64-setup.exe').Path
+          $p = Start-Process -FilePath $previous -ArgumentList @('/S', "/D=$target") -WindowStyle Hidden -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'predecessor installation failed' }
+          & $launcher.FullName --integrity Medium --direct node.exe .github/qa/island-0957-profile.mjs seed
+          $p = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$target") -WindowStyle Hidden -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'target installation failed' }
+          & $launcher.FullName --integrity Medium --direct node.exe .github/qa/island-0957-profile.mjs upgrade
+          $profile = (Resolve-Path -LiteralPath $profile).Path
+          if ($profile -ne (Join-Path $env:APPDATA 'com.heyyczer.dynamicisland')) { throw 'unexpected test profile' }
+          Move-Item -LiteralPath $profile -Destination "$profile.upgrade-qa"
+          & $launcher.FullName --integrity Medium --direct node.exe .github/qa/island-0957-profile.mjs fresh
+          $after = node scripts/release-candidate.mjs verify candidate 0.9.57 $env:CANDIDATE_SHA $env:GH_REPO
+          if ($before -ne $after) { throw 'candidate changed' }
