@@ -142,7 +142,7 @@ try {
 	const packageText = await readFile(process.env.ISLAND_QA_TIMER_PACKAGE, "utf8");
 	const imported = await invoke(settings, "plugin_import", { content: packageText });
 	assert.equal(imported.manifest.id, "com.island.timer");
-	assert.equal(imported.manifest.version, "1.2.6");
+	assert.equal(imported.manifest.version, "1.2.7");
 	const defaults = Object.fromEntries((imported.manifest.settings ?? []).map((field) => [field.key, field.default]));
 	const saved = await invoke(settings, "plugin_save_settings", {
 		plugins: [{ manifest: imported.manifest, installedAt: now, enabled: true, customSettings: defaults,
