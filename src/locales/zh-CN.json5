@@ -1669,6 +1669,7 @@
   // 外观页面（设置）：灵动岛样式与边框
   appearance: {
     title: "外观",
+    position: {"label":"位置预设","left":"顶部左侧","center":"顶部居中","right":"顶部右侧"},
     style: {
       label: "样式",
       desc: "灵动岛在屏幕上的展现风格。",

@@ -12,6 +12,7 @@ import {
 	appearanceSettings,
 	avoidanceSettings,
 	displayIslandSizePercent,
+	floatingPosition,
 	generalSettings,
 	islandSizeSettings,
 	monitorSettings,
@@ -49,6 +50,8 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 		.filter((entry) => entry.status.needsSetup);
 	const style = macAppearanceEnabled(plugins) ? "windows" : readSetting(values, appearanceSettings.style);
 	const topMargin = topMarginSetting(style);
+	const floating = style === "windows" && !macAppearanceEnabled(plugins);
+	const horizontal = floating ? floatingPosition(values) : readHorizontalOffset(values);
 	return (
 		<>
 			<Title>{t("settings.general")}</Title>
@@ -122,7 +125,14 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 				<ToggleRow def={monitorSettings.avoidMaximized} value={readSetting(values, monitorSettings.avoidMaximized)} />
 			</Card>
 			<Card heading={t(positionSettings.horizontalOffset.label)} collapsible>
-				<NumberSettingRow def={positionSettings.horizontalOffset} value={readHorizontalOffset(values)} unit="px" />
+				<NumberSettingRow
+					def={positionSettings.horizontalOffset}
+					value={typeof horizontal === "number" ? horizontal : 0}
+					unit="px"
+					onCommit={(value) =>
+						setSetting(floating ? positionSettings.floating.key : positionSettings.horizontalOffset.key, value)
+					}
+				/>
 				<ToggleRow def={positionSettings.returnToCenter} value={readSetting(values, positionSettings.returnToCenter)} />
 				<NumberSettingRow
 					def={positionSettings.returnDelay}

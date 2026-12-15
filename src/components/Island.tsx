@@ -384,6 +384,8 @@ export function Island() {
 	const transition = reducedMotion ? { duration: 0.01 } : big ? v.expandTransition : v.collapseSpring;
 
 	const drag = useIslandDrag({
+		floating: windows && !macCompact,
+		reducedMotion: Boolean(reducedMotion),
 		width: g.width,
 		leftExtra,
 		rightExtra: side.rightExtra,

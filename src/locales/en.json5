@@ -1673,6 +1673,7 @@
   // Appearance page (settings): island style and rim
   appearance: {
     title: "Appearance",
+    position: {"label":"Position Presets","left":"Top Left","center":"Top Center","right":"Top Right"},
     style: {
       label: "Style",
       desc: "How the island looks on your screen.",

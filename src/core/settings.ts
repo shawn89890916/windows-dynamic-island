@@ -311,7 +311,14 @@ export function inOrder<T>(items: T[], idOf: (item: T) => string, order: string[
 }
 
 /** Where the island goes after being dragged along the top edge. */
+export type PositionPreset = "left" | "center" | "right";
 export const positionSettings = {
+	// Manual placement and presets are mutually exclusive. Keep the legacy Notch offset untouched.
+	floating: {
+		key: "island.windows.position",
+		label: "appearance.position.label",
+		default: "center",
+	} as SettingDef<PositionPreset | number>,
 	returnToCenter: {
 		key: "island.returnToCenter",
 		label: "settings.returnToCenter.label",
@@ -462,6 +469,13 @@ export function readHorizontalOffset(all: Values) {
 		return readNumberSetting(all, { ...setting, key: "island.offset" });
 	}
 	return readNumberSetting(all, setting);
+}
+
+export function floatingPosition(all: Values): PositionPreset | number {
+	if (!(positionSettings.floating.key in all)) return readHorizontalOffset(all) || "center";
+	const value = readSetting(all, positionSettings.floating);
+	if (typeof value === "number" && Number.isFinite(value)) return value || "center";
+	return value === "left" || value === "right" ? value : "center";
 }
 
 /** Swallowed by the tray's black hole; written by the backend (`tray.rs`). */

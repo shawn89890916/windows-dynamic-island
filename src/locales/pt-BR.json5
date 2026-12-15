@@ -1016,6 +1016,7 @@
   },
   appearance: {
     title: "Aparência",
+    position: {"label":"Posições predefinidas","left":"Topo esquerdo","center":"Topo central","right":"Topo direito"},
     style: {
       label: "Estilo",
       desc: "Como a ilha aparece na sua tela.",

@@ -8,6 +8,12 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.55": {
+		en: [
+			"Choose Top Left, Top Center or Top Right under Appearance for the floating island. Notch placement is unchanged.",
+		],
+		zh: ["在外观中选择灵动岛的顶部左侧、顶部居中或顶部右侧位置。刘海模式的位置保持不变。"],
+	},
 	"0.9.54": {
 		en: [
 			"Switch between Countdown, Stopwatch and Alarm in a better spaced panel. Update Island Timer to 1.2.7 in the marketplace.",

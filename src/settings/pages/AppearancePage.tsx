@@ -5,7 +5,15 @@ import { cn } from "../../core/cn";
 import { useT } from "../../core/i18n";
 import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
 import { useAvailableCommunityPlugins } from "../../core/plugins/registry";
-import { appearanceSettings, ISLAND_HIDDEN_KEY, type IslandStyle, readSetting, setSetting } from "../../core/settings";
+import {
+	appearanceSettings,
+	floatingPosition,
+	ISLAND_HIDDEN_KEY,
+	type IslandStyle,
+	positionSettings,
+	readSetting,
+	setSetting,
+} from "../../core/settings";
 import { Title } from "../components/Heading";
 import { Toggle, ToggleRow } from "../components/Toggle";
 
@@ -25,6 +33,7 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 	const custom = readSetting(values, appearanceSettings.customColors);
 	const thickness = readSetting(values, appearanceSettings.thickness);
 	const rim = borderColors(border, custom);
+	const position = floatingPosition(values);
 	const windows = style === "windows";
 	const macCompact = macAppearanceEnabled(useAvailableCommunityPlugins());
 	const hidden = values[ISLAND_HIDDEN_KEY] === true;
@@ -41,6 +50,38 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 						onChange={(value) => setSetting(appearanceSettings.style, value)}
 					/>
 				</Row>
+				{windows && !macCompact && (
+					<Block>
+						<fieldset className="grid min-w-0 grid-cols-3 gap-2">
+							<legend className="mb-2 text-sm font-medium text-text">{t("appearance.position.label")}</legend>
+							{(["left", "center", "right"] as const).map((side, index) => (
+								<button
+									key={side}
+									type="button"
+									data-position-preset={side}
+									aria-pressed={position === side}
+									onClick={() => setSetting(positionSettings.floating, side)}
+									className="flex min-w-0 flex-col items-center justify-center gap-1 rounded-xl bg-current/5 px-1 py-2 text-xs text-text-dim transition-colors hover:text-text focus-visible:outline-accent aria-pressed:bg-accent/10 aria-pressed:text-accent aria-pressed:ring-1 aria-pressed:ring-accent/60"
+								>
+									<svg aria-hidden="true" width="58" height="34" viewBox="0 0 58 34" className="max-w-full" fill="none">
+										<rect
+											x="1"
+											y="1"
+											width="56"
+											height="32"
+											rx="5"
+											stroke="currentColor"
+											strokeWidth="1.5"
+											opacity=".65"
+										/>
+										<rect x={5 + index * 16} y="5" width="16" height="5" rx="2.5" fill="currentColor" />
+									</svg>
+									{t(`appearance.position.${side}`)}
+								</button>
+							))}
+						</fieldset>
+					</Block>
+				)}
 			</Card>
 
 			<Card heading={t("appearance.border.label")} collapsible>
