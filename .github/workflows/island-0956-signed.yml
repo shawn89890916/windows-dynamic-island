@@ -43,6 +43,13 @@ jobs:
           tag="v$VERSION"
           [[ -z "$(git ls-remote "https://github.com/$GITHUB_REPOSITORY.git" "refs/tags/$tag" "refs/tags/$tag^{}")" ]]
 
+      - name: Verify canonical NavoPath discovery before building
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsSL --retry 3 --max-time 20 https://connect.navopath.com/.well-known/oauth-protected-resource |
+            jq -e '.resource == "https://connect.navopath.com/mcp" and .authorization_servers == ["https://qbfqiruwgyaxbzdyshdf.supabase.co/auth/v1"]'
+
   build:
     name: Build one signed candidate
     needs: resolve
