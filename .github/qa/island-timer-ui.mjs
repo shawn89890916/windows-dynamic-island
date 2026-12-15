@@ -142,7 +142,7 @@ try {
 	const packageText = await readFile(process.env.ISLAND_QA_TIMER_PACKAGE, "utf8");
 	const imported = await invoke(settings, "plugin_import", { content: packageText });
 	assert.equal(imported.manifest.id, "com.island.timer");
-	assert.equal(imported.manifest.version, "1.2.3");
+	assert.equal(imported.manifest.version, "1.2.4");
 	const defaults = Object.fromEntries((imported.manifest.settings ?? []).map((field) => [field.key, field.default]));
 	const saved = await invoke(settings, "plugin_save_settings", {
 		plugins: [{ manifest: imported.manifest, installedAt: now, enabled: true, customSettings: defaults,
@@ -189,6 +189,8 @@ try {
 			actionInline: mode.querySelector('button[aria-label="Timer actions"]') !== null,
 		};
 	});
+	assert.equal(await island.locator("[data-timer-mode-row] fieldset button").last().innerText(), "Alarm");
+	assert.equal(await setup.evaluate(el=>getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
 	assertInside(setupState.shell, setupState.card, "Setup card");
 	assertInside(setupState.card, setupState.wheel, "Setup wheel");
 	assertInside(setupState.card, setupState.presets, "Preset row");
@@ -219,6 +221,8 @@ try {
 	});
 	await sleep(350);
 	const running = await measureRunning();
+	assert.equal(await island.locator("[data-timer-active-mode] span").first().innerText(), "Countdown");
+	assert.equal(await runningCard.evaluate(el=>getComputedStyle(el).backgroundColor), "rgba(0, 0, 0, 0)");
 	assertInside(running.shell, running.card, "Running card");
 	assert.ok(Math.abs(running.digits.cx - running.card.cx) < 1.5, "Running digits must be centered in the entire card");
 	assert.ok(running.buttons.every((button) => button.left >= running.card.left && button.right <= running.card.right && button.top >= running.card.top && button.bottom <= running.card.bottom));

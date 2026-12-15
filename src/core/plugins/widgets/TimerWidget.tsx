@@ -542,7 +542,7 @@ export function TimerBackground({ settings = {} }: { settings?: Record<string, u
 					? t("pluginQuality.timerUi.snoozeWaiting")
 					: pausing
 						? t("pluginQuality.timerUi.paused")
-						: timer.name || t(modeKey(timer.mode));
+						: timer.name || modeLabel(timer.mode, t, locale);
 			pluginSdk.setPluginActivity(TIMER_ID, {
 				active: true,
 				compactMinimal: true,
@@ -581,12 +581,11 @@ export function TimerBackground({ settings = {} }: { settings?: Record<string, u
 	return null;
 }
 
-const modeKey = (mode: TimerMode) =>
-	mode === "stopwatch"
-		? "marketplace.widgets.timer.stopwatch"
-		: mode === "clock"
-			? "marketplace.widgets.timer.until"
-			: "marketplace.widgets.timer.countdownMode";
+// Ship the new label with the widget so existing hosts can translate it too.
+function modeLabel(mode: TimerMode, t: Translate, locale: string) {
+	if (mode === "clock") return locale.startsWith("zh") ? "闹钟" : locale.startsWith("pt") ? "Alarme" : "Alarm";
+	return t(mode === "stopwatch" ? "marketplace.widgets.timer.stopwatch" : "marketplace.widgets.timer.countdownMode");
+}
 const twoDigits = (value: number) => String(value).padStart(2, "0");
 const localClock = (time: number) => {
 	const date = new Date(time);
@@ -783,6 +782,7 @@ function TimerSetup({
 	t: Translate;
 	moreActions: ReactNode;
 }) {
+	const locale = useLocale();
 	const segment = useId();
 	const [now, setNow] = useState(Date.now);
 	const [defaultClock] = useState(() => localClock(Date.now() + 10 * 60_000));
@@ -800,7 +800,7 @@ function TimerSetup({
 		return () => window.clearInterval(interval);
 	}, [clockMode]);
 	return (
-		<div data-timer-setup className="grid w-full min-w-0 gap-2 py-1">
+		<div data-timer-setup className="grid w-full min-w-0 gap-1">
 			<div data-timer-mode-row className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2">
 				<fieldset className="grid h-9 min-w-0 grid-cols-2 rounded-lg border border-[#292929] bg-[#111111] p-0.5">
 					<legend className="sr-only">{t("pluginQuality.timerUi.mode")}</legend>
@@ -819,7 +819,9 @@ function TimerSetup({
 									className="absolute inset-0 -z-1 rounded-[inherit] bg-[#282828]"
 								/>
 							)}
-							<span className={timer.mode === mode ? "text-white" : "text-[#999999]"}>{t(modeKey(mode))}</span>
+							<span className={timer.mode === mode ? "text-white" : "text-[#999999]"}>
+								{modeLabel(mode, t, locale)}
+							</span>
 						</button>
 					))}
 				</fieldset>
@@ -827,9 +829,9 @@ function TimerSetup({
 			</div>
 			<section
 				data-timer-setup-card
-				className="grid w-full min-w-0 grid-cols-[minmax(0,4fr)_minmax(52px,1fr)] items-center gap-1.5 rounded-2xl border border-[#292929] bg-[#111111] p-2"
+				className="grid w-full min-w-0 grid-cols-[minmax(0,4fr)_minmax(52px,1fr)] items-center gap-1"
 			>
-				<div className="grid min-w-0 gap-2">
+				<div className="grid min-w-0 gap-1">
 					<div data-timer-wheel-group className={`relative grid min-w-0 ${clockMode ? "grid-cols-2" : "grid-cols-3"}`}>
 						<div
 							data-timer-wheel-selection
@@ -880,7 +882,7 @@ function TimerSetup({
 									aria-pressed={total === minutes * 60}
 									aria-label={t("pluginQuality.timerUi.minutes", { n: minutes })}
 									className={[
-										"min-w-0 rounded-md border border-[#292929] bg-[#191919] px-1 py-1 text-[11px] font-medium leading-none text-[#999999] aria-pressed:bg-[#282828] aria-pressed:text-white",
+										"min-w-0 rounded-full bg-[#1C1C1E] px-1 py-1.5 text-[11px] font-medium leading-none text-[#999999] aria-pressed:bg-[#282828] aria-pressed:text-white",
 										focusRing,
 									].join(" ")}
 									onClick={() => setDuration(timer.id, minutes * 60)}
@@ -926,6 +928,7 @@ function TimerReadout({
 	const snoozed = timer.snoozeEndAt != null;
 	const completed = timer.completed && !snoozed;
 	const paused = isTimerPaused(timer);
+	const locale = useLocale();
 	const runningOrPaused = timer.running || paused;
 	const restart = timer.completed;
 	const actionLabel = restart
@@ -942,14 +945,14 @@ function TimerReadout({
 				? t("pluginQuality.timerUi.paused")
 				: timer.endAt
 					? localClock(timer.endAt)
-					: t(modeKey(timer.mode));
+					: modeLabel(timer.mode, t, locale);
 	const progress = snoozed || timer.mode === "stopwatch" ? 0 : timerRemainingProgress(timer);
 	if (runningOrPaused) {
 		const displayTime = formatTimerTime(timer.remainingSeconds);
 		return (
 			<section
 				data-timer-running-readout
-				className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_3px] items-center gap-x-2 gap-y-3 rounded-2xl border border-[#292929] bg-[#111111] px-3 py-3"
+				className="grid w-full min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_3px] items-center gap-x-2 gap-y-2 px-2 py-1"
 			>
 				<div className="col-start-1 row-start-1 flex min-w-0 items-center justify-start">
 					<TimerButton
@@ -1080,14 +1083,12 @@ function TimerActions({
 	idle,
 	settings,
 	t,
-	inline = false,
 }: {
 	timer: TimerEntry;
 	timers: TimerEntry[];
 	idle: boolean;
 	settings: Record<string, unknown>;
 	t: Translate;
-	inline?: boolean;
 }) {
 	const { keepOpen } = pluginSdk.Island.useIsland();
 	const [open, setOpen] = useState(false);
@@ -1123,7 +1124,7 @@ function TimerActions({
 		action();
 	}
 	return (
-		<div ref={wrapper} className={inline ? "relative z-10 shrink-0" : "absolute top-1 right-4 z-10"}>
+		<div ref={wrapper} className="relative z-10 shrink-0">
 			<button
 				ref={trigger}
 				type="button"
@@ -1143,8 +1144,8 @@ function TimerActions({
 				<div
 					id={menu}
 					className={
-						"absolute z-20 grid max-h-[108px] min-w-43 max-w-[min(80vw,300px)] gap-2 overflow-y-auto rounded-xl bg-[#1C1C1E] p-2 shadow-xl ring-1 ring-white/10 " +
-						(idle ? "top-full right-0" : "bottom-full left-0")
+						"absolute z-20 grid max-h-[min(108px,calc(100cqh-36px))] min-w-43 max-w-[min(80vw,300px)] gap-2 overflow-y-auto rounded-xl bg-[#1C1C1E] p-2 shadow-xl ring-1 ring-white/10 " +
+						"top-full right-0"
 					}
 					data-scroll
 				>
@@ -1185,7 +1186,7 @@ function TimerActions({
 								className={quietButton}
 								onClick={() => choose(() => changeMode(timer, "stopwatch", defaultDuration))}
 							>
-								{t(modeKey("stopwatch"))}
+								{t("marketplace.widgets.timer.stopwatch")}
 							</button>
 						)}
 						{!idle &&
@@ -1230,6 +1231,7 @@ function TimerActions({
 }
 
 export function TimerWidget({ settings = {} }: { settings?: Record<string, unknown> }) {
+	const locale = useLocale();
 	const t = useT();
 	const snapshot = useTimerState();
 	const reduce = useSyncExternalStore(subscribeMotionPreference, reduceMotion);
@@ -1241,7 +1243,7 @@ export function TimerWidget({ settings = {} }: { settings?: Record<string, unkno
 	const idle = !timer.running && !timer.completed && !isTimerPaused(timer);
 	return (
 		<div
-			className="@container relative grid h-full min-w-0 grid-cols-[minmax(0,1fr)] items-center text-[#F5F5F7]"
+			className="@container relative grid h-full min-h-0 min-w-0 grid-cols-[minmax(0,1fr)] items-start text-[#F5F5F7]"
 			data-no-drag
 			data-timer-panel={idle ? "idle" : "active"}
 			onClick={(event) => event.stopPropagation()}
@@ -1270,33 +1272,39 @@ export function TimerWidget({ settings = {} }: { settings?: Record<string, unkno
 									idle={idle}
 									settings={settings}
 									t={t}
-									inline
 								/>
 							}
 						/>
 					) : (
-						<TimerReadout
-							timer={timer}
-							t={t}
-							reduce={reduce}
-							onDismiss={() => {
-								if (timer.id !== snapshot.selectedId) state = { ...state, selectedId: timer.id };
-								resetTimer(timer);
-							}}
-						/>
+						<>
+							<div data-timer-active-mode className="grid grid-cols-[1fr_auto_1fr] items-center">
+								<span className="col-start-2 text-[13px] font-semibold text-white/80">
+									{modeLabel(timer.mode, t, locale)}
+								</span>
+								<div className="justify-self-end">
+									<TimerActions
+										key={timer.id}
+										timer={timer}
+										timers={snapshot.timers}
+										idle={false}
+										settings={settings}
+										t={t}
+									/>
+								</div>
+							</div>
+							<TimerReadout
+								timer={timer}
+								t={t}
+								reduce={reduce}
+								onDismiss={() => {
+									if (timer.id !== snapshot.selectedId) state = { ...state, selectedId: timer.id };
+									resetTimer(timer);
+								}}
+							/>
+						</>
 					)}
 				</motion.div>
 			</AnimatePresence>
-			{!idle && (
-				<TimerActions
-					key={`${timer.id}:readout`}
-					timer={timer}
-					timers={snapshot.timers}
-					idle={idle}
-					settings={settings}
-					t={t}
-				/>
-			)}
 		</div>
 	);
 }

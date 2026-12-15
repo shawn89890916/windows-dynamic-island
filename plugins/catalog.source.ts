@@ -319,9 +319,10 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 		name: "计时器",
 		titleKey: "marketplace.plugins.timer.name",
 		descKey: "marketplace.plugins.timer.desc",
-		version: "1.2.3",
-		description: "使用大号数字显示倒计时、正向计时及目标时刻，到期可重新计时或稍后提醒。",
+		version: "1.2.4",
+		description: "使用大号数字显示倒计时、正向计时及闹钟，到期可重新计时或稍后提醒。",
 		changelog: [
+			{ version: "1.2.4", date: "2026-12-15", notes: ["结束时间更名为闹钟，精简滚轮与运行界面，运行和暂停时显示当前模式。"] },
 			{ version: "1.2.3", date: "2026-12-14", notes: ["重做待机设置滚轮与运行/暂停布局，并按可用高度自适应。"] },
 			{ version: "1.2.2", date: "2026-12-14", notes: ["重新发布运行与暂停界面更新，使插件市场重新提示安装此界面版本。"] },
 			{ version: "1.2.1", date: "2026-12-14", notes: ["运行与暂停界面重新布局，居中显示时间并固定展开宽度。"] },
