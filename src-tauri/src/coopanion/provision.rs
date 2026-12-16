@@ -47,10 +47,7 @@ fn directory(path: &Path) -> bool {
 }
 
 fn is_existing(path: &Path) -> bool {
-    match fs::symlink_metadata(path) {
-        Err(e) if e.kind() == io::ErrorKind::NotFound => false,
-        _ => true,
-    }
+    !matches!(fs::symlink_metadata(path), Err(e) if e.kind() == io::ErrorKind::NotFound)
 }
 
 fn normalize(name: &str) -> Option<PathBuf> {
