@@ -12,7 +12,7 @@ use tauri::{Emitter, Manager, WebviewWindow};
 
 const PACKAGE_URL: &str = "https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.58/Coopanion-0.2.28-starry-wolf-win-x64-portable.zip";
 const PACKAGE_SHA: &str = "38f6c618e845864b0dcddad1193c84802ca624f4176bf9dc348b4154e0317631";
-const NATIVE_TREE: &str = "eba0d89ef2208e69d5a5151b59bb6f38764ab748cf964f399e8b32a450618d0a";
+const NATIVE_TREE: &str = "1eae40624f0fd533eee4dd60bb612207f1766d21929fc25c303cc7e263efe1fb";
 pub(super) const PACKAGE_TREE: &str = "58ea6a515f20e0ab0e42cb0e8f3ad7474db4cd0c43d37da337dda4ff1cbed304";
 const PACKAGE_BYTES: u64 = 214_814_012;
 const MAX_EXPANDED: u64 = 900 * 1024 * 1024;

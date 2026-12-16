@@ -60,3 +60,44 @@ test("swept tests handle both directions and zero-length boundary samples", () =
 	assert(!intersects(rect, { x: 189, y: 49 }, { x: 35, y: 49 }));
 	assert(intersects(rect, { x: rect.x, y: rect.y }));
 });
+
+test("skipped frames do not tunnel a fast real throw through the capsule", () => {
+	const { m, events } = free();
+	m.step("drag", { x: 125, y: 328, rx: 38, ry: 48 }, 5);
+	m.release({ x: 125, y: 305 }, 6);
+	m.step("air", { x: 125, y: 32, rx: 40, ry: 49 }, 65);
+	assert.equal(docks(events), 1);
+});
+test("a real shape can reach a moving capsule, but an old or moving-only target never catches", () => {
+	const next = { x: 100, y: 120, width: 48, height: 40 };
+	{
+		const { m, events } = free();
+		m.step("drag", { x: 125, y: 320, rx: 32, ry: 55 }, 5);
+		m.release({ x: 125, y: 300 }, 8);
+		m.step("air", { x: 125, y: 221, rx: 34, ry: 56 }, 35);
+		m.update({ type: "bounds", rect: next });
+		m.step("air", { x: 125, y: 199, rx: 34, ry: 56 }, 50);
+		assert.equal(docks(events), 1);
+	}
+	for (const sample of [
+		{ x: 125, y: 55, rx: 22, ry: 24 },
+		{ x: 125, y: 235, rx: 22, ry: 24 },
+	]) {
+		const { m, events } = free();
+		m.step("drag", { x: 125, y: 235, rx: 22, ry: 24 }, 5);
+		m.release({ x: 125, y: 228 }, 7);
+		m.update({ type: "bounds", rect: { ...next, x: 320 } });
+		m.step("air", sample, 45);
+		assert.equal(docks(events), 0);
+	}
+});
+test("land is a valid last swept frame only after real flight has started", () => {
+	for (const mode of ["land", "idle"]) {
+		const { m, events } = free();
+		m.step("drag", { x: 125, y: 230 }, 5);
+		m.release({ x: 125, y: 207 }, 6);
+		m.step("air", { x: 125, y: 180 }, 45);
+		m.step(mode, { x: 125, y: 35 }, 92);
+		assert.equal(docks(events), mode === "land" ? 1 : 0);
+	}
+});
