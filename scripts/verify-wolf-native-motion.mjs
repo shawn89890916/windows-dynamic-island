@@ -350,16 +350,32 @@ async function observer() {
 			let start = null;
 			const f = await layout();
 			report.body = { box: f.box, hit: f.hit };
+			const offsets = [
+				[0, 0],
+				[0, -0.4],
+				[0, 0.4],
+				[-0.4, 0],
+				[0.4, 0],
+				[-0.35, -0.35],
+				[0.35, -0.35],
+			];
 			const targets = [...f.hit]
 				.sort((a, b) => b.r - a.r)
-				.map((hit) => ({ x: Math.round(hit.x), y: Math.round(hit.y), hit }))
+				.flatMap((hit) =>
+					offsets.map(([dx, dy]) => ({ x: Math.round(hit.x + dx * hit.r), y: Math.round(hit.y + dy * hit.r) })),
+				)
 				.filter((point) => point.x > 2 && point.x < o.w - 2 && point.y > 2 && point.y < o.h - 2);
 			report.targets = targets;
+			report.hitTrace = [];
 			for (const target of targets) {
-				const info = await evaluate(
-					`({target:document.elementFromPoint(${target.x},${target.y})?.id,h:visualViewport.height,w:visualViewport.width,scale:visualViewport.scale})`,
-				);
-				report.css = info;
+				const info = await evaluate(`(() => {
+					const describe=e=>e&&({tag:e.tagName,id:e.id,cls:typeof e.className==='string'?e.className:e.className?.baseVal,ancestor:e.parentElement?.id,rect:e.getBoundingClientRect().toJSON(),clip:getComputedStyle(e).clipPath,pointer:getComputedStyle(e).pointerEvents,visibility:getComputedStyle(e).visibility});
+					const nodes=document.elementsFromPoint(${target.x},${target.y});
+					const el=nodes[0];
+					const stage=document.querySelector('#stage');
+					return {target:el?.id,stack:nodes.slice(0,4).map(describe),parent:describe(el?.parentElement),stage:describe(stage),scale:visualViewport.scale};
+				})()`);
+				report.hitTrace.push({ point: target, ...info });
 				if (info?.target !== "stage") continue;
 				report.physical = clientPoint(target.x, target.y, o);
 				if (realPointer === null) {
