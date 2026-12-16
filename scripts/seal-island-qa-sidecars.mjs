@@ -5,7 +5,7 @@ import { join } from "node:path";
 
 const [mode, source, destination, sha] = process.argv.slice(2);
 assert(["seal", "unseal"].includes(mode));
-assert.equal(sha, "51d9cb1e7708cd26acb25a4d8580d8a18dc948c7");
+assert.equal(sha, "a2fc58559fb828b23b9ae97fe4dbc0449a542024");
 const key = process.env.ISLAND_CANDIDATE_ARTIFACT_KEY ?? "";
 assert.match(key, /^[a-f0-9]{64}$/i);
 const names = {

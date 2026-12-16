@@ -14,8 +14,8 @@ concurrency:
 
 env:
   GH_REPO: shawn89890916/windows-dynamic-island
-  CANDIDATE_RUN: "49684903853"
-  CANDIDATE_SHA: 51d9cb1e7708cd26acb25a4d8580d8a18dc948c7
+  CANDIDATE_RUN: "49689095151"
+  CANDIDATE_SHA: a2fc58559fb828b23b9ae97fe4dbc0449a542024
 
 jobs:
   candidate:
