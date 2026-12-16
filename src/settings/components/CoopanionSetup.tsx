@@ -5,14 +5,28 @@ import { command, isTauri } from "../../core/bridge";
 import { useT } from "../../core/i18n";
 import { useSettingsToast } from "./SettingsToast";
 
-type Result = "missing" | "present" | "installed" | "cancelled" | "invalid";
+type LocalState =
+	| "local-not-found"
+	| "local-unavailable"
+	| "local-found"
+	| "local-multiple"
+	| "local-linked"
+	| "cancelled";
+type LocalAction = "local-link" | "local-choose" | "local-unlink";
+
+const buttonClass =
+	"rounded-lg bg-accent/15 px-2.5 py-1.5 text-xs font-medium text-accent hover:bg-accent/25 disabled:opacity-50";
+
+type Result = "missing" | "present" | "installed" | "updated" | "update" | "cancelled" | "invalid";
 
 export function CoopanionSetup() {
 	const t = useT();
 	const notify = useSettingsToast();
 	const [status, setStatus] = useState<Result | null>(null);
-	const [activity, setActivity] = useState<"install" | "reuse" | null>(null);
+	const [activity, setActivity] = useState<"install" | "reuse" | "update" | null>(null);
 	const [progress, setProgress] = useState(0);
+	const [local, setLocal] = useState<LocalState | null>(null);
+	const [localBusy, setLocalBusy] = useState(false);
 
 	useEffect(() => {
 		if (!isTauri) return;
@@ -20,6 +34,11 @@ export function CoopanionSetup() {
 		void command<Result>("coopanion_provision", { action: "status" })
 			.then((status) => {
 				if (active) setStatus(status);
+			})
+			.catch(() => {});
+		void command<LocalState>("coopanion_provision", { action: "local-status" })
+			.then((result) => {
+				if (active) setLocal(result);
 			})
 			.catch(() => {});
 		const off = listen<number>("coopanion://install-progress", ({ payload }) => {
@@ -31,26 +50,32 @@ export function CoopanionSetup() {
 		};
 	}, []);
 
-	async function provision(action: "install" | "reuse") {
+	async function provision(action: "install" | "reuse" | "update") {
 		setActivity(action);
 		setProgress(0);
 		try {
 			const result = await command<Result>("coopanion_provision", { action });
-			if (result === "installed" || result === "present") {
+			if (result === "installed" || result === "present" || result === "updated") {
 				setStatus("present");
-				notify({ message: t("pluginSettings.companionInstalled") });
+				// The backend starts only with the user’s separate launch permission.
+				void command("coopanion_control", { action: "start", data: {} }).catch(() => {});
+				notify({
+					message: t(result === "updated" ? "pluginSettings.companionUpdated" : "pluginSettings.companionInstalled"),
+				});
 			}
 		} catch (error) {
 			const message = String(error);
 			notify({
 				message: t(
-					message.includes("unsupported-local")
-						? "pluginSettings.companionUnsupportedLocal"
-						: message.includes("existing-invalid")
-							? "pluginSettings.companionKeepExisting"
-							: message.includes("network")
-								? "pluginSettings.companionNetwork"
-								: "pluginSettings.companionInstallFailed",
+					message.includes("disk-space")
+						? "pluginSettings.companionUpdateDisk"
+						: message.includes("unsupported-local")
+							? "pluginSettings.companionUnsupportedLocal"
+							: message.includes("existing-invalid")
+								? "pluginSettings.companionKeepExisting"
+								: message.includes("network")
+									? "pluginSettings.companionNetwork"
+									: "pluginSettings.companionInstallFailed",
 				),
 				error: true,
 			});
@@ -59,37 +84,87 @@ export function CoopanionSetup() {
 		}
 	}
 
+	async function localSkin(action: LocalAction) {
+		setLocalBusy(true);
+		try {
+			const next = await command<LocalState>("coopanion_provision", { action });
+			if (next !== "cancelled") setLocal(next);
+			if (next === "local-linked") notify({ message: t("pluginSettings.companionLocalLinkedNotice") });
+		} catch (error) {
+			if (String(error).includes("choose-local")) setLocal("local-multiple");
+			notify({ message: t("pluginSettings.companionLocalNotVerified"), error: true });
+		} finally {
+			setLocalBusy(false);
+		}
+	}
+
+	const localEligible = local !== null && local !== "local-unavailable";
+	const localLinked = local === "local-linked";
+	const localAction = localLinked ? "local-unlink" : local === "local-found" ? "local-link" : "local-choose";
+	const localButton = localLinked
+		? "pluginSettings.companionLocalUnlink"
+		: local === "local-found"
+			? "pluginSettings.companionLocalAttach"
+			: "pluginSettings.companionLocalChoose";
+	const localLabel = localLinked ? "pluginSettings.companionLocalLinked" : "pluginSettings.companionLocalTitle";
+	const localRow = localEligible && (
+		<Row label={t(localLabel)}>
+			<button type="button" disabled={localBusy} className={buttonClass} onClick={() => void localSkin(localAction)}>
+				{localBusy ? t("pluginSettings.companionChecking") : t(localButton)}
+			</button>
+		</Row>
+	);
 	if (status === "invalid")
 		return (
-			<Row label={t("pluginSettings.companionFiles")}>
-				<span role="status">{t("pluginSettings.companionKeepExisting")}</span>
-			</Row>
+			<>
+				{localRow}
+				<Row label={t("pluginSettings.companionFiles")}>
+					<span role="status">{t("pluginSettings.companionKeepExisting")}</span>
+				</Row>
+			</>
 		);
-	if (status !== "missing") return null;
-	const buttonClass =
-		"rounded-lg bg-accent/15 px-2.5 py-1.5 text-xs font-medium text-accent hover:bg-accent/25 disabled:opacity-50";
+	if (status === "update")
+		return (
+			<>
+				<Row label={t("pluginSettings.companionFiles")}>
+					<button
+						type="button"
+						className={buttonClass}
+						disabled={activity !== null}
+						onClick={() => void provision("update")}
+					>
+						{t(activity === "update" ? "pluginSettings.companionUpdating" : "pluginSettings.companionUpdate")}
+					</button>
+				</Row>
+				{localRow}
+			</>
+		);
+	if (status !== "missing") return localRow;
 	return (
-		<Row label={t("pluginSettings.companionFiles")}>
-			<div className="flex flex-wrap items-center justify-end gap-2">
-				<button
-					type="button"
-					className={buttonClass}
-					disabled={activity !== null}
-					onClick={() => void provision("install")}
-				>
-					{activity === "install"
-						? `${t("pluginSettings.companionInstalling")} ${progress}%`
-						: t("pluginSettings.companionInstall")}
-				</button>
-				<button
-					type="button"
-					className={buttonClass}
-					disabled={activity !== null}
-					onClick={() => void provision("reuse")}
-				>
-					{activity === "reuse" ? t("pluginSettings.companionChecking") : t("pluginSettings.companionReuse")}
-				</button>
-			</div>
-		</Row>
+		<>
+			{localRow}
+			<Row label={t("pluginSettings.companionFiles")}>
+				<div className="flex flex-wrap items-center justify-end gap-2">
+					<button
+						type="button"
+						className={buttonClass}
+						disabled={activity !== null}
+						onClick={() => void provision("install")}
+					>
+						{activity === "install"
+							? `${t("pluginSettings.companionInstalling")} ${progress}%`
+							: t("pluginSettings.companionInstall")}
+					</button>
+					<button
+						type="button"
+						className={buttonClass}
+						disabled={activity !== null}
+						onClick={() => void provision("reuse")}
+					>
+						{activity === "reuse" ? t("pluginSettings.companionChecking") : t("pluginSettings.companionReuse")}
+					</button>
+				</div>
+			</Row>
+		</>
 	);
 }

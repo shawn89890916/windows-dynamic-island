@@ -1,6 +1,8 @@
 //! Optional build only. No URL, executable, token, arguments or environment supplied by the WebView.
 #[path = "coopanion/provision.rs"]
 pub mod provision;
+#[path = "coopanion/local.rs"]
+mod local;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -184,7 +186,7 @@ fn callback(req: &mut tiny_http::Request, token: &str) -> Option<Value> {
                         .all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b))
             });
             Some(
-                json!({"state":v["state"],"ai":v["ai"].as_bool()?,"docked":v["docked"].as_bool()?,"figure":figure,"portrait":portrait}),
+                json!({"state":v["state"],"ai":v["ai"].as_bool()?,"docked":v["docked"].as_bool()?,"figure":figure,"portrait":portrait,"nativeDock":v["nativeDock"] == true}),
             )
         }
         _ => None,
@@ -195,7 +197,7 @@ const LEGACY_COO_TREE_SHA256: &str =
     "de4e08338d87baeeafde058a737346d6ed8a8858bd232572fa04f271d58bcde7";
 
 fn approved_portable_tree(actual: &str, expected: &str) -> bool {
-    actual == expected || actual == LEGACY_COO_TREE_SHA256
+    actual == expected || actual == LEGACY_COO_TREE_SHA256 || actual == provision::PACKAGE_TREE
 }
 
 #[cfg(test)]
@@ -207,13 +209,24 @@ fn accepts_only_two_verified_portable_trees() {
     assert!(!approved_portable_tree(&"8".repeat(64), &next));
 }
 
+fn stop_for_provision(app: &tauri::AppHandle) -> Result<(), &'static str> {
+    let runtime = app.state::<Runtime>();
+    let mut slot = runtime.0.lock().map_err(|_| "busy")?;
+    *slot = None;
+    Ok(())
+}
+
 fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
+    let _install = provision::guard()?;
     let expected = option_env!("ISLAND_COOPANION_TREE_SHA256").ok_or("尚未绑定已验证的便携包")?;
     let base = app
         .path()
         .app_local_data_dir()
         .map_err(|e| e.to_string())?
         .join("coopanion");
+    if local::standalone_is_open(&base) {
+        return Err("standalone-running".into());
+    }
     let root = base.join("portable");
     if !root.join("Coopanion.exe").is_file() {
         return Err("Desktop pet files are missing. Install Coopanion from its plugin settings.".into());
@@ -241,8 +254,14 @@ fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
     if !enabled(app) {
         return Err("插件未授权".into());
     }
+    let mut command = Command::new(root.join("Coopanion.exe"));
+    // Clear inherited values: only our own verified opt-in may choose an optional local skin.
+    command.env_remove("COOPANION_ISLAND_LOCAL_WHALE");
+    if let Some(figure) = local::linked_figure(&base) {
+        command.env("COOPANION_ISLAND_LOCAL_WHALE", figure);
+    }
     let mut process = Process(
-        Command::new(root.join("Coopanion.exe"))
+        command
             .current_dir(&root)
             .env("COOPANION_PACK_ROOTS", root.join("figures"))
             .env("ISLAND_BRIDGE_TOKEN", &token)
@@ -338,7 +357,7 @@ pub async fn coopanion_control(
             }
             return Ok(());
         }
-        if !matches!(action.as_str(), "release" | "bounds" | "dock" | "event")
+        if !matches!(action.as_str(), "release" | "bounds" | "dock" | "event" | "dress")
             || data.to_string().len() > 4096
             || (action == "event" && !EVENTS.contains(&data["event"].as_str().unwrap_or("")))
         {

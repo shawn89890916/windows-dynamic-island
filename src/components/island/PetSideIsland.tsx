@@ -56,6 +56,49 @@ export function PetSideIsland({
 		if (!resting) setActionSpace(null);
 	}, [resting]);
 	if (!pet) return null;
+	if (pet.nativeDock) {
+		return (
+			<motion.div
+				data-pet-native-target
+				data-pet-side-island
+				data-island-secondary-bubble
+				data-no-drag
+				data-hit={(visible && away) || undefined}
+				data-hit-tight
+				data-hit-module={PET_ID}
+				aria-hidden={!away || undefined}
+				inert={!visible}
+				className="absolute bottom-0 grid place-items-center rounded-full"
+				style={{
+					...(side === "right" ? { left: `calc(100% + ${offset}px)` } : { right: `calc(100% + ${offset}px)` }),
+					width,
+					height,
+					...paint,
+					pointerEvents: away ? "auto" : "none",
+					transformOrigin: "center bottom",
+					boxShadow: pet.magnet ? "inset 0 0 0 2px #43dbab, 0 0 19px #43dbab70" : paint.boxShadow,
+				}}
+				animate={{ scale: pet.magnet ? 1.06 : 1 }}
+				transition={reduce ? { duration: 0 } : transition}
+			>
+				{away && (
+					<button
+						type="button"
+						data-no-drag
+						className="grid size-full place-items-center rounded-full text-white/80 hover:bg-white/10"
+						aria-label={t("pluginSettings.petDock")}
+						title={t("pluginSettings.petDock")}
+						onClick={(e) => {
+							e.stopPropagation();
+							requestPet("dock");
+						}}
+					>
+						<span className="size-2 rounded-full bg-emerald-300/75" aria-hidden />
+					</button>
+				)}
+			</motion.div>
+		);
+	}
 	const label = t(
 		away ? "pluginSettings.petDock" : offline ? "pluginSettings.petReconnect" : "pluginSettings.petTitle",
 	);

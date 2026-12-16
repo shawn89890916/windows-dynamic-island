@@ -8,6 +8,16 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.61": {
+		en: [
+			"Drag or toss the real Coopanion pet onto its island and pull it back onto the desktop. Its animation, original wardrobe and chat stay intact.",
+			"If you already use the desktop pet, choose Update desktop pet in its settings. Your pet profile is kept.",
+		],
+		zh: [
+			"把原版 Coopanion 桌宠拖上或扔上分岛，拉出即可回桌面。原来的动画、装扮和聊天保留。",
+			"已使用桌宠的用户，可在桌宠设置里选择「更新桌宠」。原有桌宠档案会保留。",
+		],
+	},
 	"0.9.60": {
 		zh: ["灵动岛和刘海屏的尺寸与缩放设置已移至「外观 → 进阶设置」，原有数值保持不变。"],
 		en: [

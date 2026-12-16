@@ -4,6 +4,9 @@ export type Pet = {
 	figure?: string;
 	portrait?: string;
 	figuresV1?: boolean;
+	nativeDock?: boolean;
+	magnet?: boolean;
+	standaloneOpen?: boolean;
 	busy?: boolean;
 	retry?: boolean;
 };
@@ -12,6 +15,8 @@ export type Snapshot = {
 	offline?: boolean;
 	figure?: unknown;
 	portrait?: unknown;
+	nativeDock?: boolean;
+	magnet?: boolean;
 	figuresV1?: boolean;
 };
 export const safePortrait = (value: unknown): value is string =>
@@ -25,6 +30,8 @@ export const mergePet = (pet: Pet, data: Snapshot): Pet => {
 		place,
 		figure,
 		portrait: safePortrait(data.portrait) ? data.portrait : figure === pet.figure ? pet.portrait : undefined,
+		nativeDock: data.nativeDock ?? pet.nativeDock,
+		magnet: data.magnet ?? pet.magnet,
 		figuresV1: data.figuresV1 ?? pet.figuresV1,
 		busy: place === pet.place && pet.busy,
 		retry: place === pet.place && pet.retry,

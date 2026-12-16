@@ -1,1 +1,3 @@
 * text=auto eol=lf
+# Exact upstream source bytes are part of the authenticated desktop-pet tree.
+src-tauri/coopanion-runtime/** -text

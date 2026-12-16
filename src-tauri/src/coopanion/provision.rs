@@ -1,5 +1,5 @@
 //! Installs only the release-pinned, fully verified Windows companion distribution.
-use super::{approved_portable_tree, portable_tree};
+use super::portable_tree;
 use sha2::{Digest, Sha256};
 use std::{
     fs::{self, File, OpenOptions},
@@ -12,12 +12,86 @@ use tauri::{Emitter, Manager, WebviewWindow};
 
 const PACKAGE_URL: &str = "https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.58/Coopanion-0.2.28-starry-wolf-win-x64-portable.zip";
 const PACKAGE_SHA: &str = "38f6c618e845864b0dcddad1193c84802ca624f4176bf9dc348b4154e0317631";
-const PACKAGE_TREE: &str = "58ea6a515f20e0ab0e42cb0e8f3ad7474db4cd0c43d37da337dda4ff1cbed304";
+const NATIVE_TREE: &str = "eba0d89ef2208e69d5a5151b59bb6f38764ab748cf964f399e8b32a450618d0a";
+pub(super) const PACKAGE_TREE: &str = "58ea6a515f20e0ab0e42cb0e8f3ad7474db4cd0c43d37da337dda4ff1cbed304";
 const PACKAGE_BYTES: u64 = 214_814_012;
 const MAX_EXPANDED: u64 = 900 * 1024 * 1024;
 const MAX_ENTRIES: usize = 7000;
 const PLUGIN_SHA: &str = "e0001aba6375b9b5c8619fd10a1363d4b40eee3bc9280b3b124474a266cce669";
 static INSTALL: Mutex<()> = Mutex::new(());
+const PATCHES: &[(&str, &[u8])] = &[
+    ("host/electron-main.cjs", include_bytes!("../../coopanion-runtime/host/electron-main.cjs")),
+    ("host/island.cjs", include_bytes!("../../coopanion-runtime/host/island.cjs")),
+    ("web/pet-app.js", include_bytes!("../../coopanion-runtime/web/pet-app.js")),
+    ("web/native-dock.js", include_bytes!("../../coopanion-runtime/web/native-dock.js")),
+    ("web/island.js", include_bytes!("../../coopanion-runtime/web/island.js")),
+    ("web/pet.css", include_bytes!("../../coopanion-runtime/web/pet.css")),
+    ("src/packs.ts", include_bytes!("../../coopanion-runtime/src/packs.ts")),
+];
+pub(super) fn guard() -> Result<std::sync::MutexGuard<'static, ()>, String> {
+    INSTALL.try_lock().map_err(|_| "Desktop pet update in progress".into())
+}
+fn apply_native(root: &Path) -> Result<(), &'static str> {
+    if !directory(root) || !portable_tree(root).is_ok_and(|tree| tree == PACKAGE_TREE) {
+        return Err("checksum");
+    }
+    let module = root.join("resources/app/node_modules/cortico-world-desktop-pet");
+    for &(relative, bytes) in PATCHES {
+        fs::write(module.join(relative), bytes).map_err(disk_error)?;
+    }
+    if !portable_tree(root).is_ok_and(|tree| tree == NATIVE_TREE) {
+        return Err("checksum");
+    }
+    Ok(())
+}
+fn current_tree(path: &Path) -> Result<Option<String>, &'static str> {
+    if !is_existing(path) { return Ok(None); }
+    if !directory(path) { return Err("existing-invalid"); }
+    portable_tree(path).map(Some).map_err(|_| "existing-invalid")
+}
+fn status_of(path: &Path) -> &'static str {
+    match current_tree(path) {
+        Ok(Some(tree)) if tree == NATIVE_TREE => "present",
+        Ok(Some(tree)) if needs_update(&tree) => "update",
+        Ok(None) => "missing",
+        _ => "invalid",
+    }
+}
+fn needs_update(tree: &str) -> bool {
+    tree == PACKAGE_TREE || tree == super::LEGACY_COO_TREE_SHA256
+}
+fn disk_error(e: io::Error) -> &'static str {
+    if matches!(e.raw_os_error(), Some(39 | 112)) { "disk-space" } else { "disk" }
+}
+#[cfg(windows)]
+fn ensure_space(path: &Path, download: bool) -> Result<(), &'static str> {
+    use windows::{core::HSTRING, Win32::Storage::FileSystem::GetDiskFreeSpaceExW};
+    let mut free = 0_u64;
+    unsafe { GetDiskFreeSpaceExW(&HSTRING::from(path.as_os_str()), Some(&mut free), None, None) }
+        .map_err(|_| "disk")?;
+    let need = MAX_EXPANDED + 64 * 1024 * 1024 + if download { PACKAGE_BYTES } else { 0 };
+    if free < need { Err("disk-space") } else { Ok(()) }
+}
+#[cfg(not(windows))]
+fn ensure_space(_path: &Path, _download: bool) -> Result<(), &'static str> { Err("unavailable") }
+fn install_native(staged: &Path, target: &Path, backup: &Path, old: bool) -> Result<(), &'static str> {
+    if !old {
+        if is_existing(target) { return Err("existing-invalid"); }
+        return fs::rename(staged, target).map_err(disk_error);
+    }
+    if is_existing(backup) { return Err("existing-invalid"); }
+    fs::rename(target, backup).map_err(disk_error)?;
+    if let Err(e) = fs::rename(staged, target) {
+        fs::rename(backup, target).map_err(|_| "existing-invalid")?;
+        return Err(disk_error(e));
+    }
+    // Only the previous authenticated runtime; no user profile data is deleted.
+    if current_tree(backup).is_ok_and(|tree| tree.is_some_and(|t| needs_update(&t))) {
+        let _ = fs::remove_dir_all(backup);
+    }
+    Ok(())
+}
+
 
 fn verified_plugin(app: &tauri::AppHandle) -> bool {
     let settings = app.state::<crate::settings::Settings>();
@@ -235,105 +309,112 @@ pub async fn request(
     {
         return Err("unavailable".into());
     }
-    let expected = option_env!("ISLAND_COOPANION_TREE_SHA256")
-        .filter(|hash| *hash == PACKAGE_TREE)
-        .ok_or("unavailable")?;
     let root = app
         .path()
         .app_local_data_dir()
         .map_err(|_| "disk")?
         .join("coopanion");
+    if matches!(action.as_str(), "local-status" | "local-link" | "local-choose" | "local-unlink") {
+        let chosen = if action == "local-choose" {
+            let list = crate::file_picker::pick_paths(window.clone(), true)
+                .await
+                .map_err(|_| "disk")?;
+            if list.is_empty() {
+                return Ok("cancelled".into());
+            }
+            if list.len() != 1 {
+                return Err("unsupported-local".into());
+            }
+            list.into_iter().next()
+        } else {
+            None
+        };
+        return tauri::async_runtime::spawn_blocking(move || super::local::action(&root, &action, chosen.as_deref()))
+            .await
+            .map_err(|_| "disk".to_string())?
+            .map_err(str::to_owned);
+    }
+    option_env!("ISLAND_COOPANION_TREE_SHA256")
+        .filter(|hash| *hash == NATIVE_TREE)
+        .ok_or("unavailable")?;
     let target = root.join("portable");
     let src = match action.as_str() {
         "market-status" | "status" => {
-            return tauri::async_runtime::spawn_blocking(move || {
-                if !is_existing(&target) {
-                    "missing"
-                } else if directory(&target)
-                    && portable_tree(&target)
-                        .is_ok_and(|tree| approved_portable_tree(&tree, expected))
-                {
-                    "present"
-                } else {
-                    "invalid"
-                }
-            })
-            .await
-            .map(str::to_owned)
-            .map_err(|_| "disk".into());
+            return tauri::async_runtime::spawn_blocking(move || status_of(&target).to_owned())
+                .await.map_err(|_| "disk".into());
         }
-        "install" => None,
+        "install" | "update" => None,
         "reuse" => {
             let chosen = crate::file_picker::pick_paths(window.clone(), true)
-                .await
-                .map_err(|_| "disk")?;
-            if chosen.is_empty() {
-                return Ok("cancelled".into());
-            }
-            if chosen.len() != 1 {
-                return Err("unsupported-local".into());
-            }
+                .await.map_err(|_| "disk")?;
+            if chosen.is_empty() { return Ok("cancelled".into()); }
+            if chosen.len() != 1 { return Err("unsupported-local".into()); }
             chosen.into_iter().next()
         }
         _ => return Err("unavailable".into()),
     };
     tauri::async_runtime::spawn_blocking(move || -> Result<String, &'static str> {
         let _guard = INSTALL.try_lock().map_err(|_| "busy")?;
-        if is_existing(&target) {
-            return if directory(&target)
-                && portable_tree(&target).is_ok_and(|tree| approved_portable_tree(&tree, expected))
-            {
-                Ok("present".into())
-            } else {
-                Err("existing-invalid")
-            };
+        let existing = current_tree(&target)?;
+        if existing.as_deref() == Some(NATIVE_TREE) { return Ok("present".into()); }
+        if existing.as_deref().is_some_and(|t| !needs_update(t)) { return Err("existing-invalid"); }
+        if existing.is_some() != (action == "update") { return Err("existing-invalid"); }
+        fs::create_dir_all(&root).map_err(disk_error)?;
+        if !directory(&root) { return Err("disk"); }
+        let backup = root.join("portable.previous");
+        if is_existing(&backup) { return Err("existing-invalid"); }
+        let copy = src.as_deref().or_else(|| (existing.as_deref() == Some(PACKAGE_TREE)).then_some(target.as_path()));
+        if copy.is_some_and(|p| !current_tree(p).is_ok_and(|h| h.is_some_and(|t| t == PACKAGE_TREE || t == NATIVE_TREE))) {
+            return Err("unsupported-local");
         }
-        fs::create_dir_all(&root).map_err(|_| "disk")?;
-        if !directory(&root) {
-            return Err("disk");
-        }
-        let stage = tempfile::Builder::new()
-            .prefix(".companion-")
-            .tempdir_in(&root)
-            .map_err(|_| "disk")?;
+        ensure_space(&root, copy.is_none())?;
+        let stage = tempfile::Builder::new().prefix(".companion-").tempdir_in(&root).map_err(disk_error)?;
         let staged = stage.path().join("portable");
-        fs::create_dir(&staged).map_err(|_| "disk")?;
-        let allowed = if let Some(src) = src {
-            if !directory(&src) || !src.join("Coopanion.exe").is_file() || staged.starts_with(&src)
-            {
-                return Err("unsupported-local");
-            }
-            let tree = portable_tree(&src).map_err(|_| "unsupported-local")?;
-            if !approved_portable_tree(&tree, expected) {
-                return Err("unsupported-local");
-            }
-            copy_verified_tree(&src, &staged, 0, &mut super::TreeBudget::default())?;
-            tree
+        fs::create_dir(&staged).map_err(disk_error)?;
+        if let Some(copy) = copy {
+            if staged.starts_with(copy) { return Err("unsupported-local"); }
+            copy_verified_tree(copy, &staged, 0, &mut super::TreeBudget::default())?;
         } else {
             let zip = stage.path().join("sidecar.zip");
             fetch(&window, &zip)?;
             unpack(&zip, &staged)?;
-            PACKAGE_TREE.into()
-        };
-        if !staged.join("Coopanion.exe").is_file()
-            || portable_tree(&staged).map_err(|_| "checksum")? != allowed
-        {
-            return Err("checksum");
         }
-        if is_existing(&target) {
-            return Err("existing-invalid");
+        if !portable_tree(&staged).is_ok_and(|t| t == NATIVE_TREE) {
+            apply_native(&staged)?;
         }
-        fs::rename(&staged, &target).map_err(|_| "disk")?;
-        Ok("installed".into())
-    })
-    .await
-    .map_err(|_| "disk".to_string())?
-    .map_err(str::to_owned)
+        if !staged.join("Coopanion.exe").is_file() { return Err("checksum"); }
+        let updating = existing.is_some();
+        if updating { super::stop_for_provision(&app)?; }
+        install_native(&staged, &target, &backup, updating)?;
+        Ok(if updating { "updated" } else { "installed" }.into())
+    }).await.map_err(|_| "disk".to_string())?.map_err(str::to_owned)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn failed_swap_restores_old_runtime_without_touching_profile() {
+        let root = tempfile::tempdir().unwrap();
+        let target = root.path().join("portable");
+        let backup = root.path().join("portable.previous");
+        let staged = root.path().join("missing");
+        let profile = root.path().join("personal-profile-marker");
+        fs::create_dir(&target).unwrap();
+        fs::write(target.join("keep.txt"), "old runtime").unwrap();
+        fs::write(&profile, "old profile").unwrap();
+        assert!(install_native(&staged, &target, &backup, true).is_err());
+        assert!(!backup.exists());
+        assert_eq!(fs::read_to_string(target.join("keep.txt")).unwrap(), "old runtime");
+        assert_eq!(fs::read_to_string(profile).unwrap(), "old profile");
+    }
+
+    #[test]
+    fn unverified_base_cannot_be_patched() {
+        let root = tempfile::tempdir().unwrap();
+        assert_eq!(apply_native(root.path()), Err("checksum"));
+    }
+
     #[test]
     fn companion_archive_paths_are_portable() {
         for name in ["Coopanion.exe", "resources/app/figure.json", "locales/"] {

@@ -14,7 +14,7 @@ export const petState = createStore<Pet | null>(null);
 
 const eventName = "island-coopanion-host";
 const invoke = (action: string, data: unknown = {}) => command("coopanion_control", { action, data });
-type Action = "dock" | "release" | "retry" | "hydration.due" | "pet.sleep" | Figure;
+type Action = "dress" | "dock" | "release" | "retry" | "hydration.due" | "pet.sleep" | Figure;
 export const requestPet = (detail: Action) => window.dispatchEvent(new CustomEvent(eventName, { detail }));
 export const openPetSettings = () => {
 	localStorage.setItem("settings_navigate", `/plugins/${PET_ID}`);
@@ -70,21 +70,44 @@ export function PetPanel({ settings }: { settings: Record<string, unknown> }) {
 				? "Coo"
 				: t("pluginSettings.petTitle");
 	const away = place === "desktop";
-	const status = pet?.retry
-		? "petRetry"
-		: place === "island"
-			? "petOnIsland"
-			: away
-				? "petOnDesktop"
-				: place === "offline"
-					? "petOffline"
-					: "petConnecting";
+	const status = pet?.standaloneOpen
+		? "petStandaloneOpen"
+		: pet?.retry
+			? "petRetry"
+			: place === "island"
+				? "petOnIsland"
+				: away
+					? "petOnDesktop"
+					: place === "offline"
+						? "petOffline"
+						: "petConnecting";
 	const canStart = settings.allowSidecar === true;
 	const ActionIcon = away ? ArrowUpLeft : ArrowDownRight;
 	const primary =
 		"inline-flex min-h-10 max-w-full shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-3.5 text-[13px] font-semibold text-black transition hover:bg-white/85 active:scale-[.96] motion-reduce:transform-none disabled:opacity-55";
 	const secondary =
 		"grid size-10 flex-none place-items-center rounded-full bg-white/9 text-white/85 transition hover:bg-white/16 hover:text-white active:scale-95 motion-reduce:transform-none";
+	if (pet?.nativeDock) {
+		return (
+			<div data-panel-fill className="flex h-full flex-wrap items-center justify-center gap-2">
+				<button type="button" data-no-drag className={primary} onClick={() => requestPet("dress")}>
+					{t("pluginSettings.petNativeDress")}
+				</button>
+				{usable && (
+					<button
+						type="button"
+						data-no-drag
+						className={secondary}
+						title={t(away ? "pluginSettings.petDock" : "pluginSettings.petRelease")}
+						aria-label={t(away ? "pluginSettings.petDock" : "pluginSettings.petRelease")}
+						onClick={() => requestPet(away ? "dock" : "release")}
+					>
+						<ActionIcon size={17} />
+					</button>
+				)}
+			</div>
+		);
+	}
 	return (
 		<div
 			data-panel-fill
@@ -200,11 +223,20 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 		};
 		const fail = () => place({ place: "offline" });
 		const coords = () => {
-			const surface =
-				document.querySelector("[data-pet-side-island][data-hit] [data-pet-face]") ??
-				document.querySelector("[data-island-surface]");
-			const hit = surface?.closest("[data-hit]");
-			if (!hit || hit.closest("[inert], [aria-hidden=true]")) return;
+			// A native body must follow its dedicated dock, never the main alert’s moving panel.
+			const surface = petState.get()?.nativeDock
+				? document.querySelector("[data-pet-native-target]")
+				: (document.querySelector("[data-pet-side-island][data-hit] [data-pet-face]") ??
+					document.querySelector("[data-island-surface]"));
+			const hit = surface?.closest("[data-hit], [data-pet-native-target]");
+			// A parked native target is intentionally not exposed as an extra keyboard stop.
+			// Its geometry remains authoritative for moving/releasing the real Electron pet.
+			if (
+				!hit ||
+				hit.closest("[inert]") ||
+				(!hit.matches("[data-pet-native-target]") && hit.closest("[aria-hidden=true]"))
+			)
+				return;
 			const r = surface?.getBoundingClientRect();
 			if (!r?.width || !r.height) return;
 			return {
@@ -215,7 +247,8 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 			};
 		};
 		const syncing = () => {
-			if (petState.get()?.place !== "desktop") return;
+			const pet = petState.get();
+			if (pet?.place !== "desktop" && !(pet?.nativeDock && pet.place === "island")) return;
 			const islandRect = coords();
 			if (!islandRect) return;
 			const key = JSON.stringify(islandRect);
@@ -236,8 +269,9 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 					askedStart = true;
 					await invoke("start");
 				}
-			} catch {
-				fail();
+			} catch (error) {
+				if (String(error).includes("standalone-running")) place({ place: "offline", standaloneOpen: true });
+				else fail();
 			} finally {
 				connecting = false;
 			}
@@ -255,6 +289,10 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 				const next = petState.get();
 				if (next && next.place !== "offline") place({ ...next, busy: false, retry: true });
 			};
+			if (name === "dress") {
+				if (pet.nativeDock) void invoke("dress").catch(retry);
+				return;
+			}
 			if (name === "dock" || name === "release") {
 				if (pet.busy || (name === "dock") !== (pet.place === "desktop")) return;
 				const islandRect = coords();
@@ -267,10 +305,12 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 				timer = window.setTimeout(() => {
 					if (petState.get()?.busy) retry();
 				}, 3800);
-				void invoke(
-					name,
-					name === "dock" ? {} : { islandRect, impulse: { vx: reduced() ? 0 : 140, vy: reduced() ? 0 : -100 } },
-				).catch(retry);
+				const move = () =>
+					invoke(
+						name,
+						name === "dock" ? {} : { islandRect, impulse: { vx: reduced() ? 0 : 140, vy: reduced() ? 0 : -100 } },
+					);
+				void (name === "dock" && pet.nativeDock ? invoke("bounds", { islandRect }).then(move) : move()).catch(retry);
 			} else if ((name === "coo" || name === "ruian-wolf") && pet.figuresV1) {
 				window.clearTimeout(swap);
 				swap = window.setTimeout(() => {

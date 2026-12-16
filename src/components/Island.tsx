@@ -346,7 +346,7 @@ export function Island() {
 		!updateVersion &&
 		mode !== "hidden" &&
 		mode !== "swallowed" &&
-		!focused?.view.forceExpanded &&
+		(!focused?.view.forceExpanded || pet.nativeDock) &&
 		ctl.entries.some((e) => e.module.id === PET_ID)
 			? petPlacement({
 					mainWidth: g.width,

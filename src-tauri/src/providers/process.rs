@@ -119,6 +119,29 @@ pub fn find_exe(stem: &str) -> Option<PathBuf> {
     }
 }
 
+/// The exe paths of matching running processes, capped and deduplicated.
+#[cfg(feature = "coopanion")]
+pub fn find_exes(stem: &str, limit: usize) -> Vec<PathBuf> {
+    unsafe {
+        let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0) else { return Vec::new() };
+        let mut entry = PROCESSENTRY32W { dwSize: size_of::<PROCESSENTRY32W>() as u32, ..Default::default() };
+        let mut more = Process32FirstW(snapshot, &mut entry).is_ok();
+        let mut found = Vec::new();
+        while more && found.len() < limit {
+            let len = entry.szExeFile.iter().position(|&c| c == 0).unwrap_or(entry.szExeFile.len());
+            let name = String::from_utf16_lossy(&entry.szExeFile[..len]);
+            if exe_stem(Path::new(&name)) == stem
+                && let Some(path) = exe_path(entry.th32ProcessID).filter(|path| !found.contains(path))
+            {
+                found.push(path);
+            }
+            more = Process32NextW(snapshot, &mut entry).is_ok();
+        }
+        let _ = CloseHandle(snapshot);
+        found
+    }
+}
+
 /// An exe's icon as a PNG data URL (cached: it never changes for a given file).
 pub fn app_icon(path: &Path) -> Option<String> {
     if let Some(icon) = ICONS.lock().unwrap().get(path) {
