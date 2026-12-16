@@ -9,7 +9,9 @@ const NOTICE_MS = 10_000;
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
 	"0.9.58": {
-		en: ["Choose Starry Wolf in Coopanion’s dress-up panel. The new optional portable pack includes four poses, and the existing Coo pack still works."],
+		en: [
+			"Choose Starry Wolf in Coopanion’s dress-up panel. The new optional portable pack includes four poses, and the existing Coo pack still works.",
+		],
 		zh: ["在 Coopanion 的换装面板选择星星小狼。新版可选便携包自带四种姿势，原来的 Coo 便携包仍可继续使用。"],
 	},
 	"0.9.57": {
