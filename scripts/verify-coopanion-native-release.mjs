@@ -210,8 +210,46 @@ try {
 				24000,
 			);
 			console.log("Signed build: compact and expanded split island geometry and full original settings HWND verified.");
-			await view.evalCode('window.dispatchEvent(new CustomEvent("island-coopanion-host",{detail:"release"})); true');
-			await waitFor(async () => (await readPair())?.away === true, "original pet releases to desktop");
+			execFileSync(
+				"powershell.exe",
+				[
+					"-NoProfile",
+					"-Command",
+					'$path=Join-Path $env:LOCALAPPDATA "com.heyyczer.dynamicisland/coopanion/portable/Coopanion.exe"; Get-Process Coopanion -ErrorAction SilentlyContinue | Where-Object {$_.Path -eq $path -and $_.MainWindowTitle -eq "Coopanion" -and $_.MainWindowHandle -ne 0} | ForEach-Object {[void]$_.CloseMainWindow()}; exit 0',
+				],
+				{ windowsHide: true },
+			);
+			await waitFor(() => originalWindows().length === 0, "explicitly close the verified native settings dialog");
+			await waitFor(
+				async () => {
+					const value = await readPair();
+					return value && !value.away && !value.txt.includes(alert.title) && value.y < 0.5;
+				},
+				"normal dock after dismissing the synthetic alert",
+				15000,
+			);
+			const display = await view.evalCode(
+				'(()=>{const r=document.querySelector("[data-pet-native-target]").getBoundingClientRect();return {x:Math.round(screenX+r.x),y:Math.round(screenY+r.y),width:Math.round(r.width),height:Math.round(r.height)}})()',
+			);
+			assert(display.width > 12 && display.height > 12, "valid current native target");
+			await view.evalCode(
+				'(()=>{const api=window.__TAURI_INTERNALS__;const id=api.transformCallback(event=>{window.islandQaActualNativeState=event.payload;});return api.invoke("plugin:event|listen",{event:"coopanion://state",target:{kind:"Any"},handler:id});})()',
+			);
+			await invoke(view, "coopanion_control", {
+				action: "release",
+				data: { islandRect: display, impulse: { vx: 120, vy: 100 } },
+			});
+			await waitFor(
+				() => view.evalCode("window.islandQaActualNativeState?.docked === false"),
+				"authenticated native window released to desktop",
+				14000,
+			);
+			await waitFor(
+				async () => (await readPair())?.away === true,
+				"native state restores the separate recall affordance",
+				14000,
+			);
+			console.log("Signed build native release to the desktop and recall affordance verified.");
 			await invoke(view, "coopanion_control", { action: "stop", data: {} });
 			await invoke(settings, "plugin_save_settings", {
 				plugins: [entry],
