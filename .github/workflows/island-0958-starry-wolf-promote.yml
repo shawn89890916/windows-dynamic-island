@@ -1,0 +1,118 @@
+name: Promote exact verified Island 0.9.58 stable release
+
+on:
+  push:
+    branches: [review/coopanion-starry-wolf-promote-0958]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: coopanion-starry-wolf-0958-promote
+  cancel-in-progress: false
+
+env:
+  GH_REPO: shawn89890916/windows-dynamic-island
+  CANDIDATE_SHA: 51d9cb1e7708cd26acb25a4d8580d8a18dc948c7
+  CANDIDATE_RUN: "49684903853"
+  DRAFT_ID: "484066675"
+  TAG: v0.9.58
+  VERSION: "0.9.58"
+  RUNTIME_RUN: "49685112519"
+  RUNTIME_SHA: ac28fec7f72728b8f67a4bed44d0710f01b6bf52
+  STABLE: v0.9.57
+  SIDECAR_SHA: 38f6c618e845864b0dcddad1193c84802ca624f4176bf9dc348b4154e0317631
+  SOURCE_SHA256: 8ef17ccfee5d05a2401559922151572efda4f554ef746dc46399c3b2ee28ffbf
+
+jobs:
+  candidate:
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/coopanion-starry-wolf-promote-0958' && github.event.after == github.sha && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-latest
+    environment: windows-signed-candidate
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify approved immutable Windows run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run watch "$CANDIDATE_RUN" --repo "$GH_REPO" --exit-status --interval 15
+          gh run watch "$RUNTIME_RUN" --repo "$GH_REPO" --exit-status --interval 15
+          gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN" | jq -e --arg sha "$CANDIDATE_SHA"             '.head_sha == $sha and .head_branch == "review/coopanion-starry-wolf-0958" and .event == "push" and .conclusion == "success" and .path == ".github/workflows/island-0958-starry-wolf-candidate.yml" and .run_attempt == 1'
+          gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN/jobs" | jq -e             '[.jobs[]|select(.conclusion=="success")|.name] | sort == ["Sign host candidate, never publish","Validate, install, and hash exact sealed host candidate"]'
+          gh api "repos/$GH_REPO/actions/runs/$RUNTIME_RUN" | jq -e --arg sha "$RUNTIME_SHA" '.head_sha == $sha and .head_branch == "review/coopanion-starry-wolf-runtime-0958" and .conclusion == "success" and .run_attempt == 1'
+          gh run download "$CANDIDATE_RUN" --name "island-0958-signed-host-$CANDIDATE_SHA" --dir sealed
+      - name: Verify signatures and exact candidate bytes
+        env:
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          node scripts/seal-release-candidate.mjs unseal sealed candidate "$VERSION" "$CANDIDATE_SHA" "$GH_REPO"
+          node scripts/release-candidate.mjs verify candidate "$VERSION" "$CANDIDATE_SHA" "$GH_REPO"
+
+  release:
+    needs: candidate
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/coopanion-starry-wolf-promote-0958' && github.event.after == github.sha && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-latest
+    environment: windows-signed-candidate
+    permissions:
+      contents: write
+      actions: read
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Read frozen draft and verify exact download hashes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" == "v0.9.58" ]]
+          [[ "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" == "$STABLE" ]]
+          gh api "repos/$GH_REPO/releases/$DRAFT_ID" > draft.json
+          jq -e --arg tag "$TAG" --arg sha "$CANDIDATE_SHA" '.draft and (.prerelease == false) and .tag_name == $tag and .target_commitish == $sha' draft.json
+          jq -e --slurpfile allow .github/qa/coopanion-starry-wolf-0958-assets.json             '[.assets[]|{name,digest}]|sort_by(.name) == ($allow[0]|sort_by(.name))' draft.json
+          mkdir staged
+          jq -r '.assets[]|[.id,.name,.digest]|@tsv' draft.json | while IFS=$'	' read -r id name digest; do
+            [[ "$name" =~ ^[A-Za-z0-9._-]+$ ]]
+            gh api "repos/$GH_REPO/releases/assets/$id" -H 'Accept: application/octet-stream' > "staged/$name"
+            printf '%s  %s\n' "${digest#sha256:}" "staged/$name" | sha256sum -c -
+          done
+          printf '%s  %s\n' "$SIDECAR_SHA" staged/Coopanion-0.2.28-starry-wolf-win-x64-portable.zip | sha256sum -c -
+          printf '%s  %s\n' "$SOURCE_SHA256" staged/Coopanion-Island-0.9.58-Source.zip | sha256sum -c -
+          jq -e '.manifest.id=="com.island.coopanion" and ([.manifest.settings[]|select(.key=="allowSidecar" and .default==false)]|length)==1' staged/com.island.coopanion.island-plugin.json
+      - name: Upload exact signed stable files and publish after all checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          gh run download "$CANDIDATE_RUN" --name "island-0958-signed-host-$CANDIDATE_SHA" --dir sealed
+          node scripts/seal-release-candidate.mjs unseal sealed candidate "$VERSION" "$CANDIDATE_SHA" "$GH_REPO"
+          node scripts/release-candidate.mjs verify candidate "$VERSION" "$CANDIDATE_SHA" "$GH_REPO"
+          mkdir public-files
+          for file in "Dynamic.Island_${VERSION}_x64-portable.zip" "Dynamic.Island_${VERSION}_x64-setup.exe" "Dynamic.Island_${VERSION}_x64-setup.exe.sig" "Dynamic.Island_${VERSION}_x64_en-US.msi" "Dynamic.Island_${VERSION}_x64_en-US.msi.sig" latest.json candidate.json; do
+            cp "candidate/$file" "public-files/$file"
+          done
+          (
+            cd public-files
+            sha256sum ./* ../staged/* | sed -e 's#  ../staged/#  #' -e 's#  ./#  #' > SHA256SUMS.txt
+          )
+          for p in public-files/*; do
+            name=$(basename "$p")
+            expected="sha256:$(sha256sum "$p"|cut -d' ' -f1)"
+            gh api --method POST "https://uploads.github.com/repos/$GH_REPO/releases/$DRAFT_ID/assets?name=$name"               -H 'Content-Type: application/octet-stream' --input "$p"               | jq -e --arg name "$name" --arg digest "$expected" '.name == $name and .digest == $digest'
+          done
+          gh api "repos/$GH_REPO/releases/$DRAFT_ID" > all.json
+          expected_names=$(printf '%s\n' public-files/* staged/*|sed 's#^.*/##'|sort)
+          actual_names=$(jq -r '.assets[].name' all.json|sort)
+          [[ "$actual_names" == "$expected_names" ]]
+          jq -e --arg tag "$TAG" --arg sha "$CANDIDATE_SHA" '.draft and (.prerelease == false) and .tag_name == $tag and .target_commitish == $sha' all.json
+          [[ "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" == "$STABLE" ]]
+          gh api --method PATCH "repos/$GH_REPO/releases/$DRAFT_ID" -F draft=false -F prerelease=false -f make_latest=true             | jq -e --arg tag "$TAG" '.tag_name == $tag and .draft == false and .prerelease == false'
+          [[ "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" == "$TAG" ]]

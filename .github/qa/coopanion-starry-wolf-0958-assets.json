@@ -1,0 +1,18 @@
+[
+  {
+    "name": "Coopanion-0.2.28-starry-wolf-win-x64-portable.zip",
+    "digest": "sha256:38f6c618e845864b0dcddad1193c84802ca624f4176bf9dc348b4154e0317631"
+  },
+  {
+    "name": "Coopanion-Island-0.9.58-Source.zip",
+    "digest": "sha256:8ef17ccfee5d05a2401559922151572efda4f554ef746dc46399c3b2ee28ffbf"
+  },
+  {
+    "name": "com.island.coopanion.island-plugin.json",
+    "digest": "sha256:b28e8b6fe5514e78fda68363724f345758172abc6f29e3c6a3ff764d77499cb8"
+  },
+  {
+    "name": "Starry-Wolf-0.1.2.coopanion.zip",
+    "digest": "sha256:8c5b86c02ac421ca5aab7901fd1bf54ba82c67181a8afb4187de2f73de16a223"
+  }
+]
