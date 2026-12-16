@@ -30,7 +30,7 @@ import { mountHints, tipOf, tipWithoutNote } from './hints.js';
 
 const $ = (s) => document.querySelector(s);
 import { magnet } from './island.js';
-import { parkedPoint, parkMotion } from './native-dock.js';
+import { parkedPoint, parkMotion, startsNativeDockDrag, completesNativeDockGrab } from './native-dock.js';
 const host = window.petHost || null;
 let islandMagnet, pendingLaunch, portraitGeneration = 0;
 let dockRect, dockTransition, dockBody, dockPosition;
@@ -177,6 +177,7 @@ function clearNativeDock() {
 function stepNativeDock(l, now) {
   if (!dockRect || !body || !l) return false;
   if (l.mode === 'drag') {
+    if (!startsNativeDockDrag(l.mode, pressing, dockDragPointer)) return true;
     clearNativeDock();
     islandMagnet.update({ type: 'drag-left' }, now);
     host.islandAction('drag-left');
@@ -2877,7 +2878,7 @@ const up = (e) => {
   const at = { x: e?.clientX ?? lastPointer.x, y: e?.clientY ?? lastPointer.y, t: e?.timeStamp ?? performance.now() };
   const cancel = e?.type === 'pointercancel';
   // Release location comes from the real captured pointer, not periodic desktop mouse sampling.
-  const ended = pressing;
+  const ended = completesNativeDockGrab(pressing, dockDragPointer, e?.pointerId);
   pressing = false; dockDragPointer = null;
   body?.pointer(cancel ? 'cancel' : 'up', at); stage.style.cursor = '';
   if (ended) islandMagnet?.release({ x: window.screenX + at.x, y: window.screenY + at.y }, performance.now(), cancel);
@@ -2941,7 +2942,7 @@ window.addEventListener('pointerup', async (e) => {
   if (following) { await following; up(); return; }
   if (!outside({ x: e.clientX, y: e.clientY }) || at()?.mode !== 'drag' || !host?.followCursor) { up(e); return; }
   // let go of past the window's edge in one move: over another display the window follows and the pet drops there
-  const to = await moveToCursorDisplay(() => { pressing = false; stage.style.cursor = ''; }, (to) => body?.drop({ x: to.x, y: to.y }));
+  const to = await moveToCursorDisplay(() => { pressing = false; dockDragPointer = null; stage.style.cursor = ''; }, (to) => body?.drop({ x: to.x, y: to.y }));
   if (!to) up(e);
 }, true);
 window.addEventListener('pointercancel', (e) => { if (e.pointerId === dockDragPointer || e.target === stage) up(e); }, true);

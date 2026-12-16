@@ -12,7 +12,7 @@ use tauri::{Emitter, Manager, WebviewWindow};
 
 const PACKAGE_URL: &str = "https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.58/Coopanion-0.2.28-starry-wolf-win-x64-portable.zip";
 const PACKAGE_SHA: &str = "38f6c618e845864b0dcddad1193c84802ca624f4176bf9dc348b4154e0317631";
-const NATIVE_TREE: &str = "1eae40624f0fd533eee4dd60bb612207f1766d21929fc25c303cc7e263efe1fb";
+const NATIVE_TREE: &str = "3a96bfb1815522c9c96c649ac086bf23eaa560bb8889647c5e8c1ba9387da923";
 pub(super) const PACKAGE_TREE: &str = "58ea6a515f20e0ab0e42cb0e8f3ad7474db4cd0c43d37da337dda4ff1cbed304";
 const PACKAGE_BYTES: u64 = 214_814_012;
 const MAX_EXPANDED: u64 = 900 * 1024 * 1024;
@@ -363,10 +363,19 @@ pub async fn request(
         if !directory(&root) { return Err("disk"); }
         let backup = root.join("portable.previous");
         if is_existing(&backup) { return Err("existing-invalid"); }
+        // A caller-supplied folder needs an independent fingerprint. The in-place
+        // predecessor was already checked above; the staged copy will be checked
+        // again before any trusted bytes replace it.
+        let selected_tree = if let Some(path) = src.as_deref() {
+            let tree = current_tree(path).map_err(|_| "unsupported-local")?;
+            if !tree.as_deref().is_some_and(|h| h == PACKAGE_TREE || h == NATIVE_TREE) {
+                return Err("unsupported-local");
+            }
+            tree
+        } else {
+            None
+        };
         let copy = src.as_deref().or_else(|| (existing.as_deref() == Some(PACKAGE_TREE)).then_some(target.as_path()));
-        if copy.is_some_and(|p| !current_tree(p).is_ok_and(|h| h.is_some_and(|t| t == PACKAGE_TREE || t == NATIVE_TREE))) {
-            return Err("unsupported-local");
-        }
         ensure_space(&root, copy.is_none())?;
         let stage = tempfile::Builder::new().prefix(".companion-").tempdir_in(&root).map_err(disk_error)?;
         let staged = stage.path().join("portable");
@@ -379,7 +388,12 @@ pub async fn request(
             fetch(&window, &zip)?;
             unpack(&zip, &staged)?;
         }
-        if !portable_tree(&staged).is_ok_and(|t| t == NATIVE_TREE) {
+        if selected_tree.as_deref() == Some(NATIVE_TREE) {
+            if !portable_tree(&staged).is_ok_and(|tree| tree == NATIVE_TREE) {
+                return Err("checksum");
+            }
+        } else {
+            // The patch validates both the official source and the exact result.
             apply_native(&staged)?;
         }
         if !staged.join("Coopanion.exe").is_file() { return Err("checksum"); }
@@ -442,8 +456,22 @@ mod tests {
         let Ok(src) = std::env::var("ISLAND_COOPANION_TEST_ZIP") else {
             return;
         };
-        let dest = tempfile::tempdir().unwrap();
-        unpack(Path::new(&src), dest.path()).unwrap();
-        assert_eq!(portable_tree(dest.path()).unwrap(), PACKAGE_TREE);
+        let root = tempfile::tempdir().unwrap();
+        let target = root.path().join("portable");
+        let staged = root.path().join("staged");
+        let backup = root.path().join("portable.previous");
+        let profile = root.path().join("user profile");
+        fs::create_dir(&target).unwrap();
+        fs::create_dir(&staged).unwrap();
+        fs::write(&profile, "preserved test profile").unwrap();
+        unpack(Path::new(&src), &target).expect("match the genuine public archive layout");
+        assert_eq!(portable_tree(&target).unwrap(), PACKAGE_TREE);
+        assert_eq!(status_of(&target), "update");
+        copy_verified_tree(&target, &staged, 0, &mut super::super::TreeBudget::default()).expect("copy the verified predecessor offline");
+        apply_native(&staged).expect("reproduce the exact new runtime from the official archive");
+        assert_eq!(portable_tree(&staged).unwrap(), NATIVE_TREE);
+        install_native(&staged, &target, &backup, true).expect("install via the real atomic swap");
+        assert_eq!(status_of(&target), "present");
+        assert_eq!(fs::read_to_string(profile).unwrap(), "preserved test profile");
     }
 }

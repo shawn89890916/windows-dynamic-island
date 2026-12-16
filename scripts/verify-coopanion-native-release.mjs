@@ -9,8 +9,8 @@ assert.equal(process.env.GITHUB_ACTIONS, "true");
 assert.ok(exe && plugin);
 const debug = "http://127.0.0.1:48357";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-async function waitFor(fn, desc) {
-	for (const end = Date.now() + 75_000; Date.now() < end; ) {
+async function waitFor(fn, desc, timeoutMs = 75_000) {
+	for (const end = Date.now() + timeoutMs; Date.now() < end; ) {
 		try {
 			const value = await fn();
 			if (value) return value;
@@ -108,13 +108,26 @@ try {
 					),
 				"localized real update action",
 			);
-			await settings.evalCode(
-				'[...document.querySelectorAll("button")].find(e=>/Update desktop pet|更新桌宠/.test(e.textContent)).click(); true',
+			await settings.evalCode(`(() => {
+				const outcomes={success:/Desktop pet updated|桌宠已更新/, error:/couldn.t be installed|Free up space|桌宠未安装|请腾出/};
+				const observed = window.__islandQaObserved = {};
+				new MutationObserver(() => {
+					const body = document.body.innerText;
+					if (outcomes.success.test(body)) observed.success=true;
+					if (outcomes.error.test(body)) observed.error=[...body.split("\n")].find(s=>outcomes.error.test(s));
+				}).observe(document.body,{subtree:true,childList:true,characterData:true});
+				const button=[...document.querySelectorAll("button")].find(e=>/^(Update desktop pet|更新桌宠)$/.test(e.textContent.trim()));
+				if(!button || button.disabled) throw Error("Exact update action is not available");
+				button.click();
+				return true;
+			})()`);
+			const outcome = await waitFor(
+				async () => settings.evalCode("window.__islandQaObserved?.error || window.__islandQaObserved?.success"),
+				"visible completion of the actual offline desktop pet update",
+				210_000,
 			);
-			await waitFor(
-				async () => (await invoke(settings, "coopanion_provision", { action: "status" })) === "present",
-				"verified offline update from existing runtime",
-			);
+			assert.equal(outcome, true, "the upgrade UI must report success rather than a handled error");
+			assert.equal(await invoke(settings, "coopanion_provision", { action: "status" }), "present");
 			assert.equal(await readFile(note, "utf8"), stub);
 			assert.equal(await view.evalCode('Boolean(document.querySelector("[data-pet-native-target]"))'), false);
 			await invoke(settings, "plugin_save_settings", {

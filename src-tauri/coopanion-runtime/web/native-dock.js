@@ -11,3 +11,12 @@ export function parkMotion(a,b,t) {
   t=clamp(t,0,1);const s=t*t*(3-2*t);
   return {x:a.x+(b.x-a.x)*s,y:a.y+(b.y-a.y)*s};
 }
+
+export function startsNativeDockDrag(mode, pressing, captured) {
+  // The iframe's last held frame can arrive after pointer-up and its dock acknowledgement.
+  return mode === 'drag' && pressing && captured !== null;
+}
+export function completesNativeDockGrab(pressing, captured, pointer) {
+  // Native button state can already be zero as the captured up event is delivered.
+  return pressing || (captured !== null && captured === pointer);
+}

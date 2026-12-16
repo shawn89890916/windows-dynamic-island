@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { intersects, magnet } from "../src-tauri/coopanion-runtime/web/island.js";
+import { completesNativeDockGrab, startsNativeDockDrag } from "../src-tauri/coopanion-runtime/web/native-dock.js";
 
 const rect = { x: 100, y: 70, width: 48, height: 40 };
 function free() {
@@ -100,4 +101,14 @@ test("land is a valid last swept frame only after real flight has started", () =
 		m.step(mode, { x: 125, y: 35 }, 92);
 		assert.equal(docks(events), mode === "land" ? 1 : 0);
 	}
+});
+
+test("late iframe drag frames do not unpark a pet after pointer-up", () => {
+	assert.equal(startsNativeDockDrag("drag", false, null), false);
+	assert.equal(startsNativeDockDrag("drag", false, 1), false);
+	assert.equal(startsNativeDockDrag("drag", true, 1), true);
+	assert.equal(startsNativeDockDrag("land", true, 1), false);
+	assert.equal(completesNativeDockGrab(false, 1, 1), true);
+	assert.equal(completesNativeDockGrab(false, 1, 2), false);
+	assert.equal(completesNativeDockGrab(false, null, null), false);
 });
