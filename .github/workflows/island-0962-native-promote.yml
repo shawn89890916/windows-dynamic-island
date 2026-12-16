@@ -40,19 +40,26 @@ jobs:
           test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
           gh api "repos/$GH_REPO/actions/runs/49763121097" | jq -e --arg sha "$CANDIDATE_SHA" '.head_sha == $sha and .conclusion == "success" and .path == ".github/workflows/check.yml"'
           gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN" | jq -e --arg sha "$CANDIDATE_SHA" '
-            .head_sha == $sha and .head_branch == "review/coopanion-native-0962"
-            and .event == "push" and .conclusion == "success"
-            and .path == ".github/workflows/island-0962-native-candidate.yml" and .run_attempt == 1'
+            .head_sha == $sha and .head_branch == "review/coopanion-native-0962" and .event == "push"
+            and .status == "completed" and .path == ".github/workflows/island-0962-native-candidate.yml" and .run_attempt == 1'
           gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN/jobs" | jq -e '
+            [.jobs[] | select(.name == "Sign host candidate, never publish" and .conclusion=="success")
+             | .steps[] | select(.name=="Seal candidate files" and .conclusion=="success") | .conclusion] == ["success"]'
+          gh api "repos/$GH_REPO/actions/runs/49766031618" | jq -e '
+            .head_sha == "9403d95da23e21dc3da654e89a60c9fbc3626648" and .head_branch == "review/coopanion-native-accept-0962"
+            and .event == "push" and .conclusion == "success" and .path == ".github/workflows/island-0962-native-notice-replay.yml" and .run_attempt == 1'
+          gh api "repos/$GH_REPO/actions/runs/49766031618/jobs" | jq -e '
             [.jobs[] | select(.conclusion=="success") | .name] | sort ==
-            ["Sign host candidate, never publish", "Validate, install, and hash exact sealed host candidate", "Verify actual 0.9.61 upgrade then both native summaries"]'
-          gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN/jobs" | jq -e '
-            [.jobs[] | select(.name == "Validate, install, and hash exact sealed host candidate")
-            | .steps[] | select(.name == "Verify native desktop pet migration and clean install")
-            | .conclusion] == ["success"]'
+            ["Verify actual 0.9.61 upgrade then both native summaries (en)", "Verify actual 0.9.61 upgrade then both native summaries (zh-CN)"]'
+          gh api "repos/$GH_REPO/actions/runs/49766281445" | jq -e '
+            .head_sha == "f85e12dc6e98c4249a3ca1828ca5622691c9c874" and .head_branch == "review/coopanion-native-runtime-0962"
+            and .event == "push" and .conclusion == "success" and .path == ".github/workflows/island-0962-native-runtime-replay.yml" and .run_attempt == 1'
+          gh api "repos/$GH_REPO/actions/runs/49766281445/jobs" | jq -e '
+            [.jobs[] | select(.name == "Validate, install, and hash exact sealed host candidate" and .conclusion=="success")
+             | .steps[] | select(.name == "Verify native desktop pet migration and clean install") | .conclusion] == ["success"]'
           gh run download "$CANDIDATE_RUN" --name "island-0962-signed-host-$CANDIDATE_SHA" --dir sealed
           node scripts/seal-release-candidate.mjs unseal sealed candidate "$VERSION" "$CANDIDATE_SHA" "$GH_REPO"
-          node scripts/release-candidate.mjs verify candidate "$VERSION" "$CANDIDATE_SHA" "$GH_REPO"
+          test "$(node scripts/release-candidate.mjs verify candidate "$VERSION" "$CANDIDATE_SHA" "$GH_REPO")" = "3f79f86a295ee6e7f68d0f0abb823f61b40952ad102b93cd444cb16826af8b0f"
   release:
     needs: verify
     if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/coopanion-native-promote-0962' && github.event.after == github.sha && !github.event.deleted && !github.event.forced
@@ -83,7 +90,7 @@ jobs:
           fi
           gh run download "$CANDIDATE_RUN" --name "island-0962-signed-host-$CANDIDATE_SHA" --dir sealed
           node scripts/seal-release-candidate.mjs unseal sealed candidate "$VERSION" "$CANDIDATE_SHA" "$GH_REPO"
-          node scripts/release-candidate.mjs verify candidate "$VERSION" "$CANDIDATE_SHA" "$GH_REPO"
+          test "$(node scripts/release-candidate.mjs verify candidate "$VERSION" "$CANDIDATE_SHA" "$GH_REPO")" = "3f79f86a295ee6e7f68d0f0abb823f61b40952ad102b93cd444cb16826af8b0f"
           ( cd candidate; sha256sum -- * > SHA256SUMS.txt )
           gh release create "$TAG" candidate/* --repo "$GH_REPO" --target "$CANDIDATE_SHA" --draft             --title "Dynamic Island $TAG" --notes-file "docs/changelog/island-$VERSION.md"
           draft_id="$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id")"
