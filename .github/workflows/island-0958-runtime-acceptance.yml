@@ -60,7 +60,7 @@ jobs:
           $folder = Join-Path $env:RUNNER_TEMP 'island-qa-gsudo'
           Expand-Archive -LiteralPath $zip -DestinationPath $folder
           $launchers = @(Get-ChildItem $folder -Recurse -Filter gsudo.exe -File)
-          $launcher = if ($launchers.Count -eq 1) { $launchers[0] } else { $launchers | Where-Object FullName -Match '[\/]x64[\/]' }
+          $launcher = if ($launchers.Count -eq 1) { $launchers[0] } else { $launchers | Where-Object { ($_.DirectoryName.Replace([char]92,[char]47).Split([char]47)) -contains 'x64' } | Select-Object -First 1 }
           if (!$launcher) { throw 'missing medium-integrity launcher' }
           if (!((& $launcher.FullName --integrity Medium --direct whoami.exe /groups) -match 'S-1-16-8192(\s|$)')) { throw 'unexpected QA integrity' }
           $target = Join-Path $env:RUNNER_TEMP 'IslandCandidateRuntime'
