@@ -1,6 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
 import { useEffect, useState } from "react";
 import { command } from "../../bridge";
+import { dockedCompanionPortrait } from "./coopanionPortrait";
 
 declare const COOPANION_POSES: Record<string, string>;
 const poses = typeof COOPANION_POSES === "undefined" ? {} : COOPANION_POSES;
@@ -140,6 +141,7 @@ export function CoopanionBackground({ settings = {} }: { settings?: Record<strin
 		};
 	}, [enabled, settings.motion]);
 	if (!enabled || (!pet.docked && !pet.magnet && !error)) return null;
+	const portrait = dockedCompanionPortrait(pet, poses);
 	return (
 		<div
 			data-coopanion=""
@@ -164,22 +166,7 @@ export function CoopanionBackground({ settings = {} }: { settings?: Record<strin
 						transition: "background 200ms",
 					}}
 				>
-					{pet.figure !== "ruian-wolf" && pet.portrait ? (
-						<img alt="" draggable={false} width={38} height={38} src={pet.portrait} />
-					) : pet.figure === "ruian-wolf" && poses.idle ? (
-						<img
-							alt=""
-							draggable={false}
-							width={38}
-							height={38}
-							src={
-								poses[pet.ai ? "waiting_approval" : pet.state === "sleepy" ? "low_battery" : (pet.state ?? "idle")] ??
-								poses.idle
-							}
-						/>
-					) : (
-						"◇"
-					)}
+					{portrait ? <img alt="" draggable={false} width={38} height={38} src={portrait} /> : "◇"}
 				</button>
 			) : (
 				<div style={{ width: 38, height: 38, borderRadius: 19, border: "1px dashed #6abafa" }} />
