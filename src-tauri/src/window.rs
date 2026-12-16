@@ -889,15 +889,17 @@ pub(crate) fn ensure_topmost(win: &WebviewWindow, force: bool) {
         }
         // Keep only the opted-in, verified native pet just above the main island;
         // neither window is activated and original Coopanion panels are untouched.
+        let fallback = if topmost { HWND_TOP } else { HWND_TOPMOST };
         #[cfg(feature = "coopanion")]
-        let predecessor = (win.label() == ISLAND_LABEL)
+        let after = (win.label() == ISLAND_LABEL)
             .then(|| crate::coopanion::paint_window(win.app_handle()))
-            .flatten();
+            .flatten()
+            .unwrap_or(fallback);
         #[cfg(not(feature = "coopanion"))]
-        let predecessor = None;
+        let after = fallback;
         let raised = SetWindowPos(
             hwnd,
-            Some(predecessor.unwrap_or(if topmost { HWND_TOP } else { HWND_TOPMOST })),
+            Some(after),
             0,
             0,
             0,
