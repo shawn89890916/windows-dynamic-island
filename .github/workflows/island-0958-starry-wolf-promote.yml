@@ -14,13 +14,13 @@ concurrency:
 
 env:
   GH_REPO: shawn89890916/windows-dynamic-island
-  CANDIDATE_SHA: 51d9cb1e7708cd26acb25a4d8580d8a18dc948c7
-  CANDIDATE_RUN: "49684903853"
+  CANDIDATE_SHA: c1050156a4330b09957485c6c299e36d49ec8959
+  CANDIDATE_RUN: "49689867130"
   DRAFT_ID: "484066675"
   TAG: v0.9.58
   VERSION: "0.9.58"
-  RUNTIME_RUN: "49688223140"
-  RUNTIME_SHA: a0c359f9b846f3abb5f891f856b9a4ae2e0987bc
+  RUNTIME_RUN: "49689978051"
+  RUNTIME_SHA: 8ad49032df8fb538d2c0cfc7a1a0e3f4a7e1e8a2
   STABLE: v0.9.57
   SIDECAR_SHA: 38f6c618e845864b0dcddad1193c84802ca624f4176bf9dc348b4154e0317631
   SOURCE_SHA256: 8ef17ccfee5d05a2401559922151572efda4f554ef746dc46399c3b2ee28ffbf
@@ -85,7 +85,7 @@ jobs:
           done
           printf '%s  %s\n' "$SIDECAR_SHA" staged/Coopanion-0.2.28-starry-wolf-win-x64-portable.zip | sha256sum -c -
           printf '%s  %s\n' "$SOURCE_SHA256" staged/Coopanion-Island-0.9.58-Source.zip | sha256sum -c -
-          jq -e '.manifest.id=="com.island.coopanion" and ([.manifest.settings[]|select(.key=="allowSidecar" and .default==false)]|length)==1' staged/com.island.coopanion.island-plugin.json
+          jq -e '.manifest.id=="com.island.coopanion" and ([.manifest.settings[]|select(.key=="allowSidecar" and .default==false)]|length)==1' staged/com.island.coopanion-0.1.1.island-plugin.json
       - name: Upload exact signed stable files and publish after all checks
         env:
           GH_TOKEN: ${{ github.token }}
@@ -114,5 +114,31 @@ jobs:
           [[ "$actual_names" == "$expected_names" ]]
           jq -e --arg tag "$TAG" --arg sha "$CANDIDATE_SHA" '.draft and (.prerelease == false) and .tag_name == $tag and .target_commitish == $sha' all.json
           [[ "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" == "$STABLE" ]]
+          # Market and host are one launch. The old plugin blob stays immutable and works on the old host.
+          market_id=432518664
+          plugin_file=com.island.coopanion-0.1.1.island-plugin.json
+          plugin_sha=e0001aba6375b9b5c8619fd10a1363d4b40eee3bc9280b3b124474a266cce669
+          gh api "repos/$GH_REPO/releases/$market_id" > market-before-release.json
+          jq -e '.tag_name == "plugins" and (.draft == false) and ([.assets[]|select(.id == 887752297 and .name == "com.island.coopanion-0.1.0.island-plugin.json" and .digest == "sha256:b28e8b6fe5514e78fda68363724f345758172abc6f29e3c6a3ff764d77499cb8")]|length)==1' market-before-release.json
+          old_catalog_id=$(jq -er '[.assets[]|select(.name == "catalog.json")] | select(length==1) | .[0].id' market-before-release.json)
+          old_catalog_sha=$(jq -er '[.assets[]|select(.name == "catalog.json")] | select(length==1) | .[0].digest | sub("^sha256:";"")' market-before-release.json)
+          mkdir market-before market-after
+          gh api "repos/$GH_REPO/releases/assets/$old_catalog_id" -H 'Accept: application/octet-stream' > market-before/catalog.json
+          printf '%s  %s\n' "$old_catalog_sha" market-before/catalog.json | sha256sum -c -
+          node scripts/promote-starry-wolf-market.mjs market-before/catalog.json "staged/$plugin_file" market-after/catalog.json
+          jq -e --slurpfile old market-before/catalog.json '(.plugins | map(select(.id != "com.island.coopanion"))) == ($old[0].plugins | map(select(.id != "com.island.coopanion")))' market-after/catalog.json
+          if ! jq -e --arg name "$plugin_file" '.assets[] | select(.name == $name)' market-before-release.json >/dev/null; then
+            gh api --method POST "https://uploads.github.com/repos/$GH_REPO/releases/$market_id/assets?name=$plugin_file" -H 'Content-Type: application/json' --input "staged/$plugin_file" | jq -e --arg name "$plugin_file" --arg digest "sha256:$plugin_sha" '.name == $name and .digest == $digest'
+          fi
+          gh api "repos/$GH_REPO/releases/$market_id" | jq -e --argjson id "$old_catalog_id" --arg name "$plugin_file" --arg sha "sha256:$plugin_sha" '([.assets[]|select(.name=="catalog.json" and .id==$id)]|length)==1 and ([.assets[]|select(.name==$name and .digest==$sha)]|length)==1'
+          if ! cmp -s market-before/catalog.json market-after/catalog.json; then
+            if ! gh release upload plugins market-after/catalog.json --repo "$GH_REPO" --clobber; then
+              gh release upload plugins market-before/catalog.json --repo "$GH_REPO" --clobber
+              exit 1
+            fi
+          fi
+          new_catalog_sha="sha256:$(sha256sum market-after/catalog.json | cut -d' ' -f1)"
+          gh api "repos/$GH_REPO/releases/$market_id" | jq -e --arg sha "$new_catalog_sha" '([.assets[]|select(.name=="catalog.json" and .digest==$sha)]|length)==1 and ([.assets[]|select(.id==887752297 and .name=="com.island.coopanion-0.1.0.island-plugin.json")]|length)==1'
+
           gh api --method PATCH "repos/$GH_REPO/releases/$DRAFT_ID" -F draft=false -F prerelease=false -f make_latest=true             | jq -e --arg tag "$TAG" '.tag_name == $tag and .draft == false and .prerelease == false'
           [[ "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" == "$TAG" ]]
