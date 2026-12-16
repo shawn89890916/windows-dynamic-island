@@ -27,7 +27,7 @@ export function useHitRects(blurEffect: string, roundedTop: boolean, disabled = 
 		let lastHitSentAt = 0;
 		let pendingFlush: {
 			hitKey: string;
-			rects: { x: number; y: number; width: number; height: number; moduleId: string | null }[];
+			rects: { x: number; y: number; width: number; height: number; moduleId: string | null; paintOnly: boolean }[];
 			blurKey: string;
 			blurRect: {
 				x: number;
@@ -80,9 +80,10 @@ export function useHitRects(blurEffect: string, roundedTop: boolean, disabled = 
 
 		const tick = (now: number) => {
 			raf = requestAnimationFrame(tick);
-			const rects = Array.from(document.querySelectorAll<HTMLElement>("[data-hit]")).map((el) => {
+			const rects = Array.from(document.querySelectorAll<HTMLElement>("[data-hit], [data-hit-visual]")).map((el) => {
 				const r = el.getBoundingClientRect();
-				const pad = el.hasAttribute("data-hit-tight") ? 0 : PAD;
+				const paintOnly = !el.hasAttribute("data-hit");
+				const pad = paintOnly || el.hasAttribute("data-hit-tight") ? 0 : PAD;
 				const x = Math.floor(r.left - pad);
 				const y = Math.floor(Math.max(0, r.top - pad));
 				return {
@@ -90,7 +91,8 @@ export function useHitRects(blurEffect: string, roundedTop: boolean, disabled = 
 					y,
 					width: Math.ceil(r.right + pad) - x,
 					height: Math.ceil(r.bottom + pad) - y,
-					moduleId: el.dataset.hitModule || null,
+					moduleId: paintOnly ? null : el.dataset.hitModule || null,
+					paintOnly,
 				};
 			});
 

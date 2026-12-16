@@ -30,22 +30,26 @@ import { mountHints, tipOf, tipWithoutNote } from './hints.js';
 
 const $ = (s) => document.querySelector(s);
 import { magnet } from './island.js';
-import { parkedPoint, parkMotion, startsNativeDockDrag, completesNativeDockGrab } from './native-dock.js';
+import { dockFit, parkedPoint, parkMotion, startsNativeDockDrag, completesNativeDockGrab } from './native-dock.js';
 const host = window.petHost || null;
 let islandMagnet, pendingLaunch, portraitGeneration = 0;
 let dockRect, dockTransition, dockBody, dockPosition;
-let dockScale = 1, naturalDockHeight = 0;
+let dockScale = 1, naturalDockHeight = 0, naturalDockWidth = 0;
 host?.onIsland?.(m => {
   islandMagnet ??= magnet(value => host.islandAction(value));
   islandMagnet.update(m, performance.now());
   if (m.type === 'release') { clearNativeDock(); pendingLaunch = m; }
   if (m.type === 'bounds' && dockRect) dockRect = m.rect;
-  if (m.type === 'connected' && body?.pack) portraitForSelection();
+  if (m.type === 'connected') {
+    publishSettingsCapability();
+    if (body?.pack) portraitForSelection();
+  }
+  if (m.type === 'settings' && hasNativeSettings()) send({ t: 'control', action: 'settings' });
 
   if (m.type === 'dock' && m.rect) {
     pendingLaunch = null; dockRect = m.rect; dockPosition = null;
     dockTransition = { started: performance.now(), from: null };
-    naturalDockHeight = 0;
+    naturalDockHeight = naturalDockWidth = 0;
   }
   if (m.type === 'event') {
     setMotionChoice(window, m.motion); setBody({ motion: m.motion });
@@ -171,7 +175,7 @@ const at = () => body?.layout ?? null;
 function clearNativeDock() {
   if (!dockRect) return;
   dockRect = dockTransition = dockBody = dockPosition = null;
-  dockScale = 1; naturalDockHeight = 0;
+  dockScale = 1; naturalDockHeight = naturalDockWidth = 0;
   body?.set({ bounds: bounds(), roam: prefs.roam });
 }
 function stepNativeDock(l, now) {
@@ -188,13 +192,17 @@ function stepNativeDock(l, now) {
   const screen = { x: window.screenX, y: window.screenY, width: innerWidth, height: innerHeight };
   // The live original renderer scales only if the complete body would overrun the screen edge.
   // The desktop profile and scale are restored on drag/release.
-  if (ownerChanged || !naturalDockHeight) naturalDockHeight = l.box.h / Math.max(.20, dockScale);
+  if (ownerChanged || !naturalDockHeight) {
+    naturalDockHeight = l.box.h / Math.max(.10, dockScale);
+    naturalDockWidth = l.box.w / Math.max(.10, dockScale);
+  }
   const originalScale = dockScale;
-  const headroom = Math.max(0, dockRect.y + dockRect.height - screen.y - 6);
-  const fit = Math.max(.24, Math.min(1, headroom / Math.max(1, naturalDockHeight)));
-  if (Math.abs(dockScale-fit) > .025) dockScale = fit;
+  const fit = dockFit(dockRect,screen,naturalDockHeight,naturalDockWidth);
+  if (Math.abs(dockScale-fit) > .007) dockScale = fit;
   const scaled = dockScale !== originalScale;
-  const projected = scaled ? {...l, box:{...l.box,h:l.box.h*dockScale/originalScale}} : l;
+  const ratio = dockScale / originalScale;
+  const baseline = l.y ?? l.box.y + l.box.h;
+  const projected = scaled ? {...l, box:{x:l.x+(l.box.x-l.x)*ratio,y:baseline+(l.box.y-baseline)*ratio,w:l.box.w*ratio,h:l.box.h*ratio}} : l;
   const next = parkedPoint(dockRect, screen, projected);
   if (dockTransition && !dockTransition.from) {
     dockTransition.from = { x: l.x, y: l.y ?? Math.min(innerHeight-floorGap(),l.box.y+l.box.h) };
@@ -231,6 +239,12 @@ addEventListener('resize', () => {
 
 /* ---------- connection ---------- */
 let ws = null, backoff = 500, watching = false;
+function hasNativeSettings() {
+  return ws?.readyState === WebSocket.OPEN && prefs.bot?.controls === true && prefs.bot.buttons?.settings !== false;
+}
+function publishSettingsCapability() {
+  host?.islandAction?.({ kind: 'native-settings-ready', available: hasNativeSettings() });
+}
 function send(msg) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(msg)); }
 function connect() {
   const params = new URLSearchParams({ role: 'pet', host: host ? 'window' : 'tab' });
@@ -241,6 +255,7 @@ function connect() {
   ws.onmessage = (e) => { try { onOrder(JSON.parse(e.data)); } catch (err) { console.error(err); } };
   ws.onclose = (e) => {
     ws = null;
+    publishSettingsCapability();
     stopMic();
     talkKeyDown = false;
     // a key let go of while the World was away never reports its release
@@ -595,7 +610,7 @@ function applyPrefs(p) {
   if (typeof p.hideFromCapture === 'boolean') host?.hideFromCapture?.(p.hideFromCapture);
   if (typeof p.clickThrough === 'boolean') { prefs.clickThrough = p.clickThrough; host?.clickThrough?.(p.clickThrough); }
   if (Array.isArray(p.hoverButtons)) prefs.hoverButtons = p.hoverButtons.filter((id) => typeof id === 'string' && id in ACTIONS);
-  if (p.bot) { prefs.bot = p.bot; if (!menu.hidden && !menu.querySelector('.m-rail.confirm')) renderMenuRail(); }
+  if (p.bot) { prefs.bot = p.bot; publishSettingsCapability(); if (!menu.hidden && !menu.querySelector('.m-rail.confirm')) renderMenuRail(); }
   if (typeof p.language === 'string' && p.language !== language()) void switchLanguage(p.language);
   if ('status' in p) setStatus(p.status);
   refreshButtons();

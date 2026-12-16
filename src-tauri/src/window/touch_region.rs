@@ -84,6 +84,7 @@ impl TouchRegion {
                 bounds
                     .iter()
                     .filter_map(|r| {
+                        let margin = if r.paint_only { 0.0 } else { margin };
                         if ![r.x, r.y, r.width, r.height]
                             .into_iter()
                             .all(f64::is_finite)

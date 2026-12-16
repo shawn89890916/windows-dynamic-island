@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { intersects, magnet } from "../src-tauri/coopanion-runtime/web/island.js";
-import { completesNativeDockGrab, startsNativeDockDrag } from "../src-tauri/coopanion-runtime/web/native-dock.js";
+import {
+	completesNativeDockGrab,
+	dockFit,
+	parkedPoint,
+	startsNativeDockDrag,
+} from "../src-tauri/coopanion-runtime/web/native-dock.js";
 
 const rect = { x: 100, y: 70, width: 48, height: 40 };
 function free() {
@@ -111,4 +116,17 @@ test("late iframe drag frames do not unpark a pet after pointer-up", () => {
 	assert.equal(completesNativeDockGrab(false, 1, 1), true);
 	assert.equal(completesNativeDockGrab(false, 1, 2), false);
 	assert.equal(completesNativeDockGrab(false, null, null), false);
+});
+
+test("the native pet follows the capsule baseline and has only a small ear overhang", () => {
+	const screen = { x: 0, y: 0, width: 1500, height: 900 };
+	const capsule = { x: 246, y: 8, width: 64, height: 54 };
+	const target = { ...capsule, y: 108 };
+	assert.equal(dockFit(capsule, screen, 100, 75), dockFit(target, screen, 100, 75));
+	const height = dockFit(capsule, screen, 100, 75) * 100;
+	assert(height > 55 && height < 61);
+	assert(dockFit({ ...capsule, y: 0 }, screen, 100, 75) * 100 < capsule.height);
+	const point = parkedPoint(capsule, screen, { x: 790, y: 650, box: { x: 765, y: 596, w: 45, h: 56 } });
+	assert.equal(point.x, 280.5);
+	assert.equal(point.y + 2, capsule.y + capsule.height - 1);
 });

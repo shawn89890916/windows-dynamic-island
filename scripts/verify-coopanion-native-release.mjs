@@ -114,7 +114,7 @@ try {
 				new MutationObserver(() => {
 					const body = document.body.innerText;
 					if (outcomes.success.test(body)) observed.success=true;
-					if (outcomes.error.test(body)) observed.error=[...body.split("\n")].find(s=>outcomes.error.test(s));
+					if (outcomes.error.test(body)) observed.error=[...body.split(String.fromCharCode(10))].find(s=>outcomes.error.test(s));
 				}).observe(document.body,{subtree:true,childList:true,characterData:true});
 				const button=[...document.querySelectorAll("button")].find(e=>/^(Update desktop pet|更新桌宠)$/.test(e.textContent.trim()));
 				if(!button || button.disabled) throw Error("Exact update action is not available");
@@ -134,9 +134,12 @@ try {
 				plugins: [{ ...entry, customSettings: { allowSidecar: true } }],
 				expected: [entry],
 			});
+			await invoke(settings, "set_setting", { key: "module.notifications.enabled", value: false });
+			await invoke(settings, "set_setting", { key: "module.monitor.enabled", value: true });
+			await invoke(settings, "set_setting", { key: "appearance.style", value: "windows" });
 			const readPair = () =>
 				view.evalCode(
-					'(()=>{const m=document.querySelector("[data-swipe-surface]");const p=document.querySelector("[data-pet-native-target]");if(!m||!p)return null;return {y:Math.abs(m.getBoundingClientRect().bottom-p.getBoundingClientRect().bottom),away:!!p.querySelector("button"),portrait:!!p.querySelector("img")};})()',
+					'(() => {const m=document.querySelector("[data-island-surface]"),p=document.querySelector("[data-pet-native-target]");if(!m||!p)return null;const a=m.getBoundingClientRect(),b=p.getBoundingClientRect();return {y:Math.abs(a.bottom-b.bottom),away:!!p.querySelector("button"),portrait:!!p.querySelector("img"),paint:p.hasAttribute("data-hit-visual"),w:b.width,h:b.height,mainH:a.height,txt:m.textContent};})()',
 				);
 			await waitFor(async () => (await readPair())?.away === true, "real native drop target after startup permission");
 			await view.evalCode('document.querySelector("[data-pet-native-target] button").click(); true');
@@ -145,6 +148,68 @@ try {
 				return value && value.away === false && value.y < 0.5 && value;
 			}, "original pet docks in a bottom-aligned split island");
 			assert.equal(pair.portrait, false);
+			assert.equal(pair.paint, true);
+			assert(pair.w / pair.h > 1.15 && pair.w / pair.h < 1.24, "complete reference-shaped pet island");
+			const previous = (await invoke(view, "get_snapshot")).activities;
+			const alert = {
+				id: "system.monitor.memory",
+				source: "monitor",
+				title: "Signed candidate QA alert",
+				subtitle: "Synthetic only",
+				icon: "warning",
+				progress: 0.93,
+				priority: 75,
+				color: "#FFAA57",
+				style: "standard",
+				expand: true,
+				updatedAt: Date.now(),
+				expiresAt: Date.now() + 30000,
+			};
+			const push = (data) =>
+				invoke(view, "plugin:event|emit", { event: "provider://update", payload: { id: "activities", data } });
+			await waitFor(
+				async () => {
+					await push({ ...previous, items: [alert] });
+					await sleep(350);
+					const x = await readPair();
+					return x?.mainH > pair.mainH + 16 && x.txt.includes(alert.title) && x.y <= 0.5 && x.paint && !x.away;
+				},
+				"expanded alert retains complete bottom-aligned native pet island",
+				18000,
+			);
+			await push(previous);
+			const originalWindows = () =>
+				execFileSync(
+					"powershell.exe",
+					[
+						"-NoProfile",
+						"-Command",
+						'$path = Join-Path $env:LOCALAPPDATA "com.heyyczer.dynamicisland/coopanion/portable/Coopanion.exe"; Get-Process Coopanion -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $path -and $_.MainWindowTitle -eq "Coopanion" -and $_.MainWindowHandle -ne 0 } | Select-Object -ExpandProperty MainWindowHandle; exit 0',
+					],
+					{ windowsHide: true, encoding: "utf8" },
+				)
+					.trim()
+					.split(/\s+/)
+					.filter(Boolean);
+			const stale = new Set(originalWindows());
+			await waitFor(
+				() =>
+					settings.evalCode(
+						'Boolean([...document.querySelectorAll("button")].find(b=>/^(Open|打开)$/.test(b.textContent.trim())&&/Coopanion settings|Coopanion 原版设置/.test(b.parentElement.parentElement.textContent)))',
+					),
+				"single full native Coopanion settings entry",
+			);
+			assert(
+				await settings.evalCode(
+					'(()=>{const b=[...document.querySelectorAll("button")].find(b=>/^(Open|打开)$/.test(b.textContent.trim())&&/Coopanion settings|Coopanion 原版设置/.test(b.parentElement.parentElement.textContent));if(!b||b.disabled)return false;b.click();return true;})()',
+				),
+			);
+			await waitFor(
+				() => originalWindows().find((hwnd) => !stale.has(hwnd)),
+				"new full original Coopanion settings HWND, not Dress up",
+				24000,
+			);
+			console.log("Signed build: compact and expanded split island geometry and full original settings HWND verified.");
 			await view.evalCode('window.dispatchEvent(new CustomEvent("island-coopanion-host",{detail:"release"})); true');
 			await waitFor(async () => (await readPair())?.away === true, "original pet releases to desktop");
 			await invoke(view, "coopanion_control", { action: "stop", data: {} });

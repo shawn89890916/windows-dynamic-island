@@ -158,6 +158,9 @@ pub struct HitRect {
     pub height: f64,
     #[serde(default)]
     pub module_id: Option<String>,
+    /// The translucent window can paint this area without adding an app hit target.
+    #[serde(default)]
+    pub paint_only: bool,
 }
 
 #[derive(Default)]
@@ -638,6 +641,9 @@ fn point_in_hit_rects(
     margin: f64,
 ) -> bool {
     rects.iter().any(|r| {
+        if r.paint_only {
+            return false;
+        }
         let left = origin_x + (r.x - margin) * scale;
         let top = origin_y + (r.y - margin).max(0.0) * scale;
         let right = origin_x + (r.x + r.width + margin) * scale;
@@ -675,6 +681,7 @@ mod hit_rect_tests {
             width: 592.0,
             height: 42.0,
             module_id: None,
+            paint_only: false,
         }];
         for (origin, scale) in [((1920.0, -1080.0), 1.5), ((3840.0, -2160.0), 2.0)] {
             for y in [origin.1 + 8.0 * scale, origin.1 + 49.0 * scale] {
@@ -692,6 +699,20 @@ mod hit_rect_tests {
     }
 
     #[test]
+    fn parked_native_capsule_can_paint_without_arming_host_pointer_or_module_hits() {
+        let capsule = [HitRect {
+            x: 130.0,
+            y: 7.0,
+            width: 30.0,
+            height: 25.0,
+            module_id: Some("com.island.coopanion".into()),
+            paint_only: true,
+        }];
+        assert!(!point_in_hit_rects(290.0, 30.0, 0.0, 0.0, 2.0, &capsule, 16.0));
+        assert_eq!(module_at_point(290.0, 30.0, 0.0, 0.0, 2.0, &capsule), None);
+    }
+
+    #[test]
     fn module_hit_rect_resolves_the_secondary_bubble_target() {
         let bubble = [HitRect {
             x: 784.0,
@@ -699,6 +720,7 @@ mod hit_rect_tests {
             width: 50.0,
             height: 50.0,
             module_id: Some("music".into()),
+            paint_only: false,
         }];
         let origin = (0.0, 0.0);
         let scale = 1.0;
@@ -865,9 +887,17 @@ pub(crate) fn ensure_topmost(win: &WebviewWindow, force: bool) {
         if topmost && !force {
             return;
         }
+        // Keep only the opted-in, verified native pet just above the main island;
+        // neither window is activated and original Coopanion panels are untouched.
+        #[cfg(feature = "coopanion")]
+        let predecessor = (win.label() == ISLAND_LABEL)
+            .then(|| crate::coopanion::paint_window(win.app_handle()))
+            .flatten();
+        #[cfg(not(feature = "coopanion"))]
+        let predecessor = None;
         let raised = SetWindowPos(
             hwnd,
-            Some(if topmost { HWND_TOP } else { HWND_TOPMOST }),
+            Some(predecessor.unwrap_or(if topmost { HWND_TOP } else { HWND_TOPMOST })),
             0,
             0,
             0,

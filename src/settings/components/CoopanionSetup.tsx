@@ -19,7 +19,7 @@ const buttonClass =
 
 type Result = "missing" | "present" | "installed" | "updated" | "update" | "cancelled" | "invalid";
 
-export function CoopanionSetup() {
+export function CoopanionSetup({ allowStart }: { allowStart: boolean }) {
 	const t = useT();
 	const notify = useSettingsToast();
 	const [status, setStatus] = useState<Result | null>(null);
@@ -27,6 +27,35 @@ export function CoopanionSetup() {
 	const [progress, setProgress] = useState(0);
 	const [local, setLocal] = useState<LocalState | null>(null);
 	const [localBusy, setLocalBusy] = useState(false);
+	const [opening, setOpening] = useState(false);
+
+	async function openNativeSettings() {
+		setOpening(true);
+		try {
+			await command("coopanion_control", { action: "start", data: {} });
+			const deadline = performance.now() + 8_000;
+			for (;;) {
+				try {
+					await command("coopanion_control", { action: "settings", data: {} });
+					return;
+				} catch (error) {
+					if (performance.now() >= deadline || !/pet-ui-starting|Bridge busy/.test(String(error))) throw error;
+					await new Promise((resolve) => setTimeout(resolve, 180));
+				}
+			}
+		} catch (error) {
+			notify({
+				message: t(
+					String(error).includes("standalone-running")
+						? "pluginSettings.petStandaloneOpen"
+						: "pluginSettings.companionNativeSettingsFailed",
+				),
+				error: true,
+			});
+		} finally {
+			setOpening(false);
+		}
+	}
 
 	useEffect(() => {
 		if (!isTauri) return;
@@ -136,6 +165,19 @@ export function CoopanionSetup() {
 						{t(activity === "update" ? "pluginSettings.companionUpdating" : "pluginSettings.companionUpdate")}
 					</button>
 				</Row>
+				{localRow}
+			</>
+		);
+	if (status === "present")
+		return (
+			<>
+				{allowStart && (
+					<Row label={t("pluginSettings.companionNativeSettings")}>
+						<button type="button" className={buttonClass} disabled={opening} onClick={() => void openNativeSettings()}>
+							{t(opening ? "pluginSettings.companionChecking" : "pluginSettings.companionOpenNativeSettings")}
+						</button>
+					</Row>
+				)}
 				{localRow}
 			</>
 		);

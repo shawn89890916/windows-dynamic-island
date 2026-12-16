@@ -175,6 +175,7 @@ export function PluginPage({
 	const backTo = plugin ? "/community-plugins" : "/marketplace";
 	const backLabel = t(plugin ? "pluginSettings.community" : "marketplace.title");
 
+	const nativeCoopanion = manifest.id === "com.island.coopanion";
 	const hostPluginControls = plugin && (
 		<>
 			<Row as="label" label={t("marketplace.ui.enablePlugin")}>
@@ -186,9 +187,11 @@ export function PluginPage({
 				/>
 			</Row>
 
-			{manifest.id === "com.island.coopanion" && !restricted && <CoopanionSetup />}
+			{nativeCoopanion && !restricted && (
+				<CoopanionSetup allowStart={plugin.enabled && formValues.allowSidecar === true} />
+			)}
 
-			{hasPluginPlacement(manifest) && (
+			{!nativeCoopanion && hasPluginPlacement(manifest) && (
 				<Row label={t("layout.place")} disabled={restricted || !plugin.enabled}>
 					<PlacementSelect moduleId={manifest.id} disabled={restricted || !plugin.enabled} />
 				</Row>
@@ -333,7 +336,7 @@ export function PluginPage({
 					{!intelligenceSettings && <Card>{hostPluginControls}</Card>}
 
 					{!restricted && weather && <WeatherLocation values={formValues} save={handleBatchSettingChange} />}
-					{!restricted && !weather && !intelligenceSettings && (
+					{!restricted && !weather && !intelligenceSettings && !nativeCoopanion && (
 						<PluginSetupAssistant
 							plugin={plugin}
 							formValues={formValues}
@@ -372,9 +375,9 @@ export function PluginPage({
 						settingsManifest.settings.length > 0 &&
 						(() => {
 							const primaryFields = settingsManifest.settings.filter(
-								(f) => !f.advanced && !(weather && f.key === "city"),
+								(f) => !f.advanced && !(weather && f.key === "city") && (!nativeCoopanion || f.key === "allowSidecar"),
 							);
-							const advancedFields = settingsManifest.settings.filter((f) => f.advanced);
+							const advancedFields = nativeCoopanion ? [] : settingsManifest.settings.filter((f) => f.advanced);
 							const renderField = (field: PluginSettingField) => (
 								<SettingRow
 									key={field.key}

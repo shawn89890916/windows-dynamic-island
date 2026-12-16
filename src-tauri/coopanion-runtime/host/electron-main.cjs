@@ -392,8 +392,12 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
   let docked = false, bridge, epoch = 0, pose = 'idle', thinking = false, figure = '', portrait = null, portraitEpoch = 0;
   const island = require('./island.cjs');
   const options = island.config(process.env);
-  let dockAnchor;
-  const report = () => bridge?.notify('state', { state: pose, ai: thinking, docked, figure, nativeDock: true });
+  let dockAnchor, canOpenSettings = false;
+  const report = () => bridge?.notify('state', {
+    state: pose, ai: thinking, docked, figure, nativeDock: true,
+    ...(docked && process.platform === 'win32' && win && !win.isDestroyed()
+      ? { paintWindow: win.getNativeWindowHandle().readUInt32LE(0) } : {}),
+  });
   function recall() {
     if (!win || !bridge || docked || !dockAnchor) return;
     const request = ++epoch;
@@ -411,6 +415,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
       else if (item === 'drag-left' && docked) { ++epoch; docked = false; report(); }
       else if (typeof item === 'boolean') bridge?.notify('magnet', { active: item });
       else if (item === 'thinking' || item === 'ready') { thinking = item === 'thinking'; report(); }
+      else if (item?.kind === 'native-settings-ready' && typeof item.available === 'boolean') canOpenSettings = item.available;
       else if (item?.kind === 'figure' && typeof item.id === 'string' && /^[a-z0-9_-]{1,64}$/.test(item.id)
           && Number.isSafeInteger(item.generation) && item.generation > portraitEpoch) {
         figure = item.id; portrait = null; portraitEpoch = item.generation; report();
@@ -496,6 +501,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     // a page loaded afresh asks for the windows again once its body is on
     win.webContents.on('did-finish-load', () => {
       if (options) {
+        canOpenSettings = false;
         win.webContents.send('pet:island', { type: 'connected' });
         if (!bridge) {
           bridge = island.listen(options, cmd => {
@@ -506,6 +512,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
               if (!!topPreviously !== (dockAnchor.y < display().workArea.y)) place();
             }
             if (cmd.type === 'dress') { openDress(); return true; }
+            if (cmd.type === 'settings' && !canOpenSettings) return false;
             if (cmd.type === 'dock') { recall(); return true; }
             if (cmd.type === 'release') { ++epoch; docked = false; releaseAutoHidden(); show(); }
             if (cmd.type === 'event') pose = cmd.state;

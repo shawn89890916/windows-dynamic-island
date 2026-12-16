@@ -30,9 +30,89 @@ const EVENTS: &[&str] = &[
     "power.low_battery",
     "pet.sleep",
 ];
-type Tx = SyncSender<(String, Value)>;
+struct BridgeAction {
+    action: String,
+    data: Value,
+    reply: Option<SyncSender<Result<(), String>>>,
+}
+type Tx = SyncSender<BridgeAction>;
 #[derive(Default)]
-struct Runtime(Mutex<Option<Worker>>);
+struct Runtime(Mutex<Option<Worker>>, Mutex<Option<(usize, u32)>>);
+
+// Coopanion's verified launcher starts Core and then a separate renderer
+// process. Accept a surface only from that process tree, not just its name.
+#[cfg(windows)]
+fn linked_paint_window(handle: usize, root: u32) -> Option<(usize, u32)> {
+    use std::{collections::BTreeMap, mem::size_of};
+    use windows::Win32::{
+        Foundation::{CloseHandle, HWND},
+        System::Diagnostics::ToolHelp::{
+            CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW,
+            TH32CS_SNAPPROCESS,
+        },
+        UI::WindowsAndMessaging::GetWindowThreadProcessId,
+    };
+    let mut pid = 0;
+    unsafe {
+        if GetWindowThreadProcessId(HWND(handle as *mut core::ffi::c_void), Some(&mut pid)) == 0 {
+            return None;
+        }
+        if pid == root {
+            return Some((handle, pid));
+        }
+        let snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).ok()?;
+        let mut entry = PROCESSENTRY32W {
+            dwSize: size_of::<PROCESSENTRY32W>() as u32,
+            ..Default::default()
+        };
+        let mut more = Process32FirstW(snapshot, &mut entry).is_ok();
+        let mut parents = BTreeMap::new();
+        while more {
+            parents.insert(entry.th32ProcessID, entry.th32ParentProcessID);
+            more = Process32NextW(snapshot, &mut entry).is_ok();
+        }
+        let _ = CloseHandle(snapshot);
+        let mut ancestor = pid;
+        for _ in 0..6 {
+            ancestor = *parents.get(&ancestor)?;
+            if ancestor == root {
+                return Some((handle, pid));
+            }
+        }
+    }
+    None
+}
+#[cfg(not(windows))]
+fn linked_paint_window(_: usize, _: u32) -> Option<(usize, u32)> {
+    None
+}
+
+/// The authenticated companion may place its own transparent surface in the
+/// island stack, never a different app's window or its own settings popup.
+#[cfg(windows)]
+pub(crate) fn paint_window(app: &tauri::AppHandle) -> Option<windows::Win32::Foundation::HWND> {
+    use windows::Win32::{
+        Foundation::HWND,
+        UI::WindowsAndMessaging::{
+            GWL_EXSTYLE, GetWindowLongPtrW, GetWindowThreadProcessId, IsWindowVisible,
+            WS_EX_TOPMOST,
+        },
+    };
+    let runtime = app.try_state::<Runtime>()?;
+    let (handle, process) = (*runtime.1.try_lock().ok()?)?;
+    let candidate = HWND(handle as *mut core::ffi::c_void);
+    let mut current_pid = 0;
+    unsafe {
+        if GetWindowThreadProcessId(candidate, Some(&mut current_pid)) == 0
+            || current_pid != process
+            || !IsWindowVisible(candidate).as_bool()
+            || GetWindowLongPtrW(candidate, GWL_EXSTYLE) & WS_EX_TOPMOST.0 as isize == 0
+        {
+            return None;
+        }
+    }
+    Some(candidate)
+}
 struct Worker {
     sender: Option<Tx>,
     thread: Option<std::thread::JoinHandle<()>>,
@@ -151,7 +231,7 @@ fn enabled(app: &tauri::AppHandle) -> bool {
             })
 }
 
-fn callback(req: &mut tiny_http::Request, token: &str) -> Option<Value> {
+fn callback(req: &mut tiny_http::Request, token: &str) -> Option<(Value, Option<Option<usize>>)> {
     if req.method() != &Method::Post
         || req.body_length()? > 9216
         || req.headers().iter().any(|h| h.field.equiv("Origin"))
@@ -164,8 +244,8 @@ fn callback(req: &mut tiny_http::Request, token: &str) -> Option<Value> {
     }
     let v: Value = serde_json::from_reader(req.as_reader().take(9216)).ok()?;
     match req.url() {
-        "/pet/docked" => Some(json!({"docked":true,"magnet":false})),
-        "/pet/magnet" => Some(json!({"magnet":v["active"].as_bool()?})),
+        "/pet/docked" => Some((json!({"docked":true,"magnet":false}), None)),
+        "/pet/magnet" => Some((json!({"magnet":v["active"].as_bool()?}), None)),
         "/pet/state"
             if matches!(
                 v["state"].as_str()?,
@@ -185,9 +265,15 @@ fn callback(req: &mut tiny_http::Request, token: &str) -> Option<Value> {
                         .bytes()
                         .all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b))
             });
-            Some(
-                json!({"state":v["state"],"ai":v["ai"].as_bool()?,"docked":v["docked"].as_bool()?,"figure":figure,"portrait":portrait,"nativeDock":v["nativeDock"] == true}),
-            )
+            let docked = v["docked"].as_bool()?;
+            let window = docked
+                .then(|| usize::try_from(v["paintWindow"].as_u64()?).ok())
+                .flatten()
+                .filter(|value| *value != 0);
+            Some((
+                json!({"state":v["state"],"ai":v["ai"].as_bool()?,"docked":docked,"figure":figure,"portrait":portrait,"nativeDock":v["nativeDock"] == true}),
+                Some(window),
+            ))
         }
         _ => None,
     }
@@ -271,7 +357,8 @@ fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
             .spawn()
             .map_err(|e| e.to_string())?,
     );
-    let (tx, rx) = mpsc::sync_channel::<(String, Value)>(12);
+    let child_id = process.0.id();
+    let (tx, rx) = mpsc::sync_channel::<BridgeAction>(12);
     let handle = app.clone();
     let thread = std::thread::spawn(move || {
         let client: ureq::Agent = ureq::Agent::config_builder()
@@ -295,8 +382,13 @@ fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
                 break;
             }
             if let Ok(Some(mut req)) = server.recv_timeout(Duration::from_millis(25)) {
-                if let Some(data) = callback(&mut req, &token) {
+                if let Some((data, surface)) = callback(&mut req, &token) {
                     ready = true;
+                    if let Some(surface) = surface
+                        && let Ok(mut stored) = handle.state::<Runtime>().1.lock()
+                    {
+                        *stored = surface.and_then(|window| linked_paint_window(window, child_id));
+                    }
                     let _ = handle.emit("coopanion://state", data);
                     let _ = req.respond(Response::empty(204));
                 } else {
@@ -304,21 +396,39 @@ fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
                 }
             }
             match rx.try_recv() {
-                Ok((action, data)) if ready => {
-                    if client
+                Ok(BridgeAction { action, data, reply }) if ready => {
+                    let result = client
                         .post(format!("http://127.0.0.1:{port}/island/{action}"))
                         .header("X-Island-Token", &token)
                         .header("Content-Type", "application/json")
-                        .send(data.to_string().as_bytes())
-                        .is_err()
-                    {
+                        .send(data.to_string().as_bytes());
+                    let requested_settings = reply.is_some();
+                    if let Some(reply) = reply {
+                        let confirmation = result
+                            .as_ref()
+                            .map_err(|e| match e {
+                                ureq::Error::StatusCode(503) => "pet-ui-starting".to_string(),
+                                _ => "pet-ui-unavailable".to_string(),
+                            })
+                            .and_then(|response| {
+                                if response.status().as_u16() == 204 { Ok(()) } else { Err("pet-ui-unavailable".into()) }
+                            });
+                        let _ = reply.send(confirmation);
+                    }
+                    if result.is_err() && !requested_settings {
                         let _ = handle.emit("coopanion://error", "桌宠连接中断");
                         break;
                     }
                 }
+                Ok(BridgeAction { reply: Some(reply), .. }) => {
+                    let _ = reply.send(Err("pet-ui-starting".into()));
+                }
                 Err(mpsc::TryRecvError::Disconnected) => break,
                 _ => {}
             }
+        }
+        if let Ok(mut stored) = handle.state::<Runtime>().1.lock() {
+            *stored = None;
         }
         drop(process);
         let _ = handle.emit("coopanion://state", json!({"offline":true}));
@@ -357,17 +467,31 @@ pub async fn coopanion_control(
             }
             return Ok(());
         }
-        if !matches!(action.as_str(), "release" | "bounds" | "dock" | "event" | "dress")
+        if !matches!(action.as_str(), "release" | "bounds" | "dock" | "event" | "dress" | "settings")
             || data.to_string().len() > 4096
             || (action == "event" && !EVENTS.contains(&data["event"].as_str().unwrap_or("")))
         {
             return Err("Invalid event".to_string());
         }
+        // Settings waits for a real response from the trusted native window.
+        // Geometry and events remain one-way to keep drag frames non-blocking.
+        let (reply, confirmation) = if matches!(action.as_str(), "dress" | "settings") {
+            let (tx, rx) = mpsc::sync_channel(1);
+            (Some(tx), Some(rx))
+        } else {
+            (None, None)
+        };
         slot.as_ref()
             .and_then(|w| w.sender.as_ref())
             .ok_or("Not started")?
-            .try_send((action, data))
-            .map_err(|_| "Bridge busy".to_string())
+            .try_send(BridgeAction { action, data, reply })
+            .map_err(|_| "Bridge busy".to_string())?;
+        drop(slot);
+        if let Some(confirmation) = confirmation {
+            confirmation.recv_timeout(Duration::from_secs(2)).map_err(|_| "pet-ui-unavailable".to_string())?
+        } else {
+            Ok(())
+        }
     })
     .await
     .map_err(|e| e.to_string())?

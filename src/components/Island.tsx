@@ -178,7 +178,10 @@ export function Island() {
 	const attachedNotch = !taskbarAligned && !windows && effectiveTop <= 0;
 	const idleSize = readIslandSize(s, look.style, "idle");
 	const idleHeight = Math.round((geometry(v, look, "idle", undefined, macCompact).height * idleSize.height) / 100);
-	const shellTop = anchorIslandTop(effectiveTop, taskbarAligned ? taskbarCenter : null, Math.max(1, idleHeight));
+	const baseShellTop = anchorIslandTop(effectiveTop, taskbarAligned ? taskbarCenter : null, Math.max(1, idleHeight));
+	// Leave room for the live pet's ears in floating mode, never detach the notch from the screen edge.
+	const nativePetHeadroom = !attachedNotch && pet?.nativeDock ? Math.max(4, Math.round(idleHeight * 0.12) + 1) : 0;
+	const shellTop = Math.max(baseShellTop, nativePetHeadroom);
 	useSyncLocale();
 	useIslandFileDrop(ctl);
 

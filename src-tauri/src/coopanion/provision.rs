@@ -12,7 +12,8 @@ use tauri::{Emitter, Manager, WebviewWindow};
 
 const PACKAGE_URL: &str = "https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.58/Coopanion-0.2.28-starry-wolf-win-x64-portable.zip";
 const PACKAGE_SHA: &str = "38f6c618e845864b0dcddad1193c84802ca624f4176bf9dc348b4154e0317631";
-const NATIVE_TREE: &str = "3a96bfb1815522c9c96c649ac086bf23eaa560bb8889647c5e8c1ba9387da923";
+const NATIVE_TREE: &str = "9b901a2cd18d1760e0637bc14bed00d65a2a88a65867791c290acd56760d3c57";
+const PREVIOUS_NATIVE_TREE: &str = "3a96bfb1815522c9c96c649ac086bf23eaa560bb8889647c5e8c1ba9387da923";
 pub(super) const PACKAGE_TREE: &str = "58ea6a515f20e0ab0e42cb0e8f3ad7474db4cd0c43d37da337dda4ff1cbed304";
 const PACKAGE_BYTES: u64 = 214_814_012;
 const MAX_EXPANDED: u64 = 900 * 1024 * 1024;
@@ -32,7 +33,7 @@ pub(super) fn guard() -> Result<std::sync::MutexGuard<'static, ()>, String> {
     INSTALL.try_lock().map_err(|_| "Desktop pet update in progress".into())
 }
 fn apply_native(root: &Path) -> Result<(), &'static str> {
-    if !directory(root) || !portable_tree(root).is_ok_and(|tree| tree == PACKAGE_TREE) {
+    if !directory(root) || !portable_tree(root).is_ok_and(|tree| is_patch_source(&tree)) {
         return Err("checksum");
     }
     let module = root.join("resources/app/node_modules/cortico-world-desktop-pet");
@@ -58,7 +59,10 @@ fn status_of(path: &Path) -> &'static str {
     }
 }
 fn needs_update(tree: &str) -> bool {
-    tree == PACKAGE_TREE || tree == super::LEGACY_COO_TREE_SHA256
+    is_patch_source(tree) || tree == super::LEGACY_COO_TREE_SHA256
+}
+fn is_patch_source(tree: &str) -> bool {
+    tree == PACKAGE_TREE || tree == PREVIOUS_NATIVE_TREE
 }
 fn disk_error(e: io::Error) -> &'static str {
     if matches!(e.raw_os_error(), Some(39 | 112)) { "disk-space" } else { "disk" }
@@ -368,14 +372,14 @@ pub async fn request(
         // again before any trusted bytes replace it.
         let selected_tree = if let Some(path) = src.as_deref() {
             let tree = current_tree(path).map_err(|_| "unsupported-local")?;
-            if !tree.as_deref().is_some_and(|h| h == PACKAGE_TREE || h == NATIVE_TREE) {
+            if !tree.as_deref().is_some_and(|h| is_patch_source(h) || h == NATIVE_TREE) {
                 return Err("unsupported-local");
             }
             tree
         } else {
             None
         };
-        let copy = src.as_deref().or_else(|| (existing.as_deref() == Some(PACKAGE_TREE)).then_some(target.as_path()));
+        let copy = src.as_deref().or_else(|| existing.as_deref().is_some_and(is_patch_source).then_some(target.as_path()));
         ensure_space(&root, copy.is_none())?;
         let stage = tempfile::Builder::new().prefix(".companion-").tempdir_in(&root).map_err(disk_error)?;
         let staged = stage.path().join("portable");
@@ -449,6 +453,27 @@ mod tests {
         ] {
             assert!(normalize(name).is_none(), "{name}");
         }
+    }
+
+    #[test]
+    fn real_previous_native_runtime_when_supplied() {
+        assert!(is_patch_source(PREVIOUS_NATIVE_TREE));
+        assert!(needs_update(PREVIOUS_NATIVE_TREE));
+        assert!(!is_patch_source(NATIVE_TREE));
+        let Ok(src) = std::env::var("ISLAND_COOPANION_TEST_PREVIOUS_NATIVE") else {
+            return;
+        };
+        let root = tempfile::tempdir().unwrap();
+        let staged = root.path().join("staged");
+        fs::create_dir(&staged).unwrap();
+        let previous = Path::new(&src);
+        assert_eq!(portable_tree(previous).unwrap(), PREVIOUS_NATIVE_TREE);
+        assert_eq!(status_of(previous), "update");
+        copy_verified_tree(previous, &staged, 0, &mut super::super::TreeBudget::default())
+            .expect("copy the trusted previously installed native runtime without a download");
+        apply_native(&staged).expect("apply the small renderer and bridge changes offline");
+        assert_eq!(status_of(&staged), "present");
+        assert_eq!(status_of(previous), "update");
     }
 
     #[test]

@@ -17,6 +17,7 @@ function config(env) {
 function parse(path, msg) {
   if (!msg || Array.isArray(msg) || typeof msg !== 'object') return;
   if (path === '/island/dress' && Object.keys(msg).length === 0) return { type: 'dress' };
+  if (path === '/island/settings' && Object.keys(msg).length === 0) return { type: 'settings' };
   if (path === '/island/dock') return { type: 'dock' };
   if (path === '/island/event') {
     const a = events.get(msg.event);

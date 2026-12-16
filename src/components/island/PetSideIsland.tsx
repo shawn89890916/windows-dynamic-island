@@ -64,6 +64,7 @@ export function PetSideIsland({
 				data-island-secondary-bubble
 				data-no-drag
 				data-hit={(visible && away) || undefined}
+				data-hit-visual={visible || undefined}
 				data-hit-tight
 				data-hit-module={PET_ID}
 				aria-hidden={!away || undefined}
@@ -76,7 +77,9 @@ export function PetSideIsland({
 					...paint,
 					pointerEvents: away ? "auto" : "none",
 					transformOrigin: "center bottom",
-					boxShadow: pet.magnet ? "inset 0 0 0 2px #43dbab, 0 0 19px #43dbab70" : paint.boxShadow,
+					boxShadow: pet.magnet
+						? "inset 0 0 0 1.5px rgb(255 255 255 / 65%), 0 0 12px rgb(255 255 255 / 24%)"
+						: `${paint.boxShadow}, inset 0 0 0 1px rgb(255 255 255 / 13%)`,
 				}}
 				animate={{ scale: pet.magnet ? 1.06 : 1 }}
 				transition={reduce ? { duration: 0 } : transition}
@@ -93,7 +96,7 @@ export function PetSideIsland({
 							requestPet("dock");
 						}}
 					>
-						<span className="size-2 rounded-full bg-emerald-300/75" aria-hidden />
+						<ArrowDownRight size={Math.round(height * 0.45)} className="rotate-180" aria-hidden />
 					</button>
 				)}
 			</motion.div>
