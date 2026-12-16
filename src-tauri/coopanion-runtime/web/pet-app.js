@@ -30,11 +30,11 @@ import { mountHints, tipOf, tipWithoutNote } from './hints.js';
 
 const $ = (s) => document.querySelector(s);
 import { magnet } from './island.js';
-import { dockFit, parkedPoint, parkMotion, startsNativeDockDrag, completesNativeDockGrab } from './native-dock.js';
+import { dockSizeLimit, nativeDockScale, parkedPoint, parkMotion, startsNativeDockDrag, completesNativeDockGrab } from './native-dock.js';
 const host = window.petHost || null;
 let islandMagnet, pendingLaunch, portraitGeneration = 0;
 let dockRect, dockTransition, dockBody, dockPosition;
-let dockScale = 1, naturalDockHeight = 0, naturalDockWidth = 0;
+let dockLimit = null;
 host?.onIsland?.(m => {
   islandMagnet ??= magnet(value => host.islandAction(value));
   islandMagnet.update(m, performance.now());
@@ -49,7 +49,6 @@ host?.onIsland?.(m => {
   if (m.type === 'dock' && m.rect) {
     pendingLaunch = null; dockRect = m.rect; dockPosition = null;
     dockTransition = { started: performance.now(), from: null };
-    naturalDockHeight = naturalDockWidth = 0;
   }
   if (m.type === 'event') {
     setMotionChoice(window, m.motion); setBody({ motion: m.motion });
@@ -164,7 +163,8 @@ const BASE_S = .42;
 let tabS = BASE_S, tabPack = null;
 const tabRoom = () => Math.max(1, Math.min(innerWidth, innerHeight - floorGap()));
 const tabFit = (pack) => previewFit(BASE_S, tabRoom(), pack.intrinsicScale);
-const bounds = (S = host ? BASE_S * drawnScale.value : tabS) => ({ W: innerWidth, H: innerHeight, floorY: dockPosition?.y ?? innerHeight - floorGap(), S: S * dockScale });
+const bounds = (S = host ? nativeDockScale(BASE_S, drawnScale.value, dockLimit) : tabS) =>
+  ({ W: innerWidth, H: innerHeight, floorY: dockPosition?.y ?? innerHeight - floorGap(), S });
 /**
  * The body on screen (body-host.js), null until the first one is ready, and the words it does (its pack's
  * vocab, by id). `T` is the page's clock, in seconds of frames drawn.
@@ -175,7 +175,7 @@ const at = () => body?.layout ?? null;
 function clearNativeDock() {
   if (!dockRect) return;
   dockRect = dockTransition = dockBody = dockPosition = null;
-  dockScale = 1; naturalDockHeight = naturalDockWidth = 0;
+  dockLimit = null;
   body?.set({ bounds: bounds(), roam: prefs.roam });
 }
 function stepNativeDock(l, now) {
@@ -190,20 +190,12 @@ function stepNativeDock(l, now) {
   const ownerChanged = dockBody !== body;
   if (ownerChanged) { dockBody = body; body.set({ roam: 'off' }); }
   const screen = { x: window.screenX, y: window.screenY, width: innerWidth, height: innerHeight };
-  // The live original renderer scales only if the complete body would overrun the screen edge.
-  // The desktop profile and scale are restored on drag/release.
-  if (ownerChanged || !naturalDockHeight) {
-    naturalDockHeight = l.box.h / Math.max(.10, dockScale);
-    naturalDockWidth = l.box.w / Math.max(.10, dockScale);
-  }
-  const originalScale = dockScale;
-  const fit = dockFit(dockRect,screen,naturalDockHeight,naturalDockWidth);
-  if (Math.abs(dockScale-fit) > .007) dockScale = fit;
-  const scaled = dockScale !== originalScale;
-  const ratio = dockScale / originalScale;
-  const baseline = l.y ?? l.box.y + l.box.h;
-  const projected = scaled ? {...l, box:{x:l.x+(l.box.x-l.x)*ratio,y:baseline+(l.box.y-baseline)*ratio,w:l.box.w*ratio,h:l.box.h*ratio}} : l;
-  const next = parkedPoint(dockRect, screen, projected);
+  const limit = dockSizeLimit(dockRect, screen, shownPack, BASE_S);
+  const scaled = limit !== dockLimit;
+  dockLimit = limit;
+  // Position follows the native layout, but the size never comes back from that layout.
+  // The asynchronous renderer will report the new box on its next frame.
+  const next = parkedPoint(dockRect, screen, l);
   if (dockTransition && !dockTransition.from) {
     dockTransition.from = { x: l.x, y: l.y ?? Math.min(innerHeight-floorGap(),l.box.y+l.box.h) };
   }

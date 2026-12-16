@@ -8,6 +8,16 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.63": {
+		zh: [
+			"桌宠重新上岛后保持原来的大小，回到桌面仍使用你在 Coopanion 里设定的尺寸。",
+			"已安装桌宠的用户可在插件页点「更新桌宠」，无需重新下载，也不会丢失设置。",
+		],
+		en: [
+			"Your desktop pet keeps the same size each time it returns to its island and uses your original Coopanion size on the desktop.",
+			"If the desktop pet is already installed, choose Update desktop pet on its plugin page. No redownload is needed, and your settings are kept.",
+		],
+	},
 	"0.9.62": {
 		zh: [
 			"收起或展开主岛时，桌宠分岛都完整显示，并与主岛底部齐平，桌宠头部自然露出。",

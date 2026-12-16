@@ -12,8 +12,9 @@ use tauri::{Emitter, Manager, WebviewWindow};
 
 const PACKAGE_URL: &str = "https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.58/Coopanion-0.2.28-starry-wolf-win-x64-portable.zip";
 const PACKAGE_SHA: &str = "38f6c618e845864b0dcddad1193c84802ca624f4176bf9dc348b4154e0317631";
-const NATIVE_TREE: &str = "9b901a2cd18d1760e0637bc14bed00d65a2a88a65867791c290acd56760d3c57";
-const PREVIOUS_NATIVE_TREE: &str = "3a96bfb1815522c9c96c649ac086bf23eaa560bb8889647c5e8c1ba9387da923";
+const NATIVE_TREE: &str = "2ddcfb5eff4273bf1e52ee8d623a0328df68ea18a8d9fc83345d8d4fc7b74897";
+const PREVIOUS_NATIVE_TREE: &str = "9b901a2cd18d1760e0637bc14bed00d65a2a88a65867791c290acd56760d3c57";
+const NATIVE_TREE_0961: &str = "3a96bfb1815522c9c96c649ac086bf23eaa560bb8889647c5e8c1ba9387da923";
 pub(super) const PACKAGE_TREE: &str = "58ea6a515f20e0ab0e42cb0e8f3ad7474db4cd0c43d37da337dda4ff1cbed304";
 const PACKAGE_BYTES: u64 = 214_814_012;
 const MAX_EXPANDED: u64 = 900 * 1024 * 1024;
@@ -62,7 +63,7 @@ fn needs_update(tree: &str) -> bool {
     is_patch_source(tree) || tree == super::LEGACY_COO_TREE_SHA256
 }
 fn is_patch_source(tree: &str) -> bool {
-    tree == PACKAGE_TREE || tree == PREVIOUS_NATIVE_TREE
+    matches!(tree, PACKAGE_TREE | PREVIOUS_NATIVE_TREE | NATIVE_TREE_0961)
 }
 fn disk_error(e: io::Error) -> &'static str {
     if matches!(e.raw_os_error(), Some(39 | 112)) { "disk-space" } else { "disk" }
@@ -459,6 +460,7 @@ mod tests {
     fn real_previous_native_runtime_when_supplied() {
         assert!(is_patch_source(PREVIOUS_NATIVE_TREE));
         assert!(needs_update(PREVIOUS_NATIVE_TREE));
+        assert!(needs_update(NATIVE_TREE_0961));
         assert!(!is_patch_source(NATIVE_TREE));
         let Ok(src) = std::env::var("ISLAND_COOPANION_TEST_PREVIOUS_NATIVE") else {
             return;
@@ -467,7 +469,7 @@ mod tests {
         let staged = root.path().join("staged");
         fs::create_dir(&staged).unwrap();
         let previous = Path::new(&src);
-        assert_eq!(portable_tree(previous).unwrap(), PREVIOUS_NATIVE_TREE);
+        assert!(matches!(portable_tree(previous).unwrap().as_str(), PREVIOUS_NATIVE_TREE | NATIVE_TREE_0961));
         assert_eq!(status_of(previous), "update");
         copy_verified_tree(previous, &staged, 0, &mut super::super::TreeBudget::default())
             .expect("copy the trusted previously installed native runtime without a download");

@@ -9,3 +9,5 @@ Existing verified 0.9.58 desktop-pet runtimes update from disk without downloadi
 Install and start remain separate choices. Hosted chat credentials are not part of any package.
 
 For 0.9.62, the authenticated 0.9.61 native runtime can also be updated from disk. The new runtime preserves the installed renderer and profile while making room for the head above the full bottom-aligned pet island. The settings action delegates to the original full Coopanion window. The latest host pins the new complete runtime digest in its provisioning module.
+
+Dock size is a transient renderer cap, not a second stored preference. The original Coopanion size setting is kept for the desktop. On Island, 50–100% sizes the compact rendering; larger values reach the same safe cap, so the window cannot clip the ears and the desktop may still use the requested size unchanged. The cap uses the pack's unanimated footprint and the available capsule size, never the previous render frame or a box stretched in flight. Existing verified native runtimes can apply these changes from disk without downloading the archive or replacing the profile.

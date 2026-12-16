@@ -4,6 +4,8 @@ import { intersects, magnet } from "../src-tauri/coopanion-runtime/web/island.js
 import {
 	completesNativeDockGrab,
 	dockFit,
+	dockSizeLimit,
+	nativeDockScale,
 	parkedPoint,
 	startsNativeDockDrag,
 } from "../src-tauri/coopanion-runtime/web/native-dock.js";
@@ -129,4 +131,49 @@ test("the native pet follows the capsule baseline and has only a small ear overh
 	const point = parkedPoint(capsule, screen, { x: 790, y: 650, box: { x: 765, y: 596, w: 45, h: 56 } });
 	assert.equal(point.x, 280.5);
 	assert.equal(point.y + 2, capsule.y + capsule.height - 1);
+});
+
+test("island fit is absolute; the same saved size survives three rethrows, desktop and restart", () => {
+	const screen = { x: 0, y: 0, width: 1500, height: 900 };
+	const capsule = { x: 123, y: 4, width: 32, height: 27 };
+	const base = 0.42;
+	const profiles = [0.5, 1, 10].map((scale) => ({ scale }));
+	for (const id of ["coo", "ruian-wolf", "local-custom"]) {
+		const pack = { id, intrinsicScale: id === "local-custom" ? 2.5 : 1 };
+		const onIsland = (scale, bounds = capsule) =>
+			nativeDockScale(base, scale, dockSizeLimit(bounds, screen, pack, base));
+		const [small, normal, huge] = profiles.map(({ scale }) => onIsland(scale));
+		assert.equal(small, normal * 0.5);
+		assert.equal(huge, normal, "the island cap never alters the desktop preference");
+		assert(normal > 0.01);
+		for (const profile of profiles) {
+			const sameSize = onIsland(profile.scale);
+			for (let i = 0; i < 3; i++) {
+				const unparked = nativeDockScale(base, profile.scale, null);
+				assert.equal(unparked, base * profile.scale);
+				// Animated hitboxes are only for position and capture. Size has no frame input.
+				assert.equal(onIsland(profile.scale, { ...capsule, x: capsule.x + 20 * i }), sameSize);
+			}
+			assert.equal(onIsland(JSON.parse(JSON.stringify(profile)).scale), sameSize);
+		}
+	}
+});
+
+test("at the largest saved size the native body's footprint still fits small and top-edge docks", () => {
+	const screen = { x: -960, y: 0, width: 960, height: 720 };
+	const base = 0.42;
+	for (const y of [0, 4, 120]) {
+		for (const [width, height] of [
+			[16, 14],
+			[32, 27],
+			[64, 54],
+		]) {
+			const capsule = { x: -400, y, width, height };
+			const pack = { id: "ruian-wolf", intrinsicScale: 1 };
+			const s = nativeDockScale(base, 10, dockSizeLimit(capsule, screen, pack, base));
+			assert(216 * s <= width - 4 + 0.001);
+			assert(244 * s <= y + height - screen.y - 2 + 0.001);
+			assert(244 * s <= height + Math.min(7, height * 0.12) - 1 + 0.001);
+		}
+	}
 });

@@ -4,8 +4,27 @@ export function dockFit(rect,screen,height,width) {
   const ear=Math.min(7, Math.max(0, rect.height*.12));
   const availableHeight=Math.max(1,Math.min(rect.height+ear-1,rect.y+rect.height-screen.y-2));
   const availableWidth=Math.max(1,rect.width-4);
-  return Math.max(.10, Math.min(1, availableHeight/Math.max(1,height), availableWidth/Math.max(1,width)));
+  return Math.min(1, availableHeight / height, availableWidth / width);
 }
+/**
+ * The original built-in figures use the kit's stationary extent [20, 12, 236, 256].
+ * Other packs advertise their footprint in 256-unit squares. Use that conservatively.
+ * Never measure a moving/clipped iframe box to set size: it may be from a previous scale,
+ * or be stretched, tilted or cropped by the screen during the throw.
+ */
+export function dockSizeLimit(rect, screen, pack, baseScale) {
+  const kitExtent = pack?.id === 'coo' || pack?.id === 'ruian-wolf';
+  const intrinsic = Number.isFinite(pack?.intrinsicScale) ? Math.max(1, pack.intrinsicScale) : 1;
+  return baseScale * dockFit(rect, screen, (kitExtent ? 244 : 256) * intrinsic * baseScale,
+    (kitExtent ? 216 : 256) * intrinsic * baseScale);
+}
+
+// Island is a compact version of the same desktop preference: 50% remains visibly
+// smaller, and 100%+ fills (but cannot overflow) the capsule. The saved value is never changed.
+export function nativeDockScale(baseScale, preferredScale, limit) {
+  return limit === null ? baseScale * preferredScale : limit * Math.min(1, preferredScale);
+}
+
 export function parkedPoint(rect, screen, l) {
   const b=l.box;
   const bodyCenter = b.x + b.w / 2 - l.x;
