@@ -69,6 +69,23 @@ const tree = join(fullPath, "portable");
 const archived = join(fullPath, "qa-migrated-portable");
 const note = join(fullPath, "profile", "upgrade-proof.txt");
 const stub = "kept-original-desktop-pet-profile";
+// Electron can return from a stop while Windows still releases the native file
+// handles. Wait for the exact original tree to be archivable, never skip it.
+async function archiveFixtureRuntime() {
+	const deadline = Date.now() + 15000;
+	let last;
+	do {
+		try {
+			await rename(tree, archived);
+			return;
+		} catch (error) {
+			if (!["EPERM", "EBUSY", "EACCES"].includes(error.code)) throw error;
+			last = error;
+			await sleep(250);
+		}
+	} while (Date.now() < deadline);
+	throw new Error("The stopped desktop pet still holds its fixture directory", { cause: last });
+}
 await mkdir(join(fullPath, "profile"), { recursive: true });
 await writeFile(note, stub);
 const child = spawn(exe, [], {
@@ -267,7 +284,7 @@ try {
 				plugins: [entry],
 				expected: [{ ...entry, customSettings: { allowSidecar: true } }],
 			});
-			await rename(tree, archived);
+			await archiveFixtureRuntime();
 			assert.equal(await invoke(settings, "coopanion_provision", { action: "status" }), "missing");
 			assert.equal(await invoke(settings, "coopanion_provision", { action: "install" }), "installed");
 			assert.equal(await invoke(settings, "coopanion_provision", { action: "status" }), "present");
