@@ -16,7 +16,7 @@ const PACKAGE_TREE: &str = "58ea6a515f20e0ab0e42cb0e8f3ad7474db4cd0c43d37da337dd
 const PACKAGE_BYTES: u64 = 214_814_012;
 const MAX_EXPANDED: u64 = 900 * 1024 * 1024;
 const MAX_ENTRIES: usize = 7000;
-const PLUGIN_SHA: &str = "b28e8b6fe5514e78fda68363724f345758172abc6f29e3c6a3ff764d77499cb8";
+const PLUGIN_SHA: &str = "e0001aba6375b9b5c8619fd10a1363d4b40eee3bc9280b3b124474a266cce669";
 static INSTALL: Mutex<()> = Mutex::new(());
 
 fn verified_plugin(app: &tauri::AppHandle) -> bool {

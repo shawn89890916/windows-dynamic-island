@@ -3,7 +3,7 @@ import { chooseCompanionMarketInstall } from "./coopanionInstall";
 
 const official = {
 	id: "com.island.coopanion",
-	sha256: "b28e8b6fe5514e78fda68363724f345758172abc6f29e3c6a3ff764d77499cb8",
+	sha256: "e0001aba6375b9b5c8619fd10a1363d4b40eee3bc9280b3b124474a266cce669",
 };
 function unexpected(): never {
 	throw Error("No prompt or native check should run");

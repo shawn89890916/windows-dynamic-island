@@ -4,7 +4,8 @@ export const MARKETPLACE_CATALOG: PluginManifest[] = [
 	{
 		id: "com.island.coopanion",
 		name: "Coopanion 桌宠",
-		version: "0.1.0",
+		version: "0.1.1",
+		compatibility: "Island for Windows 0.9.57+ (x64); one-click installation and Starry Wolf require 0.9.58+",
 		description: "停靠、释放和收回桌宠，需要单独安装便携包和支持桌宠的灵动岛版本。",
 		author: { name: "Shawn Chen", url: "https://github.com/shawn89890916/Coopanion" },
 		category: "tools",

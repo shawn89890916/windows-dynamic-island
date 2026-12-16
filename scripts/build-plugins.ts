@@ -258,6 +258,7 @@ for (const source of MARKETPLACE_CATALOG.filter((plugin) => !selectedId || plugi
 	if (!code) throw Error("No plugin script emitted");
 	const content = JSON.stringify({ formatVersion: 1, manifest, code, css });
 	const filename = [
+		"com.island.coopanion",
 		"com.island.timer",
 		"com.island.vpn",
 		"com.island.obsidian",
