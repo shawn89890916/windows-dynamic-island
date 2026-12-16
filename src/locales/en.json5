@@ -6,6 +6,21 @@
 // - `{name}` placeholders are filled in by the code; keep them as is.
 {
   pluginSettings: {
+    petTitle: "Desktop pet",
+    petWolf: "Starry Wolf",
+    petRetry: "Action interrupted. Try again.",
+    petOnIsland: "On the island",
+    petOnDesktop: "On the desktop",
+    petOffline: "Disconnected",
+    petConnecting: "Connecting…",
+    petStartInSettings: "Not running",
+    petDock: "Call back",
+    petRelease: "To desktop",
+    petReconnect: "Reconnect",
+    petManage: "Pet settings",
+    petCharacters: "Pick a character",
+    petDrink: "Drink",
+    petNap: "Nap",
     companionDownloading: "Downloading the verified desktop pet files…",
     companionMarketConfirm: "This also downloads the verified desktop pet files (about 215 MB). Installation does not allow it to start.",
     companionRetryFromMarket: "The plugin is installed, but the desktop pet download did not finish.",

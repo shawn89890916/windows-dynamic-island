@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type WheelEvent } from "react";
 import { command, isTauri, useTauriEvent } from "./bridge";
 import type { IslandOpenSource } from "./islandTouchDismiss";
+import { PET_ID } from "./plugins/coopanionHost";
 import { usePluginModuleEntries } from "./plugins/registry";
 import {
 	generalSettings,
@@ -191,6 +192,11 @@ export function useIslandController(modules: IslandModule[]) {
 	useTauriEvent<{ inside: boolean; cursorMoved: boolean; moduleId?: string | null }>(
 		"island://hover",
 		({ inside, cursorMoved, moduleId }) => {
+			// Crossing the small pet island never opens the main surface or changes its tab.
+			if (inside && moduleId === PET_ID) {
+				hover.onPointer(true, false);
+				return;
+			}
 			if (
 				inside &&
 				cursorMoved &&

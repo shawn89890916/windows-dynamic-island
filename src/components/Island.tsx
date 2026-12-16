@@ -1,4 +1,4 @@
-import { motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAppearance } from "../core/appearance";
 import { command, isTauri, useTauriEvent } from "../core/bridge";
@@ -8,6 +8,7 @@ import { type IslandApi, IslandContext, tabNavigation } from "../core/island";
 import { canDismissTouchOpenedPanel, pointerOpenSource } from "../core/islandTouchDismiss";
 import { isIslandOverlayPlugin } from "../core/plugins/appearancePlugin";
 import { useAutomaticPluginChecks } from "../core/plugins/catalog";
+import { PET_ID, petState } from "../core/plugins/coopanionHost";
 import { useAvailableCommunityPlugins, useInstalledPlugins } from "../core/plugins/registry";
 import { ExternalPluginAppearance, PluginBackgrounds } from "../core/plugins/runtime";
 import { islandStatusRing, STATUS_RING_PLUGIN } from "../core/plugins/statusRing";
@@ -48,8 +49,10 @@ import {
 } from "./island/geometry";
 import { MacCamera } from "./island/MacCamera";
 import { NotchEars } from "./island/NotchEars";
+import { PetSideIsland } from "./island/PetSideIsland";
 import { PostUpdateNotice, usePostUpdateNotice } from "./island/PostUpdateNotice";
 import { panelPresetFor } from "./island/panelPresets";
+import { petPlacement } from "./island/petPlacement";
 import { AttachedNotchRim, Rim } from "./island/Rim";
 import { StatusRing } from "./island/StatusRing";
 import { Surface, surfaceTint } from "./island/Surface";
@@ -59,6 +62,7 @@ import { useSwipeToDismiss } from "./island/useSwipeToDismiss";
 export function Island() {
 	const plugins = useAvailableCommunityPlugins();
 	const installed = useInstalledPlugins();
+	const pet = petState.use();
 	useAutomaticPluginChecks(installed);
 	const t = useT();
 	const statusReading = islandStatusRing.use();
@@ -337,18 +341,56 @@ export function Island() {
 			role: "task",
 		});
 	}
-	const groupWidth = leftExtra + g.width + side.rightExtra;
+	const petLayout =
+		pet &&
+		!updateVersion &&
+		mode !== "hidden" &&
+		mode !== "swallowed" &&
+		!focused?.view.forceExpanded &&
+		ctl.entries.some((e) => e.module.id === PET_ID)
+			? petPlacement({
+					mainWidth: g.width,
+					mainHeight: g.height,
+					viewportWidth: viewport.width,
+					left: leftExtra,
+					right: side.rightExtra,
+					scale: taskBubbleSize.scale,
+					attached: !windows || macCompact,
+				})
+			: null;
+	const leftGroupExtra = petLayout?.side === "left" ? petLayout.offset + petLayout.width : leftExtra;
+	const rightGroupExtra = petLayout?.side === "right" ? petLayout.offset + petLayout.width : side.rightExtra;
+	const groupWidth = leftGroupExtra + g.width + rightGroupExtra;
+	for (const rect of separatedRects) rect.x += leftGroupExtra - leftExtra;
+	if (petLayout) {
+		separatedRects.push({
+			x:
+				petLayout.side === "right"
+					? leftGroupExtra + g.width + petLayout.offset
+					: leftGroupExtra - petLayout.offset - petLayout.width,
+			y: g.height - petLayout.height,
+			width: petLayout.width,
+			height: petLayout.height,
+			radius: petLayout.height / 2,
+			radiusY: petLayout.height / 2,
+			shape: "pill",
+			role: "task",
+		});
+	}
 	const overlayLayout: IslandOverlayLayout = {
 		mode,
 		style: windows ? "windows" : "dynamic",
 		attachedNotch,
 		macCompact,
-		separated: side.rects.some((rect) => rect.role === "task") || leftSide.rects.some((rect) => rect.role === "task"),
+		separated:
+			Boolean(petLayout) ||
+			side.rects.some((rect) => rect.role === "task") ||
+			leftSide.rects.some((rect) => rect.role === "task"),
 		groupWidth,
 		groupHeight: Math.max(g.height, ...separatedRects.map((rect) => rect.y + rect.height)),
 		notch: attachedNotch ? { ear: g.ear, earHeight: g.earHeight, radius: g.radius, radiusY: g.radiusY } : undefined,
 		main: {
-			x: leftExtra,
+			x: leftGroupExtra,
 			y: 0,
 			width: g.width,
 			height: g.height,
@@ -387,8 +429,8 @@ export function Island() {
 		floating: windows && !macCompact,
 		reducedMotion: Boolean(reducedMotion),
 		width: g.width,
-		leftExtra,
-		rightExtra: side.rightExtra,
+		leftExtra: leftGroupExtra,
+		rightExtra: rightGroupExtra,
 		centerSideBubbles: side.rects.length > 0 || leftSide.rects.length > 0,
 		canReturn: !big,
 		onDragChange: ctl.lockHover,
@@ -664,11 +706,23 @@ export function Island() {
 							transition={v.shellSpring}
 							onOpen={ctl.expand}
 						/>
+						<AnimatePresence initial={false}>
+							{petLayout && !avoidanceHidden && !anchorOnly && !hideMacCompact && (
+								<PetSideIsland
+									key={PET_ID}
+									layout={petLayout}
+									headroom={shellTop + g.height - petLayout.height}
+									look={islandLook}
+									rim={showCompactRim}
+									transition={v.shellSpring}
+								/>
+							)}
+						</AnimatePresence>
 						{festivePlugin && mode !== "hidden" && mode !== "swallowed" && (
 							<div
 								aria-hidden="true"
 								className="pointer-events-none absolute top-0 z-30 overflow-visible"
-								style={{ left: -leftExtra, width: overlayLayout.groupWidth, height: overlayLayout.groupHeight }}
+								style={{ left: -leftGroupExtra, width: overlayLayout.groupWidth, height: overlayLayout.groupHeight }}
 							>
 								<ExternalPluginAppearance plugin={festivePlugin} layout={overlayLayout} />
 							</div>

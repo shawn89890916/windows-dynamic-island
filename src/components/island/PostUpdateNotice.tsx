@@ -8,6 +8,10 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.59": {
+		zh: ["桌宠有了自己的分岛，与主岛底边对齐。桌宠回桌面后，点击分岛即可叫回来。"],
+		en: ["Your pet now has its own island aligned with the main island. Click it to recall your pet from the desktop."],
+	},
 	"0.9.58": {
 		en: [
 			"Install the optional desktop pet from the plugin marketplace in one step. The pack now includes Starry Wolf, and you still choose whether to let it start.",

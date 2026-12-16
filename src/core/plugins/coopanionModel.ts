@@ -1,0 +1,32 @@
+export type Figure = "coo" | "ruian-wolf";
+export type Pet = {
+	place: "starting" | "island" | "desktop" | "offline";
+	figure?: string;
+	portrait?: string;
+	figuresV1?: boolean;
+	busy?: boolean;
+	retry?: boolean;
+};
+export type Snapshot = {
+	docked?: boolean;
+	offline?: boolean;
+	figure?: unknown;
+	portrait?: unknown;
+	figuresV1?: boolean;
+};
+export const safePortrait = (value: unknown): value is string =>
+	typeof value === "string" && value.length < 8600 && /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(value);
+export const mergePet = (pet: Pet, data: Snapshot): Pet => {
+	if (data.offline === true) return { place: "offline" };
+	const place = typeof data.docked === "boolean" ? (data.docked ? "island" : "desktop") : pet.place;
+	const figure = typeof data.figure === "string" && data.figure ? data.figure : pet.figure;
+	return {
+		...pet,
+		place,
+		figure,
+		portrait: safePortrait(data.portrait) ? data.portrait : figure === pet.figure ? pet.portrait : undefined,
+		figuresV1: data.figuresV1 ?? pet.figuresV1,
+		busy: place === pet.place && pet.busy,
+		retry: place === pet.place && pet.retry,
+	};
+};

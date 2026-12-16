@@ -2,6 +2,21 @@
 // 占位符说明请参考各字段注释。
 {
   pluginSettings: {
+    petTitle: "桌宠",
+    petWolf: "星星小狼",
+    petRetry: "操作未完成，可重试",
+    petOnIsland: "在分岛上",
+    petOnDesktop: "在桌面",
+    petOffline: "连接已断开",
+    petConnecting: "正在连接…",
+    petStartInSettings: "尚未启动",
+    petDock: "叫回分岛",
+    petRelease: "回桌面",
+    petReconnect: "重新连接",
+    petManage: "桌宠设置",
+    petCharacters: "切换角色",
+    petDrink: "喝水",
+    petNap: "打盹",
     companionDownloading: "正在下载经过验证的桌宠程序…",
     companionMarketConfirm: "这也会下载经过验证的桌宠程序（约 215 MB），安装不会自动允许启动。",
     companionRetryFromMarket: "插件已安装，但桌宠程序没有下好。",

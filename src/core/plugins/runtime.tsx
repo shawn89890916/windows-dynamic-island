@@ -4,6 +4,7 @@ import { command, isTauri } from "../bridge";
 import { languageSetting, resolveLocale, translator, useT } from "../i18n";
 import { createStore } from "../island";
 import { communityPluginsCanRun, getSetting } from "../settings";
+import { PET_HASH, PET_ID, PetBridge, PetPanel } from "./coopanionHost";
 import { resolvePluginSettings, useResolvedPluginSettings } from "./registry";
 import { ensurePluginSDK } from "./sdk";
 import type { InstalledPlugin, IslandOverlayLayout, LoadedPluginPackage } from "./types";
@@ -98,6 +99,12 @@ export function loadPlugin(plugin: InstalledPlugin): Promise<PluginModule> {
 		if ((generations.get(id) || 0) !== generation) throw Error("插件已停用或卸载");
 		if (loaded.manifest.id !== id || loaded.manifest.version !== version || loaded.sha256 !== plugin.packageSha256)
 			throw Error("插件文件与安装记录不一致，请重新安装");
+		// Replace the old fixed widget only after the native package check and exact official fingerprint.
+		if (isTauri && plugin.source === "marketplace" && id === PET_ID && loaded.sha256 === PET_HASH) {
+			const module: PluginModule = { Panel: PetPanel, Background: PetBridge, resolveCredentials: false };
+			runtime.set((state) => ({ ...state, [id]: { key, module } }));
+			return module;
+		}
 		ensurePluginSDK();
 		runtime.set((s) => ({ ...s, [id]: { key } }));
 		let style = styles.get(loaded.css);
