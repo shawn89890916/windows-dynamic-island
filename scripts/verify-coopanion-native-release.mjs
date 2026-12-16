@@ -38,7 +38,7 @@ async function connect(page) {
 			new Promise((resolve, reject) => {
 				const id = ++seq;
 				pending.set(id, (response) => {
-					if (response.error || response.result?.exceptionDetails) reject(Error("WebView evaluation failed"));
+					if (response.error || response.result?.exceptionDetails) reject(Error(response.error?.message || response.result?.result?.description || response.result?.exceptionDetails?.text || "WebView evaluation failed"));
 					else resolve(response.result.result.value);
 				});
 				ws.send(
@@ -114,7 +114,7 @@ try {
 				new MutationObserver(() => {
 					const body = document.body.innerText;
 					if (outcomes.success.test(body)) observed.success=true;
-					if (outcomes.error.test(body)) observed.error=[...body.split("\n")].find(s=>outcomes.error.test(s));
+					if (outcomes.error.test(body)) observed.error=[...body.split(String.fromCharCode(10))].find(s=>outcomes.error.test(s));
 				}).observe(document.body,{subtree:true,childList:true,characterData:true});
 				const button=[...document.querySelectorAll("button")].find(e=>/^(Update desktop pet|更新桌宠)$/.test(e.textContent.trim()));
 				if(!button || button.disabled) throw Error("Exact update action is not available");
