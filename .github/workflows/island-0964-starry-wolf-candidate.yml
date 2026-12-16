@@ -246,9 +246,11 @@ jobs:
             app=await wait(async()=>{for(const target of await targets()){const c=await ws(target);if(await c.run('!!document.querySelector("[data-island-surface]")').catch(()=>false))return c;c.close();}},'actual upgrade WebView');
             let last=null; const zh=process.env.NOTICE_LOCALE==='zh-CN';
             const pick='(()=>{const el=document.querySelector("[data-post-update-notice]"); const shell=document.querySelector("[data-island-surface]"); return {title:el?.querySelector("h2")?.textContent??null,bullets:[...el?.querySelectorAll("li")??[]].map(x=>x.textContent),docLang:document.documentElement.lang,bodyText:document.body.innerText.slice(0,300),scene:shell?.getBoundingClientRect().toJSON()};})()';
-            const first=zh?'星星小狼会跟着音乐、计时、喝水、日历和系统提醒':'Starry Wolf reacts to music, timers, hydration, calendar and system alerts';
-            const second=zh?'已安装桌宠的用户可在插件页点':'If the desktop pet is already installed, choose Update desktop pet';
-            const found=await wait(async()=>{last=await app.run(pick);return last?.title?.includes('0.9.64')&&last.bullets?.length===2&&last.bullets[0].includes(first)&&last.bullets[1].includes(second)&&last;},'exact localized update notice in '+process.env.NOTICE_LOCALE,12000).catch(error=>{console.log('Actual UI and upgrade markers',JSON.stringify({last,markers:markers()}));throw error;});
+            const notes=fs.readFileSync(path.join(process.cwd(),'docs','changelog','island-0.9.64.md'),'utf8');
+            const section=notes.split(zh?'## 中文':'## English')[1]?.split(/^## /m)[0]??'';
+            const expected=section.split(/\r?\n/).filter(line=>line.startsWith('- ')).map(line=>line.slice(2));
+            assert.equal(expected.length,3,'all three reviewed release highlights are present in the localized public notes');
+            const found=await wait(async()=>{last=await app.run(pick);return last?.title?.includes('0.9.64')&&JSON.stringify(last.bullets)===JSON.stringify(expected)&&last;},'exact localized update notice in '+process.env.NOTICE_LOCALE,12000).catch(error=>{console.log('Actual UI and upgrade markers',JSON.stringify({last,markers:markers()}));throw error;});
             assert(!found.title.includes('0.9.63'),'old release summary not displayed');
             assert(fs.existsSync(path.join(profile,'update-notice-seen-0.9.64')),'durable native notice claim');
             console.log('Exact signed Windows application after real 0.9.63 launch: '+process.env.NOTICE_LOCALE+' update summary verified.',JSON.stringify({title:found.title,bullets:found.bullets,markers:markers()}));
