@@ -1,0 +1,98 @@
+name: Island 0.9.58 exact signed runtime acceptance
+
+on:
+  push:
+    branches: [review/coopanion-starry-wolf-runtime-0958]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: island-0958-runtime-acceptance
+  cancel-in-progress: false
+
+env:
+  GH_REPO: shawn89890916/windows-dynamic-island
+  CANDIDATE_RUN: "49681053859"
+  CANDIDATE_SHA: 4675494dfbf5801768baf3088e2388e35323d6d2
+
+jobs:
+  candidate:
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/coopanion-starry-wolf-runtime-0958' && github.sha == github.event.after && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Wait for exact sealed stable candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh run watch "$CANDIDATE_RUN" --repo "$GH_REPO" --exit-status --interval 15
+          gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN" |
+            jq -e --arg sha "$CANDIDATE_SHA" '.head_sha == $sha and .head_branch == "review/coopanion-starry-wolf-0958" and .conclusion == "success" and .run_attempt == 1'
+  boot:
+    needs: candidate
+    runs-on: windows-latest
+    environment: windows-signed-candidate
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify and boot exact signed stable Windows host
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          gh run download $env:CANDIDATE_RUN --repo $env:GH_REPO --name "island-0958-signed-host-$env:CANDIDATE_SHA" --dir sealed
+          node scripts/seal-release-candidate.mjs unseal sealed candidate 0.9.58 $env:CANDIDATE_SHA $env:GH_REPO
+          $before = node scripts/release-candidate.mjs verify candidate 0.9.58 $env:CANDIDATE_SHA $env:GH_REPO
+          $previous = Join-Path $env:RUNNER_TEMP 'island-0.9.57.exe'
+          Invoke-WebRequest 'https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.57/Dynamic.Island_0.9.57_x64-setup.exe' -OutFile $previous
+          if ((Get-FileHash -LiteralPath $previous).Hash -ne 'EEB9A54B28FDB13B9B796C6A99AEB2370A5677F1ABBE7BDAB9E0C5EEF5408080') { throw 'wrong predecessor' }
+          $zip = Join-Path $env:RUNNER_TEMP 'island-qa-gsudo.zip'
+          Invoke-WebRequest 'https://github.com/gerardog/gsudo/releases/download/v2.6.1/gsudo.portable.zip' -OutFile $zip
+          if ((Get-FileHash -LiteralPath $zip).Hash -ne '21130bf178d7b9891207f00bff56f05b6b363ce9cec7b2d084e45fb12ee51f44') { throw 'wrong QA launcher' }
+          $folder = Join-Path $env:RUNNER_TEMP 'island-qa-gsudo'
+          Expand-Archive -LiteralPath $zip -DestinationPath $folder
+          $launchers = @(Get-ChildItem $folder -Recurse -Filter gsudo.exe -File)
+          $launcher = if ($launchers.Count -eq 1) { $launchers[0] } else { $launchers | Where-Object FullName -Match '[\/]x64[\/]' }
+          if (!$launcher) { throw 'missing medium-integrity launcher' }
+          if (!((& $launcher.FullName --integrity Medium --direct whoami.exe /groups) -match 'S-1-16-8192(\s|$)')) { throw 'unexpected QA integrity' }
+          $target = Join-Path $env:RUNNER_TEMP 'IslandCandidateRuntime'
+          $env:ISLAND_QA_EXE = Join-Path $target 'dynamic-island.exe'
+          $profile = Join-Path $env:APPDATA 'com.heyyczer.dynamicisland'
+          if (Test-Path -LiteralPath $profile) { throw 'QA must use an empty hosted runner' }
+          $installer = (Resolve-Path -LiteralPath 'candidate/Dynamic.Island_0.9.58_x64-setup.exe').Path
+          $p = Start-Process -FilePath $previous -ArgumentList @('/S', "/D=$target") -WindowStyle Hidden -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'predecessor installation failed' }
+          & $launcher.FullName --integrity Medium --direct node.exe .github/qa/island-0958-profile.mjs seed
+          $p = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$target") -WindowStyle Hidden -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'target installation failed' }
+          & $launcher.FullName --integrity Medium --direct node.exe .github/qa/island-0958-profile.mjs upgrade
+          $profile = (Resolve-Path -LiteralPath $profile).Path
+          if ($profile -ne (Join-Path $env:APPDATA 'com.heyyczer.dynamicisland')) { throw 'unexpected test profile' }
+          Move-Item -LiteralPath $profile -Destination "$profile.upgrade-qa"
+          & $launcher.FullName --integrity Medium --direct node.exe .github/qa/island-0958-profile.mjs fresh
+          $zipOld = Join-Path $env:RUNNER_TEMP 'island-sidecar-coo.zip'
+          Invoke-WebRequest 'https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.57/Coopanion-0.2.28-win-x64-portable.zip' -OutFile $zipOld
+          if ((Get-FileHash -LiteralPath $zipOld).Hash -ne '75BB8C2E6BADD1782791EB3339B23BF5E899843C53E411B42829B013D6281CA') { throw 'wrong legacy sidecar' }
+          $extra = Join-Path $env:RUNNER_TEMP 'island-wolf-payload'
+          gh release download v0.9.58 --repo $env:GH_REPO --dir $extra --pattern 'Coopanion-0.2.28-starry-wolf-win-x64-portable.zip' --pattern 'com.island.coopanion.island-plugin.json'
+          $zipNew= Join-Path $extra 'Coopanion-0.2.28-starry-wolf-win-x64-portable.zip'
+          $env:ISLAND_QA_PLUGIN= Join-Path $extra 'com.island.coopanion.island-plugin.json'
+          if ((Get-FileHash -LiteralPath $zipNew).Hash -ne '38F6C618E845864B0DCDDAD1193C84802CA624F4176BF9DC348B4154E0317631') { throw 'wrong Starry Wolf sidecar' }
+          if ((Get-FileHash -LiteralPath $env:ISLAND_QA_PLUGIN).Hash -ne 'B28E8B6FE5514E78FDA68363724F345758172ABC6F29E3C6A3FF764D77499CB8') { throw 'wrong plugin' }
+          $portable = Join-Path $env:LOCALAPPDATA 'com.heyyczer.dynamicisland/coopanion/portable'
+          if (Test-Path -LiteralPath $portable) { throw 'test sidecar target occupied' }
+          Expand-Archive -LiteralPath $zipOld -DestinationPath $portable
+          & $launcher.FullName --integrity Medium --direct node.exe .github/qa/island-0958-profile.mjs old-sidecar
+          Move-Item -LiteralPath $portable -Destination "$portable.legacy-qa"
+          Expand-Archive -LiteralPath $zipNew -DestinationPath $portable
+          & $launcher.FullName --integrity Medium --direct node.exe .github/qa/island-0958-profile.mjs wolf-sidecar
+          $after = node scripts/release-candidate.mjs verify candidate 0.9.58 $env:CANDIDATE_SHA $env:GH_REPO
+          if ($before -ne $after) { throw 'candidate changed' }
