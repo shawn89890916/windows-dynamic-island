@@ -5,14 +5,19 @@ export type Pet = {
 	portrait?: string;
 	figuresV1?: boolean;
 	nativeDock?: boolean;
+	experienceV1?: boolean;
+	hidden?: boolean;
 	magnet?: boolean;
 	standaloneOpen?: boolean;
+	updateAvailable?: boolean;
 	busy?: boolean;
 	retry?: boolean;
 };
 export type Snapshot = {
 	docked?: boolean;
 	offline?: boolean;
+	experienceV1?: boolean;
+	hidden?: boolean;
 	figure?: unknown;
 	portrait?: unknown;
 	nativeDock?: boolean;
@@ -31,9 +36,11 @@ export const mergePet = (pet: Pet, data: Snapshot): Pet => {
 		figure,
 		portrait: safePortrait(data.portrait) ? data.portrait : figure === pet.figure ? pet.portrait : undefined,
 		nativeDock: data.nativeDock ?? pet.nativeDock,
+		experienceV1: data.experienceV1 ?? pet.experienceV1,
+		hidden: data.hidden ?? pet.hidden,
 		magnet: data.magnet ?? pet.magnet,
 		figuresV1: data.figuresV1 ?? pet.figuresV1,
-		busy: place === pet.place && pet.busy,
-		retry: place === pet.place && pet.retry,
+		busy: place === pet.place && (data.hidden === undefined || data.hidden === (pet.hidden ?? false)) && pet.busy,
+		retry: place === pet.place && (data.hidden === undefined || data.hidden === (pet.hidden ?? false)) && pet.retry,
 	};
 };

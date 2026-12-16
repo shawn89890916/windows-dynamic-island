@@ -345,7 +345,8 @@ export function Island() {
 		});
 	}
 	const petLayout =
-		pet &&
+		(pet?.place === "island" || pet?.place === "desktop") &&
+		!pet.hidden &&
 		!updateVersion &&
 		mode !== "hidden" &&
 		mode !== "swallowed" &&

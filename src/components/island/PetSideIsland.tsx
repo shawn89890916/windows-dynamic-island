@@ -1,9 +1,16 @@
 import { ArrowDownRight, Settings2 } from "lucide-react";
 import { motion, type Transition, useIsPresent, useReducedMotion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Appearance } from "../../core/appearance";
 import { useT } from "../../core/i18n";
-import { openPetSettings, PET_ID, PetAvatar, petState, requestPet } from "../../core/plugins/coopanionHost";
+import {
+	openPetSettings,
+	PET_ANCHOR_CHANNEL,
+	PET_ID,
+	PetAvatar,
+	petState,
+	requestPet,
+} from "../../core/plugins/coopanionHost";
 import { type petPlacement, petPortraitSize } from "./petPlacement";
 import { Rim } from "./Rim";
 import { surfacePaint } from "./Surface";
@@ -34,6 +41,16 @@ export function PetSideIsland({
 	const away = pet?.place === "desktop";
 	const offline = pet?.place === "offline";
 	const paint = surfacePaint(look.blurEffect, false, false);
+	// Remove a stale native drop target at the next paint, rather than waiting
+	// for the fallback geometry poll. The window still tracks animated bounds.
+	useLayoutEffect(() => {
+		if (!pet?.nativeDock || !pet.experienceV1) return;
+		const dirty = () => window.dispatchEvent(new Event(PET_ANCHOR_CHANNEL));
+		dirty();
+		return () => {
+			dirty();
+		};
+	}, [pet?.nativeDock, pet?.experienceV1]);
 	const affordance = Math.max(22, height - 4);
 	const showSettings = (actionSpace ?? 0) >= width + 2 * affordance;
 	const openWidth = Math.max(width, Math.min(actionSpace ?? width, width + affordance * (showSettings ? 2 : 1)));
@@ -55,7 +72,7 @@ export function PetSideIsland({
 	useEffect(() => {
 		if (!resting) setActionSpace(null);
 	}, [resting]);
-	if (!pet) return null;
+	if (!pet || pet.hidden) return null;
 	if (pet.nativeDock) {
 		return (
 			<motion.div

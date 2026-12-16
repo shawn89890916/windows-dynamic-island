@@ -104,7 +104,10 @@ pub fn watch_network(activities: Activities) {
                 } else {
                     "system.network.disconnected"
                 };
-                show(&activities, "system.network", "systemNetwork", key, "wifi");
+                let id = if connected { "system.network" } else { "system.network.offline" };
+                // Replace the previous network toast, not stack two contradictory states.
+                activities.remove(if connected { "system.network.offline" } else { "system.network" });
+                show(&activities, id, "systemNetwork", key, "wifi");
             }
         } else {
             state = StableState::default();

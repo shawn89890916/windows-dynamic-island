@@ -29,12 +29,21 @@ import { motionLevel, setMotionChoice, watchMotion } from './motion-level.js';
 import { mountHints, tipOf, tipWithoutNote } from './hints.js';
 
 const $ = (s) => document.querySelector(s);
-import { magnet } from './island.js';
-import { dockSizeLimit, nativeDockScale, parkedPoint, parkMotion, startsNativeDockDrag, completesNativeDockGrab } from './native-dock.js';
+import { chooseIslandCue, magnet } from './island.js';
+import { dockSizeLimit, nativeDockScale, parkedPoint, parkMotion, startsNativeDockDrag, completesNativeDockGrab, needsNativeParkPlacement } from './native-dock.js';
 const host = window.petHost || null;
 let islandMagnet, pendingLaunch, portraitGeneration = 0;
 let dockRect, dockTransition, dockBody, dockPosition;
-let dockLimit = null;
+let dockLimit = null, pendingIslandCue = null;
+const cue = (word, motion, preview = false, priority = 1) => {
+  if (!words.has(word)) return;
+  const now = performance.now();
+  const item = { word, motion, preview, priority: preview ? 4 : priority, until: now + 4200 };
+  pendingIslandCue = chooseIslandCue(pendingIslandCue, item, now);
+  // A request to play now may interrupt a background reaction, not a native
+  // action or speech requested by the original desktop companion.
+  if (preview && actFromIsland && !acts.length) actUntil = T;
+};
 host?.onIsland?.(m => {
   islandMagnet ??= magnet(value => host.islandAction(value));
   islandMagnet.update(m, performance.now());
@@ -49,11 +58,15 @@ host?.onIsland?.(m => {
   if (m.type === 'dock' && m.rect) {
     pendingLaunch = null; dockRect = m.rect; dockPosition = null;
     dockTransition = { started: performance.now(), from: null };
+    body?.set({ islandDocked: true });
+    if (body?.pack === 'ruian-wolf') cue('wolf-arrive', motionLevel(window) === 'low' ? 'low' : 'medium');
   }
+  if (m.type === 'visibility' && !m.armed) pendingIslandCue = null;
+  if (m.type === 'preview' && body?.pack === 'ruian-wolf') cue(m.word, m.motion, true);
   if (m.type === 'event') {
-    setMotionChoice(window, m.motion); setBody({ motion: m.motion });
-    const word = words.has(m.word) ? m.word : m.fallback;
-    if (words.has(word) && acts.length < 12) acts.push(word);
+    const wolf = body?.pack === 'ruian-wolf';
+    const word = wolf && words.has(m.wolfWord) ? m.wolfWord : words.has(m.word) ? m.word : m.fallback;
+    cue(word, m.motion, false, [1,2,3].includes(m.priority) ? m.priority : 1);
   }
 });
 const windowKey = host ? new URLSearchParams(location.hash.slice(1)).get('key') : null;
@@ -176,7 +189,7 @@ function clearNativeDock() {
   if (!dockRect) return;
   dockRect = dockTransition = dockBody = dockPosition = null;
   dockLimit = null;
-  body?.set({ bounds: bounds(), roam: prefs.roam });
+  body?.set({ bounds: bounds(), roam: prefs.roam, islandDocked: false });
 }
 function stepNativeDock(l, now) {
   if (!dockRect || !body || !l) return false;
@@ -188,7 +201,7 @@ function stepNativeDock(l, now) {
     return false;
   }
   const ownerChanged = dockBody !== body;
-  if (ownerChanged) { dockBody = body; body.set({ roam: 'off' }); }
+  if (ownerChanged) { dockBody = body; body.set({ roam: 'off', islandDocked: true }); }
   const screen = { x: window.screenX, y: window.screenY, width: innerWidth, height: innerHeight };
   const limit = dockSizeLimit(dockRect, screen, shownPack, BASE_S);
   const scaled = limit !== dockLimit;
@@ -202,11 +215,13 @@ function stepNativeDock(l, now) {
   const t = dockTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches ? Math.min(1,(now-dockTransition.started)/210) : 1;
   const pos = dockTransition ? parkMotion(dockTransition.from,next,t) : next;
   if (t === 1) dockTransition = null;
-  if (ownerChanged || scaled || !dockPosition || Math.abs(pos.x-dockPosition.x)>.6 || Math.abs(pos.y-dockPosition.y)>.6) {
+  const boundsChanged = ownerChanged || scaled || !dockPosition ||
+    Math.abs(pos.x-dockPosition.x)>.6 || Math.abs(pos.y-dockPosition.y)>.6;
+  if (boundsChanged) {
     dockPosition=pos;
     body.set({bounds:bounds(),roam:'off'});
-    body.place(pos.x,l.facing,pos.y);
   }
+  if (l.mode !== 'air' && (boundsChanged || needsNativeParkPlacement(l, pos))) body.place(pos.x,l.facing,pos.y);
   return true;
 }
 /** What the body is told of the page: talking orders hold its roaming off, and these states. */
@@ -693,14 +708,23 @@ function walk(m) {
 /* ---------- actions: words of the body's vocabulary, one after another ---------- */
 const acts = [];
 /** When the word playing lets the next one start (its `seconds`, or its `done`), and which word it is. */
-let actUntil = 0, actWord = null;
+let actUntil = 0, actWord = null, actFromIsland = false;
 function stepActs() {
-  if (T < actUntil || !acts.length) return;
+  if (T < actUntil) return;
   const l = at();
   if (!l || l.busy) return;
-  const a = acts.shift();
+  if (pendingIslandCue && pendingIslandCue.until < performance.now()) pendingIslandCue = null;
+  const islandCue = !acts.length ? pendingIslandCue : null;
+  const a = islandCue?.word ?? acts.shift();
+  if (!a || !body) return;
+  if (islandCue) {
+    pendingIslandCue = null;
+    // Apply the Island's reduced motion locally to this cue. Do not replace the user's native global preference.
+    body.set({ islandMotion: islandCue.motion, islandPreview: islandCue.preview });
+  } else body.set({ islandMotion: null, islandPreview: false });
   if (a === FIREWORKS) lightFireworks(l); else body.do(a);
   actWord = a;
+  actFromIsland = !!islandCue;
   actUntil = T + (words.get(a)?.seconds ?? 1);
   holdRoam(15);
 }

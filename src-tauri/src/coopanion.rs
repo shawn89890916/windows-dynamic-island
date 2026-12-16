@@ -20,16 +20,29 @@ use tauri::{Emitter, Manager};
 use tiny_http::{Method, Response, Server};
 
 const ID: &str = "com.island.coopanion";
-const EVENTS: &[&str] = &[
-    "hydration.due",
-    "hydration.completed",
-    "timer.started",
-    "timer.completed",
-    "ai.waiting_approval",
-    "ai.completed",
-    "power.low_battery",
-    "pet.sleep",
-];
+fn island_actions() -> &'static Value {
+    static ACTIONS: std::sync::OnceLock<Value> = std::sync::OnceLock::new();
+    ACTIONS.get_or_init(|| serde_json::from_str(include_str!("../coopanion-runtime/web/ruian-wolf/island-actions.json"))
+        .expect("verified Island companion action vocabulary"))
+}
+
+fn valid_reaction(action: &str, data: &Value) -> bool {
+    if action == "visibility" {
+        return data.as_object().is_some_and(|m| m.len() == 1)
+            && matches!(data["mode"].as_str(), Some("hide" | "show" | "mask" | "unmask"));
+    }
+    if !matches!(action, "event" | "preview") { return true; }
+    if !data.as_object().is_some_and(|m| m.len() == 3) || data["source"] != "dynamic-island"
+        || !matches!(data["motion"].as_str(), Some("low" | "medium" | "high")) {
+        return false;
+    }
+    if action == "event" {
+        return data["event"].as_str().and_then(|event| island_actions()["events"].get(event)).is_some();
+    }
+    data["word"].as_str().is_some_and(|word| {
+        island_actions()["preview"].as_array().is_some_and(|v| v.iter().any(|a| a["id"] == word))
+    })
+}
 struct BridgeAction {
     action: String,
     data: Value,
@@ -37,7 +50,7 @@ struct BridgeAction {
 }
 type Tx = SyncSender<BridgeAction>;
 #[derive(Default)]
-struct Runtime(Mutex<Option<Worker>>, Mutex<Option<(usize, u32)>>);
+struct Runtime(Mutex<Option<Worker>>, Mutex<Option<(usize, u32)>>, Mutex<Option<Value>>);
 
 // Coopanion's verified launcher starts Core and then a separate renderer
 // process. Accept a surface only from that process tree, not just its name.
@@ -244,7 +257,8 @@ fn callback(req: &mut tiny_http::Request, token: &str) -> Option<(Value, Option<
     }
     let v: Value = serde_json::from_reader(req.as_reader().take(9216)).ok()?;
     match req.url() {
-        "/pet/docked" => Some((json!({"docked":true,"magnet":false}), None)),
+        // Ack the intent; only the native settled state changes frontend placement.
+        "/pet/docked" => Some((json!({"magnet":false}), None)),
         "/pet/magnet" => Some((json!({"magnet":v["active"].as_bool()?}), None)),
         "/pet/state"
             if matches!(
@@ -271,7 +285,7 @@ fn callback(req: &mut tiny_http::Request, token: &str) -> Option<(Value, Option<
                 .flatten()
                 .filter(|value| *value != 0);
             Some((
-                json!({"state":v["state"],"ai":v["ai"].as_bool()?,"docked":docked,"figure":figure,"portrait":portrait,"nativeDock":v["nativeDock"] == true}),
+                json!({"state":v["state"],"ai":v["ai"].as_bool()?,"docked":docked,"figure":figure,"portrait":portrait,"nativeDock":v["nativeDock"] == true,"hidden":v["hidden"] == true,"experienceV1":v["experienceV1"] == true}),
                 Some(window),
             ))
         }
@@ -322,6 +336,7 @@ fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
     }
     let actual = portable_tree(&root)?;
     if !approved_portable_tree(&actual, expected) {
+        if provision::needs_update(&actual) { return Err("pet-update-available".into()); }
         return Err("便携包完整性校验失败".into());
     }
     let server = Server::http("127.0.0.1:0").map_err(|e| e.to_string())?;
@@ -389,6 +404,10 @@ fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
                     {
                         *stored = surface.and_then(|window| linked_paint_window(window, child_id));
                     }
+                    if data["nativeDock"].is_boolean()
+                        && let Ok(mut state) = handle.state::<Runtime>().2.lock() {
+                        *state = Some(data.clone());
+                    }
                     let _ = handle.emit("coopanion://state", data);
                     let _ = req.respond(Response::empty(204));
                 } else {
@@ -402,7 +421,7 @@ fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
                         .header("X-Island-Token", &token)
                         .header("Content-Type", "application/json")
                         .send(data.to_string().as_bytes());
-                    let requested_settings = reply.is_some();
+                    let tolerate_rejection = reply.is_some() || action == "event";
                     if let Some(reply) = reply {
                         let confirmation = result
                             .as_ref()
@@ -415,7 +434,7 @@ fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
                             });
                         let _ = reply.send(confirmation);
                     }
-                    if result.is_err() && !requested_settings {
+                    if result.is_err() && !tolerate_rejection {
                         let _ = handle.emit("coopanion://error", "桌宠连接中断");
                         break;
                     }
@@ -431,6 +450,7 @@ fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
             *stored = None;
         }
         drop(process);
+        if let Ok(mut state) = handle.state::<Runtime>().2.lock() { *state = None; }
         let _ = handle.emit("coopanion://state", json!({"offline":true}));
     });
     Ok(Worker {
@@ -443,7 +463,7 @@ pub async fn coopanion_control(
     app: tauri::AppHandle,
     action: String,
     data: Value,
-) -> Result<(), String> {
+) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let runtime = app.state::<Runtime>();
         let mut slot = runtime
@@ -452,10 +472,14 @@ pub async fn coopanion_control(
             .map_err(|_| "Bridge unavailable".to_string())?;
         if action == "stop" {
             *slot = None;
-            return Ok(());
+            return Ok(Value::Null);
         }
         if !enabled(&app) {
             return Err("请在插件设置中允许启动桌宠".to_string());
+        }
+        if action == "state" {
+            let state = runtime.2.lock().map_err(|_| "Bridge busy")?;
+            return Ok(state.clone().unwrap_or(Value::Null));
         }
         if action == "start" {
             if slot.as_ref().is_none_or(|w| {
@@ -465,17 +489,16 @@ pub async fn coopanion_control(
             }) {
                 *slot = Some(run(&app)?);
             }
-            return Ok(());
+            return Ok(Value::Null);
         }
-        if !matches!(action.as_str(), "release" | "bounds" | "dock" | "event" | "dress" | "settings")
+        if !matches!(action.as_str(), "release" | "bounds" | "dock" | "event" | "preview" | "visibility" | "dress" | "settings")
             || data.to_string().len() > 4096
-            || (action == "event" && !EVENTS.contains(&data["event"].as_str().unwrap_or("")))
+            || !valid_reaction(&action, &data)
         {
             return Err("Invalid event".to_string());
         }
-        // Settings waits for a real response from the trusted native window.
-        // Geometry and events remain one-way to keep drag frames non-blocking.
-        let (reply, confirmation) = if matches!(action.as_str(), "dress" | "settings") {
+        // UI controls and visibility wait for native acceptance. Reactions are best effort.
+        let (reply, confirmation) = if matches!(action.as_str(), "dress" | "settings" | "preview" | "visibility" | "dock" | "release") {
             let (tx, rx) = mpsc::sync_channel(1);
             (Some(tx), Some(rx))
         } else {
@@ -488,10 +511,10 @@ pub async fn coopanion_control(
             .map_err(|_| "Bridge busy".to_string())?;
         drop(slot);
         if let Some(confirmation) = confirmation {
-            confirmation.recv_timeout(Duration::from_secs(2)).map_err(|_| "pet-ui-unavailable".to_string())?
-        } else {
-            Ok(())
+            confirmation.recv_timeout(Duration::from_secs(2))
+                .map_err(|_| "pet-ui-unavailable".to_string())??;
         }
+        Ok(Value::Null)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -518,8 +541,13 @@ mod tests {
     use super::*;
     #[test]
     fn allowlist_excludes_commands() {
-        assert!(EVENTS.contains(&"hydration.due"));
-        assert!(!EVENTS.contains(&"computer.click"));
+        assert!(valid_reaction("event", &json!({"event":"hydration.due","source":"dynamic-island","motion":"low"})));
+        assert!(!valid_reaction("event", &json!({"event":"computer.click","source":"dynamic-island","motion":"low"})));
+        assert!(!valid_reaction("event", &json!({"event":"hydration.due","source":"dynamic-island","motion":"low","text":"private"})));
+        assert!(valid_reaction("preview", &json!({"word":"wolf-focus","source":"dynamic-island","motion":"low"})));
+        assert!(!valid_reaction("preview", &json!({"word":"arbitrary","source":"dynamic-island","motion":"low"})));
+        assert!(valid_reaction("visibility", &json!({"mode":"mask"})));
+        assert!(!valid_reaction("visibility", &json!({"mode":"show","extra":true})));
     }
     #[test]
     fn inventory_covers_relative_name_and_content() {

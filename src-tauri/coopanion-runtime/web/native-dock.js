@@ -35,6 +35,15 @@ export function parkedPoint(rect, screen, l) {
     y:clamp(rect.y+rect.height-screen.y-1-foot,0,screen.height-2),
   };
 }
+// The native kit ignores place() while it is in the air. A cached floor
+// update is therefore not proof that the body reached that anchor.
+export function needsNativeParkPlacement(layout, target) {
+  return layout.mode !== 'air' && layout.mode !== 'drag' && (
+    Math.abs(layout.x - target.x) > .6 ||
+    (Number.isFinite(layout.y) && Math.abs(layout.y - target.y) > .6)
+  );
+}
+
 export function parkMotion(a,b,t) {
   t=clamp(t,0,1);const s=t*t*(3-2*t);
   return {x:a.x+(b.x-a.x)*s,y:a.y+(b.y-a.y)*s};

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { lstat, mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { join } from "node:path";
+import { checkVisibility } from "./verify-wolf-signed-flow.mjs";
 
 const exe = process.env.ISLAND_QA_EXE;
 const plugin = process.env.ISLAND_QA_PLUGIN;
@@ -233,7 +234,7 @@ try {
 			);
 			assert(display.width > 12 && display.height > 12, "valid current native target");
 			await view.evalCode(
-				'(()=>{const api=window.__TAURI_INTERNALS__;const id=api.transformCallback(event=>{window.islandQaActualNativeState=event.payload;});return api.invoke("plugin:event|listen",{event:"coopanion://state",target:{kind:"Any"},handler:id});})()',
+				'(()=>{const api=window.__TAURI_INTERNALS__;const id=api.transformCallback(event=>{if(typeof event.payload?.docked==="boolean")window.islandQaActualNativeState=event.payload;});return api.invoke("plugin:event|listen",{event:"coopanion://state",target:{kind:"Any"},handler:id});})()',
 			);
 			await invoke(view, "coopanion_control", {
 				action: "release",
@@ -249,6 +250,7 @@ try {
 				"native state restores the separate recall affordance",
 				14000,
 			);
+			await checkVisibility({ view, settings, invoke, readPair, waitFor, sleep }, false);
 			await view.evalCode('document.querySelector("[data-pet-native-target] button").click(); true');
 			await waitFor(
 				async () => {
@@ -258,6 +260,7 @@ try {
 				"native pet returns and settles on the same bottom-aligned capsule",
 				15000,
 			);
+			await checkVisibility({ view, settings, invoke, readPair, waitFor, sleep }, true);
 			console.log("Signed build native release and round-trip recall verified.");
 			await invoke(view, "coopanion_control", { action: "stop", data: {} });
 			await invoke(settings, "plugin_save_settings", {

@@ -12,6 +12,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { type ReactNode, useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { type Translate, translator, useLocale, useT } from "../../i18n";
 import type { PluginActivity } from "../activity";
+import { reactPet } from "../coopanionEvents";
 import { timerClockTarget } from "./timerClock";
 import {
 	advanceTimerState,
@@ -237,7 +238,7 @@ function dismissReminder(id: string) {
 
 function startTimer(timer: TimerEntry) {
 	if (timer.running) return;
-	window.dispatchEvent(new CustomEvent("coopanion:action", { detail: "timer.started" }));
+	reactPet(timer.pausedAt == null ? "timer.started" : "timer.resumed");
 	stopAlarm(timer.id);
 	if (
 		timerPreferences.notificationEnabled &&
@@ -314,7 +315,8 @@ function pauseTimer(timer: TimerEntry) {
 			? Math.max(0, Math.floor((now - (timer.startedAt ?? now)) / 1000))
 			: Math.max(0, Math.ceil(((timer.endAt ?? now) - now) / 1000));
 	// Let the background complete an elapsed timer, even if the user clicks before its next tick.
-	if (timer.mode !== "stopwatch" && remainingSeconds === 0) return;
+	if (!timer.running || (timer.mode !== "stopwatch" && remainingSeconds === 0)) return;
+	reactPet("timer.paused");
 	patchTimer(timer.id, {
 		running: false,
 		startedAt: null,
@@ -494,7 +496,7 @@ export function TimerBackground({ settings = {} }: { settings?: Record<string, u
 					(item) => item.completed && state.timers.some((old) => old.id === item.id && old.running),
 				)
 			)
-				window.dispatchEvent(new CustomEvent("coopanion:action", { detail: "timer.completed" }));
+				reactPet("timer.completed");
 			state = result.state;
 			publish(result.persist);
 			for (const timer of result.alerts) alarm(timer, t);

@@ -13,6 +13,7 @@ import { useEffect, useMemo, useRef } from "react";
 import { Marquee } from "../../components/Marquee";
 import { providerAction, useProvider } from "../../core/bridge";
 import { useLocale, useT } from "../../core/i18n";
+import { reactPet } from "../../core/plugins/coopanionEvents";
 import { useSetting } from "../../core/settings";
 import type { IslandModule, ModuleView } from "../../core/types";
 import { useNow } from "../ai-agents/common/format";
@@ -103,7 +104,11 @@ export const clockModule: IslandModule = {
 		// A chime each time the island peeks for a reminder.
 		const chimed = useRef<string | undefined>(undefined);
 		useEffect(() => {
-			if (activityKey && activityKey !== chimed.current && sound) providerAction(CALENDAR_PROVIDER, "chime");
+			if (activityKey && activityKey !== chimed.current) {
+				if (sound) providerAction(CALENDAR_PROVIDER, "chime");
+				// The event ID/title never leaves the calendar renderer.
+				reactPet("calendar.upcoming");
+			}
 			chimed.current = activityKey;
 		}, [activityKey, sound]);
 

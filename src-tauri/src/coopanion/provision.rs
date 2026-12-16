@@ -12,8 +12,9 @@ use tauri::{Emitter, Manager, WebviewWindow};
 
 const PACKAGE_URL: &str = "https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.58/Coopanion-0.2.28-starry-wolf-win-x64-portable.zip";
 const PACKAGE_SHA: &str = "38f6c618e845864b0dcddad1193c84802ca624f4176bf9dc348b4154e0317631";
-const NATIVE_TREE: &str = "2ddcfb5eff4273bf1e52ee8d623a0328df68ea18a8d9fc83345d8d4fc7b74897";
-const PREVIOUS_NATIVE_TREE: &str = "9b901a2cd18d1760e0637bc14bed00d65a2a88a65867791c290acd56760d3c57";
+const NATIVE_TREE: &str = "a1eca73f0288c0e21156e70486e5d741d751f1c3db15a21aef3380ade2d70ece";
+const PREVIOUS_NATIVE_TREE: &str = "2ddcfb5eff4273bf1e52ee8d623a0328df68ea18a8d9fc83345d8d4fc7b74897";
+const NATIVE_TREE_0962: &str = "9b901a2cd18d1760e0637bc14bed00d65a2a88a65867791c290acd56760d3c57";
 const NATIVE_TREE_0961: &str = "3a96bfb1815522c9c96c649ac086bf23eaa560bb8889647c5e8c1ba9387da923";
 pub(super) const PACKAGE_TREE: &str = "58ea6a515f20e0ab0e42cb0e8f3ad7474db4cd0c43d37da337dda4ff1cbed304";
 const PACKAGE_BYTES: u64 = 214_814_012;
@@ -29,6 +30,96 @@ const PATCHES: &[(&str, &[u8])] = &[
     ("web/island.js", include_bytes!("../../coopanion-runtime/web/island.js")),
     ("web/pet.css", include_bytes!("../../coopanion-runtime/web/pet.css")),
     ("src/packs.ts", include_bytes!("../../coopanion-runtime/src/packs.ts")),
+    ("src/server.ts", include_bytes!("../../coopanion-runtime/src/server.ts")),
+    ("web/ruian-wolf/island-actions.json", include_bytes!("../../coopanion-runtime/web/ruian-wolf/island-actions.json")),
+    ("web/ruian-wolf/figure.js", include_bytes!("../../coopanion-runtime/web/ruian-wolf/figure.js")),
+    ("web/ruian-wolf/figure.json", include_bytes!("../../coopanion-runtime/web/ruian-wolf/figure.json")),
+    ("web/ruian-wolf/wolf-motion.js", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-motion.js")),
+    ("web/ruian-wolf/ASSET-PROVENANCE.md", include_bytes!("../../coopanion-runtime/web/ruian-wolf/ASSET-PROVENANCE.md")),
+    ("web/ruian-wolf/wolf-angry.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-angry.webp")),
+    ("web/ruian-wolf/wolf-approval.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-approval.webp")),
+    ("web/ruian-wolf/wolf-bell.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-bell.webp")),
+    ("web/ruian-wolf/wolf-blink.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-blink.webp")),
+    ("web/ruian-wolf/wolf-bluetooth.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-bluetooth.webp")),
+    ("web/ruian-wolf/wolf-bow.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-bow.webp")),
+    ("web/ruian-wolf/wolf-brace.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-brace.webp")),
+    ("web/ruian-wolf/wolf-break.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-break.webp")),
+    ("web/ruian-wolf/wolf-brightness.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-brightness.webp")),
+    ("web/ruian-wolf/wolf-calendar.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-calendar.webp")),
+    ("web/ruian-wolf/wolf-call.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-call.webp")),
+    ("web/ruian-wolf/wolf-celebrate.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-celebrate.webp")),
+    ("web/ruian-wolf/wolf-charge.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-charge.webp")),
+    ("web/ruian-wolf/wolf-confused.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-confused.webp")),
+    ("web/ruian-wolf/wolf-cry.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-cry.webp")),
+    ("web/ruian-wolf/wolf-dance-a.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-dance-a.webp")),
+    ("web/ruian-wolf/wolf-dance-b.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-dance-b.webp")),
+    ("web/ruian-wolf/wolf-dangle.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-dangle.webp")),
+    ("web/ruian-wolf/wolf-determined.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-determined.webp")),
+    ("web/ruian-wolf/wolf-dizzy.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-dizzy.webp")),
+    ("web/ruian-wolf/wolf-download.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-download.webp")),
+    ("web/ruian-wolf/wolf-earbud.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-earbud.webp")),
+    ("web/ruian-wolf/wolf-excited.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-excited.webp")),
+    ("web/ruian-wolf/wolf-fall.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-fall.webp")),
+    ("web/ruian-wolf/wolf-finish.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-finish.webp")),
+    ("web/ruian-wolf/wolf-flight.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-flight.webp")),
+    ("web/ruian-wolf/wolf-flustered.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-flustered.webp")),
+    ("web/ruian-wolf/wolf-focus.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-focus.webp")),
+    ("web/ruian-wolf/wolf-grab.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-grab.webp")),
+    ("web/ruian-wolf/wolf-happy-alt.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-happy-alt.webp")),
+    ("web/ruian-wolf/wolf-happy.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-happy.webp")),
+    ("web/ruian-wolf/wolf-hungry.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-hungry.webp")),
+    ("web/ruian-wolf/wolf-hydrated.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-hydrated.webp")),
+    ("web/ruian-wolf/wolf-keyboard.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-keyboard.webp")),
+    ("web/ruian-wolf/wolf-land.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-land.webp")),
+    ("web/ruian-wolf/wolf-listen.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-listen.webp")),
+    ("web/ruian-wolf/wolf-love.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-love.webp")),
+    ("web/ruian-wolf/wolf-low-power.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-low-power.webp")),
+    ("web/ruian-wolf/wolf-mail.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-mail.webp")),
+    ("web/ruian-wolf/wolf-mic.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-mic.webp")),
+    ("web/ruian-wolf/wolf-morning.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-morning.webp")),
+    ("web/ruian-wolf/wolf-music-pause.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-music-pause.webp")),
+    ("web/ruian-wolf/wolf-music.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-music.webp")),
+    ("web/ruian-wolf/wolf-mute.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-mute.webp")),
+    ("web/ruian-wolf/wolf-offline.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-offline.webp")),
+    ("web/ruian-wolf/wolf-pat.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-pat.webp")),
+    ("web/ruian-wolf/wolf-peek.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-peek.webp")),
+    ("web/ruian-wolf/wolf-pout.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-pout.webp")),
+    ("web/ruian-wolf/wolf-read.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-read.webp")),
+    ("web/ruian-wolf/wolf-reject.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-reject.webp")),
+    ("web/ruian-wolf/wolf-reminder.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-reminder.webp")),
+    ("web/ruian-wolf/wolf-run-a.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-run-a.webp")),
+    ("web/ruian-wolf/wolf-run-b.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-run-b.webp")),
+    ("web/ruian-wolf/wolf-sad.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-sad.webp")),
+    ("web/ruian-wolf/wolf-salute.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-salute.webp")),
+    ("web/ruian-wolf/wolf-scared.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-scared.webp")),
+    ("web/ruian-wolf/wolf-search.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-search.webp")),
+    ("web/ruian-wolf/wolf-shiver.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-shiver.webp")),
+    ("web/ruian-wolf/wolf-shy.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-shy.webp")),
+    ("web/ruian-wolf/wolf-singing.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-singing.webp")),
+    ("web/ruian-wolf/wolf-sit.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-sit.webp")),
+    ("web/ruian-wolf/wolf-sleepy.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-sleepy.webp")),
+    ("web/ruian-wolf/wolf-smug.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-smug.webp")),
+    ("web/ruian-wolf/wolf-snack.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-snack.webp")),
+    ("web/ruian-wolf/wolf-snooze.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-snooze.webp")),
+    ("web/ruian-wolf/wolf-step-a.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-step-a.webp")),
+    ("web/ruian-wolf/wolf-step-b.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-step-b.webp")),
+    ("web/ruian-wolf/wolf-stretch.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-stretch.webp")),
+    ("web/ruian-wolf/wolf-success.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-success.webp")),
+    ("web/ruian-wolf/wolf-swing.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-swing.webp")),
+    ("web/ruian-wolf/wolf-talk-open.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-talk-open.webp")),
+    ("web/ruian-wolf/wolf-talk.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-talk.webp")),
+    ("web/ruian-wolf/wolf-task.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-task.webp")),
+    ("web/ruian-wolf/wolf-think.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-think.webp")),
+    ("web/ruian-wolf/wolf-timer.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-timer.webp")),
+    ("web/ruian-wolf/wolf-upload.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-upload.webp")),
+    ("web/ruian-wolf/wolf-video.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-video.webp")),
+    ("web/ruian-wolf/wolf-volume.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-volume.webp")),
+    ("web/ruian-wolf/wolf-water.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-water.webp")),
+    ("web/ruian-wolf/wolf-wifi.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-wifi.webp")),
+    ("web/ruian-wolf/wolf-wink.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-wink.webp")),
+    ("web/ruian-wolf/wolf-worried.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-worried.webp")),
+    ("web/ruian-wolf/wolf-write.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-write.webp")),
+    ("web/ruian-wolf/wolf-yawn.webp", include_bytes!("../../coopanion-runtime/web/ruian-wolf/wolf-yawn.webp")),
 ];
 pub(super) fn guard() -> Result<std::sync::MutexGuard<'static, ()>, String> {
     INSTALL.try_lock().map_err(|_| "Desktop pet update in progress".into())
@@ -59,11 +150,11 @@ fn status_of(path: &Path) -> &'static str {
         _ => "invalid",
     }
 }
-fn needs_update(tree: &str) -> bool {
+pub(super) fn needs_update(tree: &str) -> bool {
     is_patch_source(tree) || tree == super::LEGACY_COO_TREE_SHA256
 }
 fn is_patch_source(tree: &str) -> bool {
-    matches!(tree, PACKAGE_TREE | PREVIOUS_NATIVE_TREE | NATIVE_TREE_0961)
+    matches!(tree, PACKAGE_TREE | PREVIOUS_NATIVE_TREE | NATIVE_TREE_0962 | NATIVE_TREE_0961)
 }
 fn disk_error(e: io::Error) -> &'static str {
     if matches!(e.raw_os_error(), Some(39 | 112)) { "disk-space" } else { "disk" }
@@ -460,6 +551,7 @@ mod tests {
     fn real_previous_native_runtime_when_supplied() {
         assert!(is_patch_source(PREVIOUS_NATIVE_TREE));
         assert!(needs_update(PREVIOUS_NATIVE_TREE));
+        assert!(needs_update(NATIVE_TREE_0962));
         assert!(needs_update(NATIVE_TREE_0961));
         assert!(!is_patch_source(NATIVE_TREE));
         let Ok(src) = std::env::var("ISLAND_COOPANION_TEST_PREVIOUS_NATIVE") else {
@@ -469,7 +561,7 @@ mod tests {
         let staged = root.path().join("staged");
         fs::create_dir(&staged).unwrap();
         let previous = Path::new(&src);
-        assert!(matches!(portable_tree(previous).unwrap().as_str(), PREVIOUS_NATIVE_TREE | NATIVE_TREE_0961));
+        assert!(matches!(portable_tree(previous).unwrap().as_str(), PREVIOUS_NATIVE_TREE | NATIVE_TREE_0962 | NATIVE_TREE_0961));
         assert_eq!(status_of(previous), "update");
         copy_verified_tree(previous, &staged, 0, &mut super::super::TreeBudget::default())
             .expect("copy the trusted previously installed native runtime without a download");

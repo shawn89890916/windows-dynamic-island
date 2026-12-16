@@ -6,6 +6,7 @@ import {
 	dockFit,
 	dockSizeLimit,
 	nativeDockScale,
+	needsNativeParkPlacement,
 	parkedPoint,
 	startsNativeDockDrag,
 } from "../src-tauri/coopanion-runtime/web/native-dock.js";
@@ -176,4 +177,12 @@ test("at the largest saved size the native body's footprint still fits small and
 			assert(244 * s <= height + Math.min(7, height * 0.12) - 1 + 0.001);
 		}
 	}
+});
+
+test("a settled toss is centered by the observed position, not a request ignored in flight", () => {
+	const anchor = { x: 115, y: 73 };
+	assert.equal(needsNativeParkPlacement({ mode: "air", x: 111.38, y: 69.5 }, anchor), false);
+	assert.equal(needsNativeParkPlacement({ mode: "land", x: 111.38, y: 69.5 }, anchor), true);
+	assert.equal(needsNativeParkPlacement({ mode: "idle", x: 115.05, y: 73.1 }, anchor), false);
+	assert.equal(needsNativeParkPlacement({ mode: "drag", x: 83, y: 121 }, anchor), false);
 });

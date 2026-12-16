@@ -14,6 +14,7 @@ import { Empty } from "../../components/ui/text";
 import { useProvider } from "../../core/bridge";
 import { useT } from "../../core/i18n";
 import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
+import { activityPetReaction, reactPet } from "../../core/plugins/coopanionEvents";
 import { useAvailableCommunityPlugins } from "../../core/plugins/registry";
 import { moduleEnabled, readSetting, useSettings } from "../../core/settings";
 import type { IslandModule, ModuleView } from "../../core/types";
@@ -55,10 +56,11 @@ export const activitiesModule: IslandModule = {
 		};
 		const items = (state?.items ?? []).filter(shown);
 		const { alert, ongoing, top } = pickActivitySlots(items);
-		const lowBattery = items.some((a) => a.source === "battery" && a.id === "system.battery" && a.expand);
+		const reaction = activityPetReaction(alert ?? undefined);
+		const reactionId = reaction && alert ? `${alert.id}:${alert.updatedAt}` : null;
 		useEffect(() => {
-			if (lowBattery) window.dispatchEvent(new CustomEvent("coopanion:action", { detail: "power.low_battery" }));
-		}, [lowBattery]);
+			if (reactionId && reaction) reactPet(reaction);
+		}, [reaction, reactionId]);
 
 		const icon = top?.image ? (
 			<img src={top.image} alt="" draggable={false} />

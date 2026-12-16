@@ -16,20 +16,28 @@ const distance=(r,p)=>Math.hypot(Math.max(r.x-p.x,0,p.x-r.x-r.width),Math.max(r.
 const approaching=(r,a,b)=>((r.x+r.width/2-a.x)*(b.x-a.x)+(r.y+r.height/2-a.y)*(b.y-a.y))>0;
 const radius=(a,b,key,min,max)=>Math.max(min,Math.min(max,Math.min(a?.[key]||min+8,b[key]||min+8)-8));
 
+// One coalesced slot. Help the user's own action survive background noise without building a queue.
+export function chooseIslandCue(previous, next, now) {
+  return previous && previous.until > now && previous.priority > next.priority ? previous : next;
+}
+
 export function magnet(send) {
-  let rect,active=false,held=false,free=false,last,heldBody,flight=0,sawAir=false;
+  let rect,active=false,held=false,free=false,armed=true,last,heldBody,flight=0,sawAir=false;
   const hint=(next)=>{if(active!==next){active=next;send(next);}};
   const reset=()=>{held=false;last=null;heldBody=null;flight=0;sawAir=false;hint(false);};
   const dock=()=>{free=false;reset();send('dock');};
   return {
     update(m) {
-      if(m.rect)rect=m.rect;
-      if(m.type==='bounds'||m.type==='event')return;
+      if(m.type==='visibility'){
+        reset();armed=m.armed===true;rect=armed?m.rect:null;free=armed&&!m.docked;return;
+      }
+      if(m.rect&&armed)rect=m.rect;
+      if(['bounds','event','preview','settings'].includes(m.type))return;
       reset();free=m.type==='release'||m.type==='connected'||m.type==='drag-left';
     },
     press() { if (free) reset(); },
     release(p, now, cancelled=false) {
-      if(!free||!held||!rect){reset();return;}
+      if(!armed||!free||!held||!rect){reset();return;}
       const position = heldBody;
       reset();
       if(cancelled)return;
@@ -37,7 +45,7 @@ export function magnet(send) {
       if(distance(rect,p)<=REACH){flight=now+WINDOW_MS;last=position;}
     },
     step(mode,p,now,pointer=p) {
-      if(!free||!rect)return;
+      if(!armed||!free||!rect)return;
       if(mode==='drag'){
         // The iframe reports the pointer-up on a later frame. A stale drag frame must not cancel the new flight.
         if(flight && now<=flight)return;

@@ -1,0 +1,1227 @@
+{
+  "manifest": 2,
+  "api": 2,
+  "id": "ruian-wolf",
+  "version": "0.1.3",
+  "name": {
+    "zh": "星星小狼",
+    "en": "Starry Wolf"
+  },
+  "about": {
+    "zh": "会响应灵动岛的音乐、提醒和系统活动的小狼",
+    "en": "A little wolf that reacts to Island media, reminders and system activity"
+  },
+  "entry": "figure.js",
+  "axes": [],
+  "parts": [
+    {
+      "id": "left_ear",
+      "name": {
+        "zh": "左耳",
+        "en": "left ear"
+      }
+    },
+    {
+      "id": "right_ear",
+      "name": {
+        "zh": "右耳",
+        "en": "right ear"
+      }
+    },
+    {
+      "id": "head",
+      "name": {
+        "zh": "头顶",
+        "en": "head"
+      }
+    },
+    {
+      "id": "jacket",
+      "name": {
+        "zh": "校服外套",
+        "en": "jacket"
+      }
+    },
+    {
+      "id": "tail",
+      "name": {
+        "zh": "大尾巴",
+        "en": "tail"
+      }
+    }
+  ],
+  "vocab": [
+    {
+      "id": "idle",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "站立"
+        ]
+      },
+      "about": {
+        "zh": "站立",
+        "en": "standing"
+      },
+      "seconds": 1.5,
+      "lasting": false
+    },
+    {
+      "id": "drink",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "喝冰柠檬茶"
+        ]
+      },
+      "about": {
+        "zh": "喝冰柠檬茶",
+        "en": "drinking iced lemon tea"
+      },
+      "seconds": 1.5,
+      "lasting": true
+    },
+    {
+      "id": "alert",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "竖耳抬爪"
+        ]
+      },
+      "about": {
+        "zh": "竖耳抬爪",
+        "en": "raising a paw"
+      },
+      "seconds": 1.5,
+      "lasting": false
+    },
+    {
+      "id": "sleep",
+      "kind": "motion",
+      "names": {
+        "zh": [
+          "蜷缩打盹"
+        ]
+      },
+      "about": {
+        "zh": "蜷缩打盹",
+        "en": "curled up asleep"
+      },
+      "seconds": 1.5,
+      "lasting": true
+    },
+    {
+      "id": "neutral",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "平静"
+        ]
+      },
+      "about": {
+        "zh": "平静",
+        "en": "Neutral"
+      },
+      "seconds": 1,
+      "lasting": false
+    },
+    {
+      "id": "happy",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "开心"
+        ]
+      },
+      "about": {
+        "zh": "开心",
+        "en": "Happy"
+      },
+      "seconds": 1.3,
+      "lasting": false
+    },
+    {
+      "id": "wink",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "眨单眼"
+        ]
+      },
+      "about": {
+        "zh": "眨单眼",
+        "en": "Wink"
+      },
+      "seconds": 0.72,
+      "lasting": false
+    },
+    {
+      "id": "love",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "喜欢"
+        ]
+      },
+      "about": {
+        "zh": "喜欢",
+        "en": "Love"
+      },
+      "seconds": 1.4,
+      "lasting": false
+    },
+    {
+      "id": "shy",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "害羞"
+        ]
+      },
+      "about": {
+        "zh": "害羞",
+        "en": "Shy"
+      },
+      "seconds": 1.2,
+      "lasting": false
+    },
+    {
+      "id": "surprised",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "惊讶"
+        ]
+      },
+      "about": {
+        "zh": "惊讶",
+        "en": "Surprised"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "angry",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "生气"
+        ]
+      },
+      "about": {
+        "zh": "生气",
+        "en": "Angry"
+      },
+      "seconds": 1.35,
+      "lasting": false
+    },
+    {
+      "id": "sad",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "难过"
+        ]
+      },
+      "about": {
+        "zh": "难过",
+        "en": "Sad"
+      },
+      "seconds": 1.4,
+      "lasting": false
+    },
+    {
+      "id": "sleepy",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "犯困"
+        ]
+      },
+      "about": {
+        "zh": "犯困",
+        "en": "Sleepy"
+      },
+      "seconds": 1.4,
+      "lasting": false
+    },
+    {
+      "id": "thinking",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "思考"
+        ]
+      },
+      "about": {
+        "zh": "思考",
+        "en": "Thinking"
+      },
+      "seconds": 1.5,
+      "lasting": false
+    },
+    {
+      "id": "smug",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "得意"
+        ]
+      },
+      "about": {
+        "zh": "得意",
+        "en": "Smug"
+      },
+      "seconds": 1.35,
+      "lasting": false
+    },
+    {
+      "id": "pout",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "噘嘴"
+        ]
+      },
+      "about": {
+        "zh": "噘嘴",
+        "en": "Pout"
+      },
+      "seconds": 1.4,
+      "lasting": false
+    },
+    {
+      "id": "worried",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "担心"
+        ]
+      },
+      "about": {
+        "zh": "担心",
+        "en": "Worried"
+      },
+      "seconds": 1.35,
+      "lasting": false
+    },
+    {
+      "id": "determined",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "认真"
+        ]
+      },
+      "about": {
+        "zh": "认真",
+        "en": "Determined"
+      },
+      "seconds": 1.55,
+      "lasting": false
+    },
+    {
+      "id": "flustered",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "慌张"
+        ]
+      },
+      "about": {
+        "zh": "慌张",
+        "en": "Flustered"
+      },
+      "seconds": 1.15,
+      "lasting": false
+    },
+    {
+      "id": "scared",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "害怕"
+        ]
+      },
+      "about": {
+        "zh": "害怕",
+        "en": "Scared"
+      },
+      "seconds": 1.1,
+      "lasting": false
+    },
+    {
+      "id": "excited",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "兴奋"
+        ]
+      },
+      "about": {
+        "zh": "兴奋",
+        "en": "Excited"
+      },
+      "seconds": 1.45,
+      "lasting": false
+    },
+    {
+      "id": "cry",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "哭泣"
+        ]
+      },
+      "about": {
+        "zh": "哭泣",
+        "en": "Cry"
+      },
+      "seconds": 1.6,
+      "lasting": false
+    },
+    {
+      "id": "confused",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "疑惑"
+        ]
+      },
+      "about": {
+        "zh": "疑惑",
+        "en": "Confused"
+      },
+      "seconds": 1.4,
+      "lasting": false
+    },
+    {
+      "id": "stand",
+      "kind": "motion",
+      "names": {
+        "zh": [
+          "起身"
+        ]
+      },
+      "about": {
+        "zh": "站立",
+        "en": "Stand"
+      },
+      "seconds": 0.75,
+      "lasting": false
+    },
+    {
+      "id": "jump",
+      "kind": "motion",
+      "names": {
+        "zh": [
+          "起跳"
+        ]
+      },
+      "about": {
+        "zh": "起跳",
+        "en": "Jump"
+      },
+      "seconds": 1,
+      "lasting": false
+    },
+    {
+      "id": "hop",
+      "kind": "motion",
+      "names": {
+        "zh": [
+          "蹦跳"
+        ]
+      },
+      "about": {
+        "zh": "蹦跳",
+        "en": "Hop"
+      },
+      "seconds": 0.85,
+      "lasting": false
+    },
+    {
+      "id": "look",
+      "kind": "motion",
+      "names": {
+        "zh": [
+          "张望"
+        ]
+      },
+      "about": {
+        "zh": "张望",
+        "en": "Look"
+      },
+      "seconds": 1.1,
+      "lasting": false
+    },
+    {
+      "id": "turn",
+      "kind": "motion",
+      "names": {
+        "zh": [
+          "转身"
+        ]
+      },
+      "about": {
+        "zh": "转身",
+        "en": "Turn"
+      },
+      "seconds": 0.9,
+      "lasting": false
+    },
+    {
+      "id": "nod",
+      "kind": "motion",
+      "names": {
+        "zh": [
+          "点头"
+        ]
+      },
+      "about": {
+        "zh": "点头",
+        "en": "Nod"
+      },
+      "seconds": 0.9,
+      "lasting": false
+    },
+    {
+      "id": "shake",
+      "kind": "motion",
+      "names": {
+        "zh": [
+          "摇头"
+        ]
+      },
+      "about": {
+        "zh": "摇头",
+        "en": "Shake"
+      },
+      "seconds": 0.92,
+      "lasting": false
+    },
+    {
+      "id": "spin",
+      "kind": "motion",
+      "names": {
+        "zh": [
+          "转圈"
+        ]
+      },
+      "about": {
+        "zh": "转圈",
+        "en": "Spin"
+      },
+      "seconds": 1,
+      "lasting": false
+    },
+    {
+      "id": "sit",
+      "kind": "motion",
+      "names": {
+        "zh": [
+          "坐下"
+        ]
+      },
+      "about": {
+        "zh": "坐下",
+        "en": "Sit"
+      },
+      "seconds": 0.92,
+      "lasting": false
+    },
+    {
+      "id": "dizzy",
+      "kind": "motion",
+      "names": {
+        "zh": [
+          "晕眩"
+        ]
+      },
+      "about": {
+        "zh": "晕眩",
+        "en": "Dizzy"
+      },
+      "seconds": 1.05,
+      "lasting": false
+    },
+    {
+      "id": "walk",
+      "kind": "motion",
+      "names": {
+        "zh": [
+          "走路"
+        ]
+      },
+      "about": {
+        "zh": "走路",
+        "en": "Walk"
+      },
+      "seconds": 1.1,
+      "lasting": false
+    },
+    {
+      "id": "run",
+      "kind": "motion",
+      "names": {
+        "zh": [
+          "跑步"
+        ]
+      },
+      "about": {
+        "zh": "跑步",
+        "en": "Run"
+      },
+      "seconds": 1.1,
+      "lasting": false
+    },
+    {
+      "id": "wave",
+      "kind": "motion",
+      "names": {
+        "zh": [
+          "挥爪"
+        ]
+      },
+      "about": {
+        "zh": "挥爪",
+        "en": "Wave"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "bow",
+      "kind": "motion",
+      "names": {
+        "zh": [
+          "鞠躬"
+        ]
+      },
+      "about": {
+        "zh": "鞠躬",
+        "en": "Bow"
+      },
+      "seconds": 1.1,
+      "lasting": false
+    },
+    {
+      "id": "shiver",
+      "kind": "motion",
+      "names": {
+        "zh": [
+          "发抖"
+        ]
+      },
+      "about": {
+        "zh": "发抖",
+        "en": "Shiver"
+      },
+      "seconds": 1,
+      "lasting": false
+    },
+    {
+      "id": "flap",
+      "kind": "motion",
+      "names": {
+        "zh": [
+          "扑腾"
+        ]
+      },
+      "about": {
+        "zh": "扑腾",
+        "en": "Flap"
+      },
+      "seconds": 1,
+      "lasting": false
+    },
+    {
+      "id": "dance",
+      "kind": "motion",
+      "names": {
+        "zh": [
+          "跳舞"
+        ]
+      },
+      "about": {
+        "zh": "跳舞",
+        "en": "Dance"
+      },
+      "seconds": 1.4,
+      "lasting": false
+    },
+    {
+      "id": "wolf-arrive",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "上岛挥爪"
+        ]
+      },
+      "about": {
+        "zh": "上岛挥爪",
+        "en": "Arrive on the island"
+      },
+      "seconds": 0.92,
+      "lasting": false
+    },
+    {
+      "id": "wolf-pat",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "摸头"
+        ]
+      },
+      "about": {
+        "zh": "摸头",
+        "en": "Head pat"
+      },
+      "seconds": 1.05,
+      "lasting": false
+    },
+    {
+      "id": "wolf-focus",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "专注开始"
+        ]
+      },
+      "about": {
+        "zh": "专注开始",
+        "en": "Focus starts"
+      },
+      "seconds": 2.05,
+      "lasting": false
+    },
+    {
+      "id": "wolf-break",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "暂停休息"
+        ]
+      },
+      "about": {
+        "zh": "暂停休息",
+        "en": "Take a break"
+      },
+      "seconds": 1.7,
+      "lasting": false
+    },
+    {
+      "id": "wolf-finish",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "完成庆祝"
+        ]
+      },
+      "about": {
+        "zh": "完成庆祝",
+        "en": "Celebrate a timer"
+      },
+      "seconds": 1.65,
+      "lasting": false
+    },
+    {
+      "id": "wolf-approval",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "等你确认"
+        ]
+      },
+      "about": {
+        "zh": "等你确认",
+        "en": "Waiting for approval"
+      },
+      "seconds": 2.1,
+      "lasting": false
+    },
+    {
+      "id": "wolf-done",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "任务完成"
+        ]
+      },
+      "about": {
+        "zh": "任务完成",
+        "en": "Task completed"
+      },
+      "seconds": 1.65,
+      "lasting": false
+    },
+    {
+      "id": "wolf-power",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "电量偏低"
+        ]
+      },
+      "about": {
+        "zh": "电量偏低",
+        "en": "Low battery"
+      },
+      "seconds": 2.1,
+      "lasting": false
+    },
+    {
+      "id": "wolf-music",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "跟着音乐摇摆"
+        ]
+      },
+      "about": {
+        "zh": "跟着音乐摇摆",
+        "en": "Groove to music"
+      },
+      "seconds": 2.15,
+      "lasting": false
+    },
+    {
+      "id": "wolf-pause",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "音乐暂停"
+        ]
+      },
+      "about": {
+        "zh": "音乐暂停",
+        "en": "Music paused"
+      },
+      "seconds": 1.4,
+      "lasting": false
+    },
+    {
+      "id": "wolf-track",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "切换歌曲"
+        ]
+      },
+      "about": {
+        "zh": "切换歌曲",
+        "en": "Track changes"
+      },
+      "seconds": 1.52,
+      "lasting": false
+    },
+    {
+      "id": "wolf-notice",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "收到通知"
+        ]
+      },
+      "about": {
+        "zh": "收到通知",
+        "en": "New notification"
+      },
+      "seconds": 1.42,
+      "lasting": false
+    },
+    {
+      "id": "wolf-calendar",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "日程提醒"
+        ]
+      },
+      "about": {
+        "zh": "日程提醒",
+        "en": "Schedule reminder"
+      },
+      "seconds": 1.65,
+      "lasting": false
+    },
+    {
+      "id": "wolf-volume",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "音量变化"
+        ]
+      },
+      "about": {
+        "zh": "音量变化",
+        "en": "Volume changed"
+      },
+      "seconds": 1.05,
+      "lasting": false
+    },
+    {
+      "id": "wolf-brightness",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "亮度变化"
+        ]
+      },
+      "about": {
+        "zh": "亮度变化",
+        "en": "Brightness changed"
+      },
+      "seconds": 1.22,
+      "lasting": false
+    },
+    {
+      "id": "wolf-input",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "输入状态切换"
+        ]
+      },
+      "about": {
+        "zh": "输入状态切换",
+        "en": "Input status changed"
+      },
+      "seconds": 1.2,
+      "lasting": false
+    },
+    {
+      "id": "wolf-network",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "网络变化"
+        ]
+      },
+      "about": {
+        "zh": "网络变化",
+        "en": "Network changed"
+      },
+      "seconds": 1.42,
+      "lasting": false
+    },
+    {
+      "id": "wolf-device",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "音频设备变化"
+        ]
+      },
+      "about": {
+        "zh": "音频设备变化",
+        "en": "Audio device changed"
+      },
+      "seconds": 1.27,
+      "lasting": false
+    },
+    {
+      "id": "wolf-resource",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "系统提醒"
+        ]
+      },
+      "about": {
+        "zh": "系统提醒",
+        "en": "System alert"
+      },
+      "seconds": 1.38,
+      "lasting": false
+    },
+    {
+      "id": "wolf-listen",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "倾听"
+        ]
+      },
+      "about": {
+        "zh": "倾听",
+        "en": "Listen"
+      },
+      "seconds": 1.5,
+      "lasting": false
+    },
+    {
+      "id": "wolf-talk",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "开口说话"
+        ]
+      },
+      "about": {
+        "zh": "开口说话",
+        "en": "Talk"
+      },
+      "seconds": 1.6,
+      "lasting": false
+    },
+    {
+      "id": "wolf-think",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "认真思考"
+        ]
+      },
+      "about": {
+        "zh": "认真思考",
+        "en": "Think"
+      },
+      "seconds": 1.75,
+      "lasting": false
+    },
+    {
+      "id": "wolf-water",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "喝水"
+        ]
+      },
+      "about": {
+        "zh": "喝水",
+        "en": "Drink water"
+      },
+      "seconds": 2.35,
+      "lasting": false
+    },
+    {
+      "id": "wolf-water-done",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "喝完水"
+        ]
+      },
+      "about": {
+        "zh": "喝完水",
+        "en": "Finish drinking"
+      },
+      "seconds": 1.47,
+      "lasting": false
+    },
+    {
+      "id": "wolf-charge",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "接通电源"
+        ]
+      },
+      "about": {
+        "zh": "接通电源",
+        "en": "Plug in power"
+      },
+      "seconds": 1.35,
+      "lasting": false
+    },
+    {
+      "id": "wolf-mute",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "静音"
+        ]
+      },
+      "about": {
+        "zh": "静音",
+        "en": "Mute the volume"
+      },
+      "seconds": 1.2,
+      "lasting": false
+    },
+    {
+      "id": "wolf-offline",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "网络断开"
+        ]
+      },
+      "about": {
+        "zh": "网络断开",
+        "en": "Go offline"
+      },
+      "seconds": 1.5,
+      "lasting": false
+    },
+    {
+      "id": "wolf-unplug",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "耳机断开"
+        ]
+      },
+      "about": {
+        "zh": "耳机断开",
+        "en": "Disconnect headphones"
+      },
+      "seconds": 1.35,
+      "lasting": false
+    },
+    {
+      "id": "wolf-morning",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "伸懒腰"
+        ]
+      },
+      "about": {
+        "zh": "伸懒腰",
+        "en": "Morning stretch"
+      },
+      "seconds": 1.8,
+      "lasting": false
+    },
+    {
+      "id": "wolf-read",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "读一会儿"
+        ]
+      },
+      "about": {
+        "zh": "读一会儿",
+        "en": "Read a little"
+      },
+      "seconds": 1.55,
+      "lasting": false
+    },
+    {
+      "id": "wolf-task",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "准备任务"
+        ]
+      },
+      "about": {
+        "zh": "准备任务",
+        "en": "Get ready to work"
+      },
+      "seconds": 1.45,
+      "lasting": false
+    },
+    {
+      "id": "wolf-snack",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "吃点零食"
+        ]
+      },
+      "about": {
+        "zh": "吃点零食",
+        "en": "Have a snack"
+      },
+      "seconds": 1.6,
+      "lasting": false
+    },
+    {
+      "id": "wolf-snooze",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "小睡"
+        ]
+      },
+      "about": {
+        "zh": "小睡",
+        "en": "Doze off"
+      },
+      "seconds": 1.65,
+      "lasting": false
+    },
+    {
+      "id": "wolf-video",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "看视频"
+        ]
+      },
+      "about": {
+        "zh": "看视频",
+        "en": "Watch a video"
+      },
+      "seconds": 1.6,
+      "lasting": false
+    },
+    {
+      "id": "wolf-call",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "接听语音"
+        ]
+      },
+      "about": {
+        "zh": "接听语音",
+        "en": "Answer a call"
+      },
+      "seconds": 1.55,
+      "lasting": false
+    },
+    {
+      "id": "wolf-reject",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "婉拒通话"
+        ]
+      },
+      "about": {
+        "zh": "婉拒通话",
+        "en": "Decline a call"
+      },
+      "seconds": 1.35,
+      "lasting": false
+    },
+    {
+      "id": "wolf-download",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "接收文件"
+        ]
+      },
+      "about": {
+        "zh": "接收文件",
+        "en": "Receive a file"
+      },
+      "seconds": 1.55,
+      "lasting": false
+    },
+    {
+      "id": "wolf-upload",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "发送文件"
+        ]
+      },
+      "about": {
+        "zh": "发送文件",
+        "en": "Send a file"
+      },
+      "seconds": 1.55,
+      "lasting": false
+    }
+  ],
+  "export": "createWolfBody",
+  "thumb": "pet_idle.png"
+}

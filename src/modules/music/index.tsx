@@ -1,4 +1,5 @@
 import { MusicIcon } from "lucide-react";
+import { useEffect, useRef } from "react";
 /**
  * Music module — Spotify and any other player exposed through the Windows
  * media controls (browsers, Apple Music, VLC…). Everything music-related lives
@@ -6,6 +7,7 @@ import { MusicIcon } from "lucide-react";
  */
 import { useAppearance } from "../../core/appearance";
 import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
+import { reactPet } from "../../core/plugins/coopanionEvents";
 import { useAvailableCommunityPlugins } from "../../core/plugins/registry";
 import { useSetting } from "../../core/settings";
 import type { IslandModule, ModuleView } from "../../core/types";
@@ -25,6 +27,18 @@ export const musicModule: IslandModule = {
 	SettingsSection: SpotifySettings,
 	useView(): ModuleView {
 		const { music, active } = useMusic();
+		const lastTrack = useRef<{ key: string; playing: boolean } | null>(null);
+		const playing = active && music?.playing === true;
+		// Never send song names or artist names to the companion.
+		const trackKey = music ? JSON.stringify([music.appId, music.title, music.artist]) : "";
+		useEffect(() => {
+			const last = lastTrack.current;
+			lastTrack.current = { key: trackKey, playing };
+			if (!last) return;
+			if (playing && !last.playing) reactPet("music.playing");
+			else if (!playing && last.playing) reactPet("music.paused");
+			else if (playing && trackKey !== last.key) reactPet("music.changed");
+		}, [playing, trackKey]);
 		const macCompact = macAppearanceEnabled(useAvailableCommunityPlugins());
 		const look = useAppearance();
 		const slim = look.style === "windows" && !macCompact;

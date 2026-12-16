@@ -392,17 +392,38 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
   let docked = false, bridge, epoch = 0, pose = 'idle', thinking = false, figure = '', portrait = null, portraitEpoch = 0;
   const island = require('./island.cjs');
   const options = island.config(process.env);
-  let dockAnchor, canOpenSettings = false;
+  let dockAnchor, canOpenSettings = false, manualHidden = false, hostMasked = true;
+  const hiddenByIsland = () => manualHidden || (docked && hostMasked);
+  const sendVisibility = () => {
+    if (!win || !bridge) return;
+    const armed = !manualHidden && !hostMasked && !!dockAnchor;
+    win.webContents.send('pet:island', { type: 'visibility', armed, docked, ...(armed ? { rect: dockAnchor } : {}) });
+    if (!armed) bridge.notify('magnet', { active: false });
+    if (hiddenByIsland()) {
+      win.hide();
+    } else if (!autoHidden && !win.isVisible()) {
+      show();
+    }
+  };
+  function setIslandVisibility(mode) {
+    if (mode === 'hide') {
+      manualHidden = true; hostMasked = true;
+    } else if (mode === 'show') manualHidden = false;
+    else if (mode === 'mask' || !manualHidden) hostMasked = mode === 'mask';
+    if (manualHidden || hostMasked) ++epoch;
+    sendVisibility();
+    report();
+  }
   const report = () => bridge?.notify('state', {
-    state: pose, ai: thinking, docked, figure, nativeDock: true,
-    ...(docked && process.platform === 'win32' && win && !win.isDestroyed()
+    state: pose, ai: thinking, docked, figure, nativeDock: true, hidden: manualHidden, experienceV1: true,
+    ...(docked && !hiddenByIsland() && process.platform === 'win32' && win && !win.isDestroyed()
       ? { paintWindow: win.getNativeWindowHandle().readUInt32LE(0) } : {}),
   });
   function recall() {
-    if (!win || !bridge || docked || !dockAnchor) return;
+    if (!win || !bridge || docked || !dockAnchor || manualHidden || hostMasked) return;
     const request = ++epoch;
     bridge.notify('docked', {}, ok => {
-      if (request !== epoch || !win || !ok) return;
+      if (request !== epoch || !win || !ok || manualHidden || hostMasked) return;
       docked = true; releaseAutoHidden(); win.showInactive(); win.moveTop();
       win.webContents.send('pet:island', { type: 'dock', rect: dockAnchor });
       report();
@@ -431,6 +452,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     app.once('will-quit', () => bridge?.server.close());
   }
   const show = () => {
+    if (options && hiddenByIsland()) return;
     win.showInactive();
     if (process.platform === 'darwin') win.setBounds({ x: area.x, y: area.y, width: area.width, height: area.height });
   };
@@ -511,9 +533,16 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
               dockAnchor = cmd.rect;
               if (!!topPreviously !== (dockAnchor.y < display().workArea.y)) place();
             }
-            if (cmd.type === 'dress') { openDress(); return true; }
+            if (cmd.type === 'visibility') { setIslandVisibility(cmd.mode); return true; }
+            if (cmd.type === 'dress') { if (manualHidden) return false; openDress(); return true; }
             if (cmd.type === 'settings' && !canOpenSettings) return false;
-            if (cmd.type === 'dock') { recall(); return true; }
+            if (cmd.type === 'dock') {
+              if (!dockAnchor || hostMasked || manualHidden) return false;
+              recall(); return true;
+            }
+            if (cmd.type === 'preview' && (figure !== 'ruian-wolf' || hiddenByIsland())) return false;
+            if (cmd.type === 'event' && hiddenByIsland()) return true;
+            if (cmd.type === 'release' && (manualHidden || hostMasked || !docked)) return false;
             if (cmd.type === 'release') { ++epoch; docked = false; releaseAutoHidden(); show(); }
             if (cmd.type === 'event') pose = cmd.state;
             win.webContents.send('pet:island', cmd);
@@ -521,9 +550,12 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
             return true;
           });
           bridge.server.once('error', () => { bridge = null; docked = false; if (win) show(); });
-          bridge.server.once('listening', () => { show(); recall(); });
+          bridge.server.once('listening', () => { show(); sendVisibility(); report(); });
           bridge.start();
-        } else { show(); report(); }
+        } else {
+          if (docked && dockAnchor) win.webContents.send('pet:island', { type: 'dock', rect: dockAnchor });
+          show(); sendVisibility(); report();
+        }
       }
       win.webContents.setZoomLevel(0); overlay.pageLoaded(); watchWindows(false); sendFloor();
       // a page loaded afresh lends no clicks until it says so
@@ -614,7 +646,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     if (foreground) { if (back && foreground.current() === hwndOf(win)) foreground.give(back); }
     else if (win.isFocused()) win.blur();
   });
-  onPet('pet:hide', () => { releaseAutoHidden(); if (win) win.hide(); });
+  onPet('pet:hide', () => { releaseAutoHidden(); if (bridge) setIslandVisibility('hide'); else if (win) win.hide(); });
   onPet('pet:overlayFrame', (_e, rect, at) => overlay.frame(rect, at));
   onPet('pet:hideWhenFullscreen', (_e, on) => { hideWhenFullscreen = !!on; });
   onPet('pet:passWhenFullscreen', (_e, on) => { passWhenFullscreen = !!on; });
@@ -680,7 +712,13 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     if (!withTray) return;
     tray = new Tray(trayIcon());
     await buildTrayMenu();
-    tray.on('click', () => { if (win) { releaseAutoHidden(); (win.isVisible() ? win.hide() : show()); } });
+    tray.on('click', () => {
+      if (!win) return;
+      releaseAutoHidden();
+      if (bridge) setIslandVisibility(manualHidden || !win.isVisible() ? 'show' : 'hide');
+      else if (win.isVisible()) win.hide();
+      else show();
+    });
   });
   /** The tray's tooltip and menu in the language the page last reported. */
   async function buildTrayMenu() {
@@ -689,8 +727,8 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     if (want !== language || !tray) return;
     tray.setToolTip(t['pet.title']);
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label: t['host.show'], click: () => { releaseAutoHidden(); if (!win) create(); else show(); } },
-      { label: t['host.hide'], click: () => { releaseAutoHidden(); if (win) win.hide(); } },
+      { label: t['host.show'], click: () => { releaseAutoHidden(); if (!win) create(); else if (bridge) setIslandVisibility('show'); else show(); } },
+      { label: t['host.hide'], click: () => { releaseAutoHidden(); if (bridge) setIslandVisibility('hide'); else if (win) win.hide(); } },
       { label: t['host.dress'], click: () => openDress() },
       { type: 'separator' },
       { label: t['host.close'], click: () => app.quit() },

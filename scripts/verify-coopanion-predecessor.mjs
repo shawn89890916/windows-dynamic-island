@@ -6,8 +6,8 @@ import { join, relative, sep } from "node:path";
 
 assert.equal(process.env.GITHUB_ACTIONS, "true", "disposable runner only");
 const root = process.argv[2];
-const predecessor = "a50acfaead44fdcd4f9bb73891ac74bcf2f2b1e7";
-const verified = "9b901a2cd18d1760e0637bc14bed00d65a2a88a65867791c290acd56760d3c57";
+const predecessor = "e823d2d9012e5e8d5f6ab0683019abeff8a49438";
+const verified = "2ddcfb5eff4273bf1e52ee8d623a0328df68ea18a8d9fc83345d8d4fc7b74897";
 assert(root && /^[A-Za-z]:[\\/]/.test(root));
 const pet = join(root, "resources/app/node_modules/cortico-world-desktop-pet");
 for (const file of [
@@ -35,4 +35,4 @@ async function walk(dir) {
 }
 await walk(root);
 assert.equal(hash(entries.sort().join("")), verified);
-console.log("Official 0.9.62 native runtime fingerprint verified before offline upgrade.");
+console.log("Official 0.9.63 native runtime fingerprint verified before offline upgrade.");
