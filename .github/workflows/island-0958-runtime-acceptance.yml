@@ -14,8 +14,8 @@ concurrency:
 
 env:
   GH_REPO: shawn89890916/windows-dynamic-island
-  CANDIDATE_RUN: "49681053859"
-  CANDIDATE_SHA: 4675494dfbf5801768baf3088e2388e35323d6d2
+  CANDIDATE_RUN: "49683329508"
+  CANDIDATE_SHA: 1d055997542dcc2d2a1630b4a463125985cadac8
 
 jobs:
   candidate:
@@ -80,7 +80,7 @@ jobs:
           & $launcher.FullName --integrity Medium --direct node.exe .github/qa/island-0958-profile.mjs fresh
           $zipOld = Join-Path $env:RUNNER_TEMP 'island-sidecar-coo.zip'
           Invoke-WebRequest 'https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.57/Coopanion-0.2.28-win-x64-portable.zip' -OutFile $zipOld
-          if ((Get-FileHash -LiteralPath $zipOld).Hash -ne '75BB8C2E6BADD1782791EB3339B23BF5E899843C53E411B42829B013D6281CA') { throw 'wrong legacy sidecar' }
+          if ((Get-FileHash -LiteralPath $zipOld).Hash -ne '75BB8C2E6BADDB1782791EB3339B23BF5E899843C53E411B42829B013D6281CA') { throw 'wrong legacy sidecar' }
           $extra = Join-Path $env:RUNNER_TEMP 'island-wolf-payload'
           gh release download v0.9.58 --repo $env:GH_REPO --dir $extra --pattern 'Coopanion-0.2.28-starry-wolf-win-x64-portable.zip' --pattern 'com.island.coopanion.island-plugin.json'
           $zipNew= Join-Path $extra 'Coopanion-0.2.28-starry-wolf-win-x64-portable.zip'
