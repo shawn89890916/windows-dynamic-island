@@ -10,9 +10,9 @@ const NOTICE_MS = 10_000;
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
 	"0.9.58": {
 		en: [
-			"Choose Starry Wolf in Coopanion’s dress-up panel. The new optional portable pack includes four poses, and the existing Coo pack still works.",
+			"Install the optional desktop pet from the plugin marketplace in one step. The pack now includes Starry Wolf, and you still choose whether to let it start.",
 		],
-		zh: ["在 Coopanion 的换装面板选择星星小狼。新版可选便携包自带四种姿势，原来的 Coo 便携包仍可继续使用。"],
+		zh: ["从插件市场一步安装可选桌宠。新包内置星星小狼，是否允许启动由你决定。"],
 	},
 	"0.9.57": {
 		en: [

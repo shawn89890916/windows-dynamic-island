@@ -50,6 +50,13 @@ async fn coopanion_control(app: tauri::AppHandle, action: String, data: serde_js
     #[cfg(not(feature = "coopanion"))]
     { let _ = (app, action, data); Err("This build does not include the optional Coopanion companion".into()) }
 }
+#[tauri::command]
+async fn coopanion_provision(app: tauri::AppHandle, window: tauri::WebviewWindow, action: String) -> Result<String, String> {
+    #[cfg(feature = "coopanion")]
+    { coopanion::provision::request(app, window, action).await }
+    #[cfg(not(feature = "coopanion"))]
+    { let _ = (app, window, action); Err("unavailable".into()) }
+}
 pub fn run() {
     let builder = tauri::Builder::default();
     #[cfg(feature = "coopanion")]
@@ -166,6 +173,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             coopanion_control,
+            coopanion_provision,
             providers::get_snapshot,
             plugins::weather_position,
             status_ring::status_ring_read,

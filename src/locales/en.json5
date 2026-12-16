@@ -6,6 +6,19 @@
 // - `{name}` placeholders are filled in by the code; keep them as is.
 {
   pluginSettings: {
+    companionDownloading: "Downloading the verified desktop pet files…",
+    companionMarketConfirm: "Install Coopanion and download its verified desktop pet files (about 215 MB)? You can choose whether to let it start afterward.",
+    companionRetryFromMarket: "The plugin is installed, but the desktop pet download did not finish.",
+    companionFiles: "Coopanion files",
+    companionInstall: "Install desktop pet",
+    companionInstalling: "Installing",
+    companionChecking: "Checking…",
+    companionReuse: "Use local installation",
+    companionInstalled: "Desktop pet is ready. Allow it to start when you’re ready.",
+    companionUnsupportedLocal: "This version can’t dock with Island. Use Install desktop pet instead.",
+    companionKeepExisting: "These existing desktop pet files couldn’t be verified. Nothing was overwritten.",
+    companionNetwork: "Download failed. Check your connection and try again.",
+    companionInstallFailed: "Desktop pet couldn’t be installed. Check available disk space and retry.",
     core: "Core plugins",
     community: "Community plugins",
     sidebar: "Plugin settings",

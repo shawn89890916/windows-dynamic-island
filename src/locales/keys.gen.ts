@@ -1,5 +1,18 @@
 // Generated from en.json5 by vite-plugin-locales.ts — do not edit.
 export type MessageKey =
+	| "pluginSettings.companionDownloading"
+	| "pluginSettings.companionMarketConfirm"
+	| "pluginSettings.companionRetryFromMarket"
+	| "pluginSettings.companionFiles"
+	| "pluginSettings.companionInstall"
+	| "pluginSettings.companionInstalling"
+	| "pluginSettings.companionChecking"
+	| "pluginSettings.companionReuse"
+	| "pluginSettings.companionInstalled"
+	| "pluginSettings.companionUnsupportedLocal"
+	| "pluginSettings.companionKeepExisting"
+	| "pluginSettings.companionNetwork"
+	| "pluginSettings.companionInstallFailed"
 	| "pluginSettings.core"
 	| "pluginSettings.community"
 	| "pluginSettings.sidebar"

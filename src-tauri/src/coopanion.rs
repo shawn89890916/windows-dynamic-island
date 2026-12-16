@@ -1,4 +1,6 @@
 //! Optional build only. No URL, executable, token, arguments or environment supplied by the WebView.
+#[path = "coopanion/provision.rs"]
+pub mod provision;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
@@ -63,14 +65,43 @@ impl Drop for Process {
 
 // Bind the entire portable distribution, including resources, to a build-time digest.
 // The mutable profile is a sibling, not part of the executable directory.
-fn inventory(root: &Path, dir: &Path, files: &mut Vec<String>) -> Result<(), String> {
+#[derive(Default)]
+struct TreeBudget {
+    entries: usize,
+    bytes: u64,
+}
+
+fn inventory(
+    root: &Path,
+    dir: &Path,
+    files: &mut Vec<String>,
+    budget: &mut TreeBudget,
+) -> Result<(), String> {
+    if dir
+        .strip_prefix(root)
+        .map_err(|_| "Invalid sidecar path")?
+        .components()
+        .count()
+        > 22
+    {
+        return Err("Sidecar tree exceeds maximum depth".into());
+    }
     for item in std::fs::read_dir(dir).map_err(|e| e.to_string())? {
         let path = item.map_err(|e| e.to_string())?.path();
-        if path.is_symlink() {
+        budget.entries += 1;
+        if budget.entries > 7000 {
+            return Err("Sidecar has too many files".into());
+        }
+        let metadata = std::fs::symlink_metadata(&path).map_err(|e| e.to_string())?;
+        #[cfg(windows)]
+        let reparse = std::os::windows::fs::MetadataExt::file_attributes(&metadata) & 0x400 != 0;
+        #[cfg(not(windows))]
+        let reparse = metadata.file_type().is_symlink();
+        if reparse || (!metadata.is_dir() && !metadata.is_file()) {
             return Err("Sidecar links are not allowed".into());
         }
         if path.is_dir() {
-            inventory(root, &path, files)?;
+            inventory(root, &path, files, budget)?;
             continue;
         }
         let name = path
@@ -79,12 +110,29 @@ fn inventory(root: &Path, dir: &Path, files: &mut Vec<String>) -> Result<(), Str
             .to_str()
             .ok_or("Invalid name")?
             .replace('\\', "/");
-        let mut file = std::fs::File::open(&path).map_err(|e| e.to_string())?;
+        let file = std::fs::File::open(&path).map_err(|e| e.to_string())?;
+        let size = metadata.len();
+        budget.bytes = budget
+            .bytes
+            .checked_add(size)
+            .filter(|v| *v <= 900 * 1024 * 1024)
+            .ok_or("Sidecar too large")?;
         let mut digest = Sha256::new();
-        std::io::copy(&mut file, &mut digest).map_err(|e| e.to_string())?;
+        let read = std::io::copy(&mut file.take(size.saturating_add(1)), &mut digest)
+            .map_err(|e| e.to_string())?;
+        if read != size {
+            return Err("Sidecar contents changed while being checked".into());
+        }
         files.push(format!("{:x}  {name}\n", digest.finalize()));
     }
     Ok(())
+}
+
+fn portable_tree(root: &Path) -> Result<String, String> {
+    let mut files = Vec::new();
+    inventory(root, root, &mut files, &mut TreeBudget::default())?;
+    files.sort();
+    Ok(format!("{:x}", Sha256::digest(files.concat().as_bytes())))
 }
 
 fn enabled(app: &tauri::AppHandle) -> bool {
@@ -143,7 +191,8 @@ fn callback(req: &mut tiny_http::Request, token: &str) -> Option<Value> {
     }
 }
 
-const LEGACY_COO_TREE_SHA256: &str = "de4e08338d87baeeafde058a737346d6ed8a8858bd232572fa04f271d58bcde7";
+const LEGACY_COO_TREE_SHA256: &str =
+    "de4e08338d87baeeafde058a737346d6ed8a8858bd232572fa04f271d58bcde7";
 
 fn approved_portable_tree(actual: &str, expected: &str) -> bool {
     actual == expected || actual == LEGACY_COO_TREE_SHA256
@@ -166,13 +215,13 @@ fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
         .map_err(|e| e.to_string())?
         .join("coopanion");
     let root = base.join("portable");
+    if !root.join("Coopanion.exe").is_file() {
+        return Err("Desktop pet files are missing. Install Coopanion from its plugin settings.".into());
+    }
     if root.is_symlink() {
         return Err("Invalid portable root".into());
     }
-    let mut files = Vec::new();
-    inventory(&root, &root, &mut files)?;
-    files.sort();
-    let actual = format!("{:x}", Sha256::digest(files.concat().as_bytes()));
+    let actual = portable_tree(&root)?;
     if !approved_portable_tree(&actual, expected) {
         return Err("便携包完整性校验失败".into());
     }
@@ -336,11 +385,11 @@ mod tests {
         let file = root.join("test");
         std::fs::write(&file, b"one").unwrap();
         let mut before = vec![];
-        inventory(&root, &root, &mut before).unwrap();
+        inventory(&root, &root, &mut before, &mut TreeBudget::default()).unwrap();
         assert!(before[0].ends_with("  test\n"));
         std::fs::write(&file, b"two").unwrap();
         let mut after = vec![];
-        inventory(&root, &root, &mut after).unwrap();
+        inventory(&root, &root, &mut after, &mut TreeBudget::default()).unwrap();
         assert_ne!(before, after);
         std::fs::remove_file(file).unwrap();
         std::fs::remove_dir(root).unwrap();

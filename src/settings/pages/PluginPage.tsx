@@ -19,6 +19,7 @@ import { useProvider } from "../../core/bridge";
 import { useT } from "../../core/i18n";
 import { hasPluginPlacement } from "../../core/plugins/appearancePlugin";
 import { useCatalog } from "../../core/plugins/catalog";
+import { installCompanionRuntime, prepareCompanionMarketInstall } from "../../core/plugins/coopanionInstall";
 import {
 	installPlugin,
 	isPluginCredentialReference,
@@ -37,6 +38,7 @@ import { pluginSettings, useSetting } from "../../core/settings";
 import { ParentalControls } from "../../modules/games/ParentalControls";
 import { GlassOrb } from "../../modules/island-intelligence/GlassOrb";
 import { NOTIFICATIONS_PROVIDER, type NotificationsState } from "../../modules/notifications/types";
+import { CoopanionSetup } from "../components/CoopanionSetup";
 import { BackLink } from "../components/Heading";
 import { PlacementSelect } from "../components/PlacementSelect";
 import { PluginSetupAssistant } from "../components/PluginSetupAssistant";
@@ -184,6 +186,8 @@ export function PluginPage({
 				/>
 			</Row>
 
+			{manifest.id === "com.island.coopanion" && !restricted && <CoopanionSetup />}
+
 			{hasPluginPlacement(manifest) && (
 				<Row label={t("layout.place")} disabled={restricted || !plugin.enabled}>
 					<PlacementSelect moduleId={manifest.id} disabled={restricted || !plugin.enabled} />
@@ -291,7 +295,19 @@ export function PluginPage({
 							onClick={async () => {
 								setInstalling(true);
 								try {
+									const companion = await prepareCompanionMarketInstall(manifest, t);
+									if (companion === "cancelled") return;
 									await installPlugin(manifest);
+									if (companion === "with-runtime") {
+										notify({ message: t("pluginSettings.companionDownloading") });
+										try {
+											await installCompanionRuntime();
+											notify({ message: t("pluginSettings.companionInstalled") });
+										} catch {
+											notify({ message: t("pluginSettings.companionRetryFromMarket"), error: true });
+										}
+										return;
+									}
 									notify({ message: t("marketplace.ui.successInstalled", { name: title }) });
 								} catch (error) {
 									if (!(error instanceof Error) || error.message !== "pluginInstallCancelled")

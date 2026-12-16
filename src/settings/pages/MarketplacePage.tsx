@@ -19,6 +19,7 @@ import { logFileOperation, pickLocalFile } from "../../core/filePicker";
 import { translator, useLocale, useT } from "../../core/i18n";
 import { hasPluginPlacement } from "../../core/plugins/appearancePlugin";
 import { MARKETPLACE_CATALOG, useCatalog } from "../../core/plugins/catalog";
+import { installCompanionRuntime, prepareCompanionMarketInstall } from "../../core/plugins/coopanionInstall";
 import {
 	getInstalledPlugins,
 	getPluginUpdates,
@@ -160,7 +161,26 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 	const installFromCatalog = async (manifest: PluginManifest) => {
 		setImportLoading(true);
 		try {
+			const companion = await prepareCompanionMarketInstall(manifest, t);
+			if (companion === "cancelled") return;
 			await installPlugin(manifest);
+			if (companion === "with-runtime") {
+				try {
+					notify({ message: t("pluginSettings.companionDownloading") });
+					await installCompanionRuntime();
+					notify({
+						message: t("pluginSettings.companionInstalled"),
+						action: { label: t("setupUx.configureNow"), run: () => navigate(`/plugins/${manifest.id}`) },
+					});
+				} catch {
+					notify({
+						message: t("pluginSettings.companionRetryFromMarket"),
+						error: true,
+						action: { label: t("pluginSettings.companionInstall"), run: () => navigate(`/plugins/${manifest.id}`) },
+					});
+				}
+				return;
+			}
 			notify({
 				message: t("marketplace.ui.successInstalled", { name: pluginText(t, manifest.titleKey, manifest.name) }),
 				action: pluginSupportsGuidedSetup(manifest.id)
