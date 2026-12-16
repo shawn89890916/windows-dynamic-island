@@ -14,8 +14,8 @@ concurrency:
 
 env:
   GH_REPO: shawn89890916/windows-dynamic-island
-  CANDIDATE_RUN: "49689095151"
-  CANDIDATE_SHA: a2fc58559fb828b23b9ae97fe4dbc0449a542024
+  CANDIDATE_RUN: "49689867130"
+  CANDIDATE_SHA: c1050156a4330b09957485c6c299e36d49ec8959
 
 jobs:
   candidate:
@@ -51,10 +51,10 @@ jobs:
           ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
         run: |
           set -euo pipefail
-          gh api "/repos/$GH_REPO/releases/484066675" | jq -e --arg sha "$CANDIDATE_SHA" '.draft and .published_at == null and .tag_name == "v0.9.58" and .target_commitish == $sha and ([.assets[]|select(.id==887805197 or .id==887805202)]|length)==2'
+          gh api "/repos/$GH_REPO/releases/484066675" | jq -e --arg sha "$CANDIDATE_SHA" '.draft and .published_at == null and .tag_name == "v0.9.58" and .target_commitish == $sha and ([.assets[]|select(.id==887805197 or .id==887989662)]|length)==2'
           mkdir draft-payload
           gh api "/repos/$GH_REPO/releases/assets/887805197" -H 'Accept: application/octet-stream' > draft-payload/Coopanion-0.2.28-starry-wolf-win-x64-portable.zip
-          gh api "/repos/$GH_REPO/releases/assets/887805202" -H 'Accept: application/octet-stream' > draft-payload/com.island.coopanion.island-plugin.json
+          gh api "/repos/$GH_REPO/releases/assets/887989662" -H 'Accept: application/octet-stream' > draft-payload/com.island.coopanion-0.1.1.island-plugin.json
           node scripts/seal-island-qa-sidecars.mjs seal draft-payload sealed-sidecar "$CANDIDATE_SHA"
       - uses: actions/upload-artifact@v4
         with:
@@ -109,6 +109,19 @@ jobs:
           $p = Start-Process -FilePath $previous -ArgumentList @('/S', "/D=$target") -WindowStyle Hidden -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw 'predecessor installation failed' }
           & $launcher.FullName --integrity Medium --direct node.exe .github/qa/island-0958-profile.mjs seed
+          $zipOld = Join-Path $env:RUNNER_TEMP 'island-sidecar-coo.zip'
+          Invoke-WebRequest 'https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.57/Coopanion-0.2.28-win-x64-portable.zip' -OutFile $zipOld
+          if ((Get-FileHash -LiteralPath $zipOld).Hash -ne '75BB8C2E6BADDB1782791EB3339B23BF5E899843C53E411B42829B013D6281CA') { throw 'wrong legacy sidecar' }
+          $zipNew= Join-Path $extra 'Coopanion-0.2.28-starry-wolf-win-x64-portable.zip'
+          $env:ISLAND_QA_PLUGIN= Join-Path $extra 'com.island.coopanion-0.1.1.island-plugin.json'
+          if ((Get-FileHash -LiteralPath $zipNew).Hash -ne '38F6C618E845864B0DCDDAD1193C84802CA624F4176BF9DC348B4154E0317631') { throw 'wrong Starry Wolf sidecar' }
+          if ((Get-FileHash -LiteralPath $env:ISLAND_QA_PLUGIN).Hash -ne 'E0001ABA6375B9B5C8619FD10A1363D4B40EEE3BC9280B3B124474A266CCE669') { throw 'wrong plugin' }
+          $portable = Join-Path $env:LOCALAPPDATA 'com.heyyczer.dynamicisland/coopanion/portable'
+          if (Test-Path -LiteralPath $portable) { throw 'test sidecar target occupied' }
+          Expand-Archive -LiteralPath $zipOld -DestinationPath $portable
+          if ((Get-Item -LiteralPath $env:ISLAND_QA_EXE).VersionInfo.ProductVersion -notlike '0.9.57*') { throw 'Expected legacy host first' }
+          Write-Host 'Verify Coopanion 0.1.1 on Island 0.9.57 with the original Coo portable package'
+          & $launcher.FullName --integrity Medium --direct node.exe .github/qa/island-0958-profile.mjs old-sidecar
           $p = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$target") -WindowStyle Hidden -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw 'target installation failed' }
           & $launcher.FullName --integrity Medium --direct node.exe .github/qa/island-0958-profile.mjs upgrade
@@ -116,16 +129,6 @@ jobs:
           if ($profile -ne (Join-Path $env:APPDATA 'com.heyyczer.dynamicisland')) { throw 'unexpected test profile' }
           Move-Item -LiteralPath $profile -Destination "$profile.upgrade-qa"
           & $launcher.FullName --integrity Medium --direct node.exe .github/qa/island-0958-profile.mjs fresh
-          $zipOld = Join-Path $env:RUNNER_TEMP 'island-sidecar-coo.zip'
-          Invoke-WebRequest 'https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.57/Coopanion-0.2.28-win-x64-portable.zip' -OutFile $zipOld
-          if ((Get-FileHash -LiteralPath $zipOld).Hash -ne '75BB8C2E6BADDB1782791EB3339B23BF5E899843C53E411B42829B013D6281CA') { throw 'wrong legacy sidecar' }
-          $zipNew= Join-Path $extra 'Coopanion-0.2.28-starry-wolf-win-x64-portable.zip'
-          $env:ISLAND_QA_PLUGIN= Join-Path $extra 'com.island.coopanion.island-plugin.json'
-          if ((Get-FileHash -LiteralPath $zipNew).Hash -ne '38F6C618E845864B0DCDDAD1193C84802CA624F4176BF9DC348B4154E0317631') { throw 'wrong Starry Wolf sidecar' }
-          if ((Get-FileHash -LiteralPath $env:ISLAND_QA_PLUGIN).Hash -ne 'B28E8B6FE5514E78FDA68363724F345758172ABC6F29E3C6A3FF764D77499CB8') { throw 'wrong plugin' }
-          $portable = Join-Path $env:LOCALAPPDATA 'com.heyyczer.dynamicisland/coopanion/portable'
-          if (Test-Path -LiteralPath $portable) { throw 'test sidecar target occupied' }
-          Expand-Archive -LiteralPath $zipOld -DestinationPath $portable
           & $launcher.FullName --integrity Medium --direct node.exe .github/qa/island-0958-profile.mjs old-sidecar
           Move-Item -LiteralPath $portable -Destination "$portable.legacy-qa"
           Expand-Archive -LiteralPath $zipNew -DestinationPath $portable

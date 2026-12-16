@@ -5,12 +5,12 @@ import { join } from "node:path";
 
 const [mode, source, destination, sha] = process.argv.slice(2);
 assert(["seal", "unseal"].includes(mode));
-assert.equal(sha, "a2fc58559fb828b23b9ae97fe4dbc0449a542024");
+assert.equal(sha, "c1050156a4330b09957485c6c299e36d49ec8959");
 const key = process.env.ISLAND_CANDIDATE_ARTIFACT_KEY ?? "";
 assert.match(key, /^[a-f0-9]{64}$/i);
 const names = {
 	"Coopanion-0.2.28-starry-wolf-win-x64-portable.zip": "38f6c618e845864b0dcddad1193c84802ca624f4176bf9dc348b4154e0317631",
-	"com.island.coopanion.island-plugin.json": "b28e8b6fe5514e78fda68363724f345758172abc6f29e3c6a3ff764d77499cb8",
+	"com.island.coopanion-0.1.1.island-plugin.json": "e0001aba6375b9b5c8619fd10a1363d4b40eee3bc9280b3b124474a266cce669",
 };
 const suffix = mode === "seal" ? "" : ".gcm";
 assert.deepEqual(readdirSync(source).sort(), Object.keys(names).map((n) => n + suffix).sort());
