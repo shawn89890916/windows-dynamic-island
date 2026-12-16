@@ -282,41 +282,134 @@ async function observer() {
 		assert(!state.hidden && !state.docked);
 		await hidden("mask", true);
 		await post("dock", {}, 503);
-		wc.debugger.attach("1.3");
-		const mouse = (type, x, y, button = "none", buttons = 0) =>
-			wc.debugger.sendCommand("Input.dispatchMouseEvent", {
-				type,
-				x,
-				y,
-				button,
-				buttons,
-				clickCount: button === "none" ? 0 : 1,
-			});
+		// CDP coordinates do not update the cursor that the native click-through window polls.
+		// Use the disposable runner's actual Win32 pointer and its exact client pixel rectangle.
+		const user32 = require("koffi").load("user32.dll");
+		const getClient = user32.func("int __stdcall GetClientRect(intptr_t hwnd, void *rect)");
+		const toScreen = user32.func("int __stdcall ClientToScreen(intptr_t hwnd, void *point)");
+		const exStyle = user32.func("int32_t __stdcall GetWindowLongW(intptr_t hwnd, int index)");
+		const getCursor = user32.func("int __stdcall GetCursorPos(void *point)");
+		const moveCursor = user32.func("int __stdcall SetCursorPos(int x, int y)");
+		const mouseButton = user32.func(
+			"void __stdcall mouse_event(uint32_t mask, uint32_t x, uint32_t y, uint32_t delta, uintptr_t extra)",
+		);
+		const handle = win.getNativeWindowHandle();
+		const hwnd = handle.length === 8 ? handle.readBigInt64LE(0) : BigInt(handle.readInt32LE(0));
+		const clientPoint = (x, y, viewport) => {
+			const r = Buffer.alloc(16);
+			const p = Buffer.alloc(8);
+			assert(getClient(hwnd, r), "read the pet window's real client area");
+			const w = r.readInt32LE(8),
+				h = r.readInt32LE(12);
+			assert(
+				x >= 0 && y >= 0 && x < viewport.w && y < viewport.h && w > 0 && h > 0,
+				"native pointer must be in the visible client area",
+			);
+			p.writeInt32LE(Math.round((x * w) / viewport.w), 0);
+			p.writeInt32LE(Math.round((y * h) / viewport.h), 4);
+			assert(toScreen(hwnd, p), "map exact window coordinates to screen pixels");
+			return { x: p.readInt32LE(0), y: p.readInt32LE(4), w, h };
+		};
+		const move = (x, y, viewport) => {
+			const pixel = clientPoint(x, y, viewport);
+			assert(moveCursor(pixel.x, pixel.y), "move the Windows runner's real cursor");
+			return pixel;
+		};
+		await evaluate(`(() => {
+			window.qaRealInput={};
+			for (const event of ["pointermove","pointerdown","pointerup"])
+				window.addEventListener(event,e=>{window.qaRealInput[event]={x:e.clientX,y:e.clientY,trusted:e.isTrusted, target:e.target?.id}},true);
+			return true;
+		})()`);
+		proof.pointer = [];
 		const flick = async (expectCatch) => {
 			await settle();
-			await evaluate('document.querySelector("#bubble .b-close")?.click();true');
-			const [{ x, y }] = [...(await layout()).hit].sort((a, b) => b.r - a.r);
+			await evaluate('document.querySelector("#bubble .b-close")?.click();window.qaRealInput={};true');
 			const o = await evaluate("({x:screenX,y:screenY,w:innerWidth,h:innerHeight})");
-			const startX = Math.max(6, Math.round(x)),
-				startY = Math.max(6, Math.round(y));
+			const report = { viewport: o };
+			proof.pointer.push(report);
+			let start = null;
+			await wait(
+				async () => {
+					const f = await layout();
+					const targets = [...f.hit]
+						.sort((a, b) => b.r - a.r)
+						.map((hit) => ({
+							x: Math.max(2, Math.min(o.w - 3, Math.round(hit.x))),
+							y: Math.max(2, Math.min(o.h - 3, Math.round(hit.y))),
+							hit,
+						}))
+						.filter((p) => Math.hypot(p.x - p.hit.x, p.y - p.hit.y) < p.hit.r * 0.6);
+					report.body = { box: f.box, hit: f.hit };
+					for (const target of targets) {
+						const tag = await evaluate(`document.elementFromPoint(${target.x}, ${target.y})?.id`);
+						if (tag !== "stage") {
+							report.blockedBy = tag ?? null;
+							continue;
+						}
+						report.physical = move(target.x, target.y, o);
+						await sleep(110);
+						const p = Buffer.alloc(8);
+						assert(getCursor(p), "read back the same real cursor");
+						report.os = { x: p.readInt32LE(0), y: p.readInt32LE(4) };
+						report.clickThrough = Boolean(exStyle(hwnd, -20) & 0x20);
+						report.beforeDown = await evaluate("window.qaRealInput.pointermove ?? null");
+						if (report.clickThrough || report.os.x !== report.physical.x || report.os.y !== report.physical.y) continue;
+						const afterHover = await evaluate(`document.elementFromPoint(${target.x}, ${target.y})?.id`);
+						if (afterHover !== "stage") {
+							report.blockedBy = afterHover ?? null;
+							continue;
+						}
+						start = target;
+						return true;
+					}
+					return false;
+				},
+				"visible pet geometry and native click lease",
+				6000,
+			);
+			const { x: startX, y: startY } = start;
 			const tx = Math.round(rect.x + rect.width / 2 - o.x),
 				yRelease = rect.y + rect.height + 34 - o.y;
 			const yStart = Math.min(355, o.h - 18);
 			assert(yStart - yRelease >= 65 && yRelease + o.y > rect.y + rect.height);
-			await mouse("mouseMoved", startX, startY);
-			await mouse("mousePressed", startX, startY, "left", 1);
-			await wait(async () => (await layout()).pressing, "native pointer grip", 4500);
-			await mouse("mouseMoved", Math.max(12, Math.min(o.w - 12, startX + 38)), Math.max(12, startY - 38), "none", 1);
-			await sleep(80);
-			await mouse("mouseMoved", tx, yStart, "none", 1);
-			await sleep(120);
-			await wait(async () => (await layout()).mode === "drag", "native drag", 5000);
-			await witness("grab", "swing", "dangle");
-			for (let j = 0; j < 8; ++j) {
-				await mouse("mouseMoved", tx + 7 - j, Math.round(yStart + ((yRelease - yStart) * (j + 1)) / 8), "none", 1);
-				await sleep(13);
+			mouseButton(0x0002, 0, 0, 0, 0); // LEFTDOWN
+			try {
+				await wait(
+					async () => {
+						report.down = await evaluate("window.qaRealInput.pointerdown ?? null");
+						return (
+							report.down?.trusted &&
+							report.down.target === "stage" &&
+							Math.hypot(report.down.x - startX, report.down.y - startY) <= 2 &&
+							(await layout()).pressing
+						);
+					},
+					"native pointer grip",
+					4500,
+				);
+				move(Math.max(12, Math.min(o.w - 12, startX + 38)), Math.max(12, startY - 38), o);
+				await sleep(80);
+				move(tx, yStart, o);
+				await sleep(120);
+				await wait(async () => (await layout()).mode === "drag", "native drag", 5000);
+				await witness("grab", "swing", "dangle");
+				for (let j = 0; j < 8; ++j) {
+					move(tx + 7 - j, Math.round(yStart + ((yRelease - yStart) * (j + 1)) / 8), o);
+					await sleep(13);
+				}
+				move(tx, yRelease, o);
+			} finally {
+				mouseButton(0x0004, 0, 0, 0, 0); // LEFTUP, even if the gate failed
 			}
-			await mouse("mouseReleased", tx, yRelease, "left", 0);
+			await wait(
+				async () => {
+					report.up = await evaluate("window.qaRealInput.pointerup ?? null");
+					return report.up?.trusted && Math.hypot(report.up.x - tx, report.up.y - yRelease) <= 2;
+				},
+				"native pointer release below the capsule",
+				3000,
+			);
 			if (expectCatch) await wait(() => state.docked, "real toss absorbed from below", 3500);
 			else {
 				await sleep(1600);
@@ -326,7 +419,6 @@ async function observer() {
 		await flick(false);
 		await hidden("unmask", true);
 		await flick(true);
-		wc.debugger.detach();
 		proof.after = await metrics(rect);
 		assert(Math.abs(proof.before.height - proof.after.height) < 2.5);
 		assert.equal(await scale(), 1);
