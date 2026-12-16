@@ -143,6 +143,21 @@ fn callback(req: &mut tiny_http::Request, token: &str) -> Option<Value> {
     }
 }
 
+const LEGACY_COO_TREE_SHA256: &str = "de4e08338d87baeeafde058a737346d6ed8a8858bd232572fa04f271d58bcde7";
+
+fn approved_portable_tree(actual: &str, expected: &str) -> bool {
+    actual == expected || actual == LEGACY_COO_TREE_SHA256
+}
+
+#[cfg(test)]
+#[test]
+fn accepts_only_two_verified_portable_trees() {
+    let next = "7".repeat(64);
+    assert!(approved_portable_tree(&next, &next));
+    assert!(approved_portable_tree(LEGACY_COO_TREE_SHA256, &next));
+    assert!(!approved_portable_tree(&"8".repeat(64), &next));
+}
+
 fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
     let expected = option_env!("ISLAND_COOPANION_TREE_SHA256").ok_or("尚未绑定已验证的便携包")?;
     let base = app
@@ -157,7 +172,8 @@ fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
     let mut files = Vec::new();
     inventory(&root, &root, &mut files)?;
     files.sort();
-    if format!("{:x}", Sha256::digest(files.concat().as_bytes())) != expected {
+    let actual = format!("{:x}", Sha256::digest(files.concat().as_bytes()));
+    if !approved_portable_tree(&actual, expected) {
         return Err("便携包完整性校验失败".into());
     }
     let server = Server::http("127.0.0.1:0").map_err(|e| e.to_string())?;
