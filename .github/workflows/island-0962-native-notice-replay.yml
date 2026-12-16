@@ -1,0 +1,123 @@
+name: Exact signed Island 0.9.62 notice verification
+on:
+  push:
+    branches: [review/coopanion-native-accept-0962]
+permissions:
+  contents: read
+  actions: read
+env:
+  VERSION: "0.9.62"
+  SOURCE_SHA: a50acfaead44fdcd4f9bb73891ac74bcf2f2b1e7
+  CANDIDATE_RUN: "49763121221"
+  ARTIFACT_NAME: island-0962-signed-host-a50acfaead44fdcd4f9bb73891ac74bcf2f2b1e7
+jobs:
+
+  notes:
+    name: Verify actual 0.9.61 upgrade then both native summaries
+    strategy:
+      fail-fast: false
+      matrix:
+        locale: [en, zh-CN]
+    runs-on: windows-latest
+    environment: windows-signed-candidate
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Retrieve the sealed artifact of the exact successful signing job
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $r = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:CANDIDATE_RUN" | ConvertFrom-Json
+          if($r.head_sha -cne $env:SOURCE_SHA -or $r.path -cne '.github/workflows/island-0962-native-candidate.yml' -or $r.head_branch -cne 'review/coopanion-native-0962' -or $r.run_attempt -ne 1) { throw 'Unexpected source candidate' }
+          $job = (gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:CANDIDATE_RUN/jobs" | ConvertFrom-Json).jobs | Where-Object name -ceq 'Sign host candidate, never publish'
+          if($job.conclusion -cne 'success' -or !($job.steps | Where-Object {$_.name -ceq 'Seal candidate files' -and $_.conclusion -ceq 'success'})) { throw 'The original artifact was not signed and sealed successfully' }
+          gh run download $env:CANDIDATE_RUN --name $env:ARTIFACT_NAME --dir sealed
+      - name: Verify signed candidate’s genuine in-app post-update notice
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+          NOTICE_LOCALE: ${{ matrix.locale }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          node scripts/seal-release-candidate.mjs unseal sealed candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          node scripts/release-candidate.mjs verify candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          $old = Join-Path $env:RUNNER_TEMP 'Official-0.9.61.exe'
+          Invoke-WebRequest 'https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.61/Dynamic.Island_0.9.61_x64-setup.exe' -OutFile $old
+          if ((Get-FileHash -LiteralPath $old -Algorithm SHA256).Hash -ne 'C912E2033478E956B6CC5D3F0C15BD66024FFD9E3131F2EF50EC9CFB77D1D26F') { throw 'Wrong predecessor' }
+          $target = Join-Path $env:RUNNER_TEMP 'NativeBilingualUpgrade'
+          $exe = Join-Path $target 'dynamic-island.exe'
+          $launchZip = Join-Path $env:RUNNER_TEMP 'native-bilingual-medium.zip'
+          $launchDir = Join-Path $env:RUNNER_TEMP 'native-bilingual-medium'
+          Invoke-WebRequest 'https://github.com/gerardog/gsudo/releases/download/v2.6.1/gsudo.portable.zip' -OutFile $launchZip
+          if ((Get-FileHash -LiteralPath $launchZip).Hash -ne '21130BF178D7B9891207F00BFF56F05B6B363CE9CEC7B2D084E45FB12EE51F44') { throw 'Wrong QA launcher' }
+          Expand-Archive -LiteralPath $launchZip -DestinationPath $launchDir
+          $all = @(Get-ChildItem -LiteralPath $launchDir -Recurse -Filter gsudo.exe -File)
+          $medium = if ($all.Count -eq 1) { $all[0] } else { $all | Where-Object FullName -Match '(?i)x64' }
+          if (!$medium -or !((& $medium.FullName --integrity Medium --direct whoami.exe /groups) -match 'S-1-16-8192(\s|$)')) { throw 'Unexpected QA execution context' }
+          $qa = Join-Path $env:RUNNER_TEMP 'native-bilingual-upgrade.cjs'
+          $body = @'
+          const assert=require('node:assert/strict'),http=require('node:http'), fs=require('node:fs'), {once}=require('node:events'), {spawn,execFileSync}=require('node:child_process'), path=require('node:path'), crypto=require('node:crypto');
+          const exe=process.argv[2], mode=process.argv[3];
+          function delay(ms){return new Promise(r=>setTimeout(r,ms))}
+          async function wait(fn,title,ms=30000){let detail;for(let t=Date.now()+ms;Date.now()<t;){try{const a=await fn();if(a)return a;}catch(e){detail=e.message}await delay(230);}throw Error('Timed out '+title+(detail?' ('+detail+')':''));}
+          async function ws(target){
+           const w=new WebSocket(target.webSocketDebuggerUrl);await once(w,'open');
+           let n=0;const pending=new Map();w.addEventListener('message',e=>{const d=JSON.parse(e.data);if(pending.has(d.id)){pending.get(d.id)(d);pending.delete(d.id);}});
+           const send=(method,params={})=>new Promise((res,rej)=>{pending.set(++n,d=>d.error?rej(Error(d.error.message)):res(d.result));w.send(JSON.stringify({id:n,method,params}));});
+           const run=async expression=>{const r=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,userGesture:true});if(r.exceptionDetails)throw Error(r.result.description||r.exceptionDetails.text);return r.result.value;};
+           return {close:()=>w.close(),send,run};
+          }
+          async function main(){
+           assert.equal(process.env.GITHUB_ACTIONS,'true','only the disposable assembly runner can run this application fixture');
+           const reserve=http.createServer();reserve.listen(0,'127.0.0.1');await once(reserve,'listening');
+           const port=reserve.address().port;await new Promise(r=>reserve.close(r));
+           const child=spawn(exe,[],{cwd:path.dirname(exe),windowsHide:true,env:{...process.env,
+           WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:'--remote-debugging-address=127.0.0.1 --remote-debugging-port='+port},stdio:'ignore'});
+           const profile=path.join(process.env.APPDATA,'com.heyyczer.dynamicisland');
+           const markers=()=>Object.fromEntries(['update-last-launched','update-notice.pending','update-notice-seen-0.9.62'].map(f=>{try{return [f,fs.readFileSync(path.join(profile,f),'utf8')]}catch{return [f,null];}}));
+           let app;
+           try {
+            if(mode==='predecessor'){
+             await wait(()=>fs.readFileSync(path.join(profile,'update-last-launched'),'utf8').trim()==='0.9.61','real predecessor records its release');
+             console.log('Actual 0.9.61 predecessor booted and recorded its version.');
+             return;
+            }
+            assert.equal(mode,'new');
+            const targets=async()=> (await (await fetch('http://127.0.0.1:'+port+'/json/list',{signal:AbortSignal.timeout(900)})).json()).filter(p=>p.type==='page');
+            app=await wait(async()=>{for(const target of await targets()){const c=await ws(target);if(await c.run('!!document.querySelector("[data-island-surface]")').catch(()=>false))return c;c.close();}},'actual upgrade WebView');
+            let last=null; const zh=process.env.NOTICE_LOCALE==='zh-CN';
+            const pick='(()=>{const el=document.querySelector("[data-post-update-notice]"); const shell=document.querySelector("[data-island-surface]"); return {title:el?.querySelector("h2")?.textContent??null,bullets:[...el?.querySelectorAll("li")??[]].map(x=>x.textContent),docLang:document.documentElement.lang,bodyText:document.body.innerText.slice(0,300),scene:shell?.getBoundingClientRect().toJSON()};})()';
+            const first=zh?'桌宠分岛都完整显示':'The pet island stays fully visible and bottom-aligned';
+            const second=zh?'Coopanion 原版设置':'Open the full Coopanion settings';
+            const found=await wait(async()=>{last=await app.run(pick);return last?.title?.includes('0.9.62')&&last.bullets?.length===2&&last.bullets[0].includes(first)&&last.bullets[1].includes(second)&&last;},'exact localized update notice in '+process.env.NOTICE_LOCALE,12000).catch(error=>{console.log('Actual UI and upgrade markers',JSON.stringify({last,markers:markers()}));throw error;});
+            assert(!found.title.includes('0.9.61'),'old release summary not displayed');
+            assert(fs.existsSync(path.join(profile,'update-notice-seen-0.9.62')),'durable native notice claim');
+            console.log('Exact signed Windows application after real 0.9.61 launch: '+process.env.NOTICE_LOCALE+' update summary verified.',JSON.stringify({title:found.title,bullets:found.bullets,markers:markers()}));
+           } finally {
+            app?.close();
+            if(child.pid&&child.exitCode===null)try{execFileSync(path.join(process.env.SystemRoot,'System32','taskkill.exe'),['/PID',String(child.pid),'/T','/F'],{windowsHide:true,stdio:'ignore'});}catch{}
+           }
+          }
+          main().catch(e=>{console.error(e);process.exitCode=1;});
+          '@
+          [IO.File]::WriteAllText($qa, $body, [Text.UTF8Encoding]::new($false))
+          $oldSetup = Start-Process -FilePath $old -ArgumentList @('/S', "/D=$target") -WindowStyle Hidden -Wait -PassThru
+          if ($oldSetup.ExitCode -ne 0 -or !(Test-Path -LiteralPath $exe)) { throw 'Predecessor installation failed' }
+          $profile = Join-Path $env:APPDATA 'com.heyyczer.dynamicisland'
+          New-Item -ItemType Directory -Path $profile -Force | Out-Null
+          $localeSettings = @{ 'app.language' = $env:NOTICE_LOCALE; 'plugins.installed' = @(); 'island.hideInFullscreen' = $false; 'island.avoidance.enabled' = $false; 'island.hidden' = $false; 'module.notifications.enabled' = $false; 'appearance.style' = 'windows'; 'island.windows.position' = 'left'; } | ConvertTo-Json -Compress
+          [IO.File]::WriteAllText((Join-Path $profile 'settings.json'), $localeSettings)
+          & $medium.FullName --integrity Medium --direct node.exe $qa $exe predecessor
+          if ($LASTEXITCODE) { throw 'Predecessor launch failed' }
+          $signed = (Resolve-Path "candidate/Dynamic.Island_${env:VERSION}_x64-setup.exe").Path
+          $installed = Start-Process -FilePath $signed -ArgumentList @('/S', "/D=$target") -WindowStyle Hidden -Wait -PassThru
+          if ($installed.ExitCode -ne 0 -or (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion -notlike '0.9.62*') { throw 'Signed upgrade failed' }
+          foreach($label in @('update-last-launched','update-notice.pending','update-notice-seen-0.9.62')){ $marker=Join-Path $profile $label; if(Test-Path -LiteralPath $marker) { Write-Output ($label+': '+(Get-Content -LiteralPath $marker -Raw)) } }
+          & $medium.FullName --integrity Medium --direct node.exe $qa $exe new
+          if ($LASTEXITCODE) { throw 'Localized upgrade verification failed' }
