@@ -7,7 +7,7 @@
 {
   pluginSettings: {
     companionDownloading: "Downloading the verified desktop pet files…",
-    companionMarketConfirm: "Install Coopanion and download its verified desktop pet files (about 215 MB)? You can choose whether to let it start afterward.",
+    companionMarketConfirm: "This also downloads the verified desktop pet files (about 215 MB). Installation does not allow it to start.",
     companionRetryFromMarket: "The plugin is installed, but the desktop pet download did not finish.",
     companionFiles: "Coopanion files",
     companionInstall: "Install desktop pet",

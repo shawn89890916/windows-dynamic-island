@@ -161,9 +161,13 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 	const installFromCatalog = async (manifest: PluginManifest) => {
 		setImportLoading(true);
 		try {
-			const companion = await prepareCompanionMarketInstall(manifest, t);
-			if (companion === "cancelled") return;
-			await installPlugin(manifest);
+			const companion = await prepareCompanionMarketInstall(manifest);
+
+			await installPlugin(
+				manifest,
+				"marketplace",
+				companion === "with-runtime" ? t("pluginSettings.companionMarketConfirm") : undefined,
+			);
 			if (companion === "with-runtime") {
 				try {
 					notify({ message: t("pluginSettings.companionDownloading") });

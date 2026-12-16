@@ -295,9 +295,13 @@ export function PluginPage({
 							onClick={async () => {
 								setInstalling(true);
 								try {
-									const companion = await prepareCompanionMarketInstall(manifest, t);
-									if (companion === "cancelled") return;
-									await installPlugin(manifest);
+									const companion = await prepareCompanionMarketInstall(manifest);
+
+									await installPlugin(
+										manifest,
+										"marketplace",
+										companion === "with-runtime" ? t("pluginSettings.companionMarketConfirm") : undefined,
+									);
 									if (companion === "with-runtime") {
 										notify({ message: t("pluginSettings.companionDownloading") });
 										try {

@@ -441,14 +441,17 @@ async function downloadPluginPackage(manifest: PluginManifest): Promise<LoadedPl
 	}
 	return loaded;
 }
-export async function installPlugin(manifest: PluginManifest, source: InstalledPlugin["source"] = "marketplace") {
+export async function installPlugin(
+	manifest: PluginManifest,
+	source: InstalledPlugin["source"] = "marketplace",
+	additionalConfirmation?: string,
+) {
 	if (!communityPluginsCanRun()) throw Error("communityPluginsRestricted");
 	if (updatingPlugins.has(manifest.id)) throw Error("pluginUpdateFailed");
-	if (
-		!window.confirm(
-			translate()("pluginQuality.installConfirm", { name: pluginText(translate(), manifest.titleKey, manifest.name) }),
-		)
-	)
+	const warning = translate()("pluginQuality.installConfirm", {
+		name: pluginText(translate(), manifest.titleKey, manifest.name),
+	});
+	if (!window.confirm([warning, additionalConfirmation].filter(Boolean).join("\n\n")))
 		throw Error("pluginInstallCancelled");
 	return retainSettings(await downloadPluginPackage(manifest), source);
 }

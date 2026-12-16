@@ -11,32 +11,17 @@ function unexpected(): never {
 
 describe("Coopanion marketplace installation", () => {
 	test("only the authenticated catalog package on a native build can check for the runtime", async () => {
-		expect(await chooseCompanionMarketInstall({ ...official, sha256: "different" }, unexpected, unexpected)).toBe(
-			"plugin-only",
-		);
-		expect(await chooseCompanionMarketInstall(official, undefined, unexpected)).toBe("plugin-only");
+		expect(await chooseCompanionMarketInstall({ ...official, sha256: "different" }, unexpected)).toBe("plugin-only");
+		expect(await chooseCompanionMarketInstall(official, undefined)).toBe("plugin-only");
 	});
 
 	test("never downloads or prompts for an installed runtime or an unavailable build", async () => {
 		for (const status of ["present", "invalid", "unavailable"]) {
-			expect(await chooseCompanionMarketInstall(official, async () => status, unexpected)).toBe("plugin-only");
+			expect(await chooseCompanionMarketInstall(official, async () => status)).toBe("plugin-only");
 		}
 	});
 
-	test("a missing verified runtime asks once before proceeding or cancelling", async () => {
-		let calls = 0;
-		for (const allow of [true, false]) {
-			expect(
-				await chooseCompanionMarketInstall(
-					official,
-					async () => "missing",
-					() => {
-						calls += 1;
-						return allow;
-					},
-				),
-			).toBe(allow ? "with-runtime" : "cancelled");
-		}
-		expect(calls).toBe(2);
+	test("only a missing verified runtime may be included in the existing install confirmation", async () => {
+		expect(await chooseCompanionMarketInstall(official, async () => "missing")).toBe("with-runtime");
 	});
 });

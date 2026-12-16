@@ -3,7 +3,7 @@
 {
   pluginSettings: {
     companionDownloading: "正在下载经过验证的桌宠程序…",
-    companionMarketConfirm: "安装 Coopanion 并下载经过验证的桌宠程序（约 215 MB）？安装后由你决定是否允许启动。",
+    companionMarketConfirm: "这也会下载经过验证的桌宠程序（约 215 MB），安装不会自动允许启动。",
     companionRetryFromMarket: "插件已安装，但桌宠程序没有下好。",
     companionFiles: "桌宠程序",
     companionInstall: "安装桌宠",
