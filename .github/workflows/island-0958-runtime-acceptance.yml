@@ -31,8 +31,41 @@ jobs:
           gh run watch "$CANDIDATE_RUN" --repo "$GH_REPO" --exit-status --interval 15
           gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN" |
             jq -e --arg sha "$CANDIDATE_SHA" '.head_sha == $sha and .head_branch == "review/coopanion-starry-wolf-0958" and .conclusion == "success" and .run_attempt == 1'
+  frozen-draft:
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/coopanion-starry-wolf-runtime-0958' && github.sha == github.event.after && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-latest
+    environment: windows-signed-candidate
+    # Draft visibility requires push access. This isolated job only calls fixed GET endpoints and encrypts verified bytes.
+    permissions:
+      contents: write
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/seal-island-qa-sidecars.mjs
+          sparse-checkout-cone-mode: false
+      - name: Fetch and seal only two fixed draft assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          gh api "/repos/$GH_REPO/releases/484066675" | jq -e --arg sha "$CANDIDATE_SHA" '.draft and .published_at == null and .tag_name == "v0.9.58" and .target_commitish == $sha and ([.assets[]|select(.id==887805197 or .id==887805202)]|length)==2'
+          mkdir draft-payload
+          gh api "/repos/$GH_REPO/releases/assets/887805197" -H 'Accept: application/octet-stream' > draft-payload/Coopanion-0.2.28-starry-wolf-win-x64-portable.zip
+          gh api "/repos/$GH_REPO/releases/assets/887805202" -H 'Accept: application/octet-stream' > draft-payload/com.island.coopanion.island-plugin.json
+          node scripts/seal-island-qa-sidecars.mjs seal draft-payload sealed-sidecar "$CANDIDATE_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: island-0958-qa-sealed-sidecars
+          path: sealed-sidecar/*.gcm
+          if-no-files-found: error
+          retention-days: 1
+
+
   boot:
-    needs: candidate
+    needs: [candidate, frozen-draft]
     runs-on: windows-latest
     environment: windows-signed-candidate
     timeout-minutes: 15
@@ -50,6 +83,11 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           gh run download $env:CANDIDATE_RUN --repo $env:GH_REPO --name "island-0958-signed-host-$env:CANDIDATE_SHA" --dir sealed
           node scripts/seal-release-candidate.mjs unseal sealed candidate 0.9.58 $env:CANDIDATE_SHA $env:GH_REPO
+          $extra = Join-Path $env:RUNNER_TEMP "island-wolf-payload"
+          gh run download $env:GITHUB_RUN_ID --repo $env:GH_REPO --name island-0958-qa-sealed-sidecars --dir sealed-sidecars
+          node scripts/seal-island-qa-sidecars.mjs unseal sealed-sidecars $extra $env:CANDIDATE_SHA
+          Remove-Item -LiteralPath Env:GH_TOKEN
+          Remove-Item -LiteralPath Env:ISLAND_CANDIDATE_ARTIFACT_KEY
           $before = node scripts/release-candidate.mjs verify candidate 0.9.58 $env:CANDIDATE_SHA $env:GH_REPO
           $previous = Join-Path $env:RUNNER_TEMP 'island-0.9.57.exe'
           Invoke-WebRequest 'https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.57/Dynamic.Island_0.9.57_x64-setup.exe' -OutFile $previous
@@ -81,8 +119,6 @@ jobs:
           $zipOld = Join-Path $env:RUNNER_TEMP 'island-sidecar-coo.zip'
           Invoke-WebRequest 'https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.57/Coopanion-0.2.28-win-x64-portable.zip' -OutFile $zipOld
           if ((Get-FileHash -LiteralPath $zipOld).Hash -ne '75BB8C2E6BADDB1782791EB3339B23BF5E899843C53E411B42829B013D6281CA') { throw 'wrong legacy sidecar' }
-          $extra = Join-Path $env:RUNNER_TEMP 'island-wolf-payload'
-          gh release download v0.9.58 --repo $env:GH_REPO --dir $extra --pattern 'Coopanion-0.2.28-starry-wolf-win-x64-portable.zip' --pattern 'com.island.coopanion.island-plugin.json'
           $zipNew= Join-Path $extra 'Coopanion-0.2.28-starry-wolf-win-x64-portable.zip'
           $env:ISLAND_QA_PLUGIN= Join-Path $extra 'com.island.coopanion.island-plugin.json'
           if ((Get-FileHash -LiteralPath $zipNew).Hash -ne '38F6C618E845864B0DCDDAD1193C84802CA624F4176BF9DC348B4154E0317631') { throw 'wrong Starry Wolf sidecar' }
