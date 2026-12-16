@@ -19,6 +19,20 @@ export function dockSizeLimit(rect, screen, pack, baseScale) {
     (kitExtent ? 216 : 256) * intrinsic * baseScale);
 }
 
+// Keep the original guide and chat choices usable without putting a full-height
+// card on the body. The selected side depends on the available room, never on
+// the current (potentially already scroll-capped) DOM height.
+export function fitIslandDialog(viewportHeight, box, preferredBottom) {
+  if (!box || ![viewportHeight, box.y, box.h, preferredBottom].every(Number.isFinite) ||
+      viewportHeight <= 24 || box.h <= 0) return null;
+  const margin = 8, limit = viewportHeight - margin;
+  const aboveEdge = clamp(Math.min(preferredBottom, box.y - 10), margin, limit);
+  const belowEdge = clamp(box.y + box.h + 14, margin, limit);
+  const above = aboveEdge - margin, below = limit - belowEdge;
+  const under = below > above && above < 140;
+  return { under, edge: under ? belowEdge : aboveEdge, maxHeight: Math.max(1, Math.floor(under ? below : above)) };
+}
+
 // Island is a compact version of the same desktop preference: 50% remains visibly
 // smaller, and 100%+ fills (but cannot overflow) the capsule. The saved value is never changed.
 export function nativeDockScale(baseScale, preferredScale, limit) {

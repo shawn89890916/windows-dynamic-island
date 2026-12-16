@@ -30,7 +30,7 @@ import { mountHints, tipOf, tipWithoutNote } from './hints.js';
 
 const $ = (s) => document.querySelector(s);
 import { chooseIslandCue, magnet } from './island.js';
-import { dockSizeLimit, nativeDockScale, parkedPoint, parkMotion, startsNativeDockDrag, completesNativeDockGrab, needsNativeParkPlacement } from './native-dock.js';
+import { dockSizeLimit, nativeDockScale, parkedPoint, parkMotion, startsNativeDockDrag, completesNativeDockGrab, needsNativeParkPlacement, fitIslandDialog } from './native-dock.js';
 const host = window.petHost || null;
 let islandMagnet, pendingLaunch, portraitGeneration = 0;
 let dockRect, dockTransition, dockBody, dockPosition;
@@ -3000,6 +3000,7 @@ document.addEventListener('keydown', (e) => {
     pinSlider(null);
     if (item && item.kind === 'ask') dismissAsk();
     else if (item && item.kind === 'input') closeBubble();
+    else if (islandMagnet && item?.kind === 'dialog' && item.d.closable) settleDialog(item, { closed: true });
     return;
   }
   const typing = e.target.closest && e.target.closest('input, textarea');
@@ -3025,7 +3026,26 @@ function setBottom(el, bottom, bh) {
   return bottom - bh;
 }
 function placeNativeDockBubble(el, bottom, height) {
-  const box = dockRect && at()?.box;
+  const bodyBox = at()?.box;
+  const compact = islandMagnet && el === bubble && el.classList.contains('talk')
+    ? fitIslandDialog(uiBottom(), bodyBox, bottom) : null;
+  if (compact) {
+    const space = compact.maxHeight + 'px';
+    if (el.style.getPropertyValue('--island-dialog-height') !== space) {
+      el.style.setProperty('--island-dialog-height', space);
+    }
+    el.toggleAttribute('data-island-dialog', true);
+    el.toggleAttribute('data-dock-under', compact.under);
+    const top = compact.under ? compact.edge : Math.max(8, compact.edge - el.offsetHeight);
+    el.style.top = f(top) + 'px'; el.style.bottom = 'auto';
+    return top;
+  }
+  if (el.hasAttribute('data-island-dialog')) {
+    el.removeAttribute('data-island-dialog');
+    el.style.removeProperty('--island-dialog-height');
+    height = el.offsetHeight;
+  }
+  const box = dockRect && bodyBox;
   if (!box || bottom - height >= 8) {
     el.removeAttribute('data-dock-under');
     return setBottom(el, bottom, height);

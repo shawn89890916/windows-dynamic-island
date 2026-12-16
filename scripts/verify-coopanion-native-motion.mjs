@@ -5,6 +5,7 @@ import {
 	completesNativeDockGrab,
 	dockFit,
 	dockSizeLimit,
+	fitIslandDialog,
 	nativeDockScale,
 	needsNativeParkPlacement,
 	parkedPoint,
@@ -185,4 +186,17 @@ test("a settled toss is centered by the observed position, not a request ignored
 	assert.equal(needsNativeParkPlacement({ mode: "land", x: 111.38, y: 69.5 }, anchor), true);
 	assert.equal(needsNativeParkPlacement({ mode: "idle", x: 115.05, y: 73.1 }, anchor), false);
 	assert.equal(needsNativeParkPlacement({ mode: "drag", x: 83, y: 121 }, anchor), false);
+});
+
+test("tall managed dialogs leave the whole pet accessible at 200% zoom", () => {
+	const desktop = fitIslandDialog(360, { y: 257, h: 101 }, 240);
+	assert.deepEqual(desktop, { under: false, edge: 240, maxHeight: 232 });
+	assert(desktop.edge < 257, "the dialog finishes above the real detached sprite");
+	const docked = fitIslandDialog(360, { y: 2, h: 28 }, 0);
+	assert.deepEqual(docked, { under: true, edge: 44, maxHeight: 308 });
+	assert(docked.edge > 2 + 28 && docked.edge + docked.maxHeight === 352, "the full dock stays accessible");
+	const large = fitIslandDialog(765, { y: 615, h: 101 }, 603);
+	assert.deepEqual(large, { under: false, edge: 603, maxHeight: 595 });
+	assert.equal(fitIslandDialog(360, null, 240), null);
+	assert.equal(fitIslandDialog(360, { y: Number.NaN, h: 101 }, 240), null);
 });
