@@ -8,6 +8,12 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.60": {
+		zh: ["灵动岛和刘海屏的尺寸与缩放设置已移至「外观 → 进阶设置」，原有数值保持不变。"],
+		en: [
+			"Island and Notch size and scale controls moved to Appearance → Advanced settings. Your saved values are unchanged.",
+		],
+	},
 	"0.9.59": {
 		zh: ["桌宠有了自己的分岛，与主岛底边对齐。桌宠回桌面后，点击分岛即可叫回来。"],
 		en: ["Your pet now has its own island aligned with the main island. Click it to recall your pet from the desktop."],

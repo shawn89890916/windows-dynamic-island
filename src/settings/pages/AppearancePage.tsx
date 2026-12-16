@@ -7,15 +7,28 @@ import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
 import { useAvailableCommunityPlugins } from "../../core/plugins/registry";
 import {
 	appearanceSettings,
+	displayIslandSizePercent,
 	floatingPosition,
 	ISLAND_HIDDEN_KEY,
 	type IslandStyle,
+	islandSizeSettings,
+	type NumberSettingDef,
 	positionSettings,
+	readIslandSize,
+	readNumberSetting,
 	readSetting,
+	saveSetting,
 	setSetting,
+	storeIslandSizePercent,
+	usesFixedRestingHeight,
+	windowsExpandedScaleSetting,
 } from "../../core/settings";
 import { Title } from "../components/Heading";
+import { NumberSettingRow } from "../components/NumberSettingRow";
 import { Toggle, ToggleRow } from "../components/Toggle";
+
+const sizeStyles = ["windows", "dynamic"] as const;
+const sizeModes = ["idle", "collapsed", "expanded"] as const;
 
 const STYLES: {
 	id: IslandStyle;
@@ -195,7 +208,68 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 					<Toggle checked={hidden} onChange={(v) => setSetting(ISLAND_HIDDEN_KEY, v)} />
 				</Row>
 			</Card>
+
+			<Card heading={t("settings.advanced")} collapsible defaultOpen={false}>
+				{sizeStyles.map((sizeStyle) => (
+					<section key={sizeStyle} aria-labelledby={`island-size-${sizeStyle}`} className="border-t border-hairline">
+						<h2 id={`island-size-${sizeStyle}`} className="pt-4 text-sm font-semibold">
+							{t(sizeStyle === "windows" ? "appearance.style.windows" : "appearance.style.dynamic")}
+						</h2>
+						{sizeModes.map((mode) => {
+							const defs = islandSizeSettings(sizeStyle, mode);
+							const size = readIslandSize(values, sizeStyle, mode);
+							return (
+								<div
+									key={mode}
+									className="border-b border-hairline last:border-b-0 [&>[data-row]+[data-row]]:border-t [&>[data-row]+[data-row]]:border-hairline"
+								>
+									{sizeStyle === "windows" && mode === "expanded" && (
+										<NumberSettingRow
+											def={windowsExpandedScaleSetting}
+											value={readNumberSetting(values, windowsExpandedScaleSetting)}
+											unit="%"
+										/>
+									)}
+									<SizeRow def={defs.width} stored={size.width} />
+									{!usesFixedRestingHeight(sizeStyle, mode) && <SizeRow def={defs.height} stored={size.height} />}
+								</div>
+							);
+						})}
+					</section>
+				))}
+				<div className="flex justify-end border-t border-hairline py-3">
+					<button
+						type="button"
+						className="rounded-lg bg-[var(--settings-control)] px-3 py-2 text-sm text-text-dim hover:text-text"
+						onClick={resetIslandSizes}
+					>
+						{t("settings.restoreIslandSizes")}
+					</button>
+				</div>
+			</Card>
 		</>
+	);
+}
+
+async function resetIslandSizes() {
+	await saveSetting(windowsExpandedScaleSetting, windowsExpandedScaleSetting.default);
+	for (const style of sizeStyles) {
+		for (const mode of sizeModes) {
+			const { width, height } = islandSizeSettings(style, mode);
+			await saveSetting(width, width.default);
+			if (!usesFixedRestingHeight(style, mode)) await saveSetting(height, height.default);
+		}
+	}
+}
+
+function SizeRow({ def, stored }: { def: NumberSettingDef; stored: number }) {
+	return (
+		<NumberSettingRow
+			def={{ ...def, min: displayIslandSizePercent(def, def.min), step: 0.01 }}
+			value={displayIslandSizePercent(def, stored)}
+			unit="%"
+			onCommit={(percent) => setSetting(def, storeIslandSizePercent(def, percent))}
+		/>
 	);
 }
 
