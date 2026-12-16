@@ -1,0 +1,88 @@
+name: Explore Windows native input on exact 0.9.64 signed candidate (diagnostics only)
+
+on:
+  push:
+    branches: [review/coopanion-native-0964-input-diagnosis]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: coopanion-native-0964-input-diagnosis
+  cancel-in-progress: false
+
+env:
+  VERSION: "0.9.64"
+  BETA_SIDECAR_TREE_SHA256: a1eca73f0288c0e21156e70486e5d741d751f1c3db15a21aef3380ade2d70ece
+  ISLAND_COOPANION_STOCK_EXE_SHA256: dcacf72dd3cf8451c08f8cc4db9db69dc9cf9679de6ec688e94e3ba7726047e8
+  ISLAND_COOPANION_STOCK_WHALE_TREE_SHA256: cadedac7f7eb71a0782cc365fdc6f962df921b7b6614b98962f3365a4af9f7e2
+  SOURCE_SHA: ef6d79b6a522aaca99be809276d79b9c3b32d325
+  ARTIFACT_NAME: island-0964-signed-host-ef6d79b6a522aaca99be809276d79b9c3b32d325
+
+jobs:
+  acceptance:
+    name: Diagnose input on the exact sealed candidate
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/coopanion-native-0964-input-diagnosis' && github.event.after == github.sha && !github.event.deleted && !github.event.forced
+    environment: windows-signed-candidate
+    runs-on: windows-latest
+    timeout-minutes: 38
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 8
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: sealed
+          github-token: ${{ github.token }}
+          run-id: 49825968732
+      - name: Open sealed candidate
+        shell: pwsh
+        env:
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: node scripts/seal-release-candidate.mjs unseal sealed candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+      - name: Verify hashes and install on fresh Windows
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $before = node scripts/release-candidate.mjs verify candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          $changed = @(git diff --name-only $env:SOURCE_SHA $env:GITHUB_SHA)
+          if ($changed.Count -ne 2 -or $changed.Where({$_ -notin @('scripts/verify-wolf-native-motion.mjs','.github/workflows/island-0964-input-diagnosis.yml')}).Count) { throw 'Diagnostic code differs from the signed production source' }
+          if ($before -cne "a7f1390529fd3cc74b263669c9301ee86d2c4aeeaa02cc39caf2d59181ad4b5d") { throw "Not the previously verified signed artifact" }
+          $installer = (Resolve-Path "candidate/Dynamic.Island_${env:VERSION}_x64-setup.exe").Path
+          $target = Join-Path $env:RUNNER_TEMP 'CoopanionHostCandidate'
+          $older = Join-Path $env:RUNNER_TEMP 'island-0.9.63-official.exe'
+          Invoke-WebRequest 'https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.63/Dynamic.Island_0.9.63_x64-setup.exe' -OutFile $older
+          if ((Get-FileHash $older -Algorithm SHA256).Hash -ne 'E00678C0F9C3D0C206A923C17EBBFD39EE4F87DA7E234495ED4FF49D4606A6C4') { throw 'Official predecessor digest mismatch' }
+          $old = Start-Process -FilePath $older -ArgumentList @('/S', "/D=$target") -WindowStyle Hidden -Wait -PassThru
+          if ($old.ExitCode -ne 0 -or !(Test-Path (Join-Path $target 'dynamic-island.exe'))) { throw 'Install predecessor failed' }
+          $profile = Join-Path $env:APPDATA 'com.heyyczer.dynamicisland'
+          New-Item -ItemType Directory -Path $profile -Force | Out-Null
+          $settings = Join-Path $profile 'settings.json'
+          [IO.File]::WriteAllText($settings, '{"appearance.scale":92,"plugins.installed":[],"test.upgrade.sentinel":"keep"}')
+          $prior = (Get-FileHash -LiteralPath $settings).Hash
+          $setup = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$target") -WindowStyle Hidden -Wait -PassThru
+          $app = Join-Path $target 'dynamic-island.exe'
+          if ($setup.ExitCode -ne 0 -or !(Test-Path -LiteralPath $app -PathType Leaf)) { throw 'Host installation failed' }
+          if ((Get-FileHash -LiteralPath $settings).Hash -ne $prior) { throw 'Installer changed application data' }
+          if ([Diagnostics.FileVersionInfo]::GetVersionInfo($app).ProductVersion -notlike '0.9.64*') { throw 'Wrong applied upgrade version' }
+          $after = node scripts/release-candidate.mjs verify candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          $changed = @(git diff --name-only $env:SOURCE_SHA $env:GITHUB_SHA)
+          if ($changed.Count -ne 2 -or $changed.Where({$_ -notin @('scripts/verify-wolf-native-motion.mjs','.github/workflows/island-0964-input-diagnosis.yml')}).Count) { throw 'Diagnostic code differs from the signed production source' }
+          if ($before -cne $after -or $after -notmatch '^[a-f0-9]{64}$') { throw 'Candidate changed during installation' }
+          Write-Output "Accepted candidate receipt: $after"
+          $msi = (Resolve-Path "candidate/Dynamic.Island_${env:VERSION}_x64_en-US.msi").Path
+          foreach ($file in @($installer, $msi, $app)) {
+            $signature = Get-AuthenticodeSignature -LiteralPath $file
+            Write-Output ((Split-Path $file -Leaf) + ': Authenticode ' + $signature.Status)
+            if ($signature.Status -notin @('Valid', 'NotSigned')) { throw 'Invalid Authenticode signature' }
+          }
+          if (Test-Path (Join-Path $env:LOCALAPPDATA 'com.heyyczer.dynamicisland/coopanion/portable/Coopanion.exe')) { throw 'Unexpected bundled sidecar' }
+      - name: Verify native desktop pet migration and clean install
+        shell: pwsh
+        run: ./scripts/verify-coopanion-native-release.ps1
+

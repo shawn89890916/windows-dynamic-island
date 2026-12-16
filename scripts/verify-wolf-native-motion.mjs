@@ -288,6 +288,13 @@ async function observer() {
 		const getClient = user32.func("int __stdcall GetClientRect(intptr_t hwnd, void *rect)");
 		const toScreen = user32.func("int __stdcall ClientToScreen(intptr_t hwnd, void *point)");
 		const exStyle = user32.func("int32_t __stdcall GetWindowLongW(intptr_t hwnd, int index)");
+		const openInput = user32.func("intptr_t __stdcall OpenInputDesktop(uint32_t flags, int inherit, uint32_t access)");
+		const closeInput = user32.func("int __stdcall CloseDesktop(intptr_t desktop)");
+		const errorCode = require("koffi").load("kernel32.dll").func("uint32_t __stdcall GetLastError()");
+		const desktop = openInput(0, 0, 1);
+		proof.inputDesktop = Boolean(desktop);
+		if (desktop) closeInput(desktop);
+		proof.zoom = wc.getZoomFactor();
 		const getCursor = user32.func("int __stdcall GetCursorPos(void *point)");
 		const moveCursor = user32.func("int __stdcall SetCursorPos(int x, int y)");
 		const mouseButton = user32.func(
@@ -315,10 +322,22 @@ async function observer() {
 			assert(moveCursor(pixel.x, pixel.y), "move the Windows runner's real cursor");
 			return pixel;
 		};
+		const sendCdp = (type, x, y, held = false) =>
+			wc.debugger.sendCommand("Input.dispatchMouseEvent", {
+				type,
+				x,
+				y,
+				buttons: held ? 1 : 0,
+				button: type === "mouseMoved" ? "none" : "left",
+				clickCount: type === "mouseMoved" ? 0 : 1,
+				pointerType: "mouse",
+			});
+		let scaledInput = null,
+			realPointer = null;
 		await evaluate(`(() => {
 			window.qaRealInput={};
-			for (const event of ["pointermove","pointerdown","pointerup"])
-				window.addEventListener(event,e=>{window.qaRealInput[event]={x:e.clientX,y:e.clientY,trusted:e.isTrusted, target:e.target?.id}},true);
+			for (const event of ["pointermove","pointerdown","pointerup","pointercancel","gotpointercapture","lostpointercapture"])
+				window.addEventListener(event,e=>{window.qaRealInput[event]={x:e.clientX,y:e.clientY,trusted:e.isTrusted,target:e.target?.id,buttons:e.buttons}},true);
 			return true;
 		})()`);
 		proof.pointer = [];
@@ -329,51 +348,68 @@ async function observer() {
 			const report = { viewport: o };
 			proof.pointer.push(report);
 			let start = null;
-			await wait(
-				async () => {
-					const f = await layout();
-					const targets = [...f.hit]
-						.sort((a, b) => b.r - a.r)
-						.map((hit) => ({
-							x: Math.max(2, Math.min(o.w - 3, Math.round(hit.x))),
-							y: Math.max(2, Math.min(o.h - 3, Math.round(hit.y))),
-							hit,
-						}))
-						.filter((p) => Math.hypot(p.x - p.hit.x, p.y - p.hit.y) < p.hit.r * 0.6);
-					report.body = { box: f.box, hit: f.hit };
-					for (const target of targets) {
-						const tag = await evaluate(`document.elementFromPoint(${target.x}, ${target.y})?.id`);
-						if (tag !== "stage") {
-							report.blockedBy = tag ?? null;
-							continue;
+			const f = await layout();
+			report.body = { box: f.box, hit: f.hit };
+			const targets = [...f.hit]
+				.sort((a, b) => b.r - a.r)
+				.map((hit) => ({ x: Math.round(hit.x), y: Math.round(hit.y), hit }))
+				.filter((point) => point.x > 2 && point.x < o.w - 2 && point.y > 2 && point.y < o.h - 2);
+			report.targets = targets;
+			for (const target of targets) {
+				const info = await evaluate(
+					`({target:document.elementFromPoint(${target.x},${target.y})?.id,h:visualViewport.height,w:visualViewport.width,scale:visualViewport.scale})`,
+				);
+				report.css = info;
+				if (info?.target !== "stage") continue;
+				report.physical = clientPoint(target.x, target.y, o);
+				if (realPointer === null) {
+					realPointer = Boolean(moveCursor(report.physical.x, report.physical.y));
+					if (!realPointer) report.setCursorError = errorCode();
+				}
+				if (realPointer) {
+					move(target.x, target.y, o);
+					await sleep(110);
+					const p = Buffer.alloc(8);
+					assert(getCursor(p), "read back the same real cursor");
+					report.os = { x: p.readInt32LE(0), y: p.readInt32LE(4) };
+					report.clickThrough = Boolean(exStyle(hwnd, -20) & 0x20);
+					if (report.clickThrough || report.os.x !== report.physical.x || report.os.y !== report.physical.y) continue;
+					report.transport = "Win32 actual cursor";
+				} else {
+					report.transport = "Chromium CDP renderer diagnostics only; not hardware input";
+					if (!wc.debugger.isAttached()) wc.debugger.attach("1.3");
+					report.calibration = [];
+					let calibrated = null;
+					for (const factor of [...new Set([scaledInput, 1, 1 / proof.dpr, proof.dpr].filter(Boolean))]) {
+						await sendCdp("mouseMoved", 2, 2).catch(() => {});
+						await evaluate("delete window.qaRealInput.pointermove; true");
+						await sendCdp("mouseMoved", target.x * factor, target.y * factor).catch(() => {});
+						await sleep(55);
+						const heard = await evaluate("window.qaRealInput.pointermove ?? null");
+						report.calibration.push({ factor, heard });
+						if (heard?.trusted && heard.target === "stage" && Math.hypot(heard.x - target.x, heard.y - target.y) <= 2) {
+							calibrated = factor;
+							break;
 						}
-						report.physical = move(target.x, target.y, o);
-						await sleep(110);
-						const p = Buffer.alloc(8);
-						assert(getCursor(p), "read back the same real cursor");
-						report.os = { x: p.readInt32LE(0), y: p.readInt32LE(4) };
-						report.clickThrough = Boolean(exStyle(hwnd, -20) & 0x20);
-						report.beforeDown = await evaluate("window.qaRealInput.pointermove ?? null");
-						if (report.clickThrough || report.os.x !== report.physical.x || report.os.y !== report.physical.y) continue;
-						const afterHover = await evaluate(`document.elementFromPoint(${target.x}, ${target.y})?.id`);
-						if (afterHover !== "stage") {
-							report.blockedBy = afterHover ?? null;
-							continue;
-						}
-						start = target;
-						return true;
 					}
-					return false;
-				},
-				"visible pet geometry and native click lease",
-				6000,
-			);
+					if (!calibrated) continue;
+					scaledInput = calibrated;
+				}
+				start = target;
+				break;
+			}
+			assert(start, "accessible native renderer hit and calibrated pointer transport");
 			const { x: startX, y: startY } = start;
 			const tx = Math.round(rect.x + rect.width / 2 - o.x),
 				yRelease = rect.y + rect.height + 34 - o.y;
 			const yStart = Math.min(355, o.h - 18);
 			assert(yStart - yRelease >= 65 && yRelease + o.y > rect.y + rect.height);
-			mouseButton(0x0002, 0, 0, 0, 0); // LEFTDOWN
+			const position = async (x, y) => {
+				if (realPointer) move(x, y, o);
+				else await sendCdp("mouseMoved", x * scaledInput, y * scaledInput, true);
+			};
+			if (realPointer) mouseButton(0x0002, 0, 0, 0, 0);
+			else await sendCdp("mousePressed", startX * scaledInput, startY * scaledInput, true);
 			try {
 				await wait(
 					async () => {
@@ -388,19 +424,20 @@ async function observer() {
 					"native pointer grip",
 					4500,
 				);
-				move(Math.max(12, Math.min(o.w - 12, startX + 38)), Math.max(12, startY - 38), o);
+				await position(Math.max(12, Math.min(o.w - 12, startX + 38)), Math.max(12, startY - 38));
 				await sleep(80);
-				move(tx, yStart, o);
+				await position(tx, yStart);
 				await sleep(120);
 				await wait(async () => (await layout()).mode === "drag", "native drag", 5000);
 				await witness("grab", "swing", "dangle");
 				for (let j = 0; j < 8; ++j) {
-					move(tx + 7 - j, Math.round(yStart + ((yRelease - yStart) * (j + 1)) / 8), o);
+					await position(tx + 7 - j, Math.round(yStart + ((yRelease - yStart) * (j + 1)) / 8));
 					await sleep(13);
 				}
-				move(tx, yRelease, o);
+				await position(tx, yRelease);
 			} finally {
-				mouseButton(0x0004, 0, 0, 0, 0); // LEFTUP, even if the gate failed
+				if (realPointer) mouseButton(0x0004, 0, 0, 0, 0);
+				else await sendCdp("mouseReleased", tx * scaledInput, yRelease * scaledInput);
 			}
 			await wait(
 				async () => {
@@ -419,6 +456,7 @@ async function observer() {
 		await flick(false);
 		await hidden("unmask", true);
 		await flick(true);
+		if (wc.debugger.isAttached()) wc.debugger.detach();
 		proof.after = await metrics(rect);
 		assert(Math.abs(proof.before.height - proof.after.height) < 2.5);
 		assert.equal(await scale(), 1);
