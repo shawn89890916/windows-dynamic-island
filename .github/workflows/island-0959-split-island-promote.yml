@@ -1,0 +1,137 @@
+name: Promote exact verified Island 0.9.59 stable release
+
+on:
+  push:
+    branches: [review/coopanion-split-island-promote-0959]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: island-0959-stable-only
+  cancel-in-progress: false
+
+env:
+  GH_REPO: shawn89890916/windows-dynamic-island
+  CANDIDATE_SHA: 0070503160d7156408153926bbb3c4cb4cdc0fcd
+  CANDIDATE_RUN: "49715223238"
+  BASE_TAG: v0.9.58
+  BASE_SHA: c1050156a4330b09957485c6c299e36d49ec8959
+  VERSION: "0.9.59"
+  TAG: v0.9.59
+
+jobs:
+  verify:
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/coopanion-split-island-promote-0959' && github.event.after == github.sha && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-latest
+    environment: windows-signed-candidate
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+      - name: Verify exact prior run and upgrade test
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN" | jq -e --arg sha "$CANDIDATE_SHA" '
+            .head_sha == $sha and .head_branch == "review/coopanion-split-island-0959"
+            and .event == "push" and .conclusion == "success"
+            and .path == ".github/workflows/island-0959-split-island-candidate.yml" and .run_attempt == 1'
+          gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN/jobs" | jq -e '
+            [.jobs[] | select(.conclusion=="success") | .name] | sort ==
+            ["Sign host candidate, never publish", "Validate, install, and hash exact sealed host candidate"]'
+          gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN/jobs" | jq -e '
+            [.jobs[] | select(.name == "Validate, install, and hash exact sealed host candidate")
+            | .steps[] | select(.name == "Check upgraded pet capsule with verified official pack")
+            | .conclusion] == ["success"]'
+          gh run download "$CANDIDATE_RUN" --name "island-0959-signed-host-$CANDIDATE_SHA" --dir sealed
+          node scripts/seal-release-candidate.mjs unseal sealed candidate "$VERSION" "$CANDIDATE_SHA" "$GH_REPO"
+          node scripts/release-candidate.mjs verify candidate "$VERSION" "$CANDIDATE_SHA" "$GH_REPO"
+  release:
+    needs: verify
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/coopanion-split-island-promote-0959' && github.event.after == github.sha && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-latest
+    environment: windows-signed-candidate
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+      - name: Stage approved signed assets as a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$BASE_TAG"
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$BASE_TAG" --jq .object.sha)" = "$BASE_SHA"
+          test -z "$(git ls-remote origin "refs/tags/$TAG")"
+          existing="$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | .tag_name')"
+          if grep -Fxq "$TAG" <<< "$existing"; then
+            echo "Release already exists; do not overwrite it"
+            exit 1
+          fi
+          gh run download "$CANDIDATE_RUN" --name "island-0959-signed-host-$CANDIDATE_SHA" --dir sealed
+          node scripts/seal-release-candidate.mjs unseal sealed candidate "$VERSION" "$CANDIDATE_SHA" "$GH_REPO"
+          node scripts/release-candidate.mjs verify candidate "$VERSION" "$CANDIDATE_SHA" "$GH_REPO"
+          ( cd candidate; sha256sum -- * > SHA256SUMS.txt )
+          gh release create "$TAG" candidate/* --repo "$GH_REPO" --target "$CANDIDATE_SHA" --draft             --title "Dynamic Island $TAG" --notes-file "docs/changelog/$TAG.md"
+          draft_id="$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id")"
+          [[ "$draft_id" =~ ^[0-9]+$ ]]
+          gh api "repos/$GH_REPO/releases/$draft_id" > staged.json
+          jq -e --arg t "$TAG" --arg sha "$CANDIDATE_SHA" '
+            .draft and (.prerelease == false) and .tag_name == $t and .target_commitish == $sha and (.assets | length == 8)' staged.json
+          for file in candidate/*; do
+            name="${file##*/}"
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f 1)"
+            jq -e --arg name "$name" --arg digest "$digest" '
+              [.assets[] | select(.name == $name and .state == "uploaded" and .digest == $digest)] | length == 1' staged.json
+          done
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$BASE_TAG"
+          gh api --method PATCH "repos/$GH_REPO/releases/$draft_id" -F draft=false -F prerelease=false -f make_latest=true             | jq -e --arg t "$TAG" '.draft == false and .prerelease == false and .tag_name == $t'
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$CANDIDATE_SHA"
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$TAG"
+          for attempt in {1..8}; do
+            if curl -fsSL --connect-timeout 15 --max-time 35 \
+              "https://github.com/$GH_REPO/releases/latest/download/latest.json" -o manifest-live.json &&
+              cmp -s manifest-live.json candidate/latest.json; then
+              echo "The actual in-app updater returns the signed 0.9.59 manifest."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Release is public, but its updater response did not match the verified manifest"
+          exit 1
+  website:
+    name: Verify live bilingual website notes
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - name: Check the real public Chinese and English pages
+        run: |
+          set -euo pipefail
+          for attempt in {1..10}; do
+            if curl -fsSL --connect-timeout 10 --max-time 24 -D zh.headers -o zh.html 'https://island.navopath.com/changelog?lang=zh' &&
+              curl -fsSL --connect-timeout 10 --max-time 24 -D en.headers -o en.html 'https://island.navopath.com/changelog?lang=en' &&
+              grep -Fqi 'content-language: zh-CN' zh.headers &&
+              grep -Fqi 'content-language: en' en.headers &&
+              grep -Fq 'v0.9.59' zh.html && grep -Fq 'v0.9.59' en.html &&
+              grep -Fq '桌宠有了自己的分岛' zh.html &&
+              grep -Fq 'Your pet now has its own island aligned' en.html; then
+              echo "Verified Chinese and English changelog on island.navopath.com."
+              exit 0
+            fi
+            sleep 32
+          done
+          echo "::error::The stable release is public, but the public bilingual website changelog could not be verified yet."
+          exit 1
