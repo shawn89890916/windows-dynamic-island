@@ -44,7 +44,11 @@ pub use providers::claude::statusline::BRIDGE_FLAG as STATUSLINE_BRIDGE_FLAG;
 pub use providers::claude::statusline::run_bridge as run_statusline_bridge;
 
 #[tauri::command]
-async fn coopanion_control(app: tauri::AppHandle, action: String, data: serde_json::Value) -> Result<(), String> {
+async fn coopanion_control(
+    app: tauri::AppHandle,
+    action: String,
+    data: serde_json::Value,
+) -> Result<serde_json::Value, String> {
     #[cfg(feature = "coopanion")]
     { coopanion::coopanion_control(app, action, data).await }
     #[cfg(not(feature = "coopanion"))]
