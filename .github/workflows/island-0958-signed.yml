@@ -1,0 +1,264 @@
+name: Island 0.9.58 · signed Windows release
+
+on:
+  push:
+    branches: [codex/island-0.9.58]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: coopanion-stable-0958-candidate
+  cancel-in-progress: false
+
+env:
+  VERSION: "0.9.58"
+  BETA_SIDECAR_TREE_SHA256: de4e08338d87baeeafde058a737346d6ed8a8858bd232572fa04f271d58bcde7
+  SOURCE_SHA: ${{ github.sha }}
+  ARTIFACT_NAME: island-0958-signed-host-${{ github.sha }}
+
+jobs:
+  build:
+    name: Build and sign host candidate
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/codex/island-0.9.58' && github.event.after == github.sha && github.event.deleted == false && github.event.forced == false
+    environment: windows-signed-candidate
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - name: Install pinned Rust toolchain
+        working-directory: src-tauri
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          shared-key: signed-coopanion-host
+      - name: Validate clean host-only build prerequisites
+        shell: pwsh
+        env:
+          CANDIDATE_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          if ($env:CANDIDATE_KEY -notmatch '^[a-fA-F0-9]{64}$') { throw 'Sealed candidate key not configured' }
+          if ($env:COOPANION_FIGURE_DIR -or $env:ISLAND_COOPANION_TREE_SHA256) { throw 'Unexpected implicit payload or fingerprint' }
+          if ($env:BETA_SIDECAR_TREE_SHA256 -notmatch '^[a-f0-9]{64}$') { throw 'No reviewed sidecar tree fingerprint' }
+          if ((Get-Content package.json -Raw | ConvertFrom-Json).version -ne $env:VERSION) { throw 'Version mismatch' }
+          if (git ls-files '*pet_idle.png' '*pet_drinking.png' '*pet_alert.png' '*pet_sleepy.png' '*Coopanion.exe') { throw 'Unexpected sidecar art or executable tracked in host repository' }
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun test src
+      - name: Verify native host including optional bridge
+        working-directory: src-tauri
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo clippy --locked --features coopanion -- -D warnings
+          cargo test --locked --features coopanion --lib
+      - name: Prepare verified NSIS tools
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/prepare-nsis.ps1
+      - name: Build installer and updater signatures (directory not publicly served)
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          $env:ISLAND_COOPANION_TREE_SHA256 = $env:BETA_SIDECAR_TREE_SHA256
+          bun run app:build --features coopanion --bundles nsis,msi
+      - name: Stage the signed candidate, installer hashes and update manifest
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $v = $env:VERSION
+          New-Item -ItemType Directory -Path @('candidate', 'portable/Dynamic Island') -Force | Out-Null
+          $bundle = 'src-tauri/target/release/bundle'
+          foreach ($kind in @('nsis', 'msi')) {
+            if ($kind -eq 'nsis') {
+              $filter = '*-setup.exe'
+              $dest = "Dynamic.Island_${v}_x64-setup.exe"
+            } else {
+              $filter = '*_en-US.msi'
+              $dest = "Dynamic.Island_${v}_x64_en-US.msi"
+            }
+            $files = @(Get-ChildItem "$bundle/$kind" -Filter $filter -File)
+            if ($files.Count -ne 1) { throw "Expected one $kind installer" }
+            Copy-Item -LiteralPath $files[0].FullName -Destination "candidate/$dest"
+            Copy-Item -LiteralPath "$($files[0].FullName).sig" -Destination "candidate/$dest.sig"
+          }
+          Copy-Item src-tauri/target/release/dynamic-island.exe 'portable/Dynamic Island'
+          New-Item -ItemType File 'portable/Dynamic Island/.portable' | Out-Null
+          Compress-Archive -Path 'portable/Dynamic Island' -DestinationPath "candidate/Dynamic.Island_${v}_x64-portable.zip"
+          node scripts/release-candidate.mjs prepare candidate $env:VERSION $env:GITHUB_SHA $env:GITHUB_REPOSITORY
+      # This is a public repo. Encrypt pre-release assets before uploading them to Actions.
+      - name: Seal candidate files
+        shell: pwsh
+        env:
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: node scripts/seal-release-candidate.mjs seal candidate sealed $env:VERSION $env:GITHUB_SHA $env:GITHUB_REPOSITORY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: sealed/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3
+
+  acceptance:
+    name: Validate, install, and hash exact sealed host candidate
+    needs: build
+    outputs:
+      digest: ${{ steps.install.outputs.digest }}
+    environment: windows-signed-candidate
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: sealed
+      - name: Open sealed candidate
+        shell: pwsh
+        env:
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: node scripts/seal-release-candidate.mjs unseal sealed candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+      - name: Verify standard-user Windows test launcher
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # WebView2 150+ drops debugger environment arguments from elevated hosts.
+          # Test the unmodified installer with a normal desktop user's privileges.
+          $zip = Join-Path $env:RUNNER_TEMP 'island-qa-gsudo.zip'
+          Invoke-WebRequest 'https://github.com/gerardog/gsudo/releases/download/v2.6.1/gsudo.portable.zip' -OutFile $zip
+          if ((Get-FileHash $zip -Algorithm SHA256).Hash -ne '21130bf178d7b9891207f00bff56f05b6b363ce9cec7b2d084e45fb12ee51f44') { throw 'gsudo checksum mismatch' }
+          $folder = Join-Path $env:RUNNER_TEMP 'island-qa-gsudo'
+          Expand-Archive -Path $zip -DestinationPath $folder
+          $launchers = @(Get-ChildItem $folder -Recurse -Filter gsudo.exe -File)
+          $launcher = if ($launchers.Count -eq 1) { $launchers[0] } else {
+            $launchers | Where-Object { $_.DirectoryName -match '[\\/]x64($|[\\/])' } | Select-Object -First 1
+          }
+          if (!$launcher) { throw 'gsudo x64 launcher missing from verified archive' }
+          $groups = & $launcher.FullName --integrity Medium --direct whoami.exe /groups
+          if ($LASTEXITCODE -ne 0 -or !($groups -match 'S-1-16-8192(\s|$)')) { throw 'Could not obtain a standard-user integrity token on the test runner' }
+          'Verified Medium integrity (S-1-16-8192)'
+          "ISLAND_QA_GSUDO=$($launcher.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - name: Verify hashes and install on fresh Windows
+        id: install
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $before = node scripts/release-candidate.mjs verify candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          $installer = (Resolve-Path "candidate/Dynamic.Island_${env:VERSION}_x64-setup.exe").Path
+          $target = Join-Path $env:RUNNER_TEMP 'CoopanionHostCandidate'
+          $older = Join-Path $env:RUNNER_TEMP 'island-0.9.57-official.exe'
+          Invoke-WebRequest 'https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.57/Dynamic.Island_0.9.57_x64-setup.exe' -OutFile $older
+          if ((Get-FileHash $older -Algorithm SHA256).Hash -ne 'eeb9a54b28fdb13b9b796c6a99aeb2370a5677f1abbe7bdab9e0c5eef5408080') { throw 'Official predecessor digest mismatch' }
+          $old = Start-Process -FilePath $older -ArgumentList @('/S', "/D=$target") -WindowStyle Hidden -Wait -PassThru
+          if ($old.ExitCode -ne 0 -or !(Test-Path (Join-Path $target 'dynamic-island.exe'))) { throw 'Install predecessor failed' }
+          $profile = Join-Path $env:APPDATA 'com.heyyczer.dynamicisland'
+          New-Item -ItemType Directory -Path $profile -Force | Out-Null
+          $settings = Join-Path $profile 'settings.json'
+          [IO.File]::WriteAllText($settings, '{"app.language":"en","app.automaticUpdates":false,"island.hideInFullscreen":false,"island.size.windows.expanded.uniformPercent":112,"island.size.dynamic.idle.widthPercent":115,"island.topMargin":21,"plugins.installed":[],"test.upgrade.sentinel":"keep"}')
+          $prior = (Get-FileHash -LiteralPath $settings).Hash
+          $setup = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$target") -WindowStyle Hidden -Wait -PassThru
+          $app = Join-Path $target 'dynamic-island.exe'
+          if ($setup.ExitCode -ne 0 -or !(Test-Path -LiteralPath $app -PathType Leaf)) { throw 'Host installation failed' }
+          if ((Get-FileHash -LiteralPath $settings).Hash -ne $prior) { throw 'Installer changed application data' }
+          if ([Diagnostics.FileVersionInfo]::GetVersionInfo($app).ProductVersion -notlike '0.9.58*') { throw 'Wrong applied upgrade version' }
+          $after = node scripts/release-candidate.mjs verify candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          if ($before -cne $after) { throw 'Candidate changed during installation' }
+          $msi = (Resolve-Path "candidate/Dynamic.Island_${env:VERSION}_x64_en-US.msi").Path
+          foreach ($file in @($installer, $msi, $app)) {
+            $signature = Get-AuthenticodeSignature -LiteralPath $file
+            Write-Output ((Split-Path $file -Leaf) + ': Authenticode ' + $signature.Status)
+            if ($signature.Status -notin @('Valid', 'NotSigned')) { throw 'An invalid Authenticode signature is not an unsigned Beta' }
+          }
+          if (Test-Path (Join-Path $env:LOCALAPPDATA 'com.heyyczer.dynamicisland/coopanion/portable/Coopanion.exe')) { throw 'Unexpected bundled sidecar' }
+          $env:ISLAND_QA_EXE = $app
+          $env:ISLAND_QA_PLAYWRIGHT = Join-Path $env:RUNNER_TEMP "island-playwright"
+          npm install --prefix $env:ISLAND_QA_PLAYWRIGHT playwright-core@1.58.2 --no-audit --no-fund
+          & $env:ISLAND_QA_GSUDO --integrity Medium --direct node.exe .github/qa/island-0958-installed.mjs
+          if ($LASTEXITCODE -ne 0) { throw "Upgrade UI checks failed" }
+          "digest=$before" >> $env:GITHUB_OUTPUT
+
+  publish:
+    name: Promote verified bytes without rebuilding
+    needs: acceptance
+    environment: windows-signed-candidate
+    if: >-
+      ${{ !cancelled() && github.repository == 'shawn89890916/windows-dynamic-island' &&
+          needs.acceptance.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: sealed
+      - name: Open sealed candidate
+        env:
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: node scripts/seal-release-candidate.mjs unseal sealed candidate "$VERSION" "$SOURCE_SHA" "$GITHUB_REPOSITORY"
+      - name: Verify the accepted digest and publish through a draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACCEPTED_DIGEST: ${{ needs.acceptance.outputs.digest }}
+        run: |
+          set -euo pipefail
+          digest=$(node scripts/release-candidate.mjs verify candidate "$VERSION" "$SOURCE_SHA" "$GITHUB_REPOSITORY")
+          [[ "$digest" == "$ACCEPTED_DIGEST" ]]
+          tag="v$VERSION"
+          current=$(gh release view --json tagName --jq .tagName)
+          [[ "$current" == "v0.9.57" ]]
+          [[ -z "$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}")" ]]
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "::error::The version already has a release. Refusing to replace it."
+            exit 1
+          fi
+          gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" --jq .object.sha | grep -Fx "$GITHUB_SHA"
+          [[ "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" == "$GITHUB_SHA" ]]
+          cp docs/changelog/island-0.9.58.md release-notes.md
+          printf '\nThe signed build came from `%s`. [Windows acceptance](https://github.com/%s/actions/runs/%s).\n' "$SOURCE_SHA" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" >> release-notes.md
+          gh release create "$tag" candidate/* --verify-tag --draft --latest=false --title "Island for Windows $tag" --notes-file release-notes.md
+          draft=$(gh release view "$tag" --json databaseId,isDraft --jq 'select(.isDraft).databaseId')
+          [[ "$draft" =~ ^[0-9]+$ ]]
+          gh release download "$tag" --dir uploaded
+          uploaded_digest=$(node scripts/release-candidate.mjs verify uploaded "$VERSION" "$SOURCE_SHA" "$GITHUB_REPOSITORY")
+          [[ "$uploaded_digest" == "$ACCEPTED_DIGEST" ]]
+          [[ "$(gh release view --json tagName --jq .tagName)" == "$current" ]]
+          [[ "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" == "$GITHUB_SHA" ]]
+          [[ "$(gh release view "$tag" --json databaseId,isDraft --jq 'select(.isDraft).databaseId')" == "$draft" ]]
+          gh release edit "$tag" --draft=false --latest
+      - name: Check the public signed update feed
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in {1..8}; do
+            if curl -fsSL --max-time 25 "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/latest.json" -o live.json &&
+               cmp --silent live.json candidate/latest.json; then
+              url=$(jq -er '.platforms["windows-x86_64"].url' live.json)
+              if curl -fsSL --max-time 25 "$url" -o installer.exe &&
+                 cmp --silent installer.exe "candidate/Dynamic.Island_${VERSION}_x64-setup.exe"; then
+                exit 0
+              fi
+            fi
+            sleep 10
+          done
+          echo "::error::The public updater has not reached the accepted installer."
+          exit 1

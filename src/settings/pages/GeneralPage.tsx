@@ -11,34 +11,24 @@ import { getPluginSetupStatus } from "../../core/plugins/setupStatus";
 import {
 	appearanceSettings,
 	avoidanceSettings,
-	displayIslandSizePercent,
 	floatingPosition,
 	generalSettings,
-	islandSizeSettings,
 	monitorSettings,
-	type NumberSettingDef,
 	positionSettings,
 	readHorizontalOffset,
-	readIslandSize,
 	readNumberSetting,
 	readSetting,
-	saveSetting,
 	setSetting,
-	storeIslandSizePercent,
 	taskCountSetting,
 	topMarginSetting,
-	usesFixedRestingHeight,
-	windowsExpandedScaleSetting,
 } from "../../core/settings";
 import { AVOIDANCE_SHORTCUTS } from "../../core/shortcuts";
 import { NOTIFICATIONS_PROVIDER, type NotificationsState } from "../../modules/notifications/types";
 import { Title } from "../components/Heading";
+import { NumberSettingRow } from "../components/NumberSettingRow";
 import { useSettingsToast } from "../components/SettingsToast";
 import { ShortcutRow } from "../components/ShortcutRow";
 import { Toggle, ToggleRow } from "../components/Toggle";
-
-const sizeStyles = ["windows", "dynamic"] as const;
-const sizeModes = ["idle", "collapsed", "expanded"] as const;
 
 export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 	const t = useT();
@@ -158,42 +148,6 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 					</Select>
 				</Row>
 				<TopMarginRow def={topMargin} value={readNumberSetting(values, topMargin)} />
-				{sizeStyles.map((sizeStyle) => (
-					<section key={sizeStyle} aria-labelledby={`island-size-${sizeStyle}`} className="border-t border-hairline">
-						<h2 id={`island-size-${sizeStyle}`} className="pt-4 text-sm font-semibold">
-							{t(sizeStyle === "windows" ? "appearance.style.windows" : "appearance.style.dynamic")}
-						</h2>
-						{sizeModes.map((mode) => {
-							const defs = islandSizeSettings(sizeStyle, mode);
-							const size = readIslandSize(values, sizeStyle, mode);
-							return (
-								<div
-									key={mode}
-									className="border-b border-hairline last:border-b-0 [&>[data-row]+[data-row]]:border-t [&>[data-row]+[data-row]]:border-hairline"
-								>
-									{sizeStyle === "windows" && mode === "expanded" && (
-										<NumberSettingRow
-											def={windowsExpandedScaleSetting}
-											value={readNumberSetting(values, windowsExpandedScaleSetting)}
-											unit="%"
-										/>
-									)}
-									<SizeRow def={defs.width} stored={size.width} />
-									{!usesFixedRestingHeight(sizeStyle, mode) && <SizeRow def={defs.height} stored={size.height} />}
-								</div>
-							);
-						})}
-					</section>
-				))}
-				<div className="flex justify-end border-t border-hairline py-3">
-					<button
-						type="button"
-						className="rounded-lg bg-[var(--settings-control)] px-3 py-2 text-sm text-text-dim hover:text-text"
-						onClick={resetIslandSizes}
-					>
-						{t("settings.restoreIslandSizes")}
-					</button>
-				</div>
 			</Card>
 		</>
 	);
@@ -266,28 +220,6 @@ function IslandShape({ notch, dashed = false }: { notch: boolean; dashed?: boole
 			strokeDasharray={dashed ? "3 3" : undefined}
 			strokeWidth="1.5"
 			className="text-text-faint"
-		/>
-	);
-}
-
-async function resetIslandSizes() {
-	await saveSetting(windowsExpandedScaleSetting, windowsExpandedScaleSetting.default);
-	for (const style of sizeStyles) {
-		for (const mode of sizeModes) {
-			const { width, height } = islandSizeSettings(style, mode);
-			await saveSetting(width, width.default);
-			if (!usesFixedRestingHeight(style, mode)) await saveSetting(height, height.default);
-		}
-	}
-}
-
-function SizeRow({ def, stored }: { def: NumberSettingDef; stored: number }) {
-	return (
-		<NumberSettingRow
-			def={{ ...def, min: displayIslandSizePercent(def, def.min), step: 0.01 }}
-			value={displayIslandSizePercent(def, stored)}
-			unit="%"
-			onCommit={(percent) => setSetting(def, storeIslandSizePercent(def, percent))}
 		/>
 	);
 }
@@ -377,51 +309,6 @@ function AutostartRow() {
 						if (e === "disabledByUser") notify({ message: t("settings.autostart.disabledByUser"), error: true });
 					}
 				}}
-			/>
-		</Row>
-	);
-}
-
-function NumberSettingRow({
-	def,
-	value,
-	unit,
-	disabled,
-	onCommit = (value) => setSetting(def, value),
-}: {
-	def: NumberSettingDef;
-	value: number;
-	unit: string;
-	disabled?: boolean;
-	onCommit?: (value: number) => void;
-}) {
-	const t = useT();
-	const [draft, setDraft] = useState(String(value));
-	useEffect(() => setDraft(String(value)), [value]);
-	const commit = () => {
-		const n = Number.parseFloat(draft);
-		if (!Number.isFinite(n) || n < def.min || (def.max !== undefined && n > def.max)) {
-			setDraft(String(value));
-			return;
-		}
-		const step = def.step ?? 1;
-		const next = Number((Math.round(n / step) * step).toFixed(2));
-		setDraft(String(next));
-		if (next !== value) onCommit(next);
-	};
-
-	return (
-		<Row as="label" label={t(def.label)} disabled={disabled}>
-			<NumberField
-				unit={unit}
-				min={def.min}
-				max={def.max}
-				step={def.step ?? 1}
-				value={draft}
-				disabled={disabled}
-				onChange={(e) => setDraft(e.target.value)}
-				onBlur={commit}
-				onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
 			/>
 		</Row>
 	);
