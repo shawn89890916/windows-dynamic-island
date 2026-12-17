@@ -1,0 +1,55 @@
+name: Island 0.9.68 · sealed Pet native upgrade diagnostic
+on:
+  push:
+    branches: [review/pet-upgrade-diagnostic-0968]
+permissions:
+  contents: read
+  actions: read
+env:
+  VERSION: "0.9.68"
+  SOURCE_SHA: 7929bb4ffe0bb67c3f21b579792fd0e696a42a86
+  CANDIDATE_RUN: "49997513260"
+  CANDIDATE_ARTIFACT: "17090691002"
+jobs:
+  replay:
+    name: Verify the unchanged signed Pet upgrade and native existing skin
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/pet-upgrade-diagnostic-0968' && github.event.after == github.sha && github.event.forced == false
+    environment: windows-signed-candidate
+    runs-on: windows-latest
+    timeout-minutes: 38
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 50
+      - name: Restrict replay to fixture and pin original sealed artifact
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ((git rev-parse HEAD^) -ne $env:SOURCE_SHA) { throw 'Wrong source parent' }
+          $changed = @(git diff --name-only $env:SOURCE_SHA HEAD)
+          if (($changed -join '|') -ne '.github/workflows/island-0968-pet-upgrade-diagnostic.yml|scripts/verify-pet-edition.mjs') { throw 'Shipping tree changed' }
+          node --check scripts/verify-pet-edition.mjs
+          $a = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$env:CANDIDATE_ARTIFACT" | ConvertFrom-Json
+          if ($a.expired -or $a.workflow_run.id -ne [long]$env:CANDIDATE_RUN -or $a.workflow_run.head_sha -ne $env:SOURCE_SHA -or $a.digest -ne 'sha256:84b8d6c7ab9067d8687f774a9d61f2fe5c4a306d745375ab3abec87a40508799') { throw 'Wrong sealed artifact provenance' }
+      - uses: actions/download-artifact@v4
+        with:
+          name: island-0968-signed-host-7929bb4ffe0bb67c3f21b579792fd0e696a42a86
+          run-id: 49997513260
+          github-token: ${{ github.token }}
+          path: sealed
+      - name: Verify seal and complete original native Pet upgrade
+        shell: pwsh
+        env:
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+          ISLAND_QA_LXK_UPGRADE: "true"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          node scripts/seal-release-candidate.mjs unseal sealed candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          node scripts/release-candidate.mjs verify candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          ./scripts/verify-pet-edition.ps1

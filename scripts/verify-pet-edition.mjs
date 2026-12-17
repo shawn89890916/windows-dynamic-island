@@ -120,10 +120,78 @@ try {
 			const upgraded = process.env.ISLAND_QA_LXK_UPGRADE === "true" && mode === "again";
 			const expectedFigure = upgraded ? "coo" : mode === "again" ? "lxk" : "ruian-wolf";
 			if (upgraded) {
-				assert.equal(await invoke(view, "coopanion_provision", { action: "status" }), "update");
-				assert.equal(await invoke(view, "coopanion_provision", { action: "update" }), "updated");
-				await invoke(view, "coopanion_control", { action: "start", data: {} });
-				assert.equal(await invoke(view, "coopanion_provision", { action: "status" }), "present");
+				await invoke(view, "open_settings");
+				const settings = await waitFor(() => getView("settings"), "ordinary update opens real settings window");
+				try {
+					assert.equal(await invoke(settings, "coopanion_provision", { action: "status" }), "update");
+					await settings.evalCode(
+						'localStorage.setItem("settings_navigate","/plugins/com.island.coopanion");window.dispatchEvent(new StorageEvent("storage",{key:"settings_navigate"}));true',
+					);
+					const offer =
+						'[...document.querySelectorAll("button")].find(e=>/^(Update desktop pet|更新桌宠)$/.test(e.textContent.trim())&&!e.disabled)';
+					await waitFor(() => settings.evalCode(`Boolean(${offer})`), "localized desktop pet runtime update button");
+					await settings.evalCode(`(() => {
+						const seen = window.__qaUpdateMessages = new Set();
+						const signals = [/Desktop pet updated|桌宠已更新/, /couldn.t be installed|Free up space|桌宠未安装|请腾出/, /Existing files|Could not download|关闭正在运行|close.*desktop pet|doesn.t match|restricted/i, /Updating desktop pet|正在更新桌宠/];
+						const observer = new MutationObserver(() => {
+							for (let i=0; i<signals.length; i++) if (signals[i].test(document.body.innerText)) seen.add(i);
+						});
+						observer.observe(document.body,{subtree:true,childList:true,characterData:true});
+						${offer}.click();
+						return true;
+					})()`);
+					try {
+						await waitFor(
+							async () => (await invoke(settings, "coopanion_provision", { action: "status" })) === "present",
+							"verified LXK asset update through real settings",
+							90000,
+						);
+					} catch (error) {
+						const signals = await settings.evalCode("Array.from(window.__qaUpdateMessages ?? [])").catch(() => []);
+						console.log(
+							"UI observed [success,disk-or-install-failure,existing-network-lock,activity] indices:",
+							signals,
+						);
+						const current = await invoke(settings, "coopanion_provision", { action: "status" }).catch(
+							() => "unavailable",
+						);
+						const native = await invoke(view, "coopanion_control", { action: "state", data: {} }).catch(() => null);
+						console.log("Actual runtime status after click", current, { native: native?.nativeDock ?? false });
+						const stop = await invoke(view, "coopanion_control", { action: "stop", data: {} }).then(
+							() => true,
+							() => false,
+						);
+						console.log(
+							"Diagnostic only: explicitly stop the existing managed pet without modifying permission:",
+							stop,
+						);
+						const second = await settings
+							.evalCode(`window.__TAURI_INTERNALS__.invoke("coopanion_provision",{action:"update"}).then(
+							value => ["updated","present","installed"].includes(value) ? value : "other-success",
+							error => {
+								const code=String(error);
+								return ["checksum","busy","disk","disk-space","existing-invalid","unsupported-local","network","unavailable"].includes(code) ? code : "other-error";
+							})`)
+							.catch(() => "ipc-unavailable");
+						console.log("Diagnostic only: exact rejection/result after stopping the managed pet", second);
+						throw error;
+					}
+					await waitFor(async () => {
+						const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
+						return state?.nativeDock && !state.hidden && state.figure === expectedFigure;
+					}, "settings update restarts the prior authorized pet with its existing figure");
+					console.log("Verified real settings update installed LXK and restarted original selection", expectedFigure);
+					await settings.evalCode(
+						'setTimeout(()=>document.querySelector(".settings-titlebar button:last-child").click(),100);true',
+					);
+				} finally {
+					settings.close();
+				}
+				await waitFor(async () => {
+					const open = await getView("settings");
+					open?.close();
+					return !open;
+				}, "close the real settings after update");
 			}
 			await waitFor(async () => {
 				const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
