@@ -120,10 +120,38 @@ try {
 			const upgraded = process.env.ISLAND_QA_LXK_UPGRADE === "true" && mode === "again";
 			const expectedFigure = upgraded ? "coo" : mode === "again" ? "lxk" : "ruian-wolf";
 			if (upgraded) {
-				assert.equal(await invoke(view, "coopanion_provision", { action: "status" }), "update");
-				assert.equal(await invoke(view, "coopanion_provision", { action: "update" }), "updated");
-				await invoke(view, "coopanion_control", { action: "start", data: {} });
-				assert.equal(await invoke(view, "coopanion_provision", { action: "status" }), "present");
+				await invoke(view, "open_settings");
+				const settings = await waitFor(() => getView("settings"), "ordinary update opens real settings window");
+				try {
+					assert.equal(await invoke(settings, "coopanion_provision", { action: "status" }), "update");
+					await settings.evalCode(
+						'localStorage.setItem("settings_navigate","/plugins/com.island.coopanion");window.dispatchEvent(new StorageEvent("storage",{key:"settings_navigate"}));true',
+					);
+					const offer =
+						'[...document.querySelectorAll("button")].find(e=>/^(Update desktop pet|更新桌宠)$/.test(e.textContent.trim())&&!e.disabled)';
+					await waitFor(() => settings.evalCode(`Boolean(${offer})`), "localized desktop pet runtime update button");
+					await settings.evalCode(`${offer}.click();true`);
+					await waitFor(
+						async () => (await invoke(settings, "coopanion_provision", { action: "status" })) === "present",
+						"verified LXK asset update through real settings",
+						210000,
+					);
+					await waitFor(async () => {
+						const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
+						return state?.nativeDock && !state.hidden && state.figure === expectedFigure;
+					}, "settings update restarts the prior authorized pet with its existing figure");
+					console.log("Verified real settings update installed LXK and restarted original selection", expectedFigure);
+					await settings.evalCode(
+						'setTimeout(()=>document.querySelector(".settings-titlebar button:last-child").click(),100);true',
+					);
+				} finally {
+					settings.close();
+				}
+				await waitFor(async () => {
+					const open = await getView("settings");
+					open?.close();
+					return !open;
+				}, "close the real settings after update");
 			}
 			await waitFor(async () => {
 				const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
