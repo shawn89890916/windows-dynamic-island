@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAppearance } from "../core/appearance";
 import { command, isTauri, useTauriEvent } from "../core/bridge";
 import { cn } from "../core/cn";
@@ -52,7 +52,7 @@ import { NotchEars } from "./island/NotchEars";
 import { PetSideIsland } from "./island/PetSideIsland";
 import { PostUpdateNotice, usePostUpdateNotice } from "./island/PostUpdateNotice";
 import { panelPresetFor } from "./island/panelPresets";
-import { petPlacement } from "./island/petPlacement";
+import { type PetAnchor, petPanelReserve, petPlacement } from "./island/petPlacement";
 import { AttachedNotchRim, Rim } from "./island/Rim";
 import { StatusRing } from "./island/StatusRing";
 import { Surface, surfaceTint } from "./island/Surface";
@@ -299,10 +299,31 @@ export function Island() {
 	const ambientLeftExtra = ambientWidth(ambientCount, main.height / 38, main.height);
 	const viewportWidth = Math.max(1, viewport.width - 24 - ambientLeftExtra);
 	const mainReserve = Math.min(desiredRight.rightExtra + (desiredLeft?.rightExtra ?? 0), viewportWidth * 0.58);
-	const g = fitGeometry(baseGeometry, {
-		...fitOptions,
-		maxWidth: viewportWidth - (attachedNotch ? main.ear : 0) - mainReserve,
-	});
+	// Keep the last committed idle/compact dimensions across peek, alerts and tab
+	// changes. Only horizontal space follows the live shell as it springs open.
+	const [restingPet, setRestingPet] = useState<PetAnchor | null>(null);
+	const petPresent = !!pet && !pet.hidden;
+	const petVisible =
+		(pet?.place === "island" || pet?.place === "desktop") &&
+		!pet.hidden &&
+		!updateVersion &&
+		mode !== "hidden" &&
+		mode !== "swallowed" &&
+		(!focused?.view.forceExpanded || pet.nativeDock) &&
+		ctl.entries.some((e) => e.module.id === PET_ID);
+	const petAnchor = {
+		...(resting
+			? { height: main.height, scale: taskBubbleSize.scale }
+			: (restingPet ?? {
+					height: Math.max(1, Math.min(idleHeight, fitOptions.maxHeight)),
+					scale: fitTaskBubbleSize(idleSize.width, idleSize.height).scale,
+				})),
+		inkAspect: pet?.inkAspect,
+	};
+	const petAttached = !windows || macCompact;
+	const petReserve = petVisible ? petPanelReserve(petAnchor, petAttached) : 0;
+	const panelMaxWidth = Math.max(1, viewportWidth - (attachedNotch ? main.ear : 0) - mainReserve - petReserve);
+	const g = fitGeometry(baseGeometry, { ...fitOptions, maxWidth: panelMaxWidth });
 	const fluidPanel = !ctl.launcher && (resting ? primary : focused)?.module.id === "music";
 	const leftSpace = Math.max(0, (viewport.width - 24 - g.width) / 2 - ambientLeftExtra);
 	const leftSide = leftSideTasks.length
@@ -344,24 +365,21 @@ export function Island() {
 			role: "task",
 		});
 	}
-	const petLayout =
-		(pet?.place === "island" || pet?.place === "desktop") &&
-		!pet.hidden &&
-		!updateVersion &&
-		mode !== "hidden" &&
-		mode !== "swallowed" &&
-		(!focused?.view.forceExpanded || pet.nativeDock) &&
-		ctl.entries.some((e) => e.module.id === PET_ID)
-			? petPlacement({
-					mainWidth: g.width,
-					mainHeight: g.height,
-					viewportWidth: viewport.width,
-					left: leftExtra,
-					right: side.rightExtra,
-					scale: taskBubbleSize.scale,
-					attached: !windows || macCompact,
-				})
-			: null;
+	const petLayout = petVisible
+		? petPlacement({
+				mainWidth: g.width,
+				anchor: petAnchor,
+				viewportWidth: viewport.width,
+				left: leftExtra,
+				right: side.rightExtra,
+				attached: petAttached,
+			})
+		: null;
+	const petSide = petLayout?.side;
+	useLayoutEffect(() => {
+		if (!petPresent) setRestingPet(null);
+		else if (resting) setRestingPet({ height: main.height, scale: taskBubbleSize.scale, side: petSide });
+	}, [petPresent, resting, main.height, taskBubbleSize.scale, petSide]);
 	const leftGroupExtra = petLayout?.side === "left" ? petLayout.offset + petLayout.width : leftExtra;
 	const rightGroupExtra = petLayout?.side === "right" ? petLayout.offset + petLayout.width : side.rightExtra;
 	const groupWidth = leftGroupExtra + g.width + rightGroupExtra;
@@ -372,7 +390,7 @@ export function Island() {
 				petLayout.side === "right"
 					? leftGroupExtra + g.width + petLayout.offset
 					: leftGroupExtra - petLayout.offset - petLayout.width,
-			y: g.height - petLayout.height,
+			y: petLayout.top,
 			width: petLayout.width,
 			height: petLayout.height,
 			radius: petLayout.height / 2,
@@ -715,7 +733,7 @@ export function Island() {
 								<PetSideIsland
 									key={PET_ID}
 									layout={petLayout}
-									headroom={shellTop + g.height - petLayout.height}
+									headroom={shellTop + petLayout.top}
 									look={islandLook}
 									rim={showCompactRim}
 									transition={v.shellSpring}

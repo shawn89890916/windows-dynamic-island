@@ -2,6 +2,7 @@ export type Figure = "coo" | "ruian-wolf";
 export type Pet = {
 	place: "starting" | "island" | "desktop" | "offline";
 	figure?: string;
+	inkAspect?: number;
 	portrait?: string;
 	figuresV1?: boolean;
 	nativeDock?: boolean;
@@ -19,6 +20,7 @@ export type Snapshot = {
 	experienceV1?: boolean;
 	hidden?: boolean;
 	figure?: unknown;
+	inkAspect?: unknown;
 	portrait?: unknown;
 	nativeDock?: boolean;
 	magnet?: boolean;
@@ -34,6 +36,12 @@ export const mergePet = (pet: Pet, data: Snapshot): Pet => {
 		...pet,
 		place,
 		figure,
+		inkAspect:
+			typeof data.inkAspect === "number" && data.inkAspect >= 1.18 && data.inkAspect <= 2.65
+				? data.inkAspect
+				: data.inkAspect === undefined && figure === pet.figure
+					? pet.inkAspect
+					: undefined,
 		portrait: safePortrait(data.portrait) ? data.portrait : figure === pet.figure ? pet.portrait : undefined,
 		nativeDock: data.nativeDock ?? pet.nativeDock,
 		experienceV1: data.experienceV1 ?? pet.experienceV1,

@@ -30,6 +30,7 @@ import { mountHints, tipOf, tipWithoutNote } from './hints.js';
 
 const $ = (s) => document.querySelector(s);
 import { chooseIslandCue, magnet } from './island.js';
+import { bundledInk, importedInk, verifiedInkAspect } from './dock-ink.js';
 import { dockSizeLimit, nativeDockScale, parkedPoint, parkMotion, startsNativeDockDrag, completesNativeDockGrab, needsNativeParkPlacement, fitIslandDialog } from './native-dock.js';
 const host = window.petHost || null;
 let islandMagnet, pendingLaunch, portraitGeneration = 0;
@@ -117,7 +118,7 @@ if (!host) {
   bindAppearance(document, window);
 }
 /** The pack on screen, as /api/figures lists it: its colors light the wall in a tab. */
-let shownPack = null;
+let shownPack = null, shownInk = null;
 const lightFor = (s) => {
   if (!host) setGlow(document.body, glowColor(shownPack, s));
   const a = accentColors(shownPack, s);
@@ -203,12 +204,12 @@ function stepNativeDock(l, now) {
   const ownerChanged = dockBody !== body;
   if (ownerChanged) { dockBody = body; body.set({ roam: 'off', islandDocked: true }); }
   const screen = { x: window.screenX, y: window.screenY, width: innerWidth, height: innerHeight };
-  const limit = dockSizeLimit(dockRect, screen, shownPack, BASE_S);
+  const limit = dockSizeLimit(dockRect, screen, shownPack, BASE_S, shownInk);
   const scaled = limit !== dockLimit;
   dockLimit = limit;
   // Position follows the native layout, but the size never comes back from that layout.
   // The asynchronous renderer will report the new box on its next frame.
-  const next = parkedPoint(dockRect, screen, l);
+  const next = parkedPoint(dockRect, screen, l, shownInk, nativeDockScale(BASE_S, drawnScale.value, limit));
   if (dockTransition && !dockTransition.from) {
     dockTransition.from = { x: l.x, y: l.y ?? Math.min(innerHeight-floorGap(),l.box.y+l.box.h) };
   }
@@ -439,7 +440,15 @@ async function portraitForSelection() {
   if (!id || !shownLook) return;
   const generation = portraitGeneration = Math.max(Date.now(), portraitGeneration + 1);
   const skin = JSON.parse(shownLook);
-  host.islandAction({kind:'figure', id, generation});
+  host.islandAction({kind:'figure', id, generation, inkAspect: verifiedInkAspect(shownInk)});
+  const selectedPack = shownPack;
+  if (!shownInk && selectedPack?.base?.startsWith('/packs/')) {
+    void importedInk(selectedPack, window.location, document).then(ink => {
+      if (!ink || generation !== portraitGeneration || body?.pack !== id || shownPack !== selectedPack) return;
+      shownInk = ink;
+      host.islandAction({kind:'ink', id, generation, inkAspect: verifiedInkAspect(ink)});
+    });
+  }
   try {
     const packs = await (await fetch('/api/figures')).json();
     const template = document.createElement('template');
@@ -496,6 +505,8 @@ async function swapBody(s) {
   body = next;
 
   if (!host) { tabPack = pack; tabS = tabFit(pack); }
+  shownPack = pack;
+  shownInk = bundledInk(pack);
   shownLook = JSON.stringify(s);
   if (islandMagnet) portraitForSelection();
   // the new body comes in at the size it is put on at; the switch carries the change of size (swap-motion.js)
@@ -510,7 +521,6 @@ async function swapBody(s) {
   }
   host?.watchWindows?.(next.needsWindows);
   words = new Map(pack.vocab.map((w) => [w.id, w]));
-  shownPack = pack;
   lightFor(s);
   sfx.usePack(pack.base, pack.sounds, pack.voice);
   reportFigure(s.figure, true, null, s.figure === 'coo' ? null : s.scheme, next.words);

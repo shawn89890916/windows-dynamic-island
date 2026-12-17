@@ -150,6 +150,8 @@ export interface FigureManifest {
   /** JSON handed to the factory as `opts.model`, relative to the pack. */
   model?: string;
   thumb?: string;
+  /** Optional actual standing sprite; a decorative thumbnail is not a render footprint. */
+  dockGeometry?: { idle: string };
   axes: FigureAxis[];
   presets: FigurePreset[];
   /** The words the bot may use while this body is on: every expression and motion it does. */
@@ -381,6 +383,9 @@ export function readManifest(dir: string, builtin = false, skipped: string[] = [
   const effects = { reach: within((raw.effects as Record<string, unknown> | undefined)?.reach, 0, EFFECTS_REACH_MAX, 0) };
   const intrinsicScale = within(raw.intrinsicScale, INTRINSIC_SCALE.min, INTRINSIC_SCALE.max, 1);
   const bubble = bubbleOf(raw.bubble);
+  const dockIdle = (raw.dockGeometry as { idle?: unknown } | undefined)?.idle;
+  const dockGeometry = typeof dockIdle === 'string' && /^poses\/[a-z0-9_-]+\.(?:png|webp)$/.test(dockIdle)
+    ? { idle: dockIdle } : undefined;
   return {
     manifest: MANIFEST_VERSION, api: raw.api as number, id: raw.id, version: typeof raw.version === 'string' ? raw.version : '0.0.0',
     name, about, entry: raw.entry, export: raw.export, axes, presets, vocab, parts, sounds, can: { walk: can.walk !== false }, moves, needs, voice, effects, intrinsicScale,
@@ -390,6 +395,7 @@ export function readManifest(dir: string, builtin = false, skipped: string[] = [
     ...(Array.isArray(raw.credits) ? { credits: raw.credits as FigureManifest['credits'] } : {}),
     ...(raw.model ? { model: raw.model as string } : {}),
     ...(raw.thumb ? { thumb: raw.thumb as string } : {}),
+    ...(dockGeometry ? { dockGeometry } : {}),
   };
 }
 

@@ -12,8 +12,10 @@ use tauri::{Emitter, Manager, WebviewWindow};
 
 const PACKAGE_URL: &str = "https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.58/Coopanion-0.2.28-starry-wolf-win-x64-portable.zip";
 const PACKAGE_SHA: &str = "38f6c618e845864b0dcddad1193c84802ca624f4176bf9dc348b4154e0317631";
-const NATIVE_TREE: &str = "1e974ff54b36ef31d56e76f3dfc7f3e7cfb130a9c2d02e54648b4cd874464072";
-pub(super) const PET_TREE: &str = "aaa1fc1019a53d23014377a8b85908a25eab6a18b3743a839cac88ee59126072";
+const NATIVE_TREE: &str = "1eb0ba9bf8a79be06027467e6b5495ae06b0774a0eefc1890572d136ea22cdd3";
+pub(super) const PET_TREE: &str = "941824d170fa81c92bc83f2b472c225de57cb28edf6a090eb772ef0043391246";
+pub(super) const NATIVE_TREE_0971: &str = "1e974ff54b36ef31d56e76f3dfc7f3e7cfb130a9c2d02e54648b4cd874464072";
+pub(super) const PET_TREE_0971: &str = "aaa1fc1019a53d23014377a8b85908a25eab6a18b3743a839cac88ee59126072";
 pub(super) const NATIVE_TREE_0970: &str = "58f20ac0faa893d3796421844aab9ae682b825ec408b981533383dd5eb97fbb4";
 pub(super) const PET_TREE_0970: &str = "021ca1433d481c678fe22d5d5153b9f3a7d9a08af33caa07b79952dc493988fe";
 pub(super) const NATIVE_TREE_PRE_YYQ: &str = "ebab380dfb8687dafdf9ec224f0bf5807a3ce1b5c6604cce5d868ff0e7d6fabd";
@@ -37,6 +39,7 @@ const PATCHES: &[(&str, &[u8])] = &[
     ("host/island.cjs", include_bytes!("../../coopanion-runtime/host/island.cjs")),
     ("web/pet-app.js", include_bytes!("../../coopanion-runtime/web/pet-app.js")),
     ("web/native-dock.js", include_bytes!("../../coopanion-runtime/web/native-dock.js")),
+    ("web/dock-ink.js", include_bytes!("../../coopanion-runtime/web/dock-ink.js")),
     ("web/island.js", include_bytes!("../../coopanion-runtime/web/island.js")),
     ("web/pet.css", include_bytes!("../../coopanion-runtime/web/pet.css")),
     ("src/packs.ts", include_bytes!("../../coopanion-runtime/src/packs.ts")),
@@ -187,7 +190,7 @@ fn apply_native(root: &Path) -> Result<(), &'static str> {
     for &(relative, bytes) in PATCHES {
         fs::write(module.join(relative), bytes).map_err(disk_error)?;
     }
-    let expected = if matches!(source.as_str(), PET_TREE_PRE_LXK | PET_TREE_PRE_BADGE | PET_TREE_PRE_YYQ | PET_TREE_0970) { PET_TREE } else { NATIVE_TREE };
+    let expected = if matches!(source.as_str(), PET_TREE_PRE_LXK | PET_TREE_PRE_BADGE | PET_TREE_PRE_YYQ | PET_TREE_0970 | PET_TREE_0971) { PET_TREE } else { NATIVE_TREE };
     if !portable_tree(root).is_ok_and(|tree| tree == expected) {
         return Err("checksum");
     }
@@ -216,7 +219,7 @@ pub(super) fn needs_update(tree: &str) -> bool {
     is_patch_source(tree) || tree == super::LEGACY_COO_TREE_SHA256
 }
 fn is_patch_source(tree: &str) -> bool {
-    matches!(tree, PACKAGE_TREE | NATIVE_TREE_0970 | PET_TREE_0970 | NATIVE_TREE_PRE_YYQ | PET_TREE_PRE_YYQ | NATIVE_TREE_PRE_BADGE | PET_TREE_PRE_BADGE | NATIVE_TREE_PRE_LXK | PET_TREE_PRE_LXK | PREVIOUS_NATIVE_TREE | NATIVE_TREE_0962 | NATIVE_TREE_0961)
+    matches!(tree, PACKAGE_TREE | NATIVE_TREE_0971 | PET_TREE_0971 | NATIVE_TREE_0970 | PET_TREE_0970 | NATIVE_TREE_PRE_YYQ | PET_TREE_PRE_YYQ | NATIVE_TREE_PRE_BADGE | PET_TREE_PRE_BADGE | NATIVE_TREE_PRE_LXK | PET_TREE_PRE_LXK | PREVIOUS_NATIVE_TREE | NATIVE_TREE_0962 | NATIVE_TREE_0961)
 }
 fn disk_error(e: io::Error) -> &'static str {
     match e.raw_os_error() {

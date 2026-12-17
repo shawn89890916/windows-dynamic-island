@@ -332,6 +332,11 @@ try {
 				return target && state?.docked && !state.hidden;
 			}, "live native companion target");
 			assert.equal((await getView("settings"))?.close, undefined, "no settings page left open");
+			if (process.env.ISLAND_QA_PET_GEOMETRY === "true" && mode === "fresh") {
+				await invoke(view, "set_setting", { key: "appearance.style", value: "windows" });
+				const { verifyNativeGeometry } = await import("./verify-pet-geometry-0972.mjs");
+				await verifyNativeGeometry({ view, invoke, waitFor, sleep, mode });
+			}
 			const { verifyLxk } = await import("./verify-pet-lxk.mjs");
 			await verifyLxk({ view, invoke, waitFor, mode });
 			if (badge) {

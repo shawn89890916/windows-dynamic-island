@@ -12,7 +12,17 @@ export function dockFit(rect,screen,height,width) {
  * Never measure a moving/clipped iframe box to set size: it may be from a previous scale,
  * or be stretched, tilted or cropped by the screen during the throw.
  */
-export function dockSizeLimit(rect, screen, pack, baseScale) {
+export function dockSizeLimit(rect, screen, pack, baseScale, ink = null) {
+  if (ink) {
+    // Fit the visible neutral ink so the head overlaps the capsule by a little,
+    // while reserving room for the complete signed action envelope.
+    const peek=Math.min(4,Math.max(2,rect.height*.11));
+    const margin=Math.max(1,Math.min(2,rect.width*.05));
+    const upwardRoom=Math.max(1,rect.y+rect.height-screen.y-2);
+    const fullRoom=Math.min(upwardRoom,rect.height+Math.min(7,rect.height*.20));
+    return Math.min(baseScale,(rect.height+peek-1)/ink.height,
+      fullRoom/ink.fullHeight,Math.max(1,rect.width-margin*2)/ink.width);
+  }
   const kitExtent = pack?.id === 'coo' || pack?.id === 'ruian-wolf';
   const intrinsic = Number.isFinite(pack?.intrinsicScale) ? Math.max(1, pack.intrinsicScale) : 1;
   return baseScale * dockFit(rect, screen, (kitExtent ? 244 : 256) * intrinsic * baseScale,
@@ -39,11 +49,11 @@ export function nativeDockScale(baseScale, preferredScale, limit) {
   return limit === null ? baseScale * preferredScale : limit * Math.min(1, preferredScale);
 }
 
-export function parkedPoint(rect, screen, l) {
+export function parkedPoint(rect, screen, l, ink = null, scale = 0) {
   const b=l.box;
-  const bodyCenter = b.x + b.w / 2 - l.x;
+  const bodyCenter = ink ? ink.center*scale*(l.facing === -1 ? -1 : 1) : b.x + b.w / 2 - l.x;
   const floor = l.y ?? (b.y + b.h);
-  const foot = clamp(b.y + b.h - floor,-4,4);
+  const foot = ink ? -ink.foot*scale : clamp(b.y + b.h - floor,-4,4);
   return {
     x:clamp(rect.x+rect.width/2-screen.x-bodyCenter,Math.max(6,l.x-b.x+2),screen.width-Math.max(6,b.x+b.w-l.x+2)),
     y:clamp(rect.y+rect.height-screen.y-1-foot,0,screen.height-2),

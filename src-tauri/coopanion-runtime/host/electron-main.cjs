@@ -389,7 +389,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
    * Manager's strip of app thumbnails off them as it comes on screen, keeping its size, so a window as wide as the
    * display then reaches past its far edge; the rect set once the window is on screen holds.
    */
-  let docked = false, bridge, epoch = 0, pose = 'idle', thinking = false, figure = '', portrait = null, portraitEpoch = 0;
+  let docked = false, bridge, epoch = 0, pose = 'idle', thinking = false, figure = '', portrait = null, portraitEpoch = 0, inkAspect = null;
   const island = require('./island.cjs');
   const options = island.config(process.env);
   let dockAnchor, canOpenSettings = false, hostMasked = true;
@@ -416,8 +416,9 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     sendVisibility();
     report();
   }
+  const validInkAspect = (value) => Number.isFinite(value) && value >= 1.18 && value <= 2.65 ? value : null;
   const report = () => bridge?.notify('state', {
-    state: pose, ai: thinking, docked, figure, nativeDock: true, hidden: manualHidden, experienceV1: true, visibilityMemoryV1: true,
+    state: pose, ai: thinking, docked, figure, inkAspect, nativeDock: true, hidden: manualHidden, experienceV1: true, visibilityMemoryV1: true,
     ...(docked && !hiddenByIsland() && process.platform === 'win32' && win && !win.isDestroyed()
       ? { paintWindow: win.getNativeWindowHandle().readUInt32LE(0) } : {}),
   });
@@ -441,7 +442,10 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
       else if (item?.kind === 'native-settings-ready' && typeof item.available === 'boolean') canOpenSettings = item.available;
       else if (item?.kind === 'figure' && typeof item.id === 'string' && /^[a-z0-9_-]{1,64}$/.test(item.id)
           && Number.isSafeInteger(item.generation) && item.generation > portraitEpoch) {
-        figure = item.id; portrait = null; portraitEpoch = item.generation; report();
+        figure = item.id; portrait = null; portraitEpoch = item.generation;
+        inkAspect = validInkAspect(item.inkAspect); report();
+      } else if (item?.kind === 'ink' && item.id === figure && item.generation === portraitEpoch) {
+        inkAspect = validInkAspect(item.inkAspect); report();
       } else if (item?.kind === 'portrait' && item.id === figure && item.generation === portraitEpoch
           && typeof item.png === 'string' && item.png.length < 8600 && /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(item.png)) {
         const img = nativeImage.createFromDataURL(item.png);

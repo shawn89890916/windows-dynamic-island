@@ -279,13 +279,14 @@ fn callback(req: &mut tiny_http::Request, token: &str) -> Option<(Value, Option<
                         .bytes()
                         .all(|b| b.is_ascii_alphanumeric() || b"+/=".contains(&b))
             });
+            let ink_aspect = v["inkAspect"].as_f64().filter(|v| (1.18..=2.65).contains(v));
             let docked = v["docked"].as_bool()?;
             let window = docked
                 .then(|| usize::try_from(v["paintWindow"].as_u64()?).ok())
                 .flatten()
                 .filter(|value| *value != 0);
             Some((
-                json!({"state":v["state"],"ai":v["ai"].as_bool()?,"docked":docked,"figure":figure,"portrait":portrait,"nativeDock":v["nativeDock"] == true,"hidden":v["hidden"] == true,"experienceV1":v["experienceV1"] == true,"visibilityMemoryV1":v["visibilityMemoryV1"] == true}),
+                json!({"state":v["state"],"ai":v["ai"].as_bool()?,"docked":docked,"figure":figure,"portrait":portrait,"inkAspect":ink_aspect,"nativeDock":v["nativeDock"] == true,"hidden":v["hidden"] == true,"experienceV1":v["experienceV1"] == true,"visibilityMemoryV1":v["visibilityMemoryV1"] == true}),
                 Some(window),
             ))
         }
@@ -297,7 +298,7 @@ const LEGACY_COO_TREE_SHA256: &str =
     "de4e08338d87baeeafde058a737346d6ed8a8858bd232572fa04f271d58bcde7";
 
 fn approved_portable_tree(actual: &str, expected: &str) -> bool {
-    actual == expected || matches!(actual, provision::PET_TREE | provision::NATIVE_TREE_0970 | provision::PET_TREE_0970 | provision::NATIVE_TREE_PRE_YYQ | provision::PET_TREE_PRE_YYQ | provision::NATIVE_TREE_PRE_BADGE | provision::PET_TREE_PRE_BADGE | provision::NATIVE_TREE_PRE_LXK | provision::PET_TREE_PRE_LXK) || actual == LEGACY_COO_TREE_SHA256 || actual == provision::PACKAGE_TREE
+    actual == expected || matches!(actual, provision::PET_TREE | provision::NATIVE_TREE_0971 | provision::PET_TREE_0971 | provision::NATIVE_TREE_0970 | provision::PET_TREE_0970 | provision::NATIVE_TREE_PRE_YYQ | provision::PET_TREE_PRE_YYQ | provision::NATIVE_TREE_PRE_BADGE | provision::PET_TREE_PRE_BADGE | provision::NATIVE_TREE_PRE_LXK | provision::PET_TREE_PRE_LXK) || actual == LEGACY_COO_TREE_SHA256 || actual == provision::PACKAGE_TREE
 }
 
 #[cfg(test)]

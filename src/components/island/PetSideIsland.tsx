@@ -32,7 +32,7 @@ export function PetSideIsland({
 	const visible = useIsPresent();
 	const reduce = useReducedMotion();
 	const t = useT();
-	const { side, height, width, offset } = layout;
+	const { side, height, width, offset, top } = layout;
 	const box = useRef<HTMLDivElement>(null);
 	const opener = useRef<HTMLButtonElement>(null);
 	const [actionSpace, setActionSpace] = useState<number | null>(null);
@@ -86,9 +86,10 @@ export function PetSideIsland({
 				data-hit-module={PET_ID}
 				aria-hidden={!away || undefined}
 				inert={!visible}
-				className="absolute bottom-0 grid place-items-center rounded-full"
+				className="absolute grid place-items-center rounded-full"
 				style={{
 					...(side === "right" ? { left: `calc(100% + ${offset}px)` } : { right: `calc(100% + ${offset}px)` }),
+					top,
 					width,
 					height,
 					...paint,
@@ -136,8 +137,9 @@ export function PetSideIsland({
 			data-hit-tight
 			data-hit-module={PET_ID}
 			inert={!visible}
-			className="pointer-events-auto absolute bottom-0 isolate flex items-center rounded-full"
+			className="pointer-events-auto absolute isolate flex items-center rounded-full"
 			style={{
+				top,
 				...(side === "right"
 					? { left: `calc(100% + ${offset}px)` }
 					: { right: `calc(100% + ${offset}px)`, flexDirection: "row-reverse" }),
