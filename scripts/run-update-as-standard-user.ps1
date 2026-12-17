@@ -90,6 +90,12 @@ if ($Phase -eq 'Outer') {
 }
 if (!$Stage -or !$ExpectedSid -or $ExpectedSession -le 0) { throw 'Expected isolated QA account and interactive session' }
 Set-Location -LiteralPath $Stage
+# CreateProcessWithLogonW may inherit the caller's TEMP/TMP, which is inaccessible
+# from the standard account. Use only the private QA stage until AppData is proven.
+if ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -ne $ExpectedSid) { throw 'Wrong fixture user SID' }
+$testTemp = (New-Item -ItemType Directory -Path (Join-Path $Stage 'test-temp') -Force).FullName
+$env:TEMP = $testTemp
+$env:TMP = $testTemp
 Start-Transcript -LiteralPath (Join-Path $Stage "$Phase.log") | Out-Null
 try {
   Add-Type -AssemblyName System.Windows.Forms
@@ -159,6 +165,8 @@ public static class IslandStandardDesktop {
   $env:RUNNER_OS = 'Windows'
   $env:RUNNER_TEMP = Join-Path $env:LOCALAPPDATA 'Temp'
   New-Item -ItemType Directory -Path $env:RUNNER_TEMP -Force | Out-Null
+  $env:TEMP = $env:RUNNER_TEMP
+  $env:TMP = $env:RUNNER_TEMP
   $env:PATH = (Join-Path $Stage 'node') + ';' + $env:PATH
   $env:VERSION = $Version
   $env:ISLAND_QA_EXPECT_SID = $ExpectedSid
