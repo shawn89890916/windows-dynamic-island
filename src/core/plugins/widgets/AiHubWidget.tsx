@@ -142,7 +142,9 @@ export function AiHubWidget({ settings }: { settings: Record<string, unknown> })
 					<dl className="mt-2 grid min-w-0 gap-1.5 border-t border-white/8 pt-2 text-[11px]">
 						{tokens && (
 							<div className="flex justify-between gap-2">
-								<dt className="text-text-dim">{t("marketplace.widgets.pluginExtras.aiHub.tokensToday")}</dt>
+								<dt className="text-text-dim">
+									{snapshot.tokenLabel ?? t("marketplace.widgets.pluginExtras.aiHub.tokensToday")}
+								</dt>
 								<dd className="font-semibold tabular-nums">
 									{formatTokens(tokens.input + tokens.output + tokens.cacheRead + tokens.cacheWrite)}
 								</dd>
@@ -150,7 +152,10 @@ export function AiHubWidget({ settings }: { settings: Record<string, unknown> })
 						)}
 						{snapshot.limits.map((limit) => (
 							<div key={limit.id} className="grid min-w-0 grid-cols-[1fr_auto] gap-x-2 gap-y-1">
-								<dt className="wrap-anywhere text-text-dim">{limit.label}</dt>
+								<dt className="wrap-anywhere text-text-dim" title={snapshot.limitDetail}>
+									{snapshot.limitScope && `${snapshot.limitScope} · `}
+									{limit.label}
+								</dt>
 								<dd className="font-medium tabular-nums">{Math.round(limit.usedPct)}%</dd>
 								<progress
 									aria-label={limit.label}

@@ -2,6 +2,7 @@
 //! permission approvals via the local HTTP API (`permissions.rs`).
 
 pub mod permissions;
+mod account;
 mod rollout;
 
 use std::path::PathBuf;
@@ -15,6 +16,15 @@ use super::claude::permissions::{Decision, PermissionView};
 use super::claude::{Status, TokenStats, Usage};
 use super::Provider;
 use crate::hub::Hub;
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LimitSource {
+    #[default]
+    Local,
+    Account,
+    Shared,
+}
 
 pub const ID: &str = "codex";
 
@@ -53,7 +63,8 @@ pub struct LimitWindow {
 pub struct Limits {
     pub primary: Option<LimitWindow>,
     pub secondary: Option<LimitWindow>,
-    /// Unix ms of the `token_count` event they came from.
+    pub source: LimitSource,
+    /// Unix ms of the account response or local event.
     pub updated_at: u64,
 }
 

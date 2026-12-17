@@ -1690,7 +1690,12 @@
 
   // OpenAI Codex agent
   codex: {
-    limitsHint: "Plan limits show up after Codex's next reply.",
+    limitsHint: "Account limits unavailable. Check your ChatGPT sign-in in Codex CLI.",
+    localTokens: "Codex Tokens · Today (local)",
+    shared: "Shared Usage",
+    account: "Account · Sharing unverified",
+    local: "Local Codex snapshot",
+    scopeNote: "Updated {time}. Limits reported by Codex. Check ChatGPT Usage for coverage. Instant text chats do not count toward shared usage.",
     // {time}: window length, e.g. "5h" or "7d"
     limitWindow: "Window · {time}",
     integration: {

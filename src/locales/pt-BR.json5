@@ -982,7 +982,12 @@
 
   // Agente OpenAI Codex
   codex: {
-    limitsHint: "Os limites do plano aparecem após a próxima resposta do Codex.",
+    limitsHint: "Limites indisponíveis. Confira o login do ChatGPT no Codex CLI.",
+    localTokens: "Codex Tokens · Hoje (local)",
+    shared: "Uso compartilhado",
+    account: "Conta · Partilha incerta",
+    local: "Registro local Codex",
+    scopeNote: "Atualizado em {time}. Limites do Codex. Confira a cobertura no ChatGPT. Chats de texto Instant não consomem a cota compartilhada.",
     limitWindow: "Janela · {time}",
     integration: {
       title: "Codex",

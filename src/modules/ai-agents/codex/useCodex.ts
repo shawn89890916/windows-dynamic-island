@@ -26,7 +26,12 @@ export interface CodexState {
 		prompt: string | null;
 		permission?: PendingPermission | null;
 	}[];
-	limits: { primary: LimitWindow | null; secondary: LimitWindow | null; updatedAt: number } | null;
+	limits: {
+		primary: LimitWindow | null;
+		secondary: LimitWindow | null;
+		updatedAt: number;
+		source?: "account" | "local" | "shared";
+	} | null;
 	model: string | null;
 	tokensToday: { input: number; output: number; cacheRead: number; cacheWrite: number; messages: number };
 	usage: { daily: { date: string; tokens: number; responses: number }[]; last5hTokens: number };
@@ -43,19 +48,24 @@ export function useCodex(): AgentSnapshot {
 			available: true,
 			model: "OpenAI Codex",
 			limits: [],
-			limitsHint: "未连接后台服务 · 支持下方指令调度与唤起",
+			limitsHint: t("codex.limitsHint"),
 			sessions: [],
 		};
 	}
 
 	const limits: UsageLimit[] = [];
-	const { primary, secondary } = state.limits ?? {};
+	const { primary, secondary, source, updatedAt } = state.limits ?? {};
 	if (primary) limits.push(limit(t, "primary", primary, "agents.limit.fiveHour"));
 	if (secondary) limits.push(limit(t, "secondary", secondary, "agents.limit.sevenDay"));
 
 	return {
 		available: true,
 		model: state.model,
+		tokenLabel: t("codex.localTokens"),
+		limitScope: limits.length
+			? t(source === "shared" ? "codex.shared" : source === "account" ? "codex.account" : "codex.local")
+			: undefined,
+		limitDetail: updatedAt ? t("codex.scopeNote", { time: new Date(updatedAt).toLocaleString() }) : undefined,
 		tokensToday: state.tokensToday,
 		usage: state.usage,
 		limits,
@@ -85,7 +95,7 @@ function limit(t: Translate, id: string, w: LimitWindow, fallback: MessageKey): 
 		m === 300 || (m == null && fallback === "agents.limit.fiveHour")
 			? t("agents.limit.fiveHour")
 			: m === 10_080 || m == null
-				? t(fallback)
+				? t(m === 10_080 ? "agents.limit.sevenDay" : fallback)
 				: t("codex.limitWindow", { time: m % 1440 === 0 ? `${m / 1440}d` : m % 60 === 0 ? `${m / 60}h` : `${m} min` });
 	return {
 		id,

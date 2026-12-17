@@ -7,7 +7,7 @@
 //!   activity from the last tool call.
 //! - Tokens: every `token_count` whose running total moved adds its
 //!   `last_token_usage` (today by kind, per day for 7 days, the last 5h).
-//! - Limits: the `rate_limits` of the newest `token_count` across files.
+//! - Limits: prefer the official account snapshot, falling back to the `rate_limits` of the newest `token_count` across files.
 
 use std::collections::{HashMap, VecDeque};
 use std::fs::File;
@@ -105,6 +105,7 @@ pub fn scan_loop(hub: Arc<Hub>) {
     let mut totals = Totals::new(Local::now().date_naive());
     let mut limits: Option<Limits> = None;
 
+    let mut account = super::account::Refresh::default();
     loop {
         let today = Local::now().date_naive();
         if today != totals.today {
@@ -138,19 +139,16 @@ pub fn scan_loop(hub: Arc<Hub>) {
         }
 
         let now = now_ms();
-        if let Some(l) = limits.as_mut() {
-            expire(l, now / 1000);
-        }
+        let current = account.current(&hub, &home, now, limits.as_ref());
         let sessions = sessions(&mut files, now);
         let state = CodexState {
             available: home.is_dir(),
             model: sessions.iter().max_by_key(|s| s.last_event_at).and_then(|s| s.model.clone()),
             sessions,
-            limits: limits.clone(),
+            limits: current,
             tokens_today: totals.today_tokens.clone(),
             usage: totals.usage(now),
         };
-        let _ = &hub;
         super::publish_rollout(state);
         std::thread::sleep(SCAN_EVERY);
     }
@@ -385,18 +383,9 @@ fn parse_limits(rl: &Value, ts_ms: u64) -> Option<Limits> {
     Some(Limits {
         primary,
         secondary,
+        source: super::LimitSource::Local,
         updated_at: ts_ms,
     })
-}
-
-/// A window past its reset time no longer applies: it starts over at 0.
-fn expire(limits: &mut Limits, now_s: u64) {
-    for w in [&mut limits.primary, &mut limits.secondary].into_iter().flatten() {
-        if w.resets_at.is_some_and(|t| t <= now_s) {
-            w.used_pct = 0.0;
-            w.resets_at = None;
-        }
-    }
 }
 
 fn sessions(files: &mut HashMap<PathBuf, FileState>, now: u64) -> Vec<Session> {

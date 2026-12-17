@@ -91,6 +91,9 @@ export interface AgentSnapshot {
 	limits: UsageLimit[];
 	/** Shown when `limits` is empty. */
 	limitsHint?: string;
+	limitScope?: string;
+	limitDetail?: string;
+	tokenLabel?: string;
 	/** Called (throttled by the backend) while the agent's card is on screen. Must be stable. */
 	refreshLimits?: () => void;
 	tokensToday?: TokenUsage;

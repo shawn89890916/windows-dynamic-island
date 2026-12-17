@@ -1686,7 +1686,12 @@
 
   // OpenAI Codex 智能体
   codex: {
-    limitsHint: "套餐限额将在 Codex 下次回复后显示。",
+    limitsHint: "暂未获取账户额度。请检查 Codex CLI 的 ChatGPT 登录状态。",
+    localTokens: "今日 Codex Tokens · 本机",
+    shared: "共享额度",
+    account: "账户额度 · 共享未确认",
+    local: "Codex 本地快照",
+    scopeNote: "更新于 {time}。仅展示 Codex 报告的额度，是否包含 ChatGPT 以账户用量页为准。Instant 文字聊天不占共享额度。",
     // {time}: 时间窗口，例如 "5h" 或 "7d"
     limitWindow: "周期 · {time}",
     integration: {

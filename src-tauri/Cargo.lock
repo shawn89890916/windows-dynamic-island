@@ -1156,7 +1156,7 @@ checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
 name = "dynamic-island"
-version = "0.9.65"
+version = "0.9.66"
 dependencies = [
  "base64 0.23.1",
  "chrono",
@@ -4778,6 +4778,7 @@ dependencies = [
  "libc",
  "mio",
  "pin-project-lite",
+ "signal-hook-registry",
  "socket2",
  "tokio-macros",
  "windows-sys 0.61.2",

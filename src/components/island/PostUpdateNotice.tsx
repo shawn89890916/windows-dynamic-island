@@ -8,6 +8,16 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.66": {
+		zh: [
+			"Codex 账户额度独立刷新，与本机今日 Token 分开显示。共享范围未确认或仅有本地快照时会明确标注。",
+			"修正仅有周额度时的周期标签。重置后等待新的用量数据。",
+		],
+		en: [
+			"Codex account limits refresh independently of local daily tokens. Unconfirmed sharing and local snapshots are labeled.",
+			"Weekly-only limits now show the correct window. Expired limits wait for fresh data.",
+		],
+	},
 	"0.9.65": {
 		zh: [
 			"桌宠版首次打开时自动安装并启动星星小狼，无需到插件市场操作。",

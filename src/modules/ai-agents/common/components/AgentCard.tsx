@@ -46,7 +46,22 @@ export function AgentCard({
 				<div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-(--agent)">
 					<agent.Icon size={18} />
 					{!summary && <span className="min-w-0 wrap-anywhere text-[13px] font-[650] text-text">{agent.name}</span>}
-					{snapshot.model && <span className="min-w-0 wrap-anywhere text-[11px] text-text-dim">{snapshot.model}</span>}
+					{snapshot.limitScope && (
+						<span className="text-[11px] font-semibold text-text" title={snapshot.limitDetail}>
+							{snapshot.limitScope}
+						</span>
+					)}
+					{snapshot.model && (
+						<span
+							className={cn(
+								"min-w-0 text-[11px] text-text-dim",
+								snapshot.limitScope ? "flex-1 truncate" : "wrap-anywhere",
+							)}
+							title={snapshot.model}
+						>
+							{snapshot.model}
+						</span>
+					)}
 				</div>
 				{limits.length ? (
 					<button
@@ -74,7 +89,7 @@ export function AgentCard({
 						<div className="relative min-h-[38px] flex-1 [container-type:size]" data-token-summary>
 							<div className="absolute inset-0 flex min-w-0 flex-col items-center justify-center gap-0.5 text-center">
 								<span className="max-w-full truncate text-[12px] font-medium text-text-dim">
-									{tr("agents.tokensToday")}
+									{snapshot.tokenLabel ?? tr("agents.tokensToday")}
 								</span>
 								<AnimatedNumber
 									value={total}
@@ -98,7 +113,7 @@ export function AgentCard({
 						<div className="relative min-h-[40px] min-w-0 flex-1 [container-type:size]" data-token-summary>
 							<div className="absolute inset-0 flex min-w-0 flex-col items-center justify-center gap-0 text-center">
 								<span className="max-w-full truncate text-[11px] font-medium text-text-dim">
-									{tr("agents.tokensToday")}
+									{snapshot.tokenLabel ?? tr("agents.tokensToday")}
 								</span>
 								<AnimatedNumber
 									value={total}
