@@ -206,7 +206,7 @@ mod tests {
     fn shared_scope_requires_explicit_label_or_supported_chatgpt_plan() {
         for plan in ["plus", "pro", "business"] {
             let response = json!({"rateLimits":{"planType":plan,"limitId":"codex",
-                "primary":{"usedPercent":42,"windowDurationMins":300,"resetsAt":9999999999}}});
+                "primary":{"usedPercent":42,"windowDurationMins":300,"resetsAt":9_999_999_999_u64}}});
             assert_eq!(parse(&response, 1).unwrap().source, LimitSource::Shared);
         }
         let response = json!({"rateLimits":{"planType":"unknown","limitId":"codex",
