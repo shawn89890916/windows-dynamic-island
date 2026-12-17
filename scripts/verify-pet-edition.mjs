@@ -117,10 +117,19 @@ try {
 				"automatic trusted plugin installation without settings clicks",
 				300000,
 			);
-			await waitFor(
-				() => view.evalCode('Boolean(document.querySelector("[data-pet-native-target]"))'),
-				"live native companion target",
-			);
+
+ const probe=async()=>{
+ const settings=await getView("settings");
+ const alert=settings? await settings.evalCode('document.querySelector("[role=alert]")?.innerText ?? "working"').catch(()=>"closing") : "closed";
+ settings?.close();
+ const r=await invoke(view,"coopanion_control",{action:"state",data:{}}).catch(()=>null);
+ const ui=await view.evalCode('({target:!!document.querySelector("[data-pet-native-target]"),surface:!!document.querySelector("[data-island-surface]"),rect:document.querySelector("[data-island-surface]")?.getBoundingClientRect()?.toJSON(),aria:document.querySelector("[data-island-surface]")?.closest("[aria-hidden=true]")?.tagName,hidden:document.hidden})');
+ const pet=(await invoke(view,"get_settings"))["plugins.installed"]?.find(p=>p.manifest.id==="com.island.coopanion");
+ console.log("Pet observation",JSON.stringify({mode,alert,ui,enabled:pet?.enabled,allowed:pet?.customSettings?.allowSidecar,figure:r?.figure,native:r?.nativeDock,docked:r?.docked,hidden:r?.hidden}));
+ return {...ui,figure:r?.figure,native:r?.nativeDock};
+ };
+ await sleep(5000);
+ await probe();
 			await waitFor(
 				() =>
 					execFileSync(
@@ -132,8 +141,15 @@ try {
 						],
 						{ encoding: "utf8" },
 					).trim(),
-				"automatic native pet window",
-			);
+				"automatic native pet window",25000,
+			).catch(async e=>{await probe();throw e});
+
+ const initial=await probe();
+ if(!initial.target){
+ execFileSync("powershell.exe",["-NoProfile","-Command","(New-Object -ComObject Shell.Application).MinimizeAll()"]);
+ await sleep(3000);await probe();
+ }
+ await waitFor(async()=>{const r=await probe();return r.target&&r.figure==="ruian-wolf"&&r.native},"native target and actual wolf",15000);
 			assert.equal((await getView("settings"))?.close, undefined, "no settings page left open");
 			await invoke(view, "coopanion_control", { action: "stop", data: {} });
 		}

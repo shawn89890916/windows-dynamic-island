@@ -1,0 +1,39 @@
+name: Windows Pet runtime diagnostic (sealed)
+on:
+  push:
+    branches: [review/pet-diagnostic-0965]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  observe:
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.event.after == github.sha && github.event.deleted == false && github.event.forced == false
+    environment: windows-signed-candidate
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49942181626
+          name: island-0965-signed-host-d7c18be21e8a4573d2528b9aeb573ac1f4a6d816
+          path: sealed
+      - name: Verify exact sealed signed candidate
+        shell: pwsh
+        env:
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          node scripts/seal-release-candidate.mjs unseal sealed candidate 0.9.65 d7c18be21e8a4573d2528b9aeb573ac1f4a6d816 $env:GITHUB_REPOSITORY
+          $receipt = node scripts/release-candidate.mjs verify candidate 0.9.65 d7c18be21e8a4573d2528b9aeb573ac1f4a6d816 $env:GITHUB_REPOSITORY
+          if ($receipt -ne '9ec7019fb180a21118da54238f8f2dca57ef14a85f6ab751c846ea8c7450d420') { throw 'Candidate mismatch' }
+      - name: Observe Pet first start, ordinary reinstall and disabled state
+        shell: pwsh
+        env:
+          VERSION: '0.9.65'
+        run: ./scripts/verify-pet-edition.ps1
