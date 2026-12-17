@@ -153,6 +153,10 @@ try {
 			assert(pair.w / pair.h > 1.15 && pair.w / pair.h < 1.24, "complete reference-shaped pet island");
 			const yyq = process.env.ISLAND_QA_YYQ === "true" ? await import("./verify-pet-yyq.mjs") : null;
 			if (yyq) await yyq.verifyYYQ({ view, invoke, waitFor, mode: "ordinary" });
+			if (process.env.ISLAND_QA_PUBLISHED_GEOMETRY === "true") {
+				const { verifyPublishedGeometry } = await import("./verify-pet-geometry-baseline-0970.mjs");
+				await verifyPublishedGeometry({ view, invoke, waitFor, sleep, edition: "ordinary" });
+			}
 			const previous = (await invoke(view, "get_snapshot")).activities;
 			const alert = {
 				id: "system.monitor.memory",

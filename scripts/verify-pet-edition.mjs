@@ -197,6 +197,10 @@ try {
 				const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
 				return target && state?.docked && !state.hidden;
 			}, "live native companion target");
+			if (process.env.ISLAND_QA_PUBLISHED_GEOMETRY === "true" && mode === "fresh") {
+				const { verifyPublishedGeometry } = await import("./verify-pet-geometry-baseline-0970.mjs");
+				await verifyPublishedGeometry({ view, invoke, waitFor, sleep, edition: "pet" });
+			}
 			assert.equal((await getView("settings"))?.close, undefined, "no settings page left open");
 			const { verifyLxk } = await import("./verify-pet-lxk.mjs");
 			await verifyLxk({ view, invoke, waitFor, mode });

@@ -1,0 +1,54 @@
+name: Read-only published 0.9.70 native pet geometry baseline
+on:
+  push:
+    branches: [review/published-island-0970-geometry]
+permissions:
+  contents: read
+jobs:
+  measure:
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/published-island-0970-geometry'
+    runs-on: windows-latest
+    timeout-minutes: 24
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [ordinary, pet]
+    env:
+      VERSION: "0.9.70"
+      ISLAND_QA_YYQ: "true"
+      ISLAND_QA_PUBLISHED_GEOMETRY: "true"
+      EDITION: ${{ matrix.edition }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Pin and exercise the released Windows installers on a disposable profile
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $public = 'https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.70'
+          New-Item -ItemType Directory 'candidate' | Out-Null
+          $ordinary = 'Dynamic.Island_0.9.70_x64-setup.exe'
+          $pet = 'Dynamic.Island.Pet-Setup.exe'
+          curl.exe -fLsS --retry 4 "$public/$ordinary" -o "candidate/$ordinary"
+          if ((Get-FileHash "candidate/$ordinary").Hash -ne 'B4F3120BEBFBA4765F4EC2A15CBF2FB3B625CE9A99DEEDCFE66512D2AB746F81') { throw 'Wrong public ordinary installer' }
+          if ($env:EDITION -eq 'pet') {
+            curl.exe -fLsS --retry 4 "$public/$pet" -o "candidate/$pet"
+            if ((Get-FileHash "candidate/$pet").Hash -ne '79B7624B4962F9972E24F79E24BFB15099B9C0FAD56D45C94C9C165C52DE483B') { throw 'Wrong public Pet installer' }
+            ./scripts/verify-pet-edition.ps1
+          } else {
+            $installer = (Resolve-Path "candidate/$ordinary").Path
+            $target = Join-Path $env:RUNNER_TEMP 'CoopanionHostCandidate'
+            $child = Start-Process -FilePath $installer -ArgumentList @('/S',"/D=$target") -PassThru
+            if (!$child.WaitForExit(120000) -or $child.ExitCode -ne 0) { throw 'Could not install the official ordinary package' }
+            ./scripts/verify-coopanion-native-release.ps1
+          }
+          if (!(Test-Path "official-0970-$($env:EDITION)-geometry.json")) { throw 'Missing genuine native geometry report' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: official-0970-${{ matrix.edition }}-geometry
+          path: official-0970-*-geometry.json
+          if-no-files-found: error
+          retention-days: 7
