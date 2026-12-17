@@ -47,7 +47,7 @@
     companionUpdating: "正在更新桌宠…",
     companionUpdated: "桌宠已更新，原有档案保留",
     companionUpdateDisk: "请腾出桌宠所在磁盘的空间再试",
-    companionFilesInUse: "桌宠文件仍被占用。如果另开了桌宠，请先退出再试",
+    companionFilesInUse: "暂时无法替换桌宠文件。如果另开了桌宠，请先退出再试",
     companionFiles: "桌宠程序",
     companionNativeSettings: "星星小狼设置",
     companionOpenNativeSettings: "打开",

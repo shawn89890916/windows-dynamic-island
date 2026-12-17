@@ -25,6 +25,7 @@ const MAX_EXPANDED: u64 = 900 * 1024 * 1024;
 const MAX_ENTRIES: usize = 7000;
 const PLUGIN_SHA: &str = "e0001aba6375b9b5c8619fd10a1363d4b40eee3bc9280b3b124474a266cce669";
 static INSTALL: Mutex<()> = Mutex::new(());
+static RUNTIME_SWAP: Mutex<()> = Mutex::new(());
 const PATCHES: &[(&str, &[u8])] = &[
     ("host/electron-main.cjs", include_bytes!("../../coopanion-runtime/host/electron-main.cjs")),
     ("host/island.cjs", include_bytes!("../../coopanion-runtime/host/island.cjs")),
@@ -184,6 +185,12 @@ fn status_of(path: &Path) -> &'static str {
         _ => "invalid",
     }
 }
+fn settled_status_of(path: &Path) -> Result<String, &'static str> {
+    // Windows may reject renaming a directory while another task inventories
+    // its descendants. Read status only after any provision/swap has ended.
+    let _guard = RUNTIME_SWAP.lock().map_err(|_| "busy")?;
+    Ok(status_of(path).to_owned())
+}
 pub(super) fn needs_update(tree: &str) -> bool {
     is_patch_source(tree) || tree == super::LEGACY_COO_TREE_SHA256
 }
@@ -229,6 +236,7 @@ fn ensure_space(path: &Path, download: bool) -> Result<(), &'static str> {
 #[cfg(not(windows))]
 fn ensure_space(_path: &Path, _download: bool) -> Result<(), &'static str> { Err("unavailable") }
 fn install_native(staged: &Path, target: &Path, backup: &Path, old: bool) -> Result<(), &'static str> {
+    let _swap = RUNTIME_SWAP.lock().map_err(|_| "busy")?;
     if !old {
         if is_existing(target) { return Err("existing-invalid"); }
         return fs::rename(staged, target).map_err(disk_error);
@@ -506,8 +514,8 @@ pub async fn request(
     let target = root.join("portable");
     let src = match action.as_str() {
         "market-status" | "status" => {
-            return tauri::async_runtime::spawn_blocking(move || status_of(&target).to_owned())
-                .await.map_err(|_| "disk".into());
+            return tauri::async_runtime::spawn_blocking(move || settled_status_of(&target))
+                .await.map_err(|_| "disk".to_owned())?.map_err(str::to_owned);
         }
         "install" | "pet-install" | "update" => None,
         "reuse" => {
@@ -589,6 +597,23 @@ pub async fn request(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn status_inventory_waits_for_the_swap() {
+        let root = tempfile::tempdir().unwrap();
+        let target = root.path().join("portable");
+        let guard = RUNTIME_SWAP.lock().unwrap();
+        let (began, ready) = std::sync::mpsc::channel();
+        let (checked, result) = std::sync::mpsc::channel();
+        let thread = std::thread::spawn(move || {
+            began.send(()).unwrap();
+            checked.send(settled_status_of(&target)).unwrap();
+        });
+        ready.recv_timeout(Duration::from_secs(2)).unwrap();
+        assert_eq!(result.recv_timeout(Duration::from_millis(35)), Err(std::sync::mpsc::RecvTimeoutError::Timeout));
+        drop(guard);
+        assert_eq!(result.recv_timeout(Duration::from_secs(2)).unwrap(), Ok("missing".to_owned()));
+        thread.join().unwrap();
+    }
     #[test]
     fn failed_swap_restores_old_runtime_without_touching_profile() {
         let root = tempfile::tempdir().unwrap();

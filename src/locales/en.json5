@@ -51,7 +51,7 @@
     companionUpdating: "Updating desktop pet…",
     companionUpdated: "Desktop pet updated. Your pet profile is unchanged.",
     companionUpdateDisk: "Free up space on the desktop pet’s disk, then try again.",
-    companionFilesInUse: "The desktop pet files are still in use. Close any separately running desktop pet and update again.",
+    companionFilesInUse: "Couldn’t replace the desktop pet files. If another desktop pet is open, close it and try again.",
     companionFiles: "Starry Wolf files",
     companionNativeSettings: "Starry Wolf settings",
     companionOpenNativeSettings: "Open",
