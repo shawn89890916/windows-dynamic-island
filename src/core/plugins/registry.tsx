@@ -443,6 +443,75 @@ async function downloadPluginPackage(manifest: PluginManifest): Promise<LoadedPl
 	}
 	return loaded;
 }
+// Pet-NSIS only: this accepts no external descriptor and never imports a local
+// package or edits unrelated preferences. The host verifies both payloads.
+export async function preparePetEdition() {
+	if (
+		!isTauri ||
+		!Object.getOwnPropertyDescriptor(window, "__ISLAND_PET_INSTALL__")?.value ||
+		!communityPluginsCanRun()
+	)
+		throw Error("restricted");
+	const descriptor: PluginManifest = {
+		id: "com.island.coopanion",
+		name: "Coopanion 桌宠",
+		version: "0.1.1",
+		compatibility: "Island for Windows 0.9.57+ (x64); one-click installation and Starry Wolf require 0.9.58+",
+		description: "停靠、释放和收回桌宠，需要单独安装便携包和支持桌宠的灵动岛版本。",
+		author: { name: "Shawn Chen", url: "https://github.com/shawn89890916/Coopanion" },
+		category: "tools",
+		icon: "PawPrint",
+		permissions: ["启动已校验的本地桌宠进程", "发送灵动岛位置和提醒类型，不发送消息内容"],
+		settings: [
+			{ key: "allowSidecar", label: "允许启动本地桌宠", type: "boolean", default: false },
+			{
+				key: "motion",
+				label: "动效",
+				type: "select",
+				default: "high",
+				options: [
+					{ value: "low", label: "low" },
+					{ value: "medium", label: "medium" },
+					{ value: "high", label: "high" },
+				],
+			},
+		],
+		sdkVersion: 1,
+		packageUrl:
+			"https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.coopanion-0.1.1.island-plugin.json",
+		sha256: "e0001aba6375b9b5c8619fd10a1363d4b40eee3bc9280b3b124474a266cce669",
+		packageSize: 38436,
+	};
+	const current = await command<Record<string, unknown>>("get_settings");
+	if (current["plugins.restricted"]) throw Error("restricted");
+	accept(current["plugins.installed"] ?? []);
+	const existing = installedPlugins.find((p) => p.manifest.id === descriptor.id);
+	if (existing && (existing.source !== "marketplace" || existing.packageSha256 !== descriptor.sha256))
+		throw Error("existing-invalid");
+	if (!existing) await retainSettings(await downloadPluginPackage(descriptor), "marketplace");
+	const provision = (action: string) => command<string>("coopanion_provision", { action });
+	const status = await provision("status");
+	if (status === "missing" || status === "update") await provision(status === "missing" ? "install" : "update");
+	else if (status !== "present") throw Error("existing-invalid");
+	if (!communityPluginsCanRun()) throw Error("restricted");
+	await mutate((plugins) => {
+		const trusted = plugins.find((p) => p.manifest.id === descriptor.id);
+		if (trusted?.source !== "marketplace" || trusted.packageSha256 !== descriptor.sha256)
+			throw Error("existing-invalid");
+		return plugins.map((p) =>
+			p === trusted
+				? {
+						...p,
+						enabled: true,
+						customSettings: { ...p.customSettings, allowSidecar: true },
+						settingsRevision: (p.settingsRevision ?? 0) + 1,
+					}
+				: p,
+		);
+	});
+	await command("coopanion_control", { action: "start", data: {} });
+}
+
 export async function installPlugin(
 	manifest: PluginManifest,
 	source: InstalledPlugin["source"] = "marketplace",

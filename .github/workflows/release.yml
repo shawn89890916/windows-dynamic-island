@@ -31,6 +31,13 @@ jobs:
           # Tags and full history, so the notes can diff against the last release.
           fetch-depth: 0
 
+      - name: Guard signed Pet-compatible releases
+        shell: pwsh
+        run: |
+          if ([version]((Get-Content package.json -Raw | ConvertFrom-Json).version -split '-')[0] -ge [version]'0.9.65') {
+            throw 'Use the dual-installer signed candidate and promotion workflow to preserve Pet capability.'
+          }
+
       - name: Verify the v0.9.28 release retry
         if: github.ref_name == 'release/island-drop-v0.9.28'
         shell: bash

@@ -1,0 +1,141 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+
+const exe = process.env.ISLAND_QA_EXE;
+const mode = process.argv[2];
+assert.equal(process.env.GITHUB_ACTIONS, "true");
+assert.ok(exe && ["fresh", "again", "restricted"].includes(mode));
+const debug = "http://127.0.0.1:48357";
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+async function waitFor(fn, desc, timeoutMs = 75_000) {
+	for (const end = Date.now() + timeoutMs; Date.now() < end; ) {
+		try {
+			const value = await fn();
+			if (value) return value;
+		} catch {}
+		await sleep(350);
+	}
+	throw Error(`Timed out: ${desc}`);
+}
+async function connect(page) {
+	const ws = new WebSocket(page.webSocketDebuggerUrl);
+	await new Promise((resolve, reject) => {
+		ws.onopen = resolve;
+		ws.onerror = reject;
+	});
+	let seq = 0;
+	const pending = new Map();
+	ws.onmessage = ({ data }) => {
+		const message = JSON.parse(data);
+		pending.get(message.id)?.(message);
+		pending.delete(message.id);
+	};
+	return {
+		close: () => ws.close(),
+		evalCode: (expression) =>
+			new Promise((resolve, reject) => {
+				const id = ++seq;
+				pending.set(id, (response) => {
+					if (response.error || response.result?.exceptionDetails) reject(Error("WebView evaluation failed"));
+					else resolve(response.result.result.value);
+				});
+				ws.send(
+					JSON.stringify({
+						id,
+						method: "Runtime.evaluate",
+						params: { expression, awaitPromise: true, returnByValue: true, userGesture: true },
+					}),
+				);
+			}),
+	};
+}
+async function getView(label) {
+	for (const page of await (await fetch(`${debug}/json/list`)).json()) {
+		if (page.type !== "page") continue;
+		const view = await connect(page);
+		if (await view.evalCode(`window.__TAURI_INTERNALS__?.metadata?.currentWindow?.label === ${JSON.stringify(label)}`))
+			return view;
+		view.close();
+	}
+}
+const invoke = (view, command, args = {}) =>
+	view.evalCode(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(command)}, ${JSON.stringify(args)})`);
+
+const child = spawn(exe, [], {
+	windowsHide: true,
+	stdio: "ignore",
+	env: {
+		...process.env,
+		WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-address=127.0.0.1 --remote-debugging-port=48357",
+	},
+});
+try {
+	const view = await waitFor(() => getView("island"), "installed signed Island");
+	try {
+		if (mode === "restricted") {
+			const setup = await waitFor(() => getView("settings"), "restricted Pet window");
+			try {
+				await waitFor(
+					() => setup.evalCode('document.querySelector("[role=alert]")?.innerText.includes("restricted")'),
+					"restricted mode respected",
+				);
+				assert.deepEqual((await invoke(view, "get_settings"))["plugins.installed"], []);
+			} finally {
+				setup.close();
+			}
+		} else {
+			await waitFor(
+				async () => {
+					const p = (await invoke(view, "get_settings"))["plugins.installed"]?.find(
+						(p) => p.manifest.id === "com.island.coopanion",
+					);
+					return (
+						p?.enabled &&
+						p.customSettings.allowSidecar === true &&
+						p.packageSha256 === "e0001aba6375b9b5c8619fd10a1363d4b40eee3bc9280b3b124474a266cce669"
+					);
+				},
+				"automatic trusted plugin installation without settings clicks",
+				300000,
+			);
+			await waitFor(
+				() => view.evalCode('Boolean(document.querySelector("[data-pet-native-target]"))'),
+				"live native companion target",
+			);
+			await waitFor(
+				() =>
+					execFileSync(
+						"powershell.exe",
+						[
+							"-NoProfile",
+							"-Command",
+							'$path = Join-Path $env:LOCALAPPDATA "com.heyyczer.dynamicisland/coopanion/portable/Coopanion.exe"; Get-Process Coopanion -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $path -and $_.MainWindowTitle -eq "Coopanion" -and $_.MainWindowHandle -ne 0 } | Select-Object -ExpandProperty MainWindowHandle; exit 0',
+						],
+						{ encoding: "utf8" },
+					).trim(),
+				"automatic native pet window",
+			);
+			assert.equal((await getView("settings"))?.close, undefined, "no settings page left open");
+			await invoke(view, "coopanion_control", { action: "stop", data: {} });
+		}
+		assert.equal(
+			await readFile(join(process.env.APPDATA, "com.heyyczer.dynamicisland", "pet-setup.pending")).then(
+				() => true,
+				() => false,
+			),
+			false,
+		);
+		console.log("Pet edition Windows acceptance passed:", mode);
+	} finally {
+		view.close();
+	}
+} finally {
+	if (child.pid && child.exitCode === null)
+		try {
+			execFileSync(join(process.env.SystemRoot, "System32", "taskkill.exe"), ["/PID", String(child.pid), "/T", "/F"], {
+				stdio: "ignore",
+			});
+		} catch {}
+}

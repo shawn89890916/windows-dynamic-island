@@ -15,6 +15,10 @@
 Var DI_UPDATE_FROM
 ; Repairs installations already broken by an earlier uninstall.
 !macro NSIS_HOOK_PREINSTALL
+  !ifdef DI_PET_SETUP
+    SetDetailsPrint both
+    DetailPrint "Pet Edition: installing and starting Coopanion (~215 MB) on first launch"
+  !endif
   StrCpy $DI_UPDATE_FROM ""
   IfFileExists "$INSTDIR\${MAINBINARYNAME}.exe" 0 +2
     ReadRegStr $DI_UPDATE_FROM SHCTX "${UNINSTKEY}" "DisplayVersion"
@@ -22,6 +26,20 @@ Var DI_UPDATE_FROM
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
+  !ifdef DI_PET_SETUP
+    CreateDirectory "$APPDATA\${BUNDLEID}"
+    Push $0
+    ClearErrors
+    FileOpen $0 "$APPDATA\${BUNDLEID}\pet-setup.pending" w
+    ${IfNot} ${Errors}
+      FileClose $0
+    ${Else}
+      MessageBox MB_ICONEXCLAMATION|MB_OK "Open Settings > Plugins > Coopanion to finish desktop pet setup." /SD IDOK
+    ${EndIf}
+    Pop $0
+  !else
+    Delete "$APPDATA\${BUNDLEID}\pet-setup.pending"
+  !endif
   ; Use the same app config directory as the runtime’s persisted settings.
   ${If} $DI_UPDATE_FROM == ""
     Delete "$APPDATA\${BUNDLEID}\update-notice.pending"

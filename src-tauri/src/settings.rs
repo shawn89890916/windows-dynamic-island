@@ -331,15 +331,26 @@ pub fn open_settings(app: AppHandle) -> Result<(), String> {
 const SIZE: (f64, f64) = (860.0, 620.0);
 
 pub fn open(app: &AppHandle) -> tauri::Result<()> {
-    open_with_home(app, false)
+    open_with_home(app, false, false)
 }
 
 /// Reopen Settings at its home page when the user launches a second app instance.
 pub fn open_home(app: &AppHandle) -> tauri::Result<()> {
-    open_with_home(app, true)
+    open_with_home(app, true, false)
 }
 
-fn open_with_home(app: &AppHandle, reset_to_home: bool) -> tauri::Result<()> {
+// A Pet installer requests navigation only. The installer explains automatic setup.
+// The window accepts no paths, plugin IDs or commands from this marker.
+#[cfg(feature = "coopanion")]
+pub fn open_pet_setup_if_requested(app: &AppHandle) {
+    if let Ok(dir) = app.path().app_config_dir()
+        && std::fs::remove_file(dir.join("pet-setup.pending")).is_ok()
+    {
+        let _ = open_with_home(app, false, true);
+    }
+}
+
+fn open_with_home(app: &AppHandle, reset_to_home: bool, pet: bool) -> tauri::Result<()> {
     SETTINGS_OPEN.store(true, Ordering::Relaxed);
     crate::diagnostics::record(app, "info", "window", "Settings window requested.");
     crate::blur::hide(app);
@@ -363,7 +374,7 @@ fn open_with_home(app: &AppHandle, reset_to_home: bool) -> tauri::Result<()> {
     // event loop). Build from another thread instead.
     let app = app.clone();
     std::thread::spawn(move || {
-        if let Err(e) = create(&app, reset_to_home) {
+        if let Err(e) = create(&app, reset_to_home, pet) {
             eprintln!("settings window: {e}");
             restore_island(&app);
         }
@@ -371,11 +382,11 @@ fn open_with_home(app: &AppHandle, reset_to_home: bool) -> tauri::Result<()> {
     Ok(())
 }
 
-fn create(app: &AppHandle, reset_to_home: bool) -> tauri::Result<()> {
+fn create(app: &AppHandle, reset_to_home: bool, pet: bool) -> tauri::Result<()> {
     let handle = app.clone();
     let builder = WebviewWindowBuilder::new(app, SETTINGS_LABEL, WebviewUrl::App("index.html".into()))
         .title(crate::i18n::t(app, "window.settings"))
-        .inner_size(SIZE.0, SIZE.1)
+        .inner_size(if pet { 420.0 } else { SIZE.0 }, if pet { 224.0 } else { SIZE.1 })
         .resizable(false)
         .center()
         // Custom titlebar lives in the webview (see `SettingsApp.tsx`).
@@ -383,7 +394,11 @@ fn create(app: &AppHandle, reset_to_home: bool) -> tauri::Result<()> {
         .background_color(tauri::webview::Color(12, 12, 16, 255));
     // A newly created webview can miss the relaunch event. Clear an old route
     // before its React app starts, but preserve intentional plugin navigation.
-    let builder = if reset_to_home {
+    let builder = if pet {
+        builder.initialization_script(
+            "Object.defineProperty(window, '__ISLAND_PET_INSTALL__', {value: true})",
+        )
+    } else if reset_to_home {
         builder.initialization_script(
             "try { localStorage.removeItem('settings_navigate'); } catch (_) {}",
         )

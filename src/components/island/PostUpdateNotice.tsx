@@ -8,6 +8,16 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.65": {
+		zh: [
+			"桌宠版首次打开时自动安装并启动星星小狼，无需到插件市场操作。",
+			"桌宠版和普通版使用同一套更新，切换时保留已有设置。",
+		],
+		en: [
+			"Pet edition installs and starts Starry Wolf on first launch, without a trip to the plugin marketplace.",
+			"Pet and standard editions share the same updates and keep your existing settings.",
+		],
+	},
 	"0.9.64": {
 		zh: [
 			"星星小狼会跟着音乐、计时、喝水、日历和系统提醒做出不同动作，也能在桌宠设置中试玩。",

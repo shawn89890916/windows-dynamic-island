@@ -21,6 +21,8 @@ const names = [
 	"latest.json",
 	"candidate.json",
 ];
+if (version.localeCompare("0.9.65", "en", { numeric: true }) >= 0)
+	names.push("Dynamic.Island.Pet-Setup.exe", "Dynamic.Island.Pet-Setup.exe.sig");
 const expected = names.map((name) => (mode === "seal" ? name : `${name}.gcm`)).sort();
 assert.deepEqual(readdirSync(source).sort(), expected, "Unexpected candidate files");
 mkdirSync(destination, { recursive: true });

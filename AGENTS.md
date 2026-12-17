@@ -33,3 +33,9 @@ Don't silence a lint rule to make it pass. If a rule really doesn't apply, use a
 ### For bug fixes
 * You should provide a detailed explanation of the bug and how you fixed it in the PR description. This will help the repo owner understand the changes you made and make it easier for them to review your PR.
 * You should also provide a test case that reproduces the bug and shows that it has been fixed. This will help the repo owner verify that the bug has been fixed and prevent regressions in the future.
+
+### Pet edition release invariant (0.9.65+)
+
+* Start Windows releases from the latest verified stable tag, not a stale website or marketplace branch. Use the signed candidate and gated promotion workflows as in 0.9.65. The legacy generic release workflow does not build the native bridge and must not publish these versions.
+* Compile the host once with the coopanion feature and reviewed native-tree fingerprint. Stage the ordinary NSIS, MSI and portable ZIP first. Run scripts/package-pet-edition.ps1 with the same version/signing environment before preparing and sealing the candidate. Keep the verified plugin ID, profile, app identity and ordinary latest.json channels unchanged.
+* The Pet installer alone sets a one-shot bootstrap request; ordinary upgrades must never re-enable a disabled pet. Require both signed installers, fresh Windows Pet auto-launch, restricted-mode checks, ordinary /UPDATE reinstall with unmodified profile and exact shared executable, predecessor upgrade, and localized notice checks. Keep Dynamic.Island.Pet-Setup.exe and its signature in the same immutable release as the standard assets, never as the app updater target.

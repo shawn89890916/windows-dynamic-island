@@ -73,6 +73,13 @@ assert.deepEqual(latest.platforms, {
 	"windows-x86_64-msi": windowsMsi,
 });
 const names = [nsis, `${nsis}.sig`, msi, `${msi}.sig`, portable, "latest.json"].sort();
+if (version.localeCompare("0.9.65", "en", { numeric: true }) >= 0) {
+	const pet = "Dynamic.Island.Pet-Setup.exe";
+	signedInstaller(pet);
+	assert.notEqual(checksum(read(pet)), checksum(read(nsis)), "Expected a distinct Pet installer");
+	names.push(pet, `${pet}.sig`);
+	names.sort();
+}
 const files = Object.fromEntries(names.map((name) => [name, checksum(read(name))]));
 const manifest = { repository, version, source_sha: sha, files };
 if (operation === "prepare") write("candidate.json", manifest);

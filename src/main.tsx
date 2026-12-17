@@ -7,6 +7,7 @@ import { isTauri, startBridge } from "./core/bridge";
 import { startSettings } from "./core/settings";
 import { PipApp } from "./pip/PipApp";
 import { discardSettingsNavigation } from "./settings/navigation";
+import { PetInstaller } from "./settings/PetInstaller";
 import { SettingsApp } from "./settings/SettingsApp";
 import "./styles.css";
 
@@ -122,7 +123,11 @@ function RootApp() {
 				</div>
 			)}
 			{label === "settings" ? (
-				<SettingsApp />
+				isTauri && Object.getOwnPropertyDescriptor(window, "__ISLAND_PET_INSTALL__")?.value ? (
+					<PetInstaller />
+				) : (
+					<SettingsApp />
+				)
 			) : label === "pip" ? (
 				<PipApp />
 			) : label === "status-ring" ? (

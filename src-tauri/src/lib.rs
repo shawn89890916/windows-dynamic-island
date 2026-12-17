@@ -173,6 +173,8 @@ pub fn run() {
             tray::enable_autostart_on_first_run(&handle);
             updater::spawn(handle.clone());
             island_drop::sync(&handle);
+            #[cfg(feature = "coopanion")]
+            settings::open_pet_setup_if_requested(&handle);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
