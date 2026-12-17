@@ -1,0 +1,154 @@
+{
+	"files": {
+		"wolf-break.webp": [
+			"42247c3bcda8e87c0746937626487a13565bd9423cb83a6b982203c41d22dca0",
+			"04922e745e5687ba6674d90f5fa9d8dba91b6b2098278b4cf34de8db9124b994"
+		],
+		"wolf-brightness.webp": [
+			"b07d2b2c74580dbb854e3d622e5845bacfaae28d63b555d03aaf334822aba24c",
+			"63cb8fa0ed8d384f96337b57c38e2ad501b72e18c7e5766b71e57d9e72e0bb93"
+		],
+		"wolf-call.webp": [
+			"588e47698c376f2b4bfc92d894e037af5d35ade2e0fa64a7cb71eb23cb17e9e4",
+			"3ab36b539a4caa37aa915c8f7340d38ff1ce6b574602771669f1f5fbf48795f7"
+		],
+		"wolf-dance-a.webp": [
+			"e37c43512b0e3ce0d315b1a3d2fb7b4b217349df9b5773393924626f56abf318",
+			"489b36e7c6c960edbc63f3a28ad999d35cf3939f2756e8d22a11ce4513125278"
+		],
+		"wolf-dance-b.webp": [
+			"47f533c02a781b8861ec643578efc56e15529b770814baec6b9d5f5490e29ec3",
+			"bad223927ce820f1356d9e0285803afa165fd5bd5aa83f043b93610d1ca35ed5"
+		],
+		"wolf-dizzy.webp": [
+			"bbc040ccbbcc933585b29701f1af553456bb232586e4de035d52bcbc252a3424",
+			"d5bb313f53074681ea7bff90c5bee28eb73dab3c3845f849415410dc8d789a73"
+		],
+		"wolf-earbud.webp": [
+			"190e1661d0d2ff546bcffd634a01d06a8b11df0a942c751c40931bc5bd080be9",
+			"38cca8fe3fd10e25af6554314740f883c4ccaed51e4dfa72c753c15c01cbf136"
+		],
+		"wolf-fall.webp": [
+			"08e1ae11603a18a90893dc335525395548ee9451bec4078ea97abb7f5944bb1d",
+			"2d86cf8a39b308f01f3b4f832c043fb3e6062912bc0ea8ff9b259dec097944b8"
+		],
+		"wolf-finish.webp": [
+			"4652ab55b95fb4ee535ab0ad03e27eff8b28f752b4b721d8d10ad753651a562d",
+			"41a3516aaecb39dcc9c4d36ac1a7e7f5744151e1dac038e6c3dc7c6e44804913"
+		],
+		"wolf-grab.webp": [
+			"8f3a68321fd34b457c7561eecfd8c24053b2ceff49014c8465a33dafb6d901de",
+			"30146323c02b95dea4a7d4de8a88e77868bce90e8940ab99350b8aa5921e4d97"
+		],
+		"wolf-happy.webp": [
+			"ec813035529277d9c569e20476b9b0a48e32c7b594da514890c29466ce3b2c87",
+			"b0e2001dc0031bae5a2d8fb865bbfd48ce273040ccaf0f328283992c59fc4e41"
+		],
+		"wolf-listen.webp": [
+			"19faad01ac49e5ebbdb6c5fae060cc06abc6cd89c41880418f64f3a05de19d12",
+			"4b897b68905061c3cd2ee1558e3e8179d80964c45029ef7442c7f93687e00d28"
+		],
+		"wolf-morning.webp": [
+			"9db06e70c2d448a8aa540282d3d50c96e2c8a79e9798b68c617988f1d9774907",
+			"7b164f979c6b28ebdbd97a1d142320e1a2f364245be4b27d16f7c82d22261693"
+		],
+		"wolf-run-a.webp": [
+			"7e5a67563b1dad74ddad17b88b8425a7f79393b84aad79ab13326924307b65bc",
+			"d0123cc053aeff96933b346c33f462a3264ac9c91794b672b31c1a806b2ed564"
+		],
+		"wolf-singing.webp": [
+			"e9da96b60aa4c1f49b1a9f6dee4c14ad621a3593b55a74a2ec1ec2384d3a4d01",
+			"a50bc2784947f99467ed8babdacb7f7d74c2484d9de4841213b9e2fde4c159ab"
+		],
+		"wolf-stretch.webp": [
+			"76626e5638f7f01e01afaa6ad2eb7a94523dfb8f22e716964ff9a9f8187f576d",
+			"6c0576e15eac710fb215b11c5f35eedece79ed15c3f000d189fd7d98a047f40f"
+		],
+		"wolf-success.webp": [
+			"c14c378008c6db479783a0ae870091ca3b620bc7a3f77734688b7b9b37d779a4",
+			"0e6fcfcc32e6cd9318a98714cc436730158e010fbe547412e3cf85c48798410b"
+		],
+		"wolf-timer.webp": [
+			"d21402d2199becca7c23004d9943f6cd5be2d8340bcfa82bd6b7051f82bf9537",
+			"d632db95de624eee4cdc3c63f6b175c6efae975fbbcf5b432fbae5eb1ca4f87d"
+		],
+		"wolf-volume.webp": [
+			"d6c92a35e42d89145592008b82ca550b4dfd9968795ebefacfc8606cf5c0a9e1",
+			"464eb59e2334d2c960d0c4b45c5eaa7d2da1d8441960afad5eda11ea8a3d9287"
+		],
+		"wolf-wifi.webp": [
+			"5f321ed12d94c0feb8dcac447bf5f5d11bd541e15ba38573fbf06adf1c2a7103",
+			"72b84da7d9da7bd9133c1fd505e709abd6996ab3e77821bd5718d9b352b9bfa3"
+		]
+	},
+	"unchanged": {
+		"pet_alert.png": "ea631d764753d925b441308be89f379c35a15e1676ec908c7aef7adf95960e4b",
+		"pet_drinking.png": "fc986b0d4ad06c0a8743d7d32327daa22ff46ee9780a84bbfd444dd6358605e4",
+		"pet_idle.png": "68ab7788e7dffd71286a1f5b580aa8d77c39d5e7aa7d9333b177f97f6c2db4bc",
+		"pet_sleepy.png": "282b13e95013e61075e88780be825b39657eba6b4ead71162ead91d86ba14627",
+		"wolf-angry.webp": "b36bb0795bb663f3c00f175ab125108ee72297164dad2cef5df758a68b25a55d",
+		"wolf-approval.webp": "8f36343cfd245b9ac6ca725c5a57815c40bf85342eb716e148f3a6b5c9e4f652",
+		"wolf-bell.webp": "ba85e182f7699e5bee80579de440577b0f0f58e09fd3167dc9c05c05f14508fe",
+		"wolf-blink.webp": "ec5341b3cc6a3d4f149ded119b9e3d0b92a936c1497a239871fcf9a150aef797",
+		"wolf-bluetooth.webp": "e5880903ca47225bc501acb8eb8465df0ccbd3581b8841a555a7cabe5ef262fc",
+		"wolf-bow.webp": "c4f4e3a59bd2f3070775e68e40242f8bb645f518f7571590c70c0d2b54e1c75a",
+		"wolf-brace.webp": "c7f5e2c26bb4a60801af931a70879c2ab51bc74ece5fe0b5dc33c90eb857e956",
+		"wolf-calendar.webp": "d519bce61ac3c1bb66ae1a2b0b813d54979ba16ac258d47fa6780e297e471cd9",
+		"wolf-celebrate.webp": "458863a793c644b1be31b64a82b7274dc7087ab54a935548b66e018292a748d4",
+		"wolf-charge.webp": "6e762a3a58752ddcc3248babe94f3418d90500c5135b9f4c44c7d12b424c24af",
+		"wolf-confused.webp": "2ff545e971b337f29bf46e6ddcaa492a53b30043bc28edee8f73d839b8b0f24e",
+		"wolf-cry.webp": "48623cdc6e0aa07a15ff69af5b502791bcb777bcbe58149eff66e3e9e64aa1ee",
+		"wolf-dangle.webp": "389f61c06ca8e21281c766d9f64c3a117383db66f118d2edf98070cbe0d076d6",
+		"wolf-determined.webp": "f102164c283e7ecf213f61272ce842bbd536064d3d065378d2ee9dc7108a0bc0",
+		"wolf-download.webp": "fd7cb8fbb1f109981e124a207c1ee0efd1179f6fa8acea7a5acbc92de5a97443",
+		"wolf-excited.webp": "ed092a0c26c4ffc826d0de120eff15f33cb6ca9f8c3b242dfc11db260e0c5f30",
+		"wolf-flight.webp": "426de2e27a0c23213aae91d2f4317a33c827006aadf63ee2182a5ff7eec19a89",
+		"wolf-flustered.webp": "1a89fc32511b8f6002921eb5b4e71acb357a3d2e714bdd77cbcb2e3908ceacd9",
+		"wolf-focus.webp": "e2afbe09d6f7639017bfe90ac0a523ec17b8c95af797e222da634fc7ea4a1d7f",
+		"wolf-happy-alt.webp": "d1b3475c8a16970865b2c8055754e33c08ad51faff9a8097f592187300652cf2",
+		"wolf-hungry.webp": "5a9cad67696ccceca6935f82590df8007bc49fb84f5e50fe92bcfc94a78b1586",
+		"wolf-hydrated.webp": "fb7309b71b85ad5d1afc1b3f233a02d250d429d6ee5d3cd04689eb743a8edf83",
+		"wolf-keyboard.webp": "ba13e06edf7019ae54cf72c67839c2c497039708693aa3b140c781b9551735b2",
+		"wolf-land.webp": "afb9c67cd668c6aac8227ed9e309a172f62c2eff0c031fa299fe9944b9de82c7",
+		"wolf-love.webp": "4d2f51f06da71555c846606684d1995348fd03cdc772dee5b8ff85b4e2292a17",
+		"wolf-low-power.webp": "abe7e99fd6b2c94631cb63e1fdd2d0fffb93cf7a6d27cddabf6c156952327a21",
+		"wolf-mail.webp": "6b48d397448d79e11e2a7afc4721c22e918e5ed31c1001bf3918c9940d9ac623",
+		"wolf-mic.webp": "241b9444103029a5315aaa17a5d0d0754e9e93ff9a3a091a72bb3f2bc17230c1",
+		"wolf-music-pause.webp": "71a16a7ef93ae0b8d89bb0cb625bae004d4918315ecbfb4a4c941b2d46bae1ff",
+		"wolf-music.webp": "e7b154b2ac250a7908099b750eaa7d9743e487510e3329d1b631da51e5b2280a",
+		"wolf-mute.webp": "f403d45c1b1382189cb0c4235c2c926bd0f31e3ca919b816f5ff9c54a950f75d",
+		"wolf-offline.webp": "377f575c3f4526e6d9cc4d3e0ef46983ce109ddecc0699338c23d896bb29ffb1",
+		"wolf-pat.webp": "224bd8777b53fbbbe23c847f835d035550cfce0ed2ef41326f2992fd6a68a88e",
+		"wolf-peek.webp": "0c0abd5c07410bc66cfb3d96f05579a29d1cd31fbb1693b38bb8b77e83d775a1",
+		"wolf-pout.webp": "201daffef091fc572957d9131a7c7e8d4c17588fa1d62bb3b4b6fa350f3205ef",
+		"wolf-read.webp": "b59891f8c29eaec4194552f2f61a69b4e09611b8b80941fb3163656968a13503",
+		"wolf-reject.webp": "2c6b6f8572d7f818a51cfc244efde07cb6ced0c2476a257a19ec48f72017e852",
+		"wolf-reminder.webp": "b0aeea0d89f14f26b1b5b04704f5860276934f5125762710e8142db45923c26b",
+		"wolf-run-b.webp": "0180f51b1c7fd237d5e5200a070366d4c4756783fa0bf603002f38ebae8aacd1",
+		"wolf-sad.webp": "37c951468be35a56aaa92003b2633ab2c208a45ca2cdc4f877d11e62547c94e6",
+		"wolf-salute.webp": "a45e17ef540b51248033c5e9b436e6b99377c58fd15baaa76db37de9dfc8175b",
+		"wolf-scared.webp": "e5cf61ac1f8a0af6d1657cd927252831528d4e56f979eb885cccd17a5a77d74f",
+		"wolf-search.webp": "fca642c3361627731d332e0ecc3626ade66769869611851acf7996a9b282889a",
+		"wolf-shiver.webp": "73a0bef376ab0772cdee625b7260c6d65284b82cbe46ffa8018a9b6937f7e55f",
+		"wolf-shy.webp": "aea83acc738420661083b12d22d2c523d37ea9a1a2b67ee08819e44a66cff5e6",
+		"wolf-sit.webp": "8af0923a8828716f2fbc815f7d21138d61ac002502794fde3aeeb2ec1de9d3c7",
+		"wolf-sleepy.webp": "7a8b2a6376374d990db13d2645c681e199be6e969d1dae767ab43854acec615b",
+		"wolf-smug.webp": "fdc9ee847d5f9274d69e874bfac625e629859bae376f90c9f6ebc322a44f2ec3",
+		"wolf-snack.webp": "eced052dae91d3d307056835ed09e5b3f1427157547469b7ac648162ebbf9c33",
+		"wolf-snooze.webp": "ea40299c9ebc1eaf0031a4012d069a4693a17b3b87f4a7b3a2577a4eb574c914",
+		"wolf-step-a.webp": "9d8ac2b6d2ebc12fc9fcc05cf85937bf5f51419ffd9496bada8eb14d8dbd0d96",
+		"wolf-step-b.webp": "e0c29a0726418bb013b834ccd796d7df3234d5d6ac5c4d32a38e270a88b077ed",
+		"wolf-swing.webp": "a1527d956dc08a57b90e058525692dae869d2412ae774b37c72241c8b3627dbb",
+		"wolf-talk-open.webp": "70de567ea02a282f00c7eaad2e84caf64fb0c6954c32ec815a62eeca42209f8a",
+		"wolf-talk.webp": "239b9451f7e6e721a8ac61251bf78039a7e03655d08764e74be81f2ea817ae31",
+		"wolf-task.webp": "1bb325a853a415c52f662a4beba49ef5440ea6b15525044d302a6152923d964c",
+		"wolf-think.webp": "907e7bf244a05214f81a88e0356da2a8a26bafe595f84c52c02e12a6c8981173",
+		"wolf-upload.webp": "3f162d0fba68a9783cdcc2229653ae2b8a2a1c8459019bd831990307ead9b8e0",
+		"wolf-video.webp": "80a355d85d86429dee9fe1f34d0cdfe5dc082f432f0a940a72587073acd2e6d9",
+		"wolf-water.webp": "56d7d496fb9ac8169878d29451304bdc5da0d3dcdcca81a9841df8a3c443f19b",
+		"wolf-wink.webp": "9c96eadf94e5a0f0d1610c93efc509cc20f17b8ea9dc4546a08a465127c9e246",
+		"wolf-worried.webp": "5b1d0040ed84f5761b7d86f636130820d49f1f8f2a6b54d591e830fc5f69dd3a",
+		"wolf-write.webp": "09f48739c2b4b9804baf3337f73e5fbfd687238b5c605705a28399690da29b37",
+		"wolf-yawn.webp": "2224c147041769138986c6f6953c2dfb0e7bc2f7c118bb1fe0b32e1232ad94f2"
+	}
+}

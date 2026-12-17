@@ -25,7 +25,10 @@ export async function verifyLxk({ view, invoke, waitFor, mode }) {
 	const path = `${root}/com.heyyczer.dynamicisland/coopanion/portable/resources/app/node_modules/cortico-world-desktop-pet/web/lxk/poses/idle.webp`;
 	const old = mode === "predecessor";
 	const figures = await (await fetch(new URL("/api/figures", origin), { redirect: "error" })).json();
-	assert.equal(figures.filter((f) => f.id === "lxk").length, old ? 0 : 1);
+	assert.equal(
+		figures.filter((f) => f.id === "lxk").length,
+		old && process.env.ISLAND_QA_BADGE_RELEASE !== "true" ? 0 : 1,
+	);
 	assert(
 		figures.some((f) => f.id === "ruian-wolf"),
 		"original Wolf still offered",

@@ -12,8 +12,10 @@ use tauri::{Emitter, Manager, WebviewWindow};
 
 const PACKAGE_URL: &str = "https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.58/Coopanion-0.2.28-starry-wolf-win-x64-portable.zip";
 const PACKAGE_SHA: &str = "38f6c618e845864b0dcddad1193c84802ca624f4176bf9dc348b4154e0317631";
-const NATIVE_TREE: &str = "099abb16ac89de9245b3bd1cecda962c15e5a2e94a17d20731bb3db1631f09c1";
-pub(super) const PET_TREE: &str = "078aaa7fefdf604435fddfe4f9f9c80767ea30718a9009923966c754fb1a6bd7";
+const NATIVE_TREE: &str = "ebab380dfb8687dafdf9ec224f0bf5807a3ce1b5c6604cce5d868ff0e7d6fabd";
+pub(super) const PET_TREE: &str = "41d3bb97b138dd4c0967f7043ec67238d9d59cee8f7ee28924828835d1386345";
+pub(super) const NATIVE_TREE_PRE_BADGE: &str = "099abb16ac89de9245b3bd1cecda962c15e5a2e94a17d20731bb3db1631f09c1";
+pub(super) const PET_TREE_PRE_BADGE: &str = "078aaa7fefdf604435fddfe4f9f9c80767ea30718a9009923966c754fb1a6bd7";
 pub(super) const NATIVE_TREE_PRE_LXK: &str = "22d31b46042ec75b3b1a8a92cab7f3339c0b8212407a37ac01ae242ff7964b61";
 pub(super) const PET_TREE_PRE_LXK: &str = "f38f9915814b7f58c62ab021c9e4944d609470ffb7a99d210a4d1b496181b3cf";
 const PREVIOUS_NATIVE_TREE: &str = "2ddcfb5eff4273bf1e52ee8d623a0328df68ea18a8d9fc83345d8d4fc7b74897";
@@ -166,7 +168,7 @@ fn apply_native(root: &Path) -> Result<(), &'static str> {
     for &(relative, bytes) in PATCHES {
         fs::write(module.join(relative), bytes).map_err(disk_error)?;
     }
-    let expected = if source == PET_TREE_PRE_LXK { PET_TREE } else { NATIVE_TREE };
+    let expected = if matches!(source.as_str(), PET_TREE_PRE_LXK | PET_TREE_PRE_BADGE) { PET_TREE } else { NATIVE_TREE };
     if !portable_tree(root).is_ok_and(|tree| tree == expected) {
         return Err("checksum");
     }
@@ -195,7 +197,7 @@ pub(super) fn needs_update(tree: &str) -> bool {
     is_patch_source(tree) || tree == super::LEGACY_COO_TREE_SHA256
 }
 fn is_patch_source(tree: &str) -> bool {
-    matches!(tree, PACKAGE_TREE | NATIVE_TREE_PRE_LXK | PET_TREE_PRE_LXK | PREVIOUS_NATIVE_TREE | NATIVE_TREE_0962 | NATIVE_TREE_0961)
+    matches!(tree, PACKAGE_TREE | NATIVE_TREE_PRE_BADGE | PET_TREE_PRE_BADGE | NATIVE_TREE_PRE_LXK | PET_TREE_PRE_LXK | PREVIOUS_NATIVE_TREE | NATIVE_TREE_0962 | NATIVE_TREE_0961)
 }
 fn disk_error(e: io::Error) -> &'static str {
     match e.raw_os_error() {

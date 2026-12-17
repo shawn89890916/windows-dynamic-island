@@ -117,9 +117,14 @@ try {
 				"automatic trusted plugin installation without settings clicks",
 				300000,
 			);
+			const badge = process.env.ISLAND_QA_BADGE_RELEASE === "true" ? await import("./verify-ruian-badge.mjs") : null;
 			const upgraded = process.env.ISLAND_QA_LXK_UPGRADE === "true" && mode === "again";
 			const expectedFigure = upgraded ? "coo" : mode === "again" ? "lxk" : "ruian-wolf";
 			if (upgraded) {
+				if (badge) {
+					await badge.verifyBadge("before");
+					await badge.testExistingProfile(false);
+				}
 				await waitFor(async () => {
 					const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
 					return state?.nativeDock && !state.hidden && state.figure === expectedFigure;
@@ -194,6 +199,10 @@ try {
 			assert.equal((await getView("settings"))?.close, undefined, "no settings page left open");
 			const { verifyLxk } = await import("./verify-pet-lxk.mjs");
 			await verifyLxk({ view, invoke, waitFor, mode });
+			if (badge) {
+				await badge.verifyBadge(mode === "predecessor" ? "before" : "after");
+				if (mode === "predecessor" || upgraded) await badge.testExistingProfile(mode === "predecessor");
+			}
 			await invoke(view, "coopanion_control", { action: "stop", data: {} });
 		}
 		assert.equal(
