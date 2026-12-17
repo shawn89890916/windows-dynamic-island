@@ -109,6 +109,7 @@ async function port() {
 	await new Promise((resolve) => socket.close(resolve));
 	return String(n);
 }
+const pixelFailures = [];
 for (const dpr of [1, 2]) {
 	const profile = join(dir, `profile-${dpr}`);
 	const report = join(dir, `report-${dpr}.json`);
@@ -139,11 +140,15 @@ for (const dpr of [1, 2]) {
 		const proof = JSON.parse(await readFile(report, "utf8"));
 		console.log("Isolated native renderer:", JSON.stringify(proof));
 		assert.equal(proof.ok, true);
+		assert.equal(proof.samples?.length, 6);
 		assert.equal(code, 0);
+		pixelFailures.push(...(proof.pixelFailures ?? []).map((x) => [dpr, ...x]));
 	} finally {
 		clearTimeout(watchdog);
 	}
 }
+
+assert.deepEqual(pixelFailures, [], "All six skins must meet the documented visible-pixel margins at both DPIs");
 
 // This self-contained function is prepended only to the disposable QA process's host module.
 async function observer() {
@@ -254,19 +259,46 @@ async function observer() {
 				const p = Math.sqrt(bmp.length / (4 * shape.width * shape.height));
 				const w = Math.round(shape.width * p),
 					h = Math.round(shape.height * p);
-				let minx = w,
-					maxx = 0,
-					miny = h,
-					maxy = 0;
-				for (let y = 0; y < h; y++)
-					for (let x = 0; x < w; x++) {
-						const ix = (y * w + x) * 4;
-						if (bmp[ix + 3] < 180 || (bmp[ix] < 20 && bmp[ix + 1] < 20 && bmp[ix + 2] < 20)) continue;
+
+				// Windows/WebView occasionally composits the cursor inside capturePage.
+				// Keep the raw photograph, but measure the connected opaque body
+				// separately from disconnected pixels (the stock Coo eyes are
+				// inside its body's detected rectangle and do not alter that box).
+				const mask = new Uint8Array(w * h);
+				for (let n = 0; n < mask.length; n++) {
+					const q = n * 4;
+					if (bmp[q + 3] >= 180 && (bmp[q] >= 20 || bmp[q + 1] >= 20 || bmp[q + 2] >= 20)) mask[n] = 1;
+				}
+				const components = [];
+				for (let n = 0; n < mask.length; n++) {
+					if (!mask[n]) continue;
+					const q = [n];
+					mask[n] = 0;
+					let minx = w,
+						miny = h,
+						maxx = 0,
+						maxy = 0;
+					for (let k = 0; k < q.length; k++) {
+						const x = q[k] % w,
+							y = Math.floor(q[k] / w);
 						minx = Math.min(minx, x);
-						maxx = Math.max(maxx, x + 1);
 						miny = Math.min(miny, y);
+						maxx = Math.max(maxx, x + 1);
 						maxy = Math.max(maxy, y + 1);
+						for (let j = Math.max(0, y - 1); j <= Math.min(h - 1, y + 1); j++) {
+							for (let i = Math.max(0, x - 1); i <= Math.min(w - 1, x + 1); i++) {
+								const k = j * w + i;
+								if (mask[k]) {
+									mask[k] = 0;
+									q.push(k);
+								}
+							}
+						}
 					}
+					components.push({ count: q.length, minx, miny, maxx, maxy });
+				}
+				components.sort((a, b) => b.count - a.count);
+				const { minx, miny, maxx, maxy } = components[0] ?? {};
 				assert(maxx - minx > 3 && maxy - miny > 3, `real silhouette ${id}`);
 				return {
 					left: (minx * clip.width) / w - 9,
@@ -274,6 +306,7 @@ async function observer() {
 					top: (miny * clip.height) / h - 10,
 					bottom: (maxy * clip.height) / h - 10,
 					x: target.x,
+					parts: components.slice(0, 6),
 					png: snap.toPNG(),
 				};
 			};
@@ -291,12 +324,16 @@ async function observer() {
 			}
 			(proof.samples ??= []).push({ id, rect: [rect.width, rect.height], before: a, expanded: b, returned: c });
 			status();
-			for (const q of [a, b, c]) {
-				assert(q.top <= -0.4 && q.top >= -8, `head peeks without clipping: ${id}, ${q.top}`);
-				assert(Math.abs(q.bottom - rect.height) < 2.3, `feet meet small island bottom: ${id}, ${q.bottom}`);
-				assert(q.left >= -2 && q.right <= rect.width + 2, `full width fits: ${id}`);
+
+			const failures = (proof.pixelFailures ??= []);
+			for (const [i, q] of [a, b, c].entries()) {
+				if (!(q.top <= -0.4 && q.top >= -8)) failures.push([id, i, "head", q.top]);
+				if (!(Math.abs(q.bottom - rect.height) < 2.3)) failures.push([id, i, "feet", q.bottom]);
+				if (!(q.left >= -2 && q.right <= rect.width + 2)) failures.push([id, i, "width", q.left, q.right]);
 			}
-			assert(Math.abs(a.top - b.top) < 2 && Math.abs(c.bottom - b.bottom) < 2);
+			if (!(Math.abs(a.top - b.top) < 2 && Math.abs(c.bottom - b.bottom) < 2)) {
+				failures.push([id, "horizontal animation changed vertical pixels", a.top, b.top, c.bottom, b.bottom]);
+			}
 			status();
 		}
 		proof.ok = true;
