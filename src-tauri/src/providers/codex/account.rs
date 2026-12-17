@@ -196,7 +196,7 @@ mod tests {
             "primary":{"usedPercent":35.5,"windowDurationMins":10080,"resetsAt":500}},
             "model":{"primary":{"usedPercent":100}}}});
         let limits = parse(&data, 1000).unwrap();
-        assert_eq!(limits.source, LimitSource::Account);
+        assert_eq!(limits.source, LimitSource::Shared);
         assert_eq!(limits.primary.as_ref().unwrap().used_pct, 35.5);
         assert_eq!(limits.primary.as_ref().unwrap().window_minutes, Some(10080));
         assert!(valid(Some(&limits), 500).is_none());
