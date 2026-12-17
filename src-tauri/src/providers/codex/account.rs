@@ -1,6 +1,6 @@
 //! Read the signed-in account through the official Codex app-server protocol.
 //! Never open auth files, persist account identifiers, or log RPC payloads.
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::process::Stdio;
 use std::time::Duration;
 
@@ -25,7 +25,6 @@ impl Refresh {
     pub(super) fn current(
         &mut self,
         hub: &Hub,
-        home: &Path,
         now: u64,
         local: Option<&Limits>,
     ) -> Option<Limits> {
@@ -46,20 +45,17 @@ impl Refresh {
         }
         if self.pending.is_none() && now >= self.due {
             self.due = now + PERIOD;
-            if home.is_dir()
-                && hub
-                    .app()
-                    .state::<Settings>()
-                    .get("module.ai-agents.enabled")
-                    .and_then(|v| v.as_bool())
-                    != Some(false)
+            if hub
+                .app()
+                .state::<Settings>()
+                .get("module.ai-agents.enabled")
+                .and_then(|v| v.as_bool())
+                != Some(false)
             {
                 let (tx, rx) = oneshot::channel();
                 self.pending = Some(rx);
-                let home = home.to_owned();
                 tauri::async_runtime::spawn(async move {
-                    let response =
-                        tokio::time::timeout(Duration::from_secs(15), request(home)).await;
+                    let response = tokio::time::timeout(Duration::from_secs(15), request()).await;
                     let _ = tx.send(response.ok().flatten());
                 });
             } else {
@@ -112,13 +108,12 @@ fn executable() -> Option<PathBuf> {
         .find(|path| path.is_file())
 }
 
-async fn request(home: PathBuf) -> Option<Limits> {
+async fn request() -> Option<Limits> {
     let mut cmd = tokio::process::Command::new(executable()?);
     #[cfg(windows)]
     cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
     let mut child = cmd
         .args(["app-server", "--listen", "stdio://"])
-        .current_dir(home)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())
@@ -159,8 +154,15 @@ fn parse(result: &Value, updated_at: u64) -> Option<Limits> {
         return None;
     }
     // Plan type and window length alone cannot prove that ChatGPT is included.
+    let plan = bucket["planType"].as_str().or(result["planType"].as_str());
     let source = match bucket["limitName"].as_str() {
         Some(name) if name.eq_ignore_ascii_case("Shared Usage") => LimitSource::Shared,
+        _ if plan.is_some_and(|v| {
+            matches!(v.to_ascii_lowercase().as_str(), "plus" | "pro" | "business")
+        }) =>
+        {
+            LimitSource::Shared
+        }
         _ => LimitSource::Account,
     };
     let window = |w: &Value| {
@@ -201,8 +203,23 @@ mod tests {
     }
 
     #[test]
+    fn shared_scope_requires_explicit_label_or_supported_chatgpt_plan() {
+        for plan in ["plus", "pro", "business"] {
+            let response = json!({"rateLimits":{"planType":plan,"limitId":"codex",
+                "primary":{"usedPercent":42,"windowDurationMins":300,"resetsAt":9999999999}}});
+            assert_eq!(parse(&response, 1).unwrap().source, LimitSource::Shared);
+        }
+        let response = json!({"rateLimits":{"planType":"unknown","limitId":"codex",
+            "primary":{"usedPercent":42}}});
+        assert_eq!(parse(&response, 1).unwrap().source, LimitSource::Account);
+        let response = json!({"rateLimits":{"limitName":"Shared Usage","limitId":"codex",
+            "primary":{"usedPercent":42}}});
+        assert_eq!(parse(&response, 1).unwrap().source, LimitSource::Shared);
+    }
+
+    #[test]
     fn legacy_and_explicit_scope_and_expiration() {
-        let data = json!({"rateLimits":{"limitName":"Shared Usage",
+        let data = json!({"rateLimits":{"planType":"plus",
             "primary":{"usedPercent":100,"resetsAt":10},
             "secondary":{"usedPercent":55,"resetsAt":20}}});
         let limits = parse(&data, 10000).unwrap();
