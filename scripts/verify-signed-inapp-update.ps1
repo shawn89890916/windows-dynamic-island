@@ -7,12 +7,20 @@ $pet = (Resolve-Path 'candidate/Dynamic.Island.Pet-Setup.exe').Path
 $proc = Start-Process $pet -ArgumentList @('/S',"/D=$target") -Wait -PassThru
 $env:ISLAND_QA_EXE = Join-Path $target 'dynamic-island.exe'
 if ($proc.ExitCode -ne 0 -or !(Test-Path -LiteralPath $env:ISLAND_QA_EXE)) { throw 'Pet fixture installation failed' }
-$zip = "candidate/Dynamic.Island_${env:VERSION}_x64-portable.zip"
-$expanded = Join-Path $env:RUNNER_TEMP 'verified-portable'
-Expand-Archive -LiteralPath $zip -DestinationPath $expanded
-$verifiedExe = Join-Path $expanded 'Dynamic Island/dynamic-island.exe'
-$exactHash = (Get-FileHash -LiteralPath $verifiedExe).Hash
-if ((Get-FileHash -LiteralPath $env:ISLAND_QA_EXE).Hash -ne $exactHash) { throw 'Pet installer host is not the exact signed candidate host' }
+# Measure the actual expected executable in the ordinary NSIS package.
+# Portable archives can instead retain Tauri's different bundle-type metadata.
+Start-Sleep -Seconds 3
+$regular = (Resolve-Path "candidate/Dynamic.Island_${env:VERSION}_x64-setup.exe").Path
+$petHash = (Get-FileHash -LiteralPath $env:ISLAND_QA_EXE).Hash
+$ordinary = Start-Process $regular -ArgumentList @('/S','/UPDATE',"/D=$target") -Wait -PassThru
+if ($ordinary.ExitCode -ne 0) { throw 'Could not stage exact ordinary NSIS host' }
+$exactHash = (Get-FileHash -LiteralPath $env:ISLAND_QA_EXE).Hash
+if ($petHash -ne $exactHash) { throw 'Exact standard and Pet NSIS host binaries differ' }
+# Ordinary /UPDATE clears the explicit Pet installation marker. Restore it by
+# running the original signed Pet NSIS, not by bypassing installer consent.
+Start-Sleep -Seconds 3
+$proc = Start-Process $pet -ArgumentList @('/S',"/D=$target") -Wait -PassThru
+if ($proc.ExitCode -ne 0 -or (Get-FileHash -LiteralPath $env:ISLAND_QA_EXE).Hash -ne $exactHash) { throw 'Pet reinstallation failed to preserve exact NSIS host' }
 [IO.File]::WriteAllText((Join-Path (Resolve-Path candidate).Path 'host-sha256.txt'), $exactHash.ToLowerInvariant())
 $fixture = (Resolve-Path 'updater-predecessor/dynamic-island.exe').Path
 if ((Get-Item -LiteralPath $fixture).VersionInfo.ProductVersion -notlike '0.9.66*') { throw 'Wrong isolated QA predecessor version' }
