@@ -1,0 +1,57 @@
+name: Replay exact signed 0.9.67 updater fixture
+on:
+  push:
+    branches: [review/pet-updater-acceptance-0967-bounded]
+permissions:
+  contents: read
+  actions: read
+env:
+  VERSION: '0.9.67'
+  SOURCE_SHA: dcf039ceb4bee618e76be82321c684c8751208f2
+  EXACT_RECEIPT: 1f8592f16518ab3959921c8a9d8003c6f505b2451c9fb1a5fbb91510f09eab58
+jobs:
+  updater:
+    name: Verify actual signed in-app update and Pet recovery
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/pet-updater-acceptance-0967-bounded' && github.event.after == github.sha && !github.event.deleted && !github.event.forced
+    environment: windows-signed-candidate
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49966391357
+          name: island-0967-signed-host-${{ env.SOURCE_SHA }}
+          path: sealed
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49966391357
+          name: island-0967-updater-test-only-${{ env.SOURCE_SHA }}
+          path: predecessor-envelope
+      - name: Verify and open the same two sealed artifacts
+        shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $digests = @{ '17077475389' = 'sha256:aa7ee0f14d203a8ea9ee6fa49ca1299f3513914861f522bd612209514f81239b'; '17076886261' = 'sha256:9a31048f3673458e366bd3f4bc2cb7368edd808e8624b3b7588de2a038a7590d' }
+          foreach ($pair in $digests.GetEnumerator()) {
+            $a = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$($pair.Key)" | ConvertFrom-Json
+            if ($a.digest -ne $pair.Value -or $a.expired -or $a.workflow_run.head_sha -ne $env:SOURCE_SHA -or $a.workflow_run.id -ne 49966391357) { throw 'Different artifacts' }
+          }
+          node scripts/seal-release-candidate.mjs unseal sealed candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          $receipt = node scripts/release-candidate.mjs verify candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          if ($receipt -ne $env:EXACT_RECEIPT) { throw 'Different signed candidate' }
+          New-Item -ItemType Directory -Path updater-predecessor | Out-Null
+          $env:GITHUB_SHA = $env:SOURCE_SHA
+          node scripts/seal-updater-fixture.mjs decrypt predecessor-envelope/updater-predecessor.bin updater-predecessor/dynamic-island.exe
+      - name: Exercise the actual native updater with the signed installer
+        shell: pwsh
+        run: ./scripts/verify-signed-inapp-update.ps1
