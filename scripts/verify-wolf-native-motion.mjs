@@ -233,6 +233,79 @@ async function observer() {
 					Math.abs(b.bottom - target.y - target.height + 1) < 3.3 &&
 					Math.abs(b.center - target.x - target.width / 2) < 3.5,
 			);
+			if (ISLAND_QA_YYQ === "true" && process.env.ISLAND_QA_PET_GEOMETRY === "true") {
+				const pos = await evaluate("({x:screenX,y:screenY})");
+				const clip = {
+					x: Math.max(0, Math.floor(target.x - pos.x - 9)),
+					y: Math.max(0, Math.floor(target.y - pos.y - 10)),
+					width: Math.ceil(target.width + 18),
+					height: Math.ceil(target.height + 20),
+				};
+				const snap = await wc.capturePage(clip);
+				const bmp = snap.toBitmap(),
+					shape = snap.getSize();
+				const p = Math.sqrt(bmp.length / (4 * shape.width * shape.height));
+				const w = Math.round(shape.width * p),
+					h = Math.round(shape.height * p);
+
+				// Windows/WebView occasionally composits the cursor inside capturePage.
+				// Keep the raw photograph, but measure the connected opaque body
+				// separately from disconnected pixels (the stock Coo eyes are
+				// inside its body's detected rectangle and do not alter that box).
+				const mask = new Uint8Array(w * h);
+				for (let n = 0; n < mask.length; n++) {
+					const q = n * 4;
+					if (bmp[q + 3] >= 180 && (bmp[q] >= 20 || bmp[q + 1] >= 20 || bmp[q + 2] >= 20)) mask[n] = 1;
+				}
+				const components = [];
+				for (let n = 0; n < mask.length; n++) {
+					if (!mask[n]) continue;
+					const q = [n];
+					mask[n] = 0;
+					let minx = w,
+						miny = h,
+						maxx = 0,
+						maxy = 0;
+					for (let k = 0; k < q.length; k++) {
+						const x = q[k] % w,
+							y = Math.floor(q[k] / w);
+						minx = Math.min(minx, x);
+						miny = Math.min(miny, y);
+						maxx = Math.max(maxx, x + 1);
+						maxy = Math.max(maxy, y + 1);
+						for (let j = Math.max(0, y - 1); j <= Math.min(h - 1, y + 1); j++) {
+							for (let i = Math.max(0, x - 1); i <= Math.min(w - 1, x + 1); i++) {
+								const k = j * w + i;
+								if (mask[k]) {
+									mask[k] = 0;
+									q.push(k);
+								}
+							}
+						}
+					}
+					components.push({ count: q.length, minx, miny, maxx, maxy });
+				}
+				components.sort((a, b) => b.count - a.count);
+				const { minx, miny, maxx, maxy } = components[0] ?? {};
+				assert(maxx - minx > 3 && maxy - miny > 3, "actual connected pet body");
+				const pixels = {
+					top: clip.y + pos.y + (miny * clip.height) / h,
+					bottom: clip.y + pos.y + (maxy * clip.height) / h,
+					width: ((maxx - minx) * clip.width) / w,
+					height: ((maxy - miny) * clip.height) / h,
+					center: clip.x + pos.x + ((minx + maxx) * clip.width) / (2 * w),
+				};
+				assert(
+					pixels.width > 2 &&
+						pixels.height > 2 &&
+						pixels.width <= target.width + 1 &&
+						pixels.top >= Math.max(pos.y, target.y - 8) - 0.1 &&
+						Math.abs(pixels.bottom - target.y - target.height) < 2.3 &&
+						Math.abs(pixels.center - target.x - target.width / 2) < 3.5,
+					`Visible native body must fully fit around the target, ${JSON.stringify({ pixels, target })}`,
+				);
+				return pixels;
+			}
 			assert(b.width > 2 && b.height > 2 && b.width < target.width + 1 && b.height < target.height + 5);
 			return b;
 		};

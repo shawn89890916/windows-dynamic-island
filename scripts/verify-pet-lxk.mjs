@@ -24,16 +24,14 @@ export async function verifyLxk({ view, invoke, waitFor, mode }) {
 	const root = process.env.LOCALAPPDATA;
 	const path = `${root}/com.heyyczer.dynamicisland/coopanion/portable/resources/app/node_modules/cortico-world-desktop-pet/web/lxk/poses/idle.webp`;
 	const old = mode === "predecessor";
+	const oldHasLxk = process.env.ISLAND_QA_BADGE_RELEASE === "true" || process.env.ISLAND_QA_OFFICIAL_CREST === "true";
 	const figures = await (await fetch(new URL("/api/figures", origin), { redirect: "error" })).json();
-	assert.equal(
-		figures.filter((f) => f.id === "lxk").length,
-		old && process.env.ISLAND_QA_BADGE_RELEASE !== "true" ? 0 : 1,
-	);
+	assert.equal(figures.filter((f) => f.id === "lxk").length, old && !oldHasLxk ? 0 : 1);
 	assert(
 		figures.some((f) => f.id === "ruian-wolf"),
 		"original Wolf still offered",
 	);
-	if (!old) {
+	if (!old || oldHasLxk) {
 		const pose = await fetch(new URL("/web/lxk/poses/idle.webp", origin), { redirect: "error" });
 		assert(pose.ok, "embedded local-only pose is served by the native wardrobe");
 		for (const bytes of [await readFile(path), Buffer.from(await pose.arrayBuffer())]) {

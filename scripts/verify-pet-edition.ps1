@@ -87,12 +87,19 @@ foreach ($mode in $modes) {
   $saved = (Get-FileHash $settings).Hash
 }
 
+$nativeErrors = @()
 if ($env:ISLAND_QA_YYQ -eq 'true' -and !$upgrade) {
-  & $launcher.FullName --integrity Medium --direct node.exe scripts/verify-wolf-native-motion.mjs
-  if ($LASTEXITCODE) { throw 'Actual YYQ desktop and dock motion failed' }
+  try {
+    & $launcher.FullName --integrity Medium --direct node.exe scripts/verify-wolf-native-motion.mjs
+    if ($LASTEXITCODE) { throw 'Actual YYQ desktop and dock motion failed' }
+  } catch { $nativeErrors += "Native motion: $_" }
 }
 
 if ($env:ISLAND_QA_PET_GEOMETRY -eq 'true' -and !$upgrade) {
-  & $launcher.FullName --integrity Medium --direct node.exe scripts/verify-all-pet-ink-win.mjs
-  if ($LASTEXITCODE) { throw 'Native silhouette and geometry proof failed' }
+  try {
+    & $launcher.FullName --integrity Medium --direct node.exe scripts/verify-pet-ink-on-established-bridge.mjs
+    if ($LASTEXITCODE) { throw 'Native silhouette and geometry proof failed' }
+  } catch { $nativeErrors += "Native alpha: $_" }
 }
+
+if ($nativeErrors.Count) { throw ($nativeErrors -join [Environment]::NewLine) }
