@@ -1,7 +1,7 @@
-name: Record actual Island Pet installer
+name: Record actual Island Pet experience
 on:
   push:
-    branches: [review/record-island-pet]
+    branches: [review/record-island-pet-full]
 permissions:
   contents: read
 jobs:
@@ -9,6 +9,9 @@ jobs:
     runs-on: windows-2025
     timeout-minutes: 16
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -26,10 +29,27 @@ jobs:
           mkdir capture
           & $ffmpeg -v warning -f gdigrab -framerate 30 -i desktop -t 4 -an -vf 'scale=1280:-2' -c:v libx264 -preset ultrafast -movflags +faststart capture/setup-proof.mp4
           if ($LASTEXITCODE) { throw 'Capture failed' }
-          & $ffmpeg -v error -i capture/setup-proof.mp4 -frames:v 1 capture/setup-proof.png
+          Get-Process -Name 'Island-Pet-0.9.65' -ErrorAction SilentlyContinue | Stop-Process
+          $target = Join-Path $env:RUNNER_TEMP 'IslandPetRecording'
+          $profile = Join-Path $env:APPDATA 'com.heyyczer.dynamicisland'
+          $proc = Start-Process $setup -ArgumentList @('/S',"/D=$target") -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw 'Installer failed' }
+          [IO.File]::WriteAllText((Join-Path $profile 'settings.json'), '{"plugins.installed":[],"app.language":"zh-CN","module.notifications.enabled":false,"island.hideInFullscreen":false,"island.avoidance.enabled":false}')
+          $env:ISLAND_QA_EXE = Join-Path $target 'dynamic-island.exe'
+          $env:ISLAND_FFMPEG = $ffmpeg
+          # Same medium-integrity launch used in the signed-install acceptance.
+          $z = Join-Path $env:RUNNER_TEMP 'gsudo.zip'
+          Invoke-WebRequest https://github.com/gerardog/gsudo/releases/download/v2.6.1/gsudo.portable.zip -OutFile $z
+          if ((Get-FileHash $z).Hash -ne '21130BF178D7B9891207F00BFF56F05B6B363CE9CEC7B2D084E45FB12EE51F44') { throw 'Medium launcher digest mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP 'medium'
+          Expand-Archive $z $dir
+          $g = Get-ChildItem $dir -Recurse -Filter gsudo.exe | Where-Object FullName -Match 'x64' | Select-Object -First 1
+          & $g.FullName --integrity Medium --direct node.exe scripts/record-island-pet.mjs fresh
+          if ($LASTEXITCODE) { throw 'Native recording failed' }
       - uses: actions/upload-artifact@v4
         with:
           name: island-real-capture-proof
           path: capture/
           retention-days: 2
           if-no-files-found: error
+        if: always()
