@@ -127,11 +127,6 @@ try {
 				console.log("Actual native state", state?.figure, state?.nativeDock, state?.hidden);
 				throw e;
 			});
-			await waitFor(async () => {
-				const target = await view.evalCode('Boolean(document.querySelector("[data-pet-native-target]"))');
-				const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
-				return target && state?.docked && !state.hidden;
-			}, "live native companion target");
 			await waitFor(
 				() =>
 					execFileSync("powershell.exe", ["-NoProfile", "-File", "scripts/verify-pet-hwnd.ps1"], {
@@ -140,6 +135,21 @@ try {
 					}).trim(),
 				"automatic native pet window",
 			);
+			console.log("Verified native pet HWND before any clicks", mode);
+			await sleep(3000);
+			const inspect = () =>
+				view.evalCode(
+					'({target:!!document.querySelector("[data-pet-native-target]"),surface:document.querySelector("[data-island-surface]")?.getBoundingClientRect().toJSON(),hit:!!document.querySelector("[data-pet-native-target] button"),hidden:document.hidden})',
+				);
+			console.log("Pet UI", mode, await inspect());
+			await waitFor(async () => (await inspect()).target, "automatic drop target", 25000);
+			assert.ok((await inspect()).hit, "automatic desktop pet can return to the island");
+			await view.evalCode('document.querySelector("[data-pet-native-target] button").click();true');
+			await waitFor(async () => {
+				const target = await view.evalCode('Boolean(document.querySelector("[data-pet-native-target]"))');
+				const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
+				return target && state?.docked && !state.hidden;
+			}, "live native companion target");
 			assert.equal((await getView("settings"))?.close, undefined, "no settings page left open");
 			await invoke(view, "coopanion_control", { action: "stop", data: {} });
 		}

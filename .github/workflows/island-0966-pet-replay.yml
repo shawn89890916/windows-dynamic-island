@@ -1,0 +1,40 @@
+name: Windows Pet automatic startup and docking replay (sealed)
+on:
+  push:
+    branches: [review/pet-acceptance-0966]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  observe:
+    name: Validate Pet installation, automatic launch and ordinary reinstall
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.event.after == github.sha && github.event.deleted == false && github.event.forced == false
+    environment: windows-signed-candidate
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 49957460731
+          name: island-0966-signed-host-f4a3c67f37821206208e3e59363e1228628d9d3d
+          path: sealed
+      - name: Verify exact sealed signed candidate
+        shell: pwsh
+        env:
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          node scripts/seal-release-candidate.mjs unseal sealed candidate 0.9.66 f4a3c67f37821206208e3e59363e1228628d9d3d $env:GITHUB_REPOSITORY
+          $receipt = node scripts/release-candidate.mjs verify candidate 0.9.66 f4a3c67f37821206208e3e59363e1228628d9d3d $env:GITHUB_REPOSITORY
+          if ($receipt -ne 'b7506a043f48befc28bdb53552f94fc6d56e29eb36930ba0e058925e38997abe') { throw 'Candidate mismatch' }
+      - name: Validate Pet installation, automatic launch and ordinary reinstall
+        shell: pwsh
+        env:
+          VERSION: '0.9.66'
+        run: ./scripts/verify-pet-edition.ps1
