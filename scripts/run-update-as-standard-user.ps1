@@ -139,21 +139,31 @@ public static class IslandStandardDesktop {
   $standard = -not ([Security.Principal.WindowsPrincipal]::new($self).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))
   Write-Output ("Preflight tokenElevation=$elevation isStandard=$standard session=$session expectedSession=$ExpectedSession station=$station desktop=$desktop input=$inputDesktopName")
   if ($self.User.Value -ne $ExpectedSid -or $elevation -ne 0 -or !$standard -or $session -ne $ExpectedSession -or $station -ine 'WinSta0' -or $desktop -ine 'Default' -or $inputDesktopName -ine $desktop) { throw 'Independent standard-user interactive WinSta0 input desktop unavailable; did not attempt an install' }
-  # Refuse an inherited administrator environment, even in the correct token.
-  $profileRoot = [Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)
-  if (!$profileRoot -or (Split-Path $profileRoot -Leaf) -notlike 'IslandQA*') { throw 'Expected separate test user profile' }
-  $profileRoot = [IO.Path]::GetFullPath($profileRoot)
-  # A first logon may not yet have the Known Folders on disk. Decode their
-  # targets without touching another user's profile, then create only our own.
-  $roam = [Environment]::GetFolderPath([Environment+SpecialFolder]::ApplicationData, [Environment+SpecialFolderOption]::DoNotVerify)
-  $local = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData, [Environment+SpecialFolderOption]::DoNotVerify)
-  if (!$roam -or !$local -or [IO.Path]::GetFullPath($roam) -ine (Join-Path $profileRoot 'AppData\Roaming') -or [IO.Path]::GetFullPath($local) -ine (Join-Path $profileRoot 'AppData\Local')) { throw 'Known Folder targets are not inside the new user profile; no directories changed' }
-  $env:USERPROFILE = $profileRoot
-  $env:APPDATA = (New-Item -ItemType Directory -Path $roam -Force).FullName
-  $env:LOCALAPPDATA = (New-Item -ItemType Directory -Path $local -Force).FullName
+  # CreateProcessWithLogonW starts the genuine user's token, but inherits the
+  # parent's USERPROFILE. Verify the loaded profile independently by SID before
+  # resolving Windows' own (%USERPROFILE%-relative) Known Folder definitions.
+  $profileKey = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\ProfileList\' + $ExpectedSid
+  $registeredPath = Get-ItemPropertyValue -LiteralPath $profileKey -Name ProfileImagePath
+  $osPath = [Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)
+  if (!$osPath -or !$registeredPath) { throw 'Verified user has no loaded ProfileImagePath' }
+  $profileRoot = [IO.Path]::GetFullPath([Environment]::ExpandEnvironmentVariables($registeredPath))
+  if ((Split-Path $profileRoot -Leaf) -notlike 'IslandQA*' -or [IO.Path]::GetFullPath($osPath) -ine $profileRoot) { throw 'Verified SID profile disagrees with Windows' }
   $hive = [Microsoft.Win32.Registry]::Users.OpenSubKey($ExpectedSid)
   if (!$hive) { throw 'Temporary test user hive was not loaded' }
   $hive.Dispose()
+
+  # Correct only the inherited expansion variable in this child. Do not
+  # substitute, mock, or edit the Known Folder registry values.
+  $env:USERPROFILE = $profileRoot
+  Remove-Item Env:APPDATA,Env:LOCALAPPDATA -ErrorAction SilentlyContinue
+  $roam = [Environment]::GetFolderPath([Environment+SpecialFolder]::ApplicationData, [Environment+SpecialFolderOption]::DoNotVerify)
+  $local = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData, [Environment+SpecialFolderOption]::DoNotVerify)
+  $ownRoam = [bool]$roam -and [IO.Path]::GetFullPath($roam) -ieq (Join-Path $profileRoot 'AppData\Roaming')
+  $ownLocal = [bool]$local -and [IO.Path]::GetFullPath($local) -ieq (Join-Path $profileRoot 'AppData\Local')
+  Write-Output "Known Folders from Windows API: ownRoaming=$ownRoam ownLocal=$ownLocal"
+  if (!$ownRoam -or !$ownLocal) { throw 'Known Folder targets still do not belong to the verified user; no directories changed' }
+  $env:APPDATA = (New-Item -ItemType Directory -Path $roam -Force).FullName
+  $env:LOCALAPPDATA = (New-Item -ItemType Directory -Path $local -Force).FullName
   if ($Phase -eq 'Preflight') {
     $form = [Windows.Forms.Form]::new()
     try {
