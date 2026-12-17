@@ -1,0 +1,59 @@
+name: Verify private YYQ survives sealed Windows 0.9.70 update
+on:
+  push:
+    branches: [review/pet-yyq-verified-import-0970]
+permissions:
+  contents: read
+  actions: read
+env:
+  VERSION: "0.9.70"
+  SOURCE_SHA: 234ee3ade6eff1ce64fd20954cdd928bb2d8956d
+  CANDIDATE_RUN: "50040151108"
+  CANDIDATE_ARTIFACT: "17109472008"
+jobs:
+  acceptance:
+    name: Preserve genuine existing YYQ in the exact signed release
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/pet-yyq-verified-import-0970' && github.event.after == github.sha && github.event.forced == false
+    environment: windows-signed-candidate
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 20
+      - name: Verify unchanged exact signed build and independent fixture only
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference='Stop'
+          $PSNativeCommandUseErrorActionPreference=$true
+          if ((git rev-parse HEAD^) -ne $env:SOURCE_SHA) { throw 'Wrong source parent' }
+          $changed = @(git diff --name-only $env:SOURCE_SHA HEAD)
+          if (($changed -join '|') -ne '.github/workflows/island-0970-pet-yyq-existing-import.yml|scripts/verify-pet-yyq.mjs') { throw 'Shipping tree changed' }
+          node --check scripts/verify-pet-yyq.mjs
+          $a = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$env:CANDIDATE_ARTIFACT" | ConvertFrom-Json
+          if ($a.expired -or $a.workflow_run.id -ne [long]$env:CANDIDATE_RUN -or $a.workflow_run.head_sha -ne $env:SOURCE_SHA -or $a.digest -ne 'sha256:e6c2d345f45531c2d975b9cb56138dce8b7f0772083b5fd2281b56a80e7389a1') { throw 'Wrong sealed artifact provenance' }
+      - uses: actions/download-artifact@v4
+        with:
+          name: island-0970-signed-host-234ee3ade6eff1ce64fd20954cdd928bb2d8956d
+          run-id: 50040151108
+          github-token: ${{ github.token }}
+          path: sealed
+      - name: Verify sealed receipt and exercise real old-version import and native upgrade
+        shell: pwsh
+        env:
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+          ISLAND_QA_LXK_UPGRADE: "true"
+          ISLAND_QA_BADGE_RELEASE: "true"
+          ISLAND_QA_YYQ: "true"
+          ISLAND_QA_YYQ_EXISTING: "true"
+        run: |
+          $ErrorActionPreference='Stop'
+          $PSNativeCommandUseErrorActionPreference=$true
+          node scripts/seal-release-candidate.mjs unseal sealed candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          $hash = node scripts/release-candidate.mjs verify candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          if ($hash -ne '2c99ba4a9ab41d1e1d9b9228a5270885df3b58bc7b76685807c5da0e7bf12d7f') { throw 'Wrong signed receipt' }
+          ./scripts/verify-pet-edition.ps1
