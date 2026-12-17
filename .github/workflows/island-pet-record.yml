@@ -1,0 +1,56 @@
+name: Record actual Island Pet experience
+on:
+  push:
+    branches: [review/record-island-pet-reference]
+permissions:
+  contents: read
+jobs:
+  record:
+    runs-on: windows-2025
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $setup = Join-Path $env:RUNNER_TEMP 'Island-Pet-0.9.65.exe'
+          curl.exe --retry 4 -fLsS https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.65/Dynamic.Island.Pet-Setup.exe -o $setup
+          if ($LASTEXITCODE -or (Get-FileHash $setup).Hash -ne '9157b9da0b22cfa0c97982a5b08d7476dda25c1c73a593af6ada38dffa30ef66') { throw 'Unexpected installer integrity' }
+          python -m pip install imageio-ffmpeg==0.6.0
+          if ($LASTEXITCODE) { throw 'Unable to prepare FFmpeg' }
+          $ffmpeg = python -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())"
+          Add-Type -AssemblyName System.Windows.Forms
+          $r = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+          Write-Output "Session $((Get-Process -Id $PID).SessionId) Size $($r.Width)x$($r.Height)"
+          Start-Process $setup
+          Start-Sleep -Seconds 3
+          mkdir capture
+          & $ffmpeg -v warning -f gdigrab -framerate 30 -i desktop -t 4 -an -vf 'scale=1280:-2' -c:v libx264 -preset ultrafast -movflags +faststart capture/setup-proof.mp4
+          if ($LASTEXITCODE) { throw 'Capture failed' }
+          Get-Process -Name 'Island-Pet-0.9.65' -ErrorAction SilentlyContinue | Stop-Process
+          $target = Join-Path $env:RUNNER_TEMP 'IslandPetRecording'
+          $profile = Join-Path $env:APPDATA 'com.heyyczer.dynamicisland'
+          $proc = Start-Process $setup -ArgumentList @('/S',"/D=$target") -Wait -PassThru
+          if ($proc.ExitCode -ne 0) { throw 'Installer failed' }
+          [IO.File]::WriteAllText((Join-Path $profile 'settings.json'), '{"plugins.installed":[],"app.language":"zh-CN","module.notifications.enabled":false,"island.hideInFullscreen":false,"island.avoidance.enabled":false}')
+          (New-Object -ComObject Shell.Application).MinimizeAll()
+          $env:ISLAND_QA_EXE = Join-Path $target 'dynamic-island.exe'
+          $env:ISLAND_FFMPEG = $ffmpeg
+          # Same medium-integrity launch used in the signed-install acceptance.
+          $z = Join-Path $env:RUNNER_TEMP 'gsudo.zip'
+          Invoke-WebRequest https://github.com/gerardog/gsudo/releases/download/v2.6.1/gsudo.portable.zip -OutFile $z
+          if ((Get-FileHash $z).Hash -ne '21130BF178D7B9891207F00BFF56F05B6B363CE9CEC7B2D084E45FB12EE51F44') { throw 'Medium launcher digest mismatch' }
+          $dir = Join-Path $env:RUNNER_TEMP 'medium'
+          Expand-Archive $z $dir
+          $g = Get-ChildItem $dir -Recurse -Filter gsudo.exe | Where-Object FullName -Match 'x64' | Select-Object -First 1
+          & $g.FullName --integrity Medium --direct node.exe scripts/record-island-pet.mjs fresh
+          if ($LASTEXITCODE) { throw 'Native recording failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: island-real-capture-proof
+          path: capture/
+          retention-days: 2
+          if-no-files-found: error
+        if: always()
