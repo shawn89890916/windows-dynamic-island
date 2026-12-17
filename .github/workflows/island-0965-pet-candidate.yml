@@ -132,7 +132,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-          fetch-depth: 8
+          fetch-depth: 40
       - uses: actions/download-artifact@v4
         with:
           name: ${{ env.ARTIFACT_NAME }}
@@ -160,6 +160,7 @@ jobs:
           $settings = Join-Path $profile 'settings.json'
           [IO.File]::WriteAllText($settings, '{"appearance.scale":92,"plugins.installed":[],"test.upgrade.sentinel":"keep"}')
           $prior = (Get-FileHash -LiteralPath $settings).Hash
+          Start-Sleep -Seconds 3
           $setup = Start-Process -FilePath $installer -ArgumentList @('/S', "/D=$target") -WindowStyle Hidden -Wait -PassThru
           $app = Join-Path $target 'dynamic-island.exe'
           if ($setup.ExitCode -ne 0 -or !(Test-Path -LiteralPath $app -PathType Leaf)) { throw 'Host installation failed' }
@@ -297,7 +298,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
-          fetch-depth: 8
+          fetch-depth: 40
       - uses: actions/download-artifact@v4
         with:
           name: ${{ env.ARTIFACT_NAME }}

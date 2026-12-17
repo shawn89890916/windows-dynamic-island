@@ -297,7 +297,7 @@ const LEGACY_COO_TREE_SHA256: &str =
     "de4e08338d87baeeafde058a737346d6ed8a8858bd232572fa04f271d58bcde7";
 
 fn approved_portable_tree(actual: &str, expected: &str) -> bool {
-    actual == expected || actual == LEGACY_COO_TREE_SHA256 || actual == provision::PACKAGE_TREE
+    actual == expected || actual == provision::PET_TREE || actual == LEGACY_COO_TREE_SHA256 || actual == provision::PACKAGE_TREE
 }
 
 #[cfg(test)]

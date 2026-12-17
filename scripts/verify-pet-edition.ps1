@@ -35,7 +35,7 @@ foreach ($mode in @('restricted','invalid','fresh','again','disabled')) {
     if ([IO.File]::ReadAllText((Join-Path $invalid 'unrecognized.txt')) -ne 'preserve') { throw 'Unrecognized data changed' }
     Rename-Item -LiteralPath $invalid -NewName 'fixture-preserved'
 
-    [IO.File]::WriteAllText($settings, '{"plugins.installed":[],"app.language":"en","module.notifications.enabled":false}')
+    [IO.File]::WriteAllText($settings, '{"plugins.installed":[],"app.language":"en","module.notifications.enabled":false,"island.hideInFullscreen":false,"island.avoidance.enabled":false}')
   } elseif ($hash -ne (Get-FileHash $env:ISLAND_QA_EXE).Hash -or $saved -ne (Get-FileHash $settings).Hash) {
     throw 'Ordinary update changed app binary or Pet profile'
   }

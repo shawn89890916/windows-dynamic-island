@@ -13,6 +13,7 @@ use tauri::{Emitter, Manager, WebviewWindow};
 const PACKAGE_URL: &str = "https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.58/Coopanion-0.2.28-starry-wolf-win-x64-portable.zip";
 const PACKAGE_SHA: &str = "38f6c618e845864b0dcddad1193c84802ca624f4176bf9dc348b4154e0317631";
 const NATIVE_TREE: &str = "22d31b46042ec75b3b1a8a92cab7f3339c0b8212407a37ac01ae242ff7964b61";
+pub(super) const PET_TREE: &str = "f38f9915814b7f58c62ab021c9e4944d609470ffb7a99d210a4d1b496181b3cf";
 const PREVIOUS_NATIVE_TREE: &str = "2ddcfb5eff4273bf1e52ee8d623a0328df68ea18a8d9fc83345d8d4fc7b74897";
 const NATIVE_TREE_0962: &str = "9b901a2cd18d1760e0637bc14bed00d65a2a88a65867791c290acd56760d3c57";
 const NATIVE_TREE_0961: &str = "3a96bfb1815522c9c96c649ac086bf23eaa560bb8889647c5e8c1ba9387da923";
@@ -144,7 +145,7 @@ fn current_tree(path: &Path) -> Result<Option<String>, &'static str> {
 }
 fn status_of(path: &Path) -> &'static str {
     match current_tree(path) {
-        Ok(Some(tree)) if tree == NATIVE_TREE => "present",
+        Ok(Some(tree)) if tree == NATIVE_TREE || tree == PET_TREE => "present",
         Ok(Some(tree)) if needs_update(&tree) => "update",
         Ok(None) => "missing",
         _ => "invalid",
@@ -451,7 +452,7 @@ pub async fn request(
             return tauri::async_runtime::spawn_blocking(move || status_of(&target).to_owned())
                 .await.map_err(|_| "disk".into());
         }
-        "install" | "update" => None,
+        "install" | "pet-install" | "update" => None,
         "reuse" => {
             let chosen = crate::file_picker::pick_paths(window.clone(), true)
                 .await.map_err(|_| "disk")?;
@@ -464,7 +465,7 @@ pub async fn request(
     tauri::async_runtime::spawn_blocking(move || -> Result<String, &'static str> {
         let _guard = INSTALL.try_lock().map_err(|_| "busy")?;
         let existing = current_tree(&target)?;
-        if existing.as_deref() == Some(NATIVE_TREE) { return Ok("present".into()); }
+        if matches!(existing.as_deref(), Some(NATIVE_TREE | PET_TREE)) { return Ok("present".into()); }
         if existing.as_deref().is_some_and(|t| !needs_update(t)) { return Err("existing-invalid"); }
         if existing.is_some() != (action == "update") { return Err("existing-invalid"); }
         fs::create_dir_all(&root).map_err(disk_error)?;
@@ -503,6 +504,20 @@ pub async fn request(
         } else {
             // The patch validates both the official source and the exact result.
             apply_native(&staged)?;
+            if action == "pet-install" {
+                // Seed only newly created profiles. Never read or modify an existing profile.
+                let seed = staged.join("resources/app/core/seed.ts");
+                let source = fs::read_to_string(&seed).map_err(disk_error)?;
+                let wolf = source.replacen(
+                    "'desktop-pet': { cua: { permission: CUA_ASK } }",
+                    "'desktop-pet': { skin: { figure: 'ruian-wolf', scheme: 'default' }, cua: { permission: CUA_ASK } }",
+                    1,
+                );
+                fs::write(seed, wolf).map_err(disk_error)?;
+                if !portable_tree(&staged).is_ok_and(|tree| tree == PET_TREE) {
+                    return Err("checksum");
+                }
+            }
         }
         if !staged.join("Coopanion.exe").is_file() { return Err("checksum"); }
         let updating = existing.is_some();

@@ -117,21 +117,27 @@ try {
 				"automatic trusted plugin installation without settings clicks",
 				300000,
 			);
-			await waitFor(
-				() => view.evalCode('Boolean(document.querySelector("[data-pet-native-target]"))'),
-				"live native companion target",
-			);
+			await waitFor(async () => {
+				const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
+				if (!state?.nativeDock || state.hidden || state.figure !== "ruian-wolf") return false;
+				console.log("Verified native Starry Wolf", mode, state.figure);
+				return true;
+			}, "automatic Starry Wolf launch").catch(async (e) => {
+				const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
+				console.log("Actual native state", state?.figure, state?.nativeDock, state?.hidden);
+				throw e;
+			});
+			await waitFor(async () => {
+				const target = await view.evalCode('Boolean(document.querySelector("[data-pet-native-target]"))');
+				const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
+				return target && state?.docked && !state.hidden;
+			}, "live native companion target");
 			await waitFor(
 				() =>
-					execFileSync(
-						"powershell.exe",
-						[
-							"-NoProfile",
-							"-Command",
-							'$path = Join-Path $env:LOCALAPPDATA "com.heyyczer.dynamicisland/coopanion/portable/Coopanion.exe"; Get-Process Coopanion -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $path -and $_.MainWindowTitle -eq "Coopanion" -and $_.MainWindowHandle -ne 0 } | Select-Object -ExpandProperty MainWindowHandle; exit 0',
-						],
-						{ encoding: "utf8" },
-					).trim(),
+					execFileSync("powershell.exe", ["-NoProfile", "-File", "scripts/verify-pet-hwnd.ps1"], {
+						encoding: "utf8",
+						windowsHide: true,
+					}).trim(),
 				"automatic native pet window",
 			);
 			assert.equal((await getView("settings"))?.close, undefined, "no settings page left open");

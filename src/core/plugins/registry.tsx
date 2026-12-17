@@ -510,7 +510,7 @@ export async function preparePetEdition() {
 		mutate,
 		async () => {
 			const status = await provision("status");
-			if (status === "missing" || status === "update") await provision(status === "missing" ? "install" : "update");
+			if (status === "missing" || status === "update") await provision(status === "missing" ? "pet-install" : "update");
 			else if (status !== "present") throw Error("existing-invalid");
 			if (!communityPluginsCanRun()) throw Error("restricted");
 		},
