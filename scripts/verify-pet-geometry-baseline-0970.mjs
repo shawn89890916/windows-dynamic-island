@@ -13,6 +13,7 @@ export async function verifyPublishedGeometry({ view, invoke, waitFor, sleep, ed
 			const pos=(el)=>{const r=el.getBoundingClientRect();return {x:r.x+screenX,y:r.y+screenY,w:r.width,h:r.height};};
 			return {main:pos(a),pet:pos(b),physicalScale:devicePixelRatio,title:a.textContent};
 		})()`);
+	await sleep(900);
 	const before = await waitFor(async () => {
 		const old = await read();
 		return old && Math.abs(old.main.y + old.main.h - old.pet.y - old.pet.h) < 0.6 && old;
