@@ -228,12 +228,14 @@ async function observer() {
 			const b = await evaluate(
 				"(()=>{const b=window.qaLayout.box;return {top:b.y+screenY,bottom:b.y+b.h+screenY,width:b.w,height:b.h,center:b.x+b.w/2+screenX}})()",
 			);
+			const measureVisibleInk = yyq && process.env.ISLAND_QA_PET_GEOMETRY === "true";
 			assert(
-				b.top >= -0.1 &&
+				(measureVisibleInk || b.top >= -0.1) &&
 					Math.abs(b.bottom - target.y - target.height + 1) < 3.3 &&
 					Math.abs(b.center - target.x - target.width / 2) < 3.5,
+				`Logical footprint must be anchored to the capsule: ${JSON.stringify({ bounds: b, target })}`,
 			);
-			if (ISLAND_QA_YYQ === "true" && process.env.ISLAND_QA_PET_GEOMETRY === "true") {
+			if (measureVisibleInk) {
 				const pos = await evaluate("({x:screenX,y:screenY})");
 				const clip = {
 					x: Math.max(0, Math.floor(target.x - pos.x - 9)),
@@ -299,6 +301,7 @@ async function observer() {
 					pixels.width > 2 &&
 						pixels.height > 2 &&
 						pixels.width <= target.width + 1 &&
+						miny > 0 &&
 						pixels.top >= Math.max(pos.y, target.y - 8) - 0.1 &&
 						Math.abs(pixels.bottom - target.y - target.height) < 2.3 &&
 						Math.abs(pixels.center - target.x - target.width / 2) < 3.5,
