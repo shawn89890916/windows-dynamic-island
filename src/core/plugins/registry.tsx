@@ -54,6 +54,7 @@ import { pluginActivities, pluginAttentionKey } from "./activity";
 import { isModulePlugin } from "./appearancePlugin";
 import { mirroredPluginUrl } from "./official-mirror";
 import { parsePluginPackage } from "./packageInspection";
+import { completePetSetup } from "./petTransaction";
 import { ExternalPluginPanel, loadPlugin, unloadPlugin } from "./runtime";
 import type { InstalledPlugin, LoadedPluginPackage, PluginManifest, PluginPackage } from "./types";
 import { compactTeamPair } from "./widgets/sportsData";
@@ -488,30 +489,46 @@ export async function preparePetEdition() {
 	const existing = installedPlugins.find((p) => p.manifest.id === descriptor.id);
 	if (existing && (existing.source !== "marketplace" || existing.packageSha256 !== descriptor.sha256))
 		throw Error("existing-invalid");
-	if (!existing) await retainSettings(await downloadPluginPackage(descriptor), "marketplace");
 	const provision = (action: string) => command<string>("coopanion_provision", { action });
-	const status = await provision("status");
-	if (status === "missing" || status === "update") await provision(status === "missing" ? "install" : "update");
-	else if (status !== "present") throw Error("existing-invalid");
-	if (!communityPluginsCanRun()) throw Error("restricted");
-	await mutate((plugins) => {
-		const trusted = plugins.find((p) => p.manifest.id === descriptor.id);
-		if (trusted?.source !== "marketplace" || trusted.packageSha256 !== descriptor.sha256)
-			throw Error("existing-invalid");
-		return plugins.map((p) =>
-			p === trusted
-				? {
-						...p,
-						enabled: true,
-						customSettings: { ...p.customSettings, allowSidecar: true },
-						settingsRevision: (p.settingsRevision ?? 0) + 1,
-					}
-				: p,
-		);
-	});
-	await command("coopanion_control", { action: "start", data: {} });
+	await provision("pet-preflight");
+	let candidate = existing;
+	if (!candidate) {
+		const loaded = await downloadPluginPackage(descriptor);
+		if (loaded.sha256 !== descriptor.sha256 || loaded.manifest.id !== descriptor.id) throw Error("checksum");
+		candidate = {
+			manifest: loaded.manifest,
+			source: "marketplace",
+			enabled: false,
+			installedAt: Date.now(),
+			packageSha256: loaded.sha256,
+			customSettings: Object.fromEntries((loaded.manifest.settings ?? []).map((s) => [s.key, s.default])),
+		};
+	}
+	await completePetSetup(
+		existing,
+		candidate,
+		mutate,
+		async () => {
+			const status = await provision("status");
+			if (status === "missing" || status === "update") await provision(status === "missing" ? "install" : "update");
+			else if (status !== "present") throw Error("existing-invalid");
+			if (!communityPluginsCanRun()) throw Error("restricted");
+		},
+		async () => {
+			await command("coopanion_control", { action: "start", data: {} });
+			// Starting the process alone does not establish a live native companion.
+			for (let i = 0; i < 120; i++) {
+				const state = await command<{ nativeDock?: boolean } | null>("coopanion_control", {
+					action: "state",
+					data: {},
+				});
+				if (state?.nativeDock === true) return;
+				await new Promise((resolve) => setTimeout(resolve, 500));
+			}
+			throw Error("startup-timeout");
+		},
+	);
 }
-
 export async function installPlugin(
 	manifest: PluginManifest,
 	source: InstalledPlugin["source"] = "marketplace",

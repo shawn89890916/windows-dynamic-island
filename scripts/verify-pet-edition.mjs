@@ -6,7 +6,7 @@ import { join } from "node:path";
 const exe = process.env.ISLAND_QA_EXE;
 const mode = process.argv[2];
 assert.equal(process.env.GITHUB_ACTIONS, "true");
-assert.ok(exe && ["fresh", "again", "restricted"].includes(mode));
+assert.ok(exe && ["fresh", "again", "restricted", "invalid", "disabled"].includes(mode));
 const debug = "http://127.0.0.1:48357";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function waitFor(fn, desc, timeoutMs = 75_000) {
@@ -74,7 +74,24 @@ const child = spawn(exe, [], {
 try {
 	const view = await waitFor(() => getView("island"), "installed signed Island");
 	try {
-		if (mode === "restricted") {
+		if (mode === "disabled") {
+			await sleep(5000);
+			const pet = (await invoke(view, "get_settings"))["plugins.installed"][0];
+			assert.equal(pet.enabled, false);
+			assert.equal(pet.customSettings.allowSidecar, false);
+			assert.equal(await view.evalCode('Boolean(document.querySelector("[data-pet-native-target]"))'), false);
+		} else if (mode === "invalid") {
+			const setup = await waitFor(() => getView("settings"), "failed Pet install");
+			try {
+				await waitFor(
+					() => setup.evalCode('document.querySelector("[role=alert]")?.innerText.includes("Existing files")'),
+					"invalid runtime kept",
+				);
+				assert.deepEqual((await invoke(view, "get_settings"))["plugins.installed"], []);
+			} finally {
+				setup.close();
+			}
+		} else if (mode === "restricted") {
 			const setup = await waitFor(() => getView("settings"), "restricted Pet window");
 			try {
 				await waitFor(

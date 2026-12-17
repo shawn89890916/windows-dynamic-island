@@ -20,6 +20,8 @@ concurrency:
 
 jobs:
   windows:
+    # This specific release is built and promoted by the dual-installer workflow.
+    if: github.ref_name != 'v0.9.65'
     runs-on: windows-latest
     env:
       ISLAND_DROP_RELEASE: ${{ github.ref_name == 'v0.9.28' || github.ref_name == 'release/island-drop-v0.9.28' }}
@@ -30,13 +32,6 @@ jobs:
         with:
           # Tags and full history, so the notes can diff against the last release.
           fetch-depth: 0
-
-      - name: Guard signed Pet-compatible releases
-        shell: pwsh
-        run: |
-          if ([version]((Get-Content package.json -Raw | ConvertFrom-Json).version -split '-')[0] -ge [version]'0.9.65') {
-            throw 'Use the dual-installer signed candidate and promotion workflow to preserve Pet capability.'
-          }
 
       - name: Verify the v0.9.28 release retry
         if: github.ref_name == 'release/island-drop-v0.9.28'
@@ -285,11 +280,15 @@ jobs:
           # `plugins.updater.pubkey` in tauri.conf.json.
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          ISLAND_COOPANION_TREE_SHA256: 22d31b46042ec75b3b1a8a92cab7f3339c0b8212407a37ac01ae242ff7964b61
+          ISLAND_COOPANION_STOCK_EXE_SHA256: dcacf72dd3cf8451c08f8cc4db9db69dc9cf9679de6ec688e94e3ba7726047e8
+          ISLAND_COOPANION_STOCK_WHALE_TREE_SHA256: cadedac7f7eb71a0782cc365fdc6f962df921b7b6614b98962f3365a4af9f7e2
           # OAuth client ("Desktop app") built in for Google Calendar sign-in.
           # Without it, users paste their own in the settings window.
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
           GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
         with:
+          args: --features coopanion
           tauriScript: bun tauri
           releaseId: ${{ steps.reconciled_draft.outputs.id || steps.draft.outputs.id }}
           releaseCommitish: ${{ github.sha }}

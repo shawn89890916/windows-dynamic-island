@@ -5,7 +5,6 @@ $PSNativeCommandUseErrorActionPreference = $true
 $dir = 'src-tauri/target/release'
 $regular = "candidate/Dynamic.Island_${env:VERSION}_x64-setup.exe"
 $standard = (Get-FileHash -LiteralPath $regular).Hash
-$binary = (Get-FileHash "$dir/dynamic-island.exe").Hash
 $hooks = 'src-tauri/windows/pet-generated.nsh'
 $config = 'src-tauri/tauri.pet.generated.json'
 if ((Test-Path $hooks) -or (Test-Path $config)) { throw 'Unexpected generated inputs' }
@@ -13,7 +12,7 @@ try {
   [IO.File]::WriteAllText($hooks, "!define DI_PET_SETUP 1`n" + [IO.File]::ReadAllText('src-tauri/windows/hooks.nsh'))
   [IO.File]::WriteAllText($config, '{"bundle":{"windows":{"allowDowngrades":false,"nsis":{"installerHooks":"./windows/pet-generated.nsh"}}}}')
   bun run tauri bundle --features coopanion --bundles nsis --config $config
-  if ($binary -ne (Get-FileHash "$dir/dynamic-island.exe").Hash) { throw 'Application binary changed' }
+  # The CLI patches the per-format bundle marker; compare the installed NSIS binaries in Windows acceptance, not an MSI-patched staging file.
   $files = @(Get-ChildItem "$dir/bundle/nsis" -Filter '*-setup.exe' -File)
   if ($files.Count -ne 1 -or (Get-FileHash $files[0].FullName).Hash -eq $standard) { throw 'Distinct Pet NSIS expected' }
   $pet = 'candidate/Dynamic.Island.Pet-Setup.exe'

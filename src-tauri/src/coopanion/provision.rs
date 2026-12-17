@@ -401,7 +401,7 @@ pub async fn request(
 ) -> Result<String, String> {
     if !cfg!(all(target_os = "windows", target_arch = "x86_64"))
         || window.label() != crate::settings::SETTINGS_LABEL
-        || (action != "market-status" && !verified_plugin(&app))
+        || (!matches!(action.as_str(), "market-status" | "pet-preflight") && !verified_plugin(&app))
     {
         return Err("unavailable".into());
     }
@@ -410,6 +410,18 @@ pub async fn request(
         .app_local_data_dir()
         .map_err(|_| "disk")?
         .join("coopanion");
+    if action == "pet-preflight" {
+        if app.state::<crate::settings::Settings>().community_plugins_restricted() {
+            return Err("restricted".into());
+        }
+        return tauri::async_runtime::spawn_blocking(move || {
+            if super::local::standalone_is_open(&root) {
+                Err("standalone-running".to_owned())
+            } else {
+                Ok("ready".to_owned())
+            }
+        }).await.map_err(|_| "busy".to_owned())?;
+    }
     if matches!(action.as_str(), "local-status" | "local-link" | "local-choose" | "local-unlink") {
         let chosen = if action == "local-choose" {
             let list = crate::file_picker::pick_paths(window.clone(), true)

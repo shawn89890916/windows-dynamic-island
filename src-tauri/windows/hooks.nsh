@@ -1,3 +1,7 @@
+!ifdef DI_PET_SETUP
+  !define MUI_FINISHPAGE_RUN_TEXT "Run Dynamic Island + install and start Coopanion (~215 MB)"
+!endif
+
 ; The notifications sparse package (src/providers/notifications/package.rs)
 ; lives in the app data folder. Uninstalling with "delete app data" wipes that
 ; folder but leaves the package registered, and from then on Windows refuses to
@@ -37,8 +41,6 @@ Var DI_UPDATE_FROM
       MessageBox MB_ICONEXCLAMATION|MB_OK "Open Settings > Plugins > Coopanion to finish desktop pet setup." /SD IDOK
     ${EndIf}
     Pop $0
-  !else
-    Delete "$APPDATA\${BUNDLEID}\pet-setup.pending"
   !endif
   ; Use the same app config directory as the runtime’s persisted settings.
   ${If} $DI_UPDATE_FROM == ""

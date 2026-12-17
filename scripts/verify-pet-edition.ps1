@@ -17,16 +17,24 @@ $settings = Join-Path $profile 'settings.json'
 $env:ISLAND_QA_EXE = Join-Path $target 'dynamic-island.exe'
 $pet = (Resolve-Path 'candidate/Dynamic.Island.Pet-Setup.exe').Path
 $regular = (Resolve-Path "candidate/Dynamic.Island_${env:VERSION}_x64-setup.exe").Path
-foreach ($mode in @('restricted','fresh','again')) {
-  $file = if ($mode -eq 'again') { $regular } else { $pet }
-  $opts = if ($mode -eq 'again') { @('/S','/UPDATE',"/D=$target") } else { @('/S',"/D=$target") }
+foreach ($mode in @('restricted','invalid','fresh','again','disabled')) {
+  $file = if ($mode -in @('again','disabled')) { $regular } else { $pet }
+  $opts = if ($mode -in @('again','disabled')) { @('/S','/UPDATE',"/D=$target") } else { @('/S',"/D=$target") }
   $proc = Start-Process -FilePath $file -ArgumentList $opts -PassThru -Wait
   if ($proc.ExitCode -ne 0 -or !(Test-Path $env:ISLAND_QA_EXE)) { throw "Install failed: $mode" }
-  if ((Test-Path $marker) -ne ($mode -ne 'again')) { throw 'Wrong onboarding marker state' }
+  if ((Test-Path $marker) -ne ($mode -notin @('again','disabled'))) { throw 'Wrong onboarding marker state' }
   if ($mode -eq 'restricted') {
     $hash = (Get-FileHash $env:ISLAND_QA_EXE).Hash
     [IO.File]::WriteAllText($settings, '{"plugins.installed":[],"plugins.restricted":true,"app.language":"en"}')
+  } elseif ($mode -eq 'invalid') {
+    $invalid = Join-Path $env:LOCALAPPDATA 'com.heyyczer.dynamicisland/coopanion/portable'
+    New-Item -ItemType Directory -Path $invalid | Out-Null
+    [IO.File]::WriteAllText((Join-Path $invalid 'unrecognized.txt'),'preserve')
+    [IO.File]::WriteAllText($settings, '{"plugins.installed":[],"app.language":"en"}')
   } elseif ($mode -eq 'fresh') {
+    if ([IO.File]::ReadAllText((Join-Path $invalid 'unrecognized.txt')) -ne 'preserve') { throw 'Unrecognized data changed' }
+    Rename-Item -LiteralPath $invalid -NewName 'fixture-preserved'
+
     [IO.File]::WriteAllText($settings, '{"plugins.installed":[],"app.language":"en","module.notifications.enabled":false}')
   } elseif ($hash -ne (Get-FileHash $env:ISLAND_QA_EXE).Hash -or $saved -ne (Get-FileHash $settings).Hash) {
     throw 'Ordinary update changed app binary or Pet profile'
@@ -34,5 +42,11 @@ foreach ($mode in @('restricted','fresh','again')) {
   & $launcher.FullName --integrity Medium --direct node.exe scripts/verify-pet-edition.mjs $mode
   if ($LASTEXITCODE) { throw "Pet mode failed: $mode" }
   Start-Sleep -Seconds 3
+  if ($mode -eq 'again') {
+    $data = Get-Content -Raw -LiteralPath $settings | ConvertFrom-Json -AsHashtable
+    $data['plugins.installed'][0].enabled = $false
+    $data['plugins.installed'][0].customSettings.allowSidecar = $false
+    [IO.File]::WriteAllText($settings, ($data | ConvertTo-Json -Depth 64 -Compress))
+  }
   $saved = (Get-FileHash $settings).Hash
 }
