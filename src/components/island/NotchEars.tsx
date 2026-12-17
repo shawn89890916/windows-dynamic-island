@@ -7,8 +7,8 @@ export function NotchEars({
 	transition,
 	hit = false,
 }: {
-	ear: number;
-	earHeight: number;
+	ear: number | `${number}%`;
+	earHeight: number | `${number}%`;
 	tint: string;
 	transition: Transition;
 	hit?: boolean;

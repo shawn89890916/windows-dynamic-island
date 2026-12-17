@@ -82,6 +82,7 @@ export function Rim({
 
 /** One continuous rim path across the island body and both notch corners. */
 export function AttachedNotchRim({
+	relative = false,
 	look,
 	thicknessScale = 1,
 	width,
@@ -99,6 +100,7 @@ export function AttachedNotchRim({
 	earHeight: number;
 	radius: number;
 	radiusY: number;
+	relative?: boolean;
 }) {
 	const background = rimBackground(look.rim);
 	const stroke = (background ? look.thickness : 1) * thicknessScale;
@@ -131,9 +133,9 @@ export function AttachedNotchRim({
 			style={
 				{
 					"--rim-bg": background,
-					left: -ear,
-					width: frameWidth,
-					height,
+					left: relative ? `${(-ear / width) * 100}%` : -ear,
+					width: relative ? `${(frameWidth / width) * 100}%` : frameWidth,
+					height: relative ? "100%" : height,
 					maskImage: mask,
 					WebkitMaskImage: mask,
 					maskRepeat: "no-repeat",

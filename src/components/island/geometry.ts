@@ -195,9 +195,14 @@ export function fitGeometry(
 	};
 }
 
-/** Width taken by the ambient bubbles left of the island. */
-export function ambientWidth(count: number, scale = 1, diameter = BUBBLE * scale) {
-	return count ? BUBBLE_GAP * scale + count * diameter + (count - 1) * AMBIENT_GAP * scale : 0;
+/** Distances measured from the main shell's left edge. A left task row already includes the notch ear. */
+export function ambientLayout(count: number, diameter: number, clearance: number, notch = false) {
+	const scale = diameter / BUBBLE;
+	const ear = notch ? diameter / 4 : 0;
+	const gap = AMBIENT_GAP * scale + 2 * ear;
+	const offset = clearance + BUBBLE_GAP * scale + ear;
+	const width = count ? offset + ear + count * diameter + (count - 1) * gap : clearance;
+	return { diameter, gap, offset, width, ear, notch };
 }
 
 /** Fit side capsules and reserve a compact overflow affordance when needed. */

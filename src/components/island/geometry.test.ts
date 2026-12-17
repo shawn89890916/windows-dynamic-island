@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import type { ModuleEntry } from "../../core/types";
 import {
+	ambientLayout,
 	anchorIslandTop,
 	balanceSideTasks,
 	fitGeometry,
@@ -299,4 +300,25 @@ describe("single-mode uniform side pill sizing and symmetric balance", () => {
 		expect(balanceSideTasks(["a", "b", "c", "d"], 0, 0)).toEqual({ left: ["b", "d"], right: ["a", "c"] });
 		expect(balanceSideTasks(["a"], 1, 0)).toEqual({ left: [], right: ["a"] });
 	});
+});
+
+it("keeps ambient bubbles outside the notch or the left task row at every scale", () => {
+	for (const height of [1, 8, 23, 27, 38, 59, 152, 600]) {
+		for (const clearance of [0, (height * 10) / 38, 3 * height]) {
+			for (const notch of [false, true]) {
+				for (const count of [0, 1, 2]) {
+					const { width, offset, gap, diameter, ear } = ambientLayout(count, height, clearance, notch);
+					expect(diameter).toBe(height);
+					if (!count) {
+						expect(width).toBe(clearance);
+						continue;
+					}
+					expect(offset - ear).toBeGreaterThan(clearance);
+					expect(gap).toBeGreaterThan(2 * ear);
+					expect(ear).toBe(notch ? height / 4 : 0);
+					expect(width - ear - offset - count * diameter - (count - 1) * gap).toBeCloseTo(0);
+				}
+			}
+		}
+	}
 });
