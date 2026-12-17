@@ -128,6 +128,7 @@ const child = spawn(exe, [], {
 	},
 });
 let view;
+let monitor;
 try {
 	view = await waitFor(getView, "instrumented predecessor WebView");
 	await waitFor(
@@ -145,6 +146,7 @@ try {
 	await assert.rejects(invoke(view, "check_update"), "the real updater must reject the modified installer");
 	assert(requests.includes(`/${installerName}`), "negative check actually fetched installer");
 	assert.equal(await invoke(view, "ready_update"), null);
+	console.log("Confirmed Tauri fetched and refused tampered installer; no pending update");
 	serveTamperedBytes = false;
 	requests.length = 0;
 	assert.equal(await invoke(view, "check_update"), expected);
@@ -153,21 +155,64 @@ try {
 		requests.includes("/latest.json") && requests.includes(`/${installerName}`),
 		"feed AND signed installer actually received",
 	);
+	monitor = spawn(
+		"powershell.exe",
+		[
+			"-NoProfile",
+			"-Command",
+			`
+$seen = @{}
+$end = (Get-Date).AddSeconds(90)
+while ((Get-Date) -lt $end) {
+  foreach ($proc in @(Get-CimInstance Win32_Process -Filter "Name LIKE '%setup.exe'")) {
+    if ($proc.CommandLine -match '(?i)/UPDATE' -and $proc.Name -match '(?i)Dynamic\\.Island|0\\.9\\.67' -and !$seen.ContainsKey($proc.ProcessId)) {
+      $id = $proc.ProcessId
+      Write-Output "Updater installer PID $id, flags: UPDATE=$($proc.CommandLine -match '/UPDATE') silent=$($proc.CommandLine -match ' /S( |$)') relaunch=$($proc.CommandLine -match ' /R( |$)')"
+      $p = Get-Process -Id $id -ErrorAction SilentlyContinue
+      if ($p) { try { $null=$p.Handle; if ($p.WaitForExit(60000)) { Write-Output "Updater installer exit $($p.ExitCode)" } else { Write-Output 'Updater installer did not exit within 60 seconds' } } catch { Write-Output 'Installer exit unavailable' } }
+      $seen[$id]=$true
+    }
+  }
+  Start-Sleep -Milliseconds 250
+}
+`,
+		],
+		{ windowsHide: true, stdio: ["ignore", "inherit", "inherit"] },
+	);
+	monitor.unref();
 	const gone = once(child, "exit");
 	void invoke(view, "install_update").catch(() => {});
-	await Promise.race([
+	const outgoing = await Promise.race([
 		gone,
 		sleep(35000).then(() => {
 			throw Error("Old host did not exit through real updater");
 		}),
 	]);
+	console.log("Prior host exited after verified update install request", JSON.stringify(outgoing));
 	view.close();
 	view = null;
 	await waitFor(
 		async () => hash(await readFile(exe)) === next.trim(),
 		"installer placed exact final executable",
-		60000,
-	);
+		90000,
+	).catch(async (e) => {
+		const actual = await readFile(exe).then(hash, () => null);
+		console.log(
+			"Default per-user applied host",
+			JSON.stringify({ actual, retainedPredecessor: actual === prior, path: exe }),
+		);
+		const info = execFileSync(
+			"powershell.exe",
+			[
+				"-NoProfile",
+				"-Command",
+				'$old=$env:ISLAND_QA_EXE; foreach ($item in @($old,(Join-Path $env:LOCALAPPDATA "Programs/Dynamic Island/dynamic-island.exe"),(Join-Path $env:ProgramFiles "Dynamic Island/dynamic-island.exe"))) { if (Test-Path -LiteralPath $item) { [PSCustomObject]@{ version=(Get-Item -LiteralPath $item).VersionInfo.ProductVersion; sha=(Get-FileHash -LiteralPath $item).Hash; path=$item } | ConvertTo-Json -Compress } }',
+			],
+			{ encoding: "utf8", windowsHide: true },
+		);
+		console.log(info.trim());
+		throw e;
+	});
 	assert.notEqual(prior, next.trim());
 	view = await waitFor(getView, "installer automatically relaunched native app", 60000);
 	await waitFor(
@@ -187,6 +232,7 @@ try {
 	assert.deepEqual((await invoke(view, "get_settings"))["plugins.installed"], records["plugins.installed"]);
 	console.log("Verified Tauri HTTPS download, signer, installer-driven relaunch, and one recovered native Pet");
 } finally {
+	monitor?.kill();
 	if (view) {
 		try {
 			await invoke(view, "coopanion_control", { action: "stop", data: {} });
