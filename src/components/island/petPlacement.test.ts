@@ -30,8 +30,7 @@ test("attached island falls back to the left only when the right is full", () =>
 test("small and full-width windows do not overlap media, alerts or the main island", () => {
 	expect(petPlacement({ ...dimensions, viewportWidth: 308 })).toBeNull();
 	const small = petPlacement({ ...dimensions, anchor: { height: 22, scale: 0.7 } });
-	expect(small?.height).toBe(22);
-	expect(small?.width).toBe(26);
+	expect(small).toMatchObject({ height: 27, width: 32, top: 0 });
 });
 
 test("opening from idle or compact only moves the pet horizontally, even with custom sizing", () => {
@@ -42,7 +41,7 @@ test("opening from idle or compact only moves the pet horizontally, even with cu
 	]) {
 		const resting = petPlacement({ ...dimensions, anchor });
 		if (!resting) throw new Error("Expected a resting dock");
-		expect(resting.top + resting.height).toBe(anchor.height);
+		expect(resting.top + resting.height).toBe(Math.max(27, anchor.height));
 		for (const mainWidth of [240, 490, 550, 490, 240, 180]) {
 			const panel = petPlacement({ ...dimensions, anchor, mainWidth, right: 0 });
 			expect(panel).toEqual({ ...resting, offset: resting.gap });
@@ -63,6 +62,18 @@ test("a wide panel leaves just enough space for a dock on a narrow desktop", () 
 			expect(petPlacement({ ...request, mainWidth: mainWidth + 1 })).toBeNull();
 		}
 	}
+});
+
+test("tiny empty notch preserves the resting pet's size through open and close", () => {
+	const anchor = { height: 8, scale: 0.85 };
+	const idle = petPlacement({ ...dimensions, attached: true, anchor, mainWidth: 150, left: 6, right: 6 });
+	if (!idle) throw new Error("Expected an idle dock");
+	expect(idle).toMatchObject({ width: 32, height: 27, top: 0 });
+	const viewportWidth = 300;
+	const ear = 14 * 1.3;
+	const mainWidth = viewportWidth - 24 - 2 * ear - petPanelReserve(anchor, true);
+	const expanded = petPlacement({ anchor, attached: true, viewportWidth, mainWidth, left: ear, right: ear });
+	expect(expanded).toEqual({ ...idle, offset: ear + idle.gap });
 });
 
 test("ears stay within the top screen edge with a grounded pose", () => {
