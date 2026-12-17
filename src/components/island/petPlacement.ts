@@ -1,24 +1,37 @@
-/** A companion uses leftover width and never squeezes activities or the main panel. */
+export type PetAnchor = { height: number; scale: number; side?: "left" | "right" };
+
+function petDimensions({ height: anchorHeight, scale }: PetAnchor) {
+	const gap = Math.max(7, Math.round(scale * 8));
+	const height = Math.min(anchorHeight, Math.max(28, Math.min(46, Math.round(scale * 38))));
+	// Bind to the resting shell's bottom, never the live panel's animated bottom.
+	const top = anchorHeight - height;
+	const width = Math.max(24, Math.round(height * 1.18));
+	return { gap, width, height, top };
+}
+
+/** Leave the dock one slot, mirrored for a centered notch. */
+export function petPanelReserve(anchor: PetAnchor, attached: boolean) {
+	const { gap, width } = petDimensions(anchor);
+	return (gap + width) * (attached ? 2 : 1);
+}
+
+/** Use the fitted shell and activity rail bounds to keep a clear drop target. */
 export function petPlacement({
 	mainWidth,
-	mainHeight,
+	anchor,
 	viewportWidth,
 	left,
 	right,
-	scale,
 	attached,
 }: {
 	mainWidth: number;
-	mainHeight: number;
+	anchor: PetAnchor;
 	viewportWidth: number;
 	left: number;
 	right: number;
-	scale: number;
 	attached: boolean;
 }) {
-	const gap = Math.max(7, Math.round(scale * 8));
-	const height = Math.min(mainHeight, Math.max(28, Math.min(46, Math.round(scale * 38))));
-	const width = Math.max(24, Math.round(height * 1.18));
+	const { gap, width, height, top } = petDimensions(anchor);
 	const leftOffset = Math.max(0, left);
 	const rightOffset = Math.max(0, right);
 	// Floating layout centers the whole group and clamps drag bounds. An attached notch
@@ -26,9 +39,10 @@ export function petPlacement({
 	const room = viewportWidth - 24 - mainWidth;
 	const fits = (offset: number) =>
 		attached ? room / 2 >= offset + gap + width : room >= leftOffset + rightOffset + gap + width;
-	if (fits(rightOffset)) return { side: "right" as const, gap, width, height, offset: rightOffset + gap };
-	if (fits(leftOffset)) return { side: "left" as const, gap, width, height, offset: leftOffset + gap };
-	return null;
+	const useLeft = fits(leftOffset) && (anchor.side === "left" || !fits(rightOffset));
+	if (!useLeft && !fits(rightOffset)) return null;
+	const side = useLeft ? ("left" as const) : ("right" as const);
+	return { side, gap, width, height, top, offset: (useLeft ? leftOffset : rightOffset) + gap };
 }
 
 /** Allow the character's ears outside the capsule only when there is screen space above it. */

@@ -8,6 +8,16 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.67": {
+		zh: [
+			"灵动岛展开时，桌宠只向旁边移动，保持原来的高度和大小。",
+			"窄屏上展开面板也会为桌宠留出空间，方便随时把它扔回岛上。",
+		],
+		en: [
+			"Your pet now slides sideways when the island opens, staying at the same height and size.",
+			"On narrow screens, open panels leave room for the pet dock so you can toss your pet back anytime.",
+		],
+	},
 	"0.9.66": {
 		zh: [
 			"Codex 账户额度独立刷新，与本机今日 Token 分开显示。共享范围未确认或仅有本地快照时会明确标注。",

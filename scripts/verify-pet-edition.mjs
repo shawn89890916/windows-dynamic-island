@@ -127,11 +127,6 @@ try {
 				console.log("Actual native state", state?.figure, state?.nativeDock, state?.hidden);
 				throw e;
 			});
-			await waitFor(async () => {
-				const target = await view.evalCode('Boolean(document.querySelector("[data-pet-native-target]"))');
-				const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
-				return target && state?.docked && !state.hidden;
-			}, "live native companion target");
 			await waitFor(
 				() =>
 					execFileSync("powershell.exe", ["-NoProfile", "-File", "scripts/verify-pet-hwnd.ps1"], {
@@ -140,6 +135,19 @@ try {
 					}).trim(),
 				"automatic native pet window",
 			);
+			console.log("Verified native pet HWND before any clicks", mode);
+			const returnBtn = 'document.querySelector("[data-pet-native-target] button")';
+			await waitFor(() => view.evalCode(`Boolean(${returnBtn})`), "automatic desktop pet can return to the island");
+			await view.evalCode(`${returnBtn}.click();true`);
+			await waitFor(async () => {
+				const target = await view.evalCode('Boolean(document.querySelector("[data-pet-native-target]"))');
+				const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
+				return target && state?.docked && !state.hidden;
+			}, "live native companion target");
+			if (mode === "fresh" && process.env.ISLAND_PET_LIFECYCLE === "fresh") {
+				const { verifyNativeGeometry } = await import("./verify-pet-geometry-0967.mjs");
+				await verifyNativeGeometry({ view, invoke, waitFor, sleep, mode });
+			}
 			assert.equal((await getView("settings"))?.close, undefined, "no settings page left open");
 			await invoke(view, "coopanion_control", { action: "stop", data: {} });
 		}

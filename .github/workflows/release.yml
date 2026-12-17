@@ -21,7 +21,7 @@ concurrency:
 jobs:
   windows:
     # This specific release is built and promoted by the dual-installer workflow.
-    if: github.ref_name != 'v0.9.65'
+    if: github.ref_name != 'v0.9.65' && github.ref_name != 'v0.9.67'
     runs-on: windows-latest
     env:
       ISLAND_DROP_RELEASE: ${{ github.ref_name == 'v0.9.28' || github.ref_name == 'release/island-drop-v0.9.28' }}

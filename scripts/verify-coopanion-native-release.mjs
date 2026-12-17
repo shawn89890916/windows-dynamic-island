@@ -140,7 +140,7 @@ try {
 			await invoke(settings, "set_setting", { key: "appearance.style", value: "windows" });
 			const readPair = () =>
 				view.evalCode(
-					'(() => {const m=document.querySelector("[data-island-surface]"),p=document.querySelector("[data-pet-native-target]");if(!m||!p)return null;const a=m.getBoundingClientRect(),b=p.getBoundingClientRect();return {y:Math.abs(a.bottom-b.bottom),away:!!p.querySelector("button"),portrait:!!p.querySelector("img"),paint:p.hasAttribute("data-hit-visual"),w:b.width,h:b.height,mainH:a.height,txt:m.textContent};})()',
+					'(() => {const m=document.querySelector("[data-island-surface]"),p=document.querySelector("[data-pet-native-target]");if(!m||!p)return null;const a=m.getBoundingClientRect(),b=p.getBoundingClientRect();return {top:screenY+b.top,left:b.left,rightEdge:a.right,y:Math.abs(a.bottom-b.bottom),away:!!p.querySelector("button"),portrait:!!p.querySelector("img"),paint:p.hasAttribute("data-hit-visual"),w:b.width,h:b.height,mainH:a.height,txt:m.textContent};})()',
 				);
 			await waitFor(async () => (await readPair())?.away === true, "real native drop target after startup permission");
 			await view.evalCode('document.querySelector("[data-pet-native-target] button").click(); true');
@@ -173,9 +173,19 @@ try {
 					await push({ ...previous, items: [alert] });
 					await sleep(350);
 					const x = await readPair();
-					return x?.mainH > pair.mainH + 16 && x.txt.includes(alert.title) && x.y <= 0.5 && x.paint && !x.away;
+					return (
+						x?.mainH > pair.mainH + 16 &&
+						x.txt.includes(alert.title) &&
+						Math.abs(x.top - pair.top) < 0.5 &&
+						x.w === pair.w &&
+						x.h === pair.h &&
+						x.left > pair.left &&
+						x.left > x.rightEdge &&
+						x.paint &&
+						!x.away
+					);
 				},
-				"expanded alert retains complete bottom-aligned native pet island",
+				"expanded alert moves the native dock sideways at the same screen height and size",
 				18000,
 			);
 			await push(previous);

@@ -48,6 +48,9 @@ async function port() {
 	await new Promise((resolve) => socket.close(resolve));
 	return String(n);
 }
+const hostPath = join(process.cwd(), "pet-geometry-host.json");
+const signed = process.argv.includes("--signed-geometry") ? JSON.parse(await readFile(hostPath, "utf8")).samples : null;
+if (signed) assert.equal(signed.length, 3);
 for (const dpr of [1, 2]) {
 	const profile = join(dir, `profile-${dpr}`);
 	const report = join(dir, `report-${dpr}.json`);
@@ -68,13 +71,25 @@ for (const dpr of [1, 2]) {
 			CORTICO_COMPANION_DATA: profile,
 			WOLF_DPR: String(dpr),
 			WOLF_REPORT: report,
+			WOLF_SIGNED_SAMPLES: signed ? JSON.stringify(signed) : "",
 		},
 	});
-	const watchdog = setTimeout(() => child.kill(), 130000);
+	const watchdog = setTimeout(() => child.kill(), signed ? 150000 : 130000);
 	try {
 		const [code] = await once(child, "exit");
 		const proof = JSON.parse(await readFile(report, "utf8"));
 		console.log("Isolated native renderer:", JSON.stringify(proof));
+		if (signed) {
+			await writeFile(
+				`pet-geometry-${dpr}.json`,
+				JSON.stringify({ dpr, geometry: proof.geometry, error: proof.error }),
+			);
+			if (proof.ok) {
+				assert.equal(proof.geometry.length, 3);
+				for (const index of [0, 1, 2])
+					await writeFile(`pet-geometry-${dpr}-${index}.png`, await readFile(`${report}-${index}.png`));
+			}
+		}
 		assert.equal(proof.ok, true);
 		assert.equal(code, 0);
 	} finally {
@@ -525,6 +540,42 @@ async function observer() {
 		assert(opaque > 30 && opaque < (bgra.length / 4) * 0.9, "transparent renderer crop must show a real body");
 		proof.opaque = opaque;
 		fs.writeFileSync(`${report}.png`, crop.toPNG());
+		if (process.env.WOLF_SIGNED_SAMPLES) {
+			// Replay the signed host's exact size, Y and X delta on both native
+			// scale factors. Translate X only to fit the smaller 200% monitor.
+			const samples = JSON.parse(process.env.WOLF_SIGNED_SAMPLES);
+			const trace = [];
+			for (const [index, s] of samples.entries()) {
+				const target = {
+					x: Math.round(dims.x + 40 + s.x - samples[0].x),
+					y: Math.round(s.y),
+					width: Math.round(s.width),
+					height: Math.round(s.height),
+				};
+				const x = target.x - local.x - 8;
+				const width = target.width + 16;
+				const height = target.y - local.y + target.height + 1;
+				assert(x >= 0 && x + width <= dims.w && height > 0 && height <= dims.h);
+				await post("bounds", { islandRect: target });
+				const body = await metrics(target);
+				const shot = await wc.capturePage({ x, y: 0, width, height });
+				assert(!shot.isEmpty(), "missing native frame");
+				const data = shot.toBitmap();
+				let count = 0;
+				for (let i = 3; i < data.length; i += 4) if (data[i] > 80) ++count;
+				assert(count > 30 && count < (data.length / 4) * 0.9, "expected pet pixels on transparent background");
+				assert(state.docked && win.isVisible(), "native pet must remain visible");
+				fs.writeFileSync(report + "-" + index + ".png", shot.toPNG());
+				trace.push({ target, body, opaque: count });
+			}
+			for (const { body } of trace.slice(1)) {
+				assert(Math.abs(body.bottom - trace[0].body.bottom) < 3.5, "native feet shifted vertically");
+				assert(Math.abs(body.height - trace[0].body.height) < 3.5, "native pet changed size");
+			}
+			assert(trace[1].body.center > trace[0].body.center + 2, "native body did not follow moving island");
+			assert(Math.abs(trace[0].body.center - trace[2].body.center) < 4, "native body did not return");
+			proof.geometry = trace;
+		}
 		proof.ok = true;
 	} catch (error) {
 		proof.error = String(error.message).replaceAll(token, "<redacted>").slice(0, 300);
