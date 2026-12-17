@@ -233,7 +233,10 @@ async function observer() {
 					Math.abs(b.bottom - target.y - target.height + 1) < 3.3 &&
 					Math.abs(b.center - target.x - target.width / 2) < 3.5,
 			);
-			assert(b.width > 2 && b.height > 2 && b.width < target.width + 1 && b.height < target.height + 5);
+			assert(
+				b.width > 2 && b.height > 2 && b.width < target.width + 1 && b.height < target.height + 5,
+				`Legacy logical frame, not visible pixels: ${JSON.stringify({ b, target })}`,
+			);
 			return b;
 		};
 		await setScale(0.5);

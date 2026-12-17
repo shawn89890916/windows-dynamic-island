@@ -1,0 +1,50 @@
+name: Island 0.9.72 · exact sealed native ink diagnostic
+on:
+  push:
+    branches: [review/coopanion-geometry-0972-evidence]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  witness:
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && !github.event.forced
+    runs-on: windows-latest
+    environment: windows-signed-candidate
+    timeout-minutes: 14
+    env:
+      VERSION: '0.9.72'
+      SOURCE_SHA: f08b4f774a38dc00ec75d64f46487efd3a0997bf
+      ISLAND_QA_OFFICIAL_CREST: 'true'
+      ISLAND_QA_YYQ: 'true'
+      ISLAND_QA_RECONNECT: 'true'
+      ISLAND_QA_PET_GEOMETRY: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Use only the exact sealed committed artifact
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $a = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/17118968130" | ConvertFrom-Json
+          if ($a.expired -or $a.workflow_run.head_sha -ne $env:SOURCE_SHA -or $a.workflow_run.id -ne 50056736024 -or $a.digest -ne 'sha256:5b5c76d24ebd1264519bcfe8d2d407fdfdde4619619c920ccbdae2cd45a50be2') { throw 'Wrong exact artifact' }
+          & cmd.exe /d /c 'gh api repos/shawn89890916/windows-dynamic-island/actions/artifacts/17118968130/zip > diagnostic-sealed.zip'
+          if ((Get-FileHash diagnostic-sealed.zip).Hash -ne '5b5c76d24ebd1264519bcfe8d2d407fdfdde4619619c920ccbdae2cd45a50be2') { throw 'Artifact ZIP bytes did not match' }
+          Expand-Archive diagnostic-sealed.zip sealed
+          node scripts/seal-release-candidate.mjs unseal sealed candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          if ((node scripts/release-candidate.mjs verify candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY) -ne '07bbd5ff46b833d8b4098d633ba431eff32bf84de322727581d3ffa48fc5e598') { throw 'Wrong release receipt' }
+      - name: Measure both independent witnesses even after one fails
+        shell: pwsh
+        run: ./scripts/verify-pet-edition.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exact-signed-0972-pet-ink-diagnostics
+          path: |
+            pet-geometry-host.json
+            pet-ink-*.png
+          retention-days: 2
