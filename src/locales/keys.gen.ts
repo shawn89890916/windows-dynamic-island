@@ -45,6 +45,7 @@ export type MessageKey =
 	| "pluginSettings.companionUpdating"
 	| "pluginSettings.companionUpdated"
 	| "pluginSettings.companionUpdateDisk"
+	| "pluginSettings.companionFilesInUse"
 	| "pluginSettings.companionFiles"
 	| "pluginSettings.companionNativeSettings"
 	| "pluginSettings.companionOpenNativeSettings"

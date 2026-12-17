@@ -152,13 +152,15 @@ export function CoopanionSetup({ allowStart }: { allowStart: boolean }) {
 				message: t(
 					message.includes("disk-space")
 						? "pluginSettings.companionUpdateDisk"
-						: message.includes("unsupported-local")
-							? "pluginSettings.companionUnsupportedLocal"
-							: message.includes("existing-invalid")
-								? "pluginSettings.companionKeepExisting"
-								: message.includes("network")
-									? "pluginSettings.companionNetwork"
-									: "pluginSettings.companionInstallFailed",
+						: message.includes("pet-files-in-use")
+							? "pluginSettings.companionFilesInUse"
+							: message.includes("unsupported-local")
+								? "pluginSettings.companionUnsupportedLocal"
+								: message.includes("existing-invalid")
+									? "pluginSettings.companionKeepExisting"
+									: message.includes("network")
+										? "pluginSettings.companionNetwork"
+										: "pluginSettings.companionInstallFailed",
 				),
 				error: true,
 			});

@@ -191,7 +191,31 @@ fn is_patch_source(tree: &str) -> bool {
     matches!(tree, PACKAGE_TREE | NATIVE_TREE_PRE_LXK | PET_TREE_PRE_LXK | PREVIOUS_NATIVE_TREE | NATIVE_TREE_0962 | NATIVE_TREE_0961)
 }
 fn disk_error(e: io::Error) -> &'static str {
-    if matches!(e.raw_os_error(), Some(39 | 112)) { "disk-space" } else { "disk" }
+    match e.raw_os_error() {
+        Some(39 | 112) => "disk-space",
+        #[cfg(windows)]
+        Some(32 | 33) => "pet-files-in-use",
+        _ => "disk",
+    }
+}
+fn rename_runtime(from: &Path, to: &Path) -> Result<(), &'static str> {
+    // Windows can release a process handle before the executable's directory
+    // is unlocked. Wait briefly; do not kill an independently installed pet.
+    #[cfg(windows)]
+    for delay in [75, 150, 300, 600, 1200] {
+        match fs::rename(from, to) {
+            Ok(()) => return Ok(()),
+            Err(e) if matches!(e.raw_os_error(), Some(5 | 32 | 33)) => {
+                std::thread::sleep(Duration::from_millis(delay));
+            }
+            Err(e) => return Err(disk_error(e)),
+        }
+    }
+    fs::rename(from, to).map_err(|e| {
+        #[cfg(windows)]
+        if matches!(e.raw_os_error(), Some(5 | 32 | 33)) { return "pet-files-in-use"; }
+        disk_error(e)
+    })
 }
 #[cfg(windows)]
 fn ensure_space(path: &Path, download: bool) -> Result<(), &'static str> {
@@ -210,10 +234,10 @@ fn install_native(staged: &Path, target: &Path, backup: &Path, old: bool) -> Res
         return fs::rename(staged, target).map_err(disk_error);
     }
     if is_existing(backup) { return Err("existing-invalid"); }
-    fs::rename(target, backup).map_err(disk_error)?;
-    if let Err(e) = fs::rename(staged, target) {
-        fs::rename(backup, target).map_err(|_| "existing-invalid")?;
-        return Err(disk_error(e));
+    rename_runtime(target, backup)?;
+    if let Err(error) = rename_runtime(staged, target) {
+        rename_runtime(backup, target).map_err(|_| "existing-invalid")?;
+        return Err(error);
     }
     // Only the previous authenticated runtime; no user profile data is deleted.
     if current_tree(backup).is_ok_and(|tree| tree.is_some_and(|t| needs_update(&t))) {
@@ -522,6 +546,10 @@ pub async fn request(
         let stage = tempfile::Builder::new().prefix(".companion-").tempdir_in(&root).map_err(disk_error)?;
         let staged = stage.path().join("portable");
         fs::create_dir(&staged).map_err(disk_error)?;
+        let updating = existing.is_some();
+        // Release our managed runtime before reading/replacing its tree. The
+        // install guard prevents a second launch until verification and swap end.
+        if updating { super::stop_for_provision(&app)?; }
         if let Some(copy) = copy {
             if staged.starts_with(copy) { return Err("unsupported-local"); }
             copy_verified_tree(copy, &staged, 0, &mut super::TreeBudget::default())?;
@@ -553,8 +581,6 @@ pub async fn request(
             }
         }
         if !staged.join("Coopanion.exe").is_file() { return Err("checksum"); }
-        let updating = existing.is_some();
-        if updating { super::stop_for_provision(&app)?; }
         install_native(&staged, &target, &backup, updating)?;
         Ok(if updating { "updated" } else { "installed" }.into())
     }).await.map_err(|_| "disk".to_string())?.map_err(str::to_owned)
