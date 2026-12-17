@@ -8,6 +8,16 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.68": {
+		zh: [
+			"桌宠插件现名「星星小狼」，采用小狼图标，原有设置保持不变。",
+			"换装中新增内置 lxk，无需再导入；已有同名皮肤与当前选择不变。",
+		],
+		en: [
+			"The desktop pet plugin is now Starry Wolf, with its own wolf icon. Existing settings are kept.",
+			"lxk is now available in the wardrobe without importing it. Existing lxk skins and the selected figure stay as they were.",
+		],
+	},
 	"0.9.67": {
 		zh: [
 			"Codex 按实际返回的周期展示额度，仅有周额度时自动居中。",

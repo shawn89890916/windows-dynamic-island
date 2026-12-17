@@ -6,7 +6,7 @@ import { join } from "node:path";
 const exe = process.env.ISLAND_QA_EXE;
 const mode = process.argv[2];
 assert.equal(process.env.GITHUB_ACTIONS, "true");
-assert.ok(exe && ["fresh", "again", "restricted", "invalid", "disabled"].includes(mode));
+assert.ok(exe && ["fresh", "again", "predecessor", "restricted", "invalid", "disabled"].includes(mode));
 const debug = "http://127.0.0.1:48357";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function waitFor(fn, desc, timeoutMs = 75_000) {
@@ -117,12 +117,20 @@ try {
 				"automatic trusted plugin installation without settings clicks",
 				300000,
 			);
+			const upgraded = process.env.ISLAND_QA_LXK_UPGRADE === "true" && mode === "again";
+			const expectedFigure = upgraded ? "coo" : mode === "again" ? "lxk" : "ruian-wolf";
+			if (upgraded) {
+				assert.equal(await invoke(view, "coopanion_provision", { action: "status" }), "update");
+				assert.equal(await invoke(view, "coopanion_provision", { action: "update" }), "updated");
+				await invoke(view, "coopanion_control", { action: "start", data: {} });
+				assert.equal(await invoke(view, "coopanion_provision", { action: "status" }), "present");
+			}
 			await waitFor(async () => {
 				const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
-				if (!state?.nativeDock || state.hidden || state.figure !== "ruian-wolf") return false;
+				if (!state?.nativeDock || state.hidden || state.figure !== expectedFigure) return false;
 				console.log("Verified native Starry Wolf", mode, state.figure);
 				return true;
-			}, "automatic Starry Wolf launch").catch(async (e) => {
+			}, "automatic native pet with expected current figure").catch(async (e) => {
 				const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
 				console.log("Actual native state", state?.figure, state?.nativeDock, state?.hidden);
 				throw e;
@@ -151,6 +159,8 @@ try {
 				return target && state?.docked && !state.hidden;
 			}, "live native companion target");
 			assert.equal((await getView("settings"))?.close, undefined, "no settings page left open");
+			const { verifyLxk } = await import("./verify-pet-lxk.mjs");
+			await verifyLxk({ view, invoke, waitFor, mode });
 			await invoke(view, "coopanion_control", { action: "stop", data: {} });
 		}
 		assert.equal(

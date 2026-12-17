@@ -6,10 +6,11 @@
 // - `{name}` placeholders are filled in by the code; keep them as is.
 {
   pluginSettings: {
-    petTitle: "Desktop pet",
+    petTitle: "Starry Wolf",
+    starryWolfDescription: "Move your pet between the desktop and Island. Built on the Coopanion runtime.",
     petStandaloneOpen: "Quit the original Coopanion, then retry here.",
     petComponentUpdate: "Desktop pet update needed",
-    petNativeDress: "Open Coopanion wardrobe",
+    petNativeDress: "Open Starry Wolf wardrobe",
     petWardrobe: "Dress up",
     petHide: "Hide",
     petShow: "Show pet",
@@ -50,10 +51,10 @@
     companionUpdating: "Updating desktop pet…",
     companionUpdated: "Desktop pet updated. Your pet profile is unchanged.",
     companionUpdateDisk: "Free up space on the desktop pet’s disk, then try again.",
-    companionFiles: "Coopanion files",
-    companionNativeSettings: "Coopanion settings",
+    companionFiles: "Starry Wolf files",
+    companionNativeSettings: "Starry Wolf settings",
     companionOpenNativeSettings: "Open",
-    companionNativeSettingsFailed: "Couldn’t open Coopanion. Check that you’ve allowed the pet to start, then try again.",
+    companionNativeSettingsFailed: "Couldn’t open Starry Wolf settings. Check that you’ve allowed the pet to start, then try again.",
     companionInstall: "Install desktop pet",
     companionInstalling: "Installing",
     companionChecking: "Checking…",

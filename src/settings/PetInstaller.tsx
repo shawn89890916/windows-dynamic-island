@@ -1,9 +1,8 @@
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { PawPrint } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useLocale, useSyncLocale } from "../core/i18n";
-import { preparePetEdition } from "../core/plugins/registry";
+import { preparePetEdition, renderPluginIcon } from "../core/plugins/registry";
 
 // One job per installer window, even when React replays effects.
 let job: { attempt: number; run: Promise<void> } | undefined;
@@ -58,8 +57,8 @@ export function PetInstaller() {
 			data-tauri-drag-region
 			className="flex h-screen flex-col items-center justify-center gap-4 bg-[#101118] text-white"
 		>
-			<PawPrint size={32} className="text-[#e6db87]" />
-			<h1 className="font-semibold">Coopanion · {zh ? "星星小狼" : "Starry Wolf"}</h1>
+			{renderPluginIcon("StarryWolf", 50)}
+			<h1 className="font-semibold">{zh ? "星星小狼" : "Starry Wolf"}</h1>
 			{error ? (
 				<>
 					<p role="alert" className="text-sm text-white/75">

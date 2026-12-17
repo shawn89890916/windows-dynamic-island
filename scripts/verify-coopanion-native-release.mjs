@@ -196,13 +196,13 @@ try {
 			await waitFor(
 				() =>
 					settings.evalCode(
-						'Boolean([...document.querySelectorAll("button")].find(b=>/^(Open|打开)$/.test(b.textContent.trim())&&/Coopanion settings|Coopanion 原版设置/.test(b.parentElement.parentElement.textContent)))',
+						'Boolean([...document.querySelectorAll("button")].find(b=>/^(Open|打开)$/.test(b.textContent.trim())&&/Starry Wolf settings|星星小狼设置/.test(b.parentElement.parentElement.textContent)))',
 					),
 				"single full native Coopanion settings entry",
 			);
 			assert(
 				await settings.evalCode(
-					'(()=>{const b=[...document.querySelectorAll("button")].find(b=>/^(Open|打开)$/.test(b.textContent.trim())&&/Coopanion settings|Coopanion 原版设置/.test(b.parentElement.parentElement.textContent));if(!b||b.disabled)return false;b.click();return true;})()',
+					'(()=>{const b=[...document.querySelectorAll("button")].find(b=>/^(Open|打开)$/.test(b.textContent.trim())&&/Starry Wolf settings|星星小狼设置/.test(b.parentElement.parentElement.textContent));if(!b||b.disabled)return false;b.click();return true;})()',
 				),
 			);
 			await waitFor(

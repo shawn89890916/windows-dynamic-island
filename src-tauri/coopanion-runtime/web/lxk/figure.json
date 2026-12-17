@@ -1,0 +1,468 @@
+{
+  "manifest": 2,
+  "api": 2,
+  "id": "lxk",
+  "version": "2.0.0",
+  "name": {
+    "zh": "lxk",
+    "en": "lxk"
+  },
+  "about": {
+    "zh": "真人头像与 24 个小身体姿势",
+    "en": "Portrait cutouts with 24 distinct poses"
+  },
+  "entry": "figure.js",
+  "export": "createLxkBody",
+  "thumb": "poses/idle.webp",
+  "axes": [],
+  "parts": [
+    {
+      "id": "head",
+      "name": {
+        "zh": "头",
+        "en": "head"
+      }
+    },
+    {
+      "id": "body",
+      "name": {
+        "zh": "身体",
+        "en": "body"
+      }
+    }
+  ],
+  "vocab": [
+    {
+      "id": "lxk-idle",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "站立"
+        ],
+        "en": [
+          "standing"
+        ]
+      },
+      "about": {
+        "zh": "站立",
+        "en": "Standing"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-peace",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "比耶"
+        ],
+        "en": [
+          "peace-sign"
+        ]
+      },
+      "about": {
+        "zh": "比耶",
+        "en": "Peace sign"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-thumbs",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "竖拇指"
+        ],
+        "en": [
+          "thumbs-up"
+        ]
+      },
+      "about": {
+        "zh": "竖拇指",
+        "en": "Thumbs up"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-wave",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "挥手"
+        ],
+        "en": [
+          "wave"
+        ]
+      },
+      "about": {
+        "zh": "挥手",
+        "en": "Wave"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-dangle",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "被提起"
+        ],
+        "en": [
+          "dangling"
+        ]
+      },
+      "about": {
+        "zh": "被提起",
+        "en": "Dangling"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-toss",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "飞出去"
+        ],
+        "en": [
+          "airborne"
+        ]
+      },
+      "about": {
+        "zh": "飞出去",
+        "en": "Airborne"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-land",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "落地"
+        ],
+        "en": [
+          "landing"
+        ]
+      },
+      "about": {
+        "zh": "落地",
+        "en": "Landing"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-sit",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "盘腿坐"
+        ],
+        "en": [
+          "sitting"
+        ]
+      },
+      "about": {
+        "zh": "盘腿坐",
+        "en": "Sitting"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-walk-a",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "迈步"
+        ],
+        "en": [
+          "step-one"
+        ]
+      },
+      "about": {
+        "zh": "迈步",
+        "en": "Step one"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-walk-b",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "换脚"
+        ],
+        "en": [
+          "step-two"
+        ]
+      },
+      "about": {
+        "zh": "换脚",
+        "en": "Step two"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-listen",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "认真听"
+        ],
+        "en": [
+          "listening"
+        ]
+      },
+      "about": {
+        "zh": "认真听",
+        "en": "Listening"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-speak",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "说话"
+        ],
+        "en": [
+          "talking"
+        ]
+      },
+      "about": {
+        "zh": "说话",
+        "en": "Talking"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-sleep",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "躺下休息"
+        ],
+        "en": [
+          "resting"
+        ]
+      },
+      "about": {
+        "zh": "躺下休息",
+        "en": "Resting"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-water",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "喝水"
+        ],
+        "en": [
+          "drinking"
+        ]
+      },
+      "about": {
+        "zh": "喝水",
+        "en": "Drinking"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-laugh",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "大笑"
+        ],
+        "en": [
+          "laughing"
+        ]
+      },
+      "about": {
+        "zh": "大笑",
+        "en": "Laughing"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-cheer",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "庆祝"
+        ],
+        "en": [
+          "cheering"
+        ]
+      },
+      "about": {
+        "zh": "庆祝",
+        "en": "Cheering"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-think",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "思考"
+        ],
+        "en": [
+          "thinking"
+        ]
+      },
+      "about": {
+        "zh": "思考",
+        "en": "Thinking"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-alert",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "吓一跳"
+        ],
+        "en": [
+          "surprised"
+        ]
+      },
+      "about": {
+        "zh": "吓一跳",
+        "en": "Surprised"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-crossed",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "抱臂"
+        ],
+        "en": [
+          "arms-crossed"
+        ]
+      },
+      "about": {
+        "zh": "抱臂",
+        "en": "Arms crossed"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-sad",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "低落"
+        ],
+        "en": [
+          "downcast"
+        ]
+      },
+      "about": {
+        "zh": "低落",
+        "en": "Downcast"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-crouch",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "蹲下蓄力"
+        ],
+        "en": [
+          "crouching"
+        ]
+      },
+      "about": {
+        "zh": "蹲下蓄力",
+        "en": "Crouching"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-jump",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "跳起来"
+        ],
+        "en": [
+          "jumping"
+        ]
+      },
+      "about": {
+        "zh": "跳起来",
+        "en": "Jumping"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-read",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "看书"
+        ],
+        "en": [
+          "reading"
+        ]
+      },
+      "about": {
+        "zh": "看书",
+        "en": "Reading"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "lxk-rhythm",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "打拍子"
+        ],
+        "en": [
+          "keeping-time"
+        ]
+      },
+      "about": {
+        "zh": "打拍子",
+        "en": "Keeping time"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    }
+  ]
+}

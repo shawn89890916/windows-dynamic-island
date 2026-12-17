@@ -3,13 +3,15 @@ import type { PluginManifest } from "../src/core/plugins/types";
 export const MARKETPLACE_CATALOG: PluginManifest[] = [
 	{
 		id: "com.island.coopanion",
-		name: "Coopanion 桌宠",
+		name: "Starry Wolf",
+		titleKey: "pluginSettings.petWolf",
+		descKey: "pluginSettings.starryWolfDescription",
 		version: "0.1.1",
 		compatibility: "Island for Windows 0.9.57+ (x64); one-click installation and Starry Wolf require 0.9.58+",
-		description: "停靠、释放和收回桌宠，需要单独安装便携包和支持桌宠的灵动岛版本。",
+		description: "A desktop pet that docks beside Island. Powered by the Coopanion runtime.",
 		author: { name: "Shawn Chen", url: "https://github.com/shawn89890916/Coopanion" },
 		category: "tools",
-		icon: "PawPrint",
+		icon: "StarryWolf",
 		permissions: ["启动已校验的本地桌宠进程", "发送灵动岛位置和提醒类型，不发送消息内容"],
 		settings: [
 			{ key: "allowSidecar", label: "允许启动本地桌宠", type: "boolean", default: false },

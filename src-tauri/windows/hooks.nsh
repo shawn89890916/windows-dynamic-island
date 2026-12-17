@@ -1,5 +1,5 @@
 !ifdef DI_PET_SETUP
-  !define MUI_FINISHPAGE_RUN_TEXT "Run Dynamic Island + install and start Coopanion (~215 MB)"
+  !define MUI_FINISHPAGE_RUN_TEXT "Run Dynamic Island + install and start Starry Wolf (~215 MB)"
 !endif
 
 ; The notifications sparse package (src/providers/notifications/package.rs)
@@ -38,7 +38,7 @@ Var DI_UPDATE_FROM
     ${IfNot} ${Errors}
       FileClose $0
     ${Else}
-      MessageBox MB_ICONEXCLAMATION|MB_OK "Open Settings > Plugins > Coopanion to finish desktop pet setup." /SD IDOK
+      MessageBox MB_ICONEXCLAMATION|MB_OK "Open Settings > Plugins > Starry Wolf to finish desktop pet setup." /SD IDOK
     ${EndIf}
     Pop $0
   !endif

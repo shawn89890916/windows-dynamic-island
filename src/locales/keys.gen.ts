@@ -1,6 +1,7 @@
 // Generated from en.json5 by vite-plugin-locales.ts — do not edit.
 export type MessageKey =
 	| "pluginSettings.petTitle"
+	| "pluginSettings.starryWolfDescription"
 	| "pluginSettings.petStandaloneOpen"
 	| "pluginSettings.petComponentUpdate"
 	| "pluginSettings.petNativeDress"

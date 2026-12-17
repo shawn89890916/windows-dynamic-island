@@ -2,10 +2,11 @@
 // 占位符说明请参考各字段注释。
 {
   pluginSettings: {
-    petTitle: "桌宠",
+    petTitle: "星星小狼",
+    starryWolfDescription: "让桌宠在桌面与灵动岛之间切换，基于 Coopanion 运行。",
     petStandaloneOpen: "退出原版 Coopanion 后，在这里重试",
     petComponentUpdate: "桌宠需要更新",
-    petNativeDress: "在 Coopanion 打开装扮",
+    petNativeDress: "打开星星小狼装扮",
     petWardrobe: "换装",
     petHide: "隐藏",
     petShow: "显示桌宠",
@@ -47,9 +48,9 @@
     companionUpdated: "桌宠已更新，原有档案保留",
     companionUpdateDisk: "请腾出桌宠所在磁盘的空间再试",
     companionFiles: "桌宠程序",
-    companionNativeSettings: "Coopanion 原版设置",
+    companionNativeSettings: "星星小狼设置",
     companionOpenNativeSettings: "打开",
-    companionNativeSettingsFailed: "打不开 Coopanion。确认已允许启动本地桌宠，再重试。",
+    companionNativeSettingsFailed: "打不开星星小狼设置。确认已允许启动本地桌宠，再重试。",
     companionInstall: "安装桌宠",
     companionInstalling: "安装中",
     companionChecking: "正在检查…",

@@ -34,10 +34,11 @@ import {
 	UtensilsIcon,
 } from "lucide-react";
 import { AnimatePresence, motion } from "motion/react";
-import { type ReactNode, useEffect, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import intelligenceLogo from "../../assets/island-intelligence.svg?inline";
 import navopathLogo from "../../assets/navopath.png";
 import { ObsidianIconSvg } from "../../assets/ObsidianIcon";
+import starryWolfIcon from "../../assets/starry-wolf-plugin.webp";
 import { Marquee } from "../../components/Marquee";
 import { command, isTauri } from "../bridge";
 import { languageSetting, type MessageKey, resolveLocale, type Translate, translator, useT } from "../i18n";
@@ -54,6 +55,7 @@ import { pluginActivities, pluginAttentionKey } from "./activity";
 import { isModulePlugin } from "./appearancePlugin";
 import { mirroredPluginUrl } from "./official-mirror";
 import { parsePluginPackage } from "./packageInspection";
+import { displayPluginManifest } from "./petBrand";
 import { completePetSetup } from "./petTransaction";
 import { ExternalPluginPanel, loadPlugin, unloadPlugin } from "./runtime";
 import type { InstalledPlugin, LoadedPluginPackage, PluginManifest, PluginPackage } from "./types";
@@ -75,10 +77,10 @@ export function pluginText(t: Translate, key: MessageKey | undefined, fallback: 
 }
 
 export function renderPluginIcon(iconName: string, size = 14, color?: string): ReactNode {
-	if (iconName === "IslandIntelligence")
+	if (iconName === "IslandIntelligence" || iconName === "StarryWolf")
 		return (
 			<img
-				src={intelligenceLogo}
+				src={iconName === "StarryWolf" ? starryWolfIcon : intelligenceLogo}
 				alt=""
 				width={size}
 				height={size}
@@ -323,12 +325,20 @@ export function getInstalledPlugins() {
 	return installedPlugins;
 }
 export function useInstalledPlugins() {
-	return useSyncExternalStore(
+	const plugins = useSyncExternalStore(
 		(listener) => {
 			listeners.add(listener);
 			return () => listeners.delete(listener);
 		},
 		() => installedPlugins,
+	);
+	return useMemo(
+		() =>
+			plugins.map((plugin) => {
+				const manifest = displayPluginManifest(plugin.manifest);
+				return manifest === plugin.manifest ? plugin : { ...plugin, manifest };
+			}),
+		[plugins],
 	);
 }
 
@@ -455,13 +465,15 @@ export async function preparePetEdition() {
 		throw Error("restricted");
 	const descriptor: PluginManifest = {
 		id: "com.island.coopanion",
-		name: "Coopanion 桌宠",
+		name: "Starry Wolf",
+		titleKey: "pluginSettings.petWolf",
+		descKey: "pluginSettings.starryWolfDescription",
 		version: "0.1.1",
 		compatibility: "Island for Windows 0.9.57+ (x64); one-click installation and Starry Wolf require 0.9.58+",
-		description: "停靠、释放和收回桌宠，需要单独安装便携包和支持桌宠的灵动岛版本。",
+		description: "A desktop pet that docks beside Island. Powered by the Coopanion runtime.",
 		author: { name: "Shawn Chen", url: "https://github.com/shawn89890916/Coopanion" },
 		category: "tools",
-		icon: "PawPrint",
+		icon: "StarryWolf",
 		permissions: ["启动已校验的本地桌宠进程", "发送灵动岛位置和提醒类型，不发送消息内容"],
 		settings: [
 			{ key: "allowSidecar", label: "允许启动本地桌宠", type: "boolean", default: false },

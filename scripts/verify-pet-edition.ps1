@@ -17,10 +17,20 @@ $settings = Join-Path $profile 'settings.json'
 $env:ISLAND_QA_EXE = Join-Path $target 'dynamic-island.exe'
 $pet = (Resolve-Path 'candidate/Dynamic.Island.Pet-Setup.exe').Path
 $regular = (Resolve-Path "candidate/Dynamic.Island_${env:VERSION}_x64-setup.exe").Path
-foreach ($mode in @('restricted','invalid','fresh','again','disabled')) {
+$upgrade = $env:ISLAND_QA_LXK_UPGRADE -eq 'true'
+if ($upgrade) {
+  $pet = Join-Path $env:RUNNER_TEMP 'Island-Pet-official-0.9.67.exe'
+  curl.exe --retry 3 -fLsS 'https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.67/Dynamic.Island.Pet-Setup.exe' -o $pet
+  if ((Get-FileHash -LiteralPath $pet).Hash -ne '8869227BFB6CF96051A1C3F67D8F5B37F36293397823A8278B465A9E536543F5') { throw 'Wrong official v0.9.67 Pet predecessor' }
+  $modes = @('predecessor','again','disabled')
+} else {
+  $modes = @('restricted','invalid','fresh','again','disabled')
+}
+foreach ($mode in $modes) {
   $file = if ($mode -in @('again','disabled')) { $regular } else { $pet }
   $opts = if ($mode -in @('again','disabled')) { @('/S','/UPDATE',"/D=$target") } else { @('/S',"/D=$target") }
-  $proc = Start-Process -FilePath $file -ArgumentList $opts -PassThru -Wait
+  $proc = Start-Process -FilePath $file -ArgumentList $opts -PassThru
+  if (!$proc.WaitForExit(120000)) { throw "Installer timed out: $mode" }
   if ($proc.ExitCode -ne 0 -or !(Test-Path $env:ISLAND_QA_EXE)) { throw "Install failed: $mode" }
   if ((Test-Path $marker) -ne ($mode -notin @('again','disabled'))) { throw 'Wrong onboarding marker state' }
   if ($mode -eq 'restricted') {
@@ -31,13 +41,23 @@ foreach ($mode in @('restricted','invalid','fresh','again','disabled')) {
     New-Item -ItemType Directory -Path $invalid | Out-Null
     [IO.File]::WriteAllText((Join-Path $invalid 'unrecognized.txt'),'preserve')
     [IO.File]::WriteAllText($settings, '{"plugins.installed":[],"app.language":"en"}')
-  } elseif ($mode -eq 'fresh') {
+  } elseif ($mode -in @('fresh','predecessor')) {
+    if (!$upgrade) {
     if ([IO.File]::ReadAllText((Join-Path $invalid 'unrecognized.txt')) -ne 'preserve') { throw 'Unrecognized data changed' }
     Rename-Item -LiteralPath $invalid -NewName 'fixture-preserved'
+    }
+    $hash = (Get-FileHash $env:ISLAND_QA_EXE).Hash
 
     [IO.File]::WriteAllText($settings, '{"plugins.installed":[],"app.language":"en","module.notifications.enabled":false,"island.hideInFullscreen":false,"island.avoidance.enabled":false}')
-  } elseif ($hash -ne (Get-FileHash $env:ISLAND_QA_EXE).Hash -or $saved -ne (Get-FileHash $settings).Hash) {
-    throw 'Ordinary update changed app binary or Pet profile'
+  } else {
+    $applied = (Get-FileHash $env:ISLAND_QA_EXE).Hash
+    if ($saved -ne (Get-FileHash $settings).Hash -or (!$upgrade -and $hash -ne $applied)) { throw 'Ordinary install changed the Pet profile or did not preserve same version host bytes' }
+    if ($upgrade -and $mode -eq 'again') {
+      if ($hash -eq $applied -or (Get-Item -LiteralPath $env:ISLAND_QA_EXE).VersionInfo.ProductVersion -notlike "$env:VERSION*") { throw 'Did not upgrade the actual v0.9.67 Pet installation' }
+      # The bilingual notice is checked independently; do not cover the drop target in this fixture.
+      [IO.File]::WriteAllText((Join-Path $profile 'update-last-launched'), $env:VERSION)
+      Remove-Item -LiteralPath (Join-Path $profile 'update-notice.pending') -ErrorAction SilentlyContinue
+    }
   }
   & $launcher.FullName --integrity Medium --direct node.exe scripts/verify-pet-edition.mjs $mode
   if ($LASTEXITCODE) { throw "Pet mode failed: $mode" }

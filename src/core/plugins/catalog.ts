@@ -2,6 +2,7 @@ import { useEffect, useSyncExternalStore } from "react";
 import { command, isTauri } from "../bridge";
 import { pluginSettings, useSetting } from "../settings";
 import { MIRROR_CATALOG } from "./official-mirror";
+import { displayPluginManifest } from "./petBrand";
 import type { InstalledPlugin, PluginManifest } from "./types";
 
 const CACHE = "island_plugin_catalog_v1";
@@ -9,7 +10,7 @@ const CATALOG_URL = "https://raw.githubusercontent.com/shawn89890916/windows-dyn
 function cached(): PluginManifest[] {
 	try {
 		const value = JSON.parse(localStorage.getItem(CACHE) || "[]");
-		return Array.isArray(value) ? value : [];
+		return Array.isArray(value) ? value.filter((p) => p && typeof p.id === "string").map(displayPluginManifest) : [];
 	} catch {
 		return [];
 	}
@@ -59,9 +60,9 @@ export function refreshCatalog(): Promise<CatalogResult> {
 	pending = (async () => {
 		const index = isTauri ? await command<CatalogIndex>("plugin_catalog") : await readBrowserCatalog();
 		if (index.formatVersion !== 1 || !Array.isArray(index.plugins)) throw Error("插件目录格式无效");
-		const catalog = index.plugins.filter(
-			(p: PluginManifest) => p.id && (p.sdkVersion === 1 || p.sdkVersion === 2) && p.packageUrl && p.sha256,
-		);
+		const catalog = index.plugins
+			.filter((p: PluginManifest) => p.id && (p.sdkVersion === 1 || p.sdkVersion === 2) && p.packageUrl && p.sha256)
+			.map(displayPluginManifest);
 		if (index.fallback) {
 			if (MARKETPLACE_CATALOG.length === 0) MARKETPLACE_CATALOG = catalog;
 			return "fallback" as const;
