@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { readFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const exe = process.env.ISLAND_QA_EXE;
@@ -135,6 +136,58 @@ try {
 					const offer =
 						'[...document.querySelectorAll("button")].find(e=>/^(Update desktop pet|更新桌宠)$/.test(e.textContent.trim())&&!e.disabled)';
 					await waitFor(() => settings.evalCode(`Boolean(${offer})`), "localized desktop pet runtime update button");
+					const lockTest = process.env.ISLAND_QA_LOCK_ROLLBACK === "true";
+					if (lockTest) {
+						const base = join(process.env.LOCALAPPDATA, "com.heyyczer.dynamicisland", "coopanion");
+						const target = join(base, "portable", "Coopanion.exe");
+						const userMarker = join(base, "profile", "island-qa-existing-profile.txt");
+						const markerText = "existing profile safe";
+						await writeFile(userMarker, markerText);
+						// Borrow a read handle with no FILE_SHARE_DELETE. This does not
+						// modify the original Pet executable, ACL, app profile or process.
+						const lockCommand =
+							'$f=[IO.File]::Open($env:ISLAND_QA_LOCK_TARGET,[IO.FileMode]::Open,[IO.FileAccess]::Read,[IO.FileShare]::ReadWrite); try{ [Console]::WriteLine("LOCKED"); [Console]::In.ReadLine() | Out-Null } finally { $f.Dispose() }';
+						const lock = spawn("powershell.exe", ["-NoProfile", "-Command", lockCommand], {
+							env: { ...process.env, ISLAND_QA_LOCK_TARGET: target },
+							windowsHide: true,
+							stdio: ["pipe", "pipe", "ignore"],
+						});
+						try {
+							let ready = false;
+							lock.stdout.on("data", (data) => {
+								if (String(data).includes("LOCKED")) ready = true;
+							});
+							await waitFor(() => ready, "read-only Windows non-delete lock", 10000);
+							await settings.evalCode(`(() => {
+								window.__qaPetLockedNotice = false;
+								const observer = new MutationObserver(() => {
+									if (/desktop pet files are still in use|桌宠文件仍被占用/i.test(document.body.innerText)) window.__qaPetLockedNotice = true;
+								});
+								observer.observe(document.body,{subtree:true,childList:true,characterData:true});
+								${offer}.click();
+								return true;
+							})()`);
+							await waitFor(
+								() => settings.evalCode("window.__qaPetLockedNotice"),
+								"truthful file-in-use notice for actual pinned tree",
+								75000,
+							);
+							assert.equal(
+								await invoke(settings, "coopanion_provision", { action: "status" }),
+								"update",
+								"original verified tree, not partial update",
+							);
+							assert.equal(await readFile(userMarker, "utf8"), markerText, "existing profile sibling survives");
+							assert.equal(existsSync(join(base, "portable.previous")), false, "original path not retired");
+							console.log(
+								"Verified real locked update is recoverable (no success claimed, old pinned files and profile unchanged)",
+							);
+						} finally {
+							lock.stdin.end("\n");
+							await waitFor(() => lock.exitCode !== null, "release disposable read-only Windows lock", 10000);
+						}
+						await waitFor(() => settings.evalCode(`Boolean(${offer})`), "real retry still offered after failure");
+					}
 					await settings.evalCode(`${offer}.click();true`);
 					await waitFor(
 						async () => (await invoke(settings, "coopanion_provision", { action: "status" })) === "present",
