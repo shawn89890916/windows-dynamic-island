@@ -9,7 +9,7 @@ permissions:
 
 concurrency:
   group: coopanion-native-0965-candidate
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 env:
   VERSION: "0.9.65"
