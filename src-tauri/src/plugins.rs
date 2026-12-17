@@ -1,4 +1,5 @@
 //! Independently downloaded plugin packages. No plugin source is embedded here.
+pub(crate) mod host_upgrade;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -480,6 +481,9 @@ pub async fn plugin_load(
         {
             return current;
         }
+        if let Ok(reviewed) = host_upgrade::load_staged(&root, &id, &expected) {
+            return Ok(reviewed);
+        }
         let previous = load_version(&root, &id, "previous")?;
         if previous.sha256 != expected {
             return Err("Plugin package does not match the installed record".into());
@@ -502,7 +506,28 @@ pub fn plugin_rollback(
     restore_previous(&root, &id, &sha256)
 }
 
+pub(crate) fn previous_available(
+    app: &tauri::AppHandle,
+    id: &str,
+    hash: &str,
+    manifest: &Value,
+) -> bool {
+    let Ok(root) = cache_dir(app) else {
+        return false;
+    };
+    [
+        load(&root, id),
+        host_upgrade::load_staged(&root, id, hash),
+        load_version(&root, id, "previous"),
+    ]
+    .into_iter()
+    .flatten()
+    .any(|p| p.sha256 == hash && p.manifest == *manifest)
+}
+
 fn restore_previous(root: &Path, id: &str, sha256: &str) -> Result<(), String> {
+    // The registry still selects this immutable object; no pointer needs changing.
+    if host_upgrade::load_staged(root, id, sha256).is_ok() { return Ok(()); }
     let previous = load_version(root, id, "previous")?;
     if previous.sha256 != sha256 {
         return Err("Previous plugin package does not match the installed record".into());
@@ -667,6 +692,8 @@ pub fn plugin_remove(
             std::fs::remove_file(file).map_err(|_| "无法删除插件文件")?;
         }
     }
+    let staged=root.join("host-packages").join(&id);
+    if staged.exists(){std::fs::remove_dir_all(staged).map_err(|_|"无法删除暂存插件")?;}
     // CSS is shared by hash; only remove files no installed/rollback package uses.
     let files: Vec<_> = std::fs::read_dir(&root)
         .map_err(|_| "无法读取插件目录")?

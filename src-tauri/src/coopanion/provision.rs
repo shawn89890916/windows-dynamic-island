@@ -12,8 +12,10 @@ use tauri::{Emitter, Manager, WebviewWindow};
 
 const PACKAGE_URL: &str = "https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.58/Coopanion-0.2.28-starry-wolf-win-x64-portable.zip";
 const PACKAGE_SHA: &str = "38f6c618e845864b0dcddad1193c84802ca624f4176bf9dc348b4154e0317631";
-const NATIVE_TREE: &str = "58f20ac0faa893d3796421844aab9ae682b825ec408b981533383dd5eb97fbb4";
-pub(super) const PET_TREE: &str = "021ca1433d481c678fe22d5d5153b9f3a7d9a08af33caa07b79952dc493988fe";
+const NATIVE_TREE: &str = "1e974ff54b36ef31d56e76f3dfc7f3e7cfb130a9c2d02e54648b4cd874464072";
+pub(super) const PET_TREE: &str = "aaa1fc1019a53d23014377a8b85908a25eab6a18b3743a839cac88ee59126072";
+pub(super) const NATIVE_TREE_0970: &str = "58f20ac0faa893d3796421844aab9ae682b825ec408b981533383dd5eb97fbb4";
+pub(super) const PET_TREE_0970: &str = "021ca1433d481c678fe22d5d5153b9f3a7d9a08af33caa07b79952dc493988fe";
 pub(super) const NATIVE_TREE_PRE_YYQ: &str = "ebab380dfb8687dafdf9ec224f0bf5807a3ce1b5c6604cce5d868ff0e7d6fabd";
 pub(super) const PET_TREE_PRE_YYQ: &str = "41d3bb97b138dd4c0967f7043ec67238d9d59cee8f7ee28924828835d1386345";
 pub(super) const NATIVE_TREE_PRE_BADGE: &str = "099abb16ac89de9245b3bd1cecda962c15e5a2e94a17d20731bb3db1631f09c1";
@@ -185,7 +187,7 @@ fn apply_native(root: &Path) -> Result<(), &'static str> {
     for &(relative, bytes) in PATCHES {
         fs::write(module.join(relative), bytes).map_err(disk_error)?;
     }
-    let expected = if matches!(source.as_str(), PET_TREE_PRE_LXK | PET_TREE_PRE_BADGE | PET_TREE_PRE_YYQ) { PET_TREE } else { NATIVE_TREE };
+    let expected = if matches!(source.as_str(), PET_TREE_PRE_LXK | PET_TREE_PRE_BADGE | PET_TREE_PRE_YYQ | PET_TREE_0970) { PET_TREE } else { NATIVE_TREE };
     if !portable_tree(root).is_ok_and(|tree| tree == expected) {
         return Err("checksum");
     }
@@ -214,7 +216,7 @@ pub(super) fn needs_update(tree: &str) -> bool {
     is_patch_source(tree) || tree == super::LEGACY_COO_TREE_SHA256
 }
 fn is_patch_source(tree: &str) -> bool {
-    matches!(tree, PACKAGE_TREE | NATIVE_TREE_PRE_YYQ | PET_TREE_PRE_YYQ | NATIVE_TREE_PRE_BADGE | PET_TREE_PRE_BADGE | NATIVE_TREE_PRE_LXK | PET_TREE_PRE_LXK | PREVIOUS_NATIVE_TREE | NATIVE_TREE_0962 | NATIVE_TREE_0961)
+    matches!(tree, PACKAGE_TREE | NATIVE_TREE_0970 | PET_TREE_0970 | NATIVE_TREE_PRE_YYQ | PET_TREE_PRE_YYQ | NATIVE_TREE_PRE_BADGE | PET_TREE_PRE_BADGE | NATIVE_TREE_PRE_LXK | PET_TREE_PRE_LXK | PREVIOUS_NATIVE_TREE | NATIVE_TREE_0962 | NATIVE_TREE_0961)
 }
 fn disk_error(e: io::Error) -> &'static str {
     match e.raw_os_error() {
@@ -382,7 +384,7 @@ fn unpack(src: &Path, dest: &Path) -> Result<(), &'static str> {
     Ok(())
 }
 
-fn fetch(window: &WebviewWindow, out: &Path) -> Result<(), &'static str> {
+fn fetch(app: &tauri::AppHandle, out: &Path) -> Result<(), &'static str> {
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .https_only(true)
         .max_redirects(3)
@@ -421,7 +423,7 @@ fn fetch(window: &WebviewWindow, out: &Path) -> Result<(), &'static str> {
         let percent = received * 100 / PACKAGE_BYTES;
         if percent > last {
             last = percent;
-            let _ = window.emit("coopanion://install-progress", percent);
+            let _ = app.emit("coopanion://install-progress", percent);
         }
     }
     if received != PACKAGE_BYTES || format!("{:x}", digest.finalize()) != PACKAGE_SHA {
@@ -546,9 +548,48 @@ pub async fn request(
         }
         _ => return Err("unavailable".into()),
     };
-    tauri::async_runtime::spawn_blocking(move || -> Result<String, &'static str> {
+    provision_runtime(app, root, action, src, false).await
+}
+
+fn automatic_allowed(app: &tauri::AppHandle) -> bool {
+    let changes = app.state::<crate::settings::Settings>();
+    cfg!(all(target_os = "windows", target_arch = "x86_64"))
+        && changes.get("plugins.automaticChecks").as_ref().and_then(serde_json::Value::as_bool) != Some(false)
+        && verified_plugin(app)
+        && super::enabled(app)
+        && option_env!("ISLAND_COOPANION_TREE_SHA256") == Some(NATIVE_TREE)
+}
+
+/// Version pin driven; skip rather than install missing, legacy or unknown
+/// trees during a host upgrade. No network and no renderer privileges needed.
+pub(super) async fn auto_update(app: tauri::AppHandle) -> Result<(), String> {
+    if !automatic_allowed(&app)
+    {
+        return Ok(());
+    }
+    let root = app.path().app_local_data_dir().map_err(|_| "disk")?.join("coopanion");
+    provision_runtime(app, root, "update".into(), None, true).await.map(|_| ())
+}
+
+async fn provision_runtime(
+    app: tauri::AppHandle,
+    root: PathBuf,
+    action: String,
+    src: Option<PathBuf>,
+    automatic: bool,
+) -> Result<String, String> {
+    let target = root.join("portable");
+    let resume = app.clone();
+    let updating = action == "update";
+    let result = tauri::async_runtime::spawn_blocking(move || -> Result<String, &'static str> {
         let _guard = INSTALL.try_lock().map_err(|_| "busy")?;
         let existing = current_tree(&target)?;
+        if automatic && !existing.as_deref().is_some_and(is_patch_source) {
+            return Ok("skipped".into());
+        }
+        if automatic && !automatic_allowed(&app) {
+            return Ok("skipped".into());
+        }
         if matches!(existing.as_deref(), Some(NATIVE_TREE | PET_TREE)) { return Ok("present".into()); }
         if existing.as_deref().is_some_and(|t| !needs_update(t)) { return Err("existing-invalid"); }
         if existing.is_some() != (action == "update") { return Err("existing-invalid"); }
@@ -574,15 +615,16 @@ pub async fn request(
         let staged = stage.path().join("portable");
         fs::create_dir(&staged).map_err(disk_error)?;
         let updating = existing.is_some();
-        // Release our managed runtime before reading/replacing its tree. The
-        // install guard prevents a second launch until verification and swap end.
-        if updating { super::stop_for_provision(&app)?; }
+        // Existing manual updates retain their established stop-before-copy
+        // behavior. Automatic updates stage first, reducing the interruption
+        // and never stopping a healthy pet for an incomplete/invalid stage.
+        if updating && !automatic { super::stop_for_provision(&app)?; }
         if let Some(copy) = copy {
             if staged.starts_with(copy) { return Err("unsupported-local"); }
             copy_verified_tree(copy, &staged, 0, &mut super::TreeBudget::default())?;
         } else {
             let zip = stage.path().join("sidecar.zip");
-            fetch(&window, &zip)?;
+            fetch(&app, &zip)?;
             unpack(&zip, &staged)?;
         }
         if let Some(expected @ (NATIVE_TREE | PET_TREE)) = selected_tree.as_deref() {
@@ -608,9 +650,26 @@ pub async fn request(
             }
         }
         if !staged.join("Coopanion.exe").is_file() { return Err("checksum"); }
+        if updating && automatic {
+            if !automatic_allowed(&app) {
+                return Ok("skipped".into());
+            }
+            super::stop_for_provision(&app)?;
+        }
+        // A process outside Island's worker must never be forcibly stopped or
+        // have its verified runtime replaced underneath it.
+        if updating && super::managed_executable_open(&target) {
+            return Err("standalone-running");
+        }
         install_native(&staged, &target, &backup, updating)?;
         Ok(if updating { "updated" } else { "installed" }.into())
-    }).await.map_err(|_| "disk".to_string())?.map_err(str::to_owned)
+    }).await.map_err(|_| "disk".to_string())?.map_err(str::to_owned);
+    // Start only after the atomic swap's lock is released. This must complete
+    // even when Settings closed or the verified old tree was rolled back.
+    if updating && !matches!(result.as_deref(), Ok("skipped")) {
+        let _ = tauri::async_runtime::spawn_blocking(move || super::resume_after_provision(&resume)).await;
+    }
+    result
 }
 
 #[cfg(test)]

@@ -171,6 +171,7 @@ pub fn run() {
 
             tray::setup(&handle)?;
             tray::enable_autostart_on_first_run(&handle);
+            plugins::host_upgrade::start(handle.clone());
             updater::spawn(handle.clone());
             island_drop::sync(&handle);
             #[cfg(feature = "coopanion")]
@@ -204,6 +205,7 @@ pub fn run() {
             diagnostics::diagnostics_island_state,
             diagnostics::diagnostics_frontend_error,
             diagnostics::diagnostics_upload_event,
+            settings::plugin_reject_host_update,
             settings::get_settings,
             settings::set_setting,
             settings::open_settings,

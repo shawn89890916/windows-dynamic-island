@@ -259,8 +259,8 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 	useEffect(() => {
 		if (!allowed) return;
 		const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-		let askedStart = false,
-			cancelled = false,
+		let cancelled = false,
+			stateEpoch = 0,
 			connecting = false,
 			timer = 0,
 			swap = 0,
@@ -327,17 +327,20 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 				syncingNow = false;
 			}
 		};
-		const start = async (retry = false) => {
+		const start = async () => {
 			if (cancelled || connecting) return;
 			connecting = true;
 			geometry = "";
 			masked = true;
 			place({ place: "starting" });
 			try {
-				if (retry) await invoke("stop");
-				if (!cancelled) {
-					askedStart = true;
-					await invoke("start");
+				const epoch = stateEpoch;
+				const snapshot = (await invoke("start")) as Snapshot | null;
+				// The long-lived native worker may already be connected. Use its
+				// cached state, but never overwrite a newer authenticated event.
+				if (snapshot && !cancelled && stateEpoch === epoch) {
+					place(mergePet({ place: "starting" }, snapshot));
+					void syncing();
 				}
 			} catch (error) {
 				if (String(error).includes("standalone-running")) place({ place: "offline", standaloneOpen: true });
@@ -365,7 +368,7 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 			const pet = petState.get();
 			if (cancelled || !pet) return;
 			if (name === "retry" && pet.place === "offline") {
-				void start(true);
+				void start();
 				return;
 			}
 			if (pet.place !== "island" && pet.place !== "desktop") return;
@@ -431,7 +434,7 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 		};
 		const offs = [
 			listen<Snapshot>("coopanion://state", ({ payload }) => {
-				if (connecting && payload.offline) return;
+				++stateEpoch;
 				const before = petState.get() ?? { place: "starting" };
 				const next = mergePet(before, payload);
 				if (Boolean(before.hidden) !== Boolean(next.hidden)) {
@@ -444,7 +447,10 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 				place(next);
 				void syncing();
 			}),
-			listen("coopanion://error", fail),
+			listen("coopanion://error", () => {
+				++stateEpoch;
+				fail();
+			}),
 		];
 		void Promise.all(offs)
 			.then(() => start())
@@ -469,7 +475,8 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 			window.clearTimeout(timer);
 			window.clearTimeout(swap);
 			for (const off of offs) void off.then((f) => f()).catch(() => {});
-			if (askedStart) void invoke("stop").catch(() => {});
+			// Window reload must not stop a healthy, authorized native worker.
+			// The backend checks disable/revocation and stops it on native exit.
 		};
 	}, [allowed]);
 	return null;

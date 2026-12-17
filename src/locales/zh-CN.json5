@@ -89,8 +89,8 @@
     updatedCount: "已更新 {count} 个插件。",
     fallbackChecked: "已检查备用目录，插件市场暂不可访问。",
     checked: "已完成更新检查。",
-    automaticChecks: "自动检查插件更新",
-    automaticDesc: "启动时检查，此后每六小时检查一次。发现更新后可手动安装。",
+    automaticChecks: "随灵动岛更新已安装插件",
+    automaticDesc: "部分插件未能更新，已保留原版本，稍后会重试",
     installed: "已安装插件（{count}）",
     coreDescription: {
       music: "查看正在播放的内容并控制播放。",

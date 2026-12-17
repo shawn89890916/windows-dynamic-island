@@ -19,11 +19,11 @@ $pet = (Resolve-Path 'candidate/Dynamic.Island.Pet-Setup.exe').Path
 $regular = (Resolve-Path "candidate/Dynamic.Island_${env:VERSION}_x64-setup.exe").Path
 $upgrade = $env:ISLAND_QA_LXK_UPGRADE -eq 'true'
 if ($upgrade) {
-  $oldVersion = if ($env:ISLAND_QA_YYQ -eq 'true') { '0.9.69' } elseif ($env:ISLAND_QA_BADGE_RELEASE -eq 'true') { '0.9.68' } else { '0.9.67' }
-  $oldHash = if ($oldVersion -eq '0.9.69') { 'C9810F62ABE89D5C3BB8EA81CFB9407DE5DD29192D6064898292FCD3D4193DF1' } elseif ($oldVersion -eq '0.9.68') { '9AB9102A5CE7D345C05A2EC3B6B345CF57DDE767B4EFB7196996C785E7786C03' } else { '8869227BFB6CF96051A1C3F67D8F5B37F36293397823A8278B465A9E536543F5' }
+  $oldVersion = if ($env:ISLAND_QA_RECONNECT -eq 'true') { '0.9.70' } elseif ($env:ISLAND_QA_YYQ -eq 'true') { '0.9.69' } elseif ($env:ISLAND_QA_BADGE_RELEASE -eq 'true') { '0.9.68' } else { '0.9.67' }
+  $oldHash = if ($oldVersion -eq '0.9.70') { '79B7624B4962F9972E24F79E24BFB15099B9C0FAD56D45C94C9C165C52DE483B' } elseif ($oldVersion -eq '0.9.69') { 'C9810F62ABE89D5C3BB8EA81CFB9407DE5DD29192D6064898292FCD3D4193DF1' } elseif ($oldVersion -eq '0.9.68') { '9AB9102A5CE7D345C05A2EC3B6B345CF57DDE767B4EFB7196996C785E7786C03' } else { '8869227BFB6CF96051A1C3F67D8F5B37F36293397823A8278B465A9E536543F5' }
   $pet = Join-Path $env:RUNNER_TEMP "Island-Pet-official-$oldVersion.exe"
   curl.exe --retry 3 -fLsS "https://github.com/shawn89890916/windows-dynamic-island/releases/download/v$oldVersion/Dynamic.Island.Pet-Setup.exe" -o $pet
-  if ((Get-FileHash -LiteralPath $pet).Hash -ne $oldHash) { throw 'Wrong official v0.9.67 Pet predecessor' }
+  if ((Get-FileHash -LiteralPath $pet).Hash -ne $oldHash) { throw 'Wrong official Pet predecessor' }
   $modes = @('predecessor','again','disabled')
 } else {
   $modes = @('restricted','invalid','fresh','again','disabled')
@@ -57,13 +57,27 @@ foreach ($mode in $modes) {
     if ($upgrade -and $mode -eq 'again') {
       if ($hash -eq $applied -or (Get-Item -LiteralPath $env:ISLAND_QA_EXE).VersionInfo.ProductVersion -notlike "$env:VERSION*") { throw 'Did not upgrade the actual previous Pet installation' }
       # The bilingual notice is checked independently; do not cover the drop target in this fixture.
-      [IO.File]::WriteAllText((Join-Path $profile 'update-last-launched'), $env:VERSION)
-      Remove-Item -LiteralPath (Join-Path $profile 'update-notice.pending') -ErrorAction SilentlyContinue
+      if ($env:ISLAND_QA_AUTOMATIC_UPDATE -ne 'true') {
+        if ($env:ISLAND_QA_RECONNECT -eq 'true') {
+          $data = Get-Content -Raw -LiteralPath $settings | ConvertFrom-Json -AsHashtable
+          $data['plugins.automaticChecks'] = $false
+          [IO.File]::WriteAllText($settings, ($data | ConvertTo-Json -Depth 64 -Compress))
+        }
+
+        [IO.File]::WriteAllText((Join-Path $profile 'update-last-launched'), $env:VERSION)
+        Remove-Item -LiteralPath (Join-Path $profile 'update-notice.pending') -ErrorAction SilentlyContinue
+      }
+
     }
   }
   & $launcher.FullName --integrity Medium --direct node.exe scripts/verify-pet-edition.mjs $mode
   if ($LASTEXITCODE) { throw "Pet mode failed: $mode" }
   Start-Sleep -Seconds 3
+  if ($mode -eq 'again' -and $env:ISLAND_QA_AUTOMATIC_UPDATE -eq 'true') {
+    & $launcher.FullName --integrity Medium --direct node.exe scripts/verify-pet-edition.mjs hidden-restart
+    if ($LASTEXITCODE) { throw 'Manually hidden pet auto-start guard failed' }
+    Start-Sleep -Seconds 3
+  }
   if ($mode -eq 'again') {
     $data = Get-Content -Raw -LiteralPath $settings | ConvertFrom-Json -AsHashtable
     $data['plugins.installed'][0].enabled = $false

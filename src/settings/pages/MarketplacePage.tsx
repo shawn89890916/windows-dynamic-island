@@ -378,7 +378,15 @@ export function MarketplacePage({ manage = false }: { manage?: boolean }) {
 								</Button>
 							</div>
 						</Row>
-						<Row as="label" label={t("pluginSettings.automaticChecks")}>
+						<Row
+							as="label"
+							label={t("pluginSettings.automaticChecks")}
+							desc={
+								values["plugins.hostUpgradeDeferred"] === true && readSetting(values, pluginSettings.automaticChecks)
+									? t("pluginSettings.automaticDesc")
+									: undefined
+							}
+						>
 							<Toggle
 								label={t("pluginSettings.automaticChecks")}
 								checked={readSetting(values, pluginSettings.automaticChecks)}

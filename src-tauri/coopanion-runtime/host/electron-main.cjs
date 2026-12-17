@@ -392,7 +392,9 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
   let docked = false, bridge, epoch = 0, pose = 'idle', thinking = false, figure = '', portrait = null, portraitEpoch = 0;
   const island = require('./island.cjs');
   const options = island.config(process.env);
-  let dockAnchor, canOpenSettings = false, manualHidden = false, hostMasked = true;
+  let dockAnchor, canOpenSettings = false, hostMasked = true;
+  let manualHidden = !!options && process.env.ISLAND_PET_MANUALLY_HIDDEN === '1';
+  delete process.env.ISLAND_PET_MANUALLY_HIDDEN;
   const hiddenByIsland = () => manualHidden || (docked && hostMasked);
   const sendVisibility = () => {
     if (!win || !bridge) return;
@@ -415,7 +417,7 @@ function runPetHost({ url, parentPid = 0, tray: withTray = true }) {
     report();
   }
   const report = () => bridge?.notify('state', {
-    state: pose, ai: thinking, docked, figure, nativeDock: true, hidden: manualHidden, experienceV1: true,
+    state: pose, ai: thinking, docked, figure, nativeDock: true, hidden: manualHidden, experienceV1: true, visibilityMemoryV1: true,
     ...(docked && !hiddenByIsland() && process.platform === 'win32' && win && !win.isDestroyed()
       ? { paintWindow: win.getNativeWindowHandle().readUInt32LE(0) } : {}),
   });

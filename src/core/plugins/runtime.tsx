@@ -145,7 +145,7 @@ export function loadPlugin(plugin: InstalledPlugin): Promise<PluginModule> {
 			URL.revokeObjectURL(url);
 		}
 	})()
-		.catch((err: unknown) => {
+		.catch(async (err: unknown) => {
 			const message = err instanceof Error ? err.message : String(err);
 			reportPluginError(id, err);
 			if ((generations.get(id) || 0) === generation) {
@@ -161,6 +161,8 @@ export function loadPlugin(plugin: InstalledPlugin): Promise<PluginModule> {
 				}
 				registrations.delete(`${id}@${version}`);
 				runtime.set((s) => ({ ...s, [id]: { key, error: message } }));
+				if (isTauri && plugin.enabled && plugin.hostUpgradeFrom && plugin.hostUpgradeFrom.to === plugin.packageSha256)
+					await command("plugin_reject_host_update", { id, sha256: plugin.packageSha256 }).catch(() => {});
 			}
 			throw err;
 		})

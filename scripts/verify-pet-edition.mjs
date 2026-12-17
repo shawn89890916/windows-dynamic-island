@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const exe = process.env.ISLAND_QA_EXE;
 const mode = process.argv[2];
 assert.equal(process.env.GITHUB_ACTIONS, "true");
-assert.ok(exe && ["fresh", "again", "predecessor", "restricted", "invalid", "disabled"].includes(mode));
+assert.ok(
+	exe && ["fresh", "again", "predecessor", "restricted", "invalid", "disabled", "hidden-restart"].includes(mode),
+);
 const debug = "http://127.0.0.1:48357";
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 async function waitFor(fn, desc, timeoutMs = 75_000) {
@@ -63,6 +66,71 @@ async function getView(label) {
 const invoke = (view, command, args = {}) =>
 	view.evalCode(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(command)}, ${JSON.stringify(args)})`);
 
+const timer = {
+	id: "com.island.timer",
+	version: "1.1.10",
+	sha256: "d957024aa3f94fbe3cc18b523bea8eda9d39214cf05fa9a7e4c5673fabc77f36",
+	packageUrl:
+		"https://github.com/shawn89890916/windows-dynamic-island/releases/download/plugins/com.island.timer-1.1.10.island-plugin.json",
+};
+const updatedTimer = {
+	version: "1.2.0",
+	sha256: "11ca8e7406fd2bc436a86c7bb669aff4709475d71cd44caead94c1b10b0b5a4d",
+};
+const timerSettings = { defaultDurationMinutes: 23, soundEnabled: false, completionAlertEnabled: false };
+async function seedOfficialOldTimer(view) {
+	await invoke(view, "open_settings");
+	const settings = await waitFor(() => getView("settings"), "official predecessor Settings");
+	try {
+		const loaded = await invoke(settings, "plugin_download", { descriptor: timer });
+		assert.equal(loaded.sha256, timer.sha256);
+		assert.equal(loaded.manifest.version, timer.version);
+		const plugins = (await invoke(settings, "get_settings"))["plugins.installed"];
+		assert(!plugins.some((plugin) => plugin.manifest.id === timer.id), "test profile did not already contain Timer");
+		await invoke(settings, "set_setting", {
+			key: "plugins.installed",
+			value: [
+				...plugins,
+				{
+					source: "marketplace",
+					enabled: false,
+					installedAt: 1735600000000,
+					manifest: loaded.manifest,
+					packageSha256: loaded.sha256,
+					customSettings: timerSettings,
+				},
+			],
+		});
+		await settings.evalCode(
+			'setTimeout(()=>document.querySelector(".settings-titlebar button:last-child").click(),100);true',
+		);
+	} finally {
+		settings.close();
+	}
+}
+async function verifyOfficialTimer(view, automaticallyUpdated) {
+	const expected = automaticallyUpdated ? updatedTimer : timer;
+	const record = await waitFor(
+		async () => {
+			const plugins = (await invoke(view, "get_settings"))["plugins.installed"];
+			const plugin = plugins.find((entry) => entry.manifest.id === timer.id);
+			return plugin?.packageSha256 === expected.sha256 && plugin;
+		},
+		`actual native Timer resolved to ${expected.version}`,
+		210000,
+	);
+	assert.equal(record.manifest.version, expected.version);
+	assert.equal(record.enabled, false, "disabled marketplace Timer stays disabled");
+	assert.equal(record.source, "marketplace");
+	assert.equal(record.installedAt, 1735600000000);
+	assert.deepEqual(record.customSettings, timerSettings);
+	const nativePackage = await view.evalCode(
+		`window.__TAURI_INTERNALS__.invoke("plugin_load", { id: ${JSON.stringify(timer.id)}, sha256: ${JSON.stringify(expected.sha256)} }).then(p => ({version:p.manifest.version,sha:p.sha256}))`,
+	);
+	assert.deepEqual(nativePackage, { version: expected.version, sha: expected.sha256 });
+	console.log(`Verified real marketplace Timer ${expected.version}; disabled and settings preserved`);
+}
+
 const child = spawn(exe, [], {
 	windowsHide: true,
 	stdio: "ignore",
@@ -80,6 +148,25 @@ try {
 			assert.equal(pet.enabled, false);
 			assert.equal(pet.customSettings.allowSidecar, false);
 			assert.equal(await view.evalCode('Boolean(document.querySelector("[data-pet-native-target]"))'), false);
+		} else if (mode === "hidden-restart") {
+			const control = (action, data = {}) => invoke(view, "coopanion_control", { action, data });
+			await waitFor(async () => {
+				const state = await control("state");
+				return state?.hidden && state.dormant;
+			}, "manually hidden preference survives a full Island process restart");
+			execFileSync(
+				"powershell.exe",
+				["-NoProfile", "-NonInteractive", "-File", "scripts/verify-pet-process.ps1", "-ExpectNone"],
+				{
+					windowsHide: true,
+				},
+			);
+			await control("visibility", { mode: "show" });
+			await waitFor(async () => {
+				const state = await control("state");
+				return state?.visibilityMemoryV1 && state.figure === "lxk" && !state.hidden;
+			}, "explicit show launches exactly the saved LXK pet after restart");
+			await control("stop");
 		} else if (mode === "invalid") {
 			const setup = await waitFor(() => getView("settings"), "failed Pet install");
 			try {
@@ -120,8 +207,31 @@ try {
 			const badge = process.env.ISLAND_QA_BADGE_RELEASE === "true" ? await import("./verify-ruian-badge.mjs") : null;
 			const upgraded = process.env.ISLAND_QA_LXK_UPGRADE === "true" && mode === "again";
 			const yyq = process.env.ISLAND_QA_YYQ === "true" ? await import("./verify-pet-yyq.mjs") : null;
+			const reconnect = process.env.ISLAND_QA_RECONNECT === "true";
+			const automatic = upgraded && process.env.ISLAND_QA_AUTOMATIC_UPDATE === "true";
 			const expectedFigure = upgraded || mode === "again" ? (upgraded && !yyq ? "coo" : "lxk") : "ruian-wolf";
-			if (upgraded) {
+			if (automatic) {
+				const module = join(
+					process.env.LOCALAPPDATA,
+					"com.heyyczer.dynamicisland/coopanion/portable/resources/app/node_modules/cortico-world-desktop-pet",
+					"host/electron-main.cjs",
+				);
+				const digest = async (path) =>
+					createHash("sha256")
+						.update(await readFile(path))
+						.digest("hex");
+				const wanted = await digest("src-tauri/coopanion-runtime/host/electron-main.cjs");
+				await waitFor(
+					async () => {
+						if ((await digest(module)) !== wanted) return false;
+						const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
+						return state?.visibilityMemoryV1 && !state.hidden && state.figure === expectedFigure;
+					},
+					"signed host upgrade auto-applies the verified pet component and reconnects without clicks",
+					210000,
+				);
+				console.log("Automatic native component version and active LXK confirmed without Settings or Reconnect");
+			} else if (upgraded) {
 				if (badge) {
 					await badge.verifyBadge(yyq ? "after" : "before");
 					await badge.testExistingProfile(false);
@@ -150,8 +260,8 @@ try {
 					await waitFor(async () => {
 						const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
 						return state?.nativeDock && !state.hidden && state.figure === expectedFigure;
-					}, "settings update restarts the prior authorized pet with its existing figure");
-					console.log("Verified real settings update installed LXK and restarted original selection", expectedFigure);
+					}, "settings update auto-reconnects the prior authorized pet with its existing figure and visibility");
+					console.log("Verified automatic pet reconnect and original selection", expectedFigure);
 					await settings.evalCode(
 						'setTimeout(()=>document.querySelector(".settings-titlebar button:last-child").click(),100);true',
 					);
@@ -163,6 +273,30 @@ try {
 					open?.close();
 					return !open;
 				}, "close the real settings after update");
+			}
+			if (upgraded && reconnect) {
+				await invoke(view, "coopanion_control", { action: "visibility", data: { mode: "hide" } });
+				await waitFor(async () => {
+					const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
+					return state?.hidden;
+				}, "manually hidden pet remains connected");
+				const fingerprint = () =>
+					execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-File", "scripts/verify-pet-process.ps1"], {
+						encoding: "utf8",
+						windowsHide: true,
+					}).trim();
+				const beforeReload = fingerprint();
+				await view.evalCode("setTimeout(() => location.reload(), 75); true");
+				await sleep(1800);
+				await waitFor(async () => {
+					const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
+					return state?.hidden && state.figure === expectedFigure;
+				}, "native connection survives an Island WebView reload");
+				assert.equal(fingerprint(), beforeReload, "same original managed pet keeps running during Island reload");
+				const state = await invoke(view, "coopanion_control", { action: "start", data: {} });
+				assert.equal(state?.hidden, true, "explicit reconnect reuses its authenticated native snapshot");
+				assert.equal(fingerprint(), beforeReload, "explicit reconnect neither restarts nor duplicates the pet");
+				await invoke(view, "coopanion_control", { action: "visibility", data: { mode: "show" } });
 			}
 			await waitFor(async () => {
 				const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
@@ -205,8 +339,24 @@ try {
 				if (mode === "predecessor" || upgraded) await badge.testExistingProfile(mode === "predecessor");
 			}
 			if (yyq) {
-				await yyq.verifyYYQ({ view, invoke, waitFor, mode });
-				if (mode !== "predecessor") await verifyLxk({ view, invoke, waitFor, mode });
+				// Unlike .69, the .70 predecessor genuinely already contains YYQ.
+				await yyq.verifyYYQ({
+					view,
+					invoke,
+					waitFor,
+					mode: reconnect && mode === "predecessor" ? "already-bundled" : mode,
+				});
+				if (reconnect || mode !== "predecessor") await verifyLxk({ view, invoke, waitFor, mode });
+			}
+			if (reconnect && mode === "predecessor") await seedOfficialOldTimer(view);
+			if (reconnect && upgraded) await verifyOfficialTimer(view, automatic);
+			if (automatic) {
+				await invoke(view, "coopanion_control", { action: "visibility", data: { mode: "hide" } });
+				const file = join(process.env.APPDATA, "com.heyyczer.dynamicisland", "settings.json");
+				await waitFor(
+					async () => JSON.parse(await readFile(file, "utf8"))["coopanion.manualHidden"] === true,
+					"manual hide is saved for the next real native start",
+				);
 			}
 			await invoke(view, "coopanion_control", { action: "stop", data: {} });
 		}

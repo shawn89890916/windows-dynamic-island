@@ -18,7 +18,7 @@ fn stable_version(value: &str) -> Option<[u64; 3]> {
 	fields.next().is_none().then_some(version)
 }
 
-fn should_show(marker: &str, previous: &str, current: &str) -> bool {
+pub(crate) fn should_show(marker: &str, previous: &str, current: &str) -> bool {
 	let Some(now) = stable_version(current) else {
 		return false;
 	};
@@ -48,6 +48,7 @@ pub fn take_update_notice(window: WebviewWindow) -> Option<String> {
 
 	// Preserve evidence on a write failure, and record the version prospectively
 	// so future MSI/portable upgrades with the same profile can also be recognized.
+	crate::plugins::host_upgrade::remember(&dir, &installed, &old_launch, &version);
 	let temp = dir.join("update-last-launched.tmp");
 	fs::write(&temp, &version).ok()?;
 	fs::rename(temp, last).ok()?;

@@ -163,7 +163,7 @@ export function saveSetting<T>(def: SettingDef<T> | string, value: T) {
 
 export const pluginSettings = {
 	restricted: { key: "plugins.restricted", label: "pluginSettings.restricted", default: false },
-	automaticChecks: { key: "plugins.automaticChecks", label: "pluginSettings.automaticChecks", default: false },
+	automaticChecks: { key: "plugins.automaticChecks", label: "pluginSettings.automaticChecks", default: true },
 } satisfies Record<string, SettingDef>;
 
 export function communityPluginsCanRun() {

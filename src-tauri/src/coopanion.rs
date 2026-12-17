@@ -285,7 +285,7 @@ fn callback(req: &mut tiny_http::Request, token: &str) -> Option<(Value, Option<
                 .flatten()
                 .filter(|value| *value != 0);
             Some((
-                json!({"state":v["state"],"ai":v["ai"].as_bool()?,"docked":docked,"figure":figure,"portrait":portrait,"nativeDock":v["nativeDock"] == true,"hidden":v["hidden"] == true,"experienceV1":v["experienceV1"] == true}),
+                json!({"state":v["state"],"ai":v["ai"].as_bool()?,"docked":docked,"figure":figure,"portrait":portrait,"nativeDock":v["nativeDock"] == true,"hidden":v["hidden"] == true,"experienceV1":v["experienceV1"] == true,"visibilityMemoryV1":v["visibilityMemoryV1"] == true}),
                 Some(window),
             ))
         }
@@ -297,7 +297,7 @@ const LEGACY_COO_TREE_SHA256: &str =
     "de4e08338d87baeeafde058a737346d6ed8a8858bd232572fa04f271d58bcde7";
 
 fn approved_portable_tree(actual: &str, expected: &str) -> bool {
-    actual == expected || matches!(actual, provision::PET_TREE | provision::NATIVE_TREE_PRE_YYQ | provision::PET_TREE_PRE_YYQ | provision::NATIVE_TREE_PRE_BADGE | provision::PET_TREE_PRE_BADGE | provision::NATIVE_TREE_PRE_LXK | provision::PET_TREE_PRE_LXK) || actual == LEGACY_COO_TREE_SHA256 || actual == provision::PACKAGE_TREE
+    actual == expected || matches!(actual, provision::PET_TREE | provision::NATIVE_TREE_0970 | provision::PET_TREE_0970 | provision::NATIVE_TREE_PRE_YYQ | provision::PET_TREE_PRE_YYQ | provision::NATIVE_TREE_PRE_BADGE | provision::PET_TREE_PRE_BADGE | provision::NATIVE_TREE_PRE_LXK | provision::PET_TREE_PRE_LXK) || actual == LEGACY_COO_TREE_SHA256 || actual == provision::PACKAGE_TREE
 }
 
 #[cfg(test)]
@@ -309,14 +309,79 @@ fn accepts_only_two_verified_portable_trees() {
     assert!(!approved_portable_tree(&"8".repeat(64), &next));
 }
 
+#[cfg(windows)]
+fn managed_executable_open(portable: &Path) -> bool {
+    let Ok(owned_exe) = std::fs::canonicalize(portable.join("Coopanion.exe")) else {
+        return false;
+    };
+    crate::providers::process::find_exes("coopanion", 24)
+        .iter()
+        .any(|exe| std::fs::canonicalize(exe).is_ok_and(|running| running == owned_exe))
+}
+
+#[cfg(not(windows))]
+fn managed_executable_open(_: &Path) -> bool {
+    false
+}
+
 fn stop_for_provision(app: &tauri::AppHandle) -> Result<(), &'static str> {
     let runtime = app.state::<Runtime>();
     let mut slot = runtime.0.lock().map_err(|_| "busy")?;
+    // A .70 worker may know that the user hid the pet, even though that
+    // predecessor did not persist it across component updates.
+    let hidden = runtime.2.lock().ok().and_then(|snapshot| {
+        snapshot.as_ref().and_then(|state| state["hidden"].as_bool())
+    });
+    if let Some(hidden) = hidden {
+        crate::settings::set(app, MANUAL_HIDDEN_KEY, json!(hidden));
+    }
     *slot = None;
     Ok(())
 }
 
-fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
+const MANUAL_HIDDEN_KEY: &str = "coopanion.manualHidden";
+
+/// Reuse the authenticated worker, including its current native state.
+/// Healthy connections must never be stopped merely to retry a stale view.
+fn hidden_preference(app: &tauri::AppHandle) -> bool {
+    app.state::<crate::settings::Settings>()
+        .get(MANUAL_HIDDEN_KEY).as_ref().and_then(Value::as_bool).unwrap_or(false)
+}
+
+fn sleeping_snapshot() -> Value {
+    json!({"docked":false,"hidden":true,"nativeDock":true,"experienceV1":true,"dormant":true})
+}
+
+fn connect(app: &tauri::AppHandle, show_hidden: bool) -> Result<Value, String> {
+    let runtime = app.state::<Runtime>();
+    let mut slot = runtime.0.lock().map_err(|_| "Bridge unavailable")?;
+    if !enabled(app) {
+        return Err("请在插件设置中允许启动桌宠".into());
+    }
+    if slot.as_ref().is_some_and(|worker| {
+        worker.thread.as_ref().is_some_and(|thread| !thread.is_finished())
+    }) {
+        let state = runtime.2.lock().map_err(|_| "Bridge busy")?;
+        return Ok(state.clone().unwrap_or(Value::Null));
+    }
+    if !show_hidden && hidden_preference(app) {
+        return Ok(sleeping_snapshot());
+    }
+    *slot = Some(run(app, show_hidden)?);
+    Ok(Value::Null)
+}
+
+fn resume_after_provision(app: &tauri::AppHandle) {
+    if enabled(app) {
+        match connect(app, false) {
+            Ok(snapshot) if !snapshot.is_null() => { let _ = app.emit("coopanion://state", snapshot); }
+            Err(error) => { let _ = app.emit("coopanion://error", error); }
+            Ok(_) => {}
+        }
+    }
+}
+
+fn run(app: &tauri::AppHandle, show_hidden: bool) -> Result<Worker, String> {
     let _install = provision::guard()?;
     let expected = option_env!("ISLAND_COOPANION_TREE_SHA256").ok_or("尚未绑定已验证的便携包")?;
     let base = app
@@ -339,6 +404,11 @@ fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
         if provision::needs_update(&actual) { return Err("pet-update-available".into()); }
         return Err("便携包完整性校验失败".into());
     }
+    // A manually started verified portable without this worker's random
+    // session cannot be attached safely. Never start a duplicate or kill it.
+    if managed_executable_open(&root) {
+        return Err("standalone-running".into());
+    }
     let server = Server::http("127.0.0.1:0").map_err(|e| e.to_string())?;
     let callback_port = server
         .server_addr()
@@ -355,6 +425,7 @@ fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
     if !enabled(app) {
         return Err("插件未授权".into());
     }
+    let hidden = hidden_preference(app);
     let mut command = Command::new(root.join("Coopanion.exe"));
     // Clear inherited values: only our own verified opt-in may choose an optional local skin.
     command.env_remove("COOPANION_ISLAND_LOCAL_WHALE");
@@ -366,6 +437,7 @@ fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
             .current_dir(&root)
             .env("COOPANION_PACK_ROOTS", root.join("figures"))
             .env("ISLAND_BRIDGE_TOKEN", &token)
+            .env("ISLAND_PET_MANUALLY_HIDDEN", if hidden && !show_hidden { "1" } else { "0" })
             .env("ISLAND_BRIDGE_PORT", callback_port.to_string())
             .env("COOPANION_ISLAND_PORT", port.to_string())
             .env("CORTICO_COMPANION_DATA", base.join("profile"))
@@ -383,6 +455,7 @@ fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
             .build()
             .into();
         let mut ready = false;
+        let mut manual_hidden = hidden;
         let mut auth_check = std::time::Instant::now();
         let startup = std::time::Instant::now();
         while matches!(process.0.try_wait(), Ok(None)) {
@@ -398,7 +471,9 @@ fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
             }
             if let Ok(Some(mut req)) = server.recv_timeout(Duration::from_millis(25)) {
                 if let Some((data, surface)) = callback(&mut req, &token) {
-                    ready = true;
+                    // A magnet event is not native readiness: the control
+                    // server or pet window can still be starting.
+                    ready |= data["nativeDock"].is_boolean();
                     if let Some(surface) = surface
                         && let Ok(mut stored) = handle.state::<Runtime>().1.lock()
                     {
@@ -407,6 +482,15 @@ fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
                     if data["nativeDock"].is_boolean()
                         && let Ok(mut state) = handle.state::<Runtime>().2.lock() {
                         *state = Some(data.clone());
+                    }
+                    // Older read-only predecessors do not restore this setting
+                    // at launch, so their first snapshot must not overwrite it.
+                    if data["visibilityMemoryV1"] == true
+                        && let Some(next) = data["hidden"].as_bool()
+                        && next != manual_hidden
+                    {
+                        manual_hidden = next;
+                        crate::settings::set(&handle, MANUAL_HIDDEN_KEY, json!(next));
                     }
                     let _ = handle.emit("coopanion://state", data);
                     let _ = req.respond(Response::empty(204));
@@ -459,12 +543,19 @@ fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
     })
 }
 
+pub(crate) async fn update_on_host_upgrade(app: tauri::AppHandle) -> Result<(), String> {
+    provision::auto_update(app).await
+}
+
 pub async fn coopanion_control(
     app: tauri::AppHandle,
     action: String,
     data: Value,
 ) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
+        if action == "start" {
+            return connect(&app, false);
+        }
         let runtime = app.state::<Runtime>();
         let mut slot = runtime
             .0
@@ -479,17 +570,18 @@ pub async fn coopanion_control(
         }
         if action == "state" {
             let state = runtime.2.lock().map_err(|_| "Bridge busy")?;
-            return Ok(state.clone().unwrap_or(Value::Null));
+            return Ok(state.clone().unwrap_or_else(|| if hidden_preference(&app) {
+                sleeping_snapshot()
+            } else {
+                Value::Null
+            }));
         }
-        if action == "start" {
-            if slot.as_ref().is_none_or(|w| {
-                w.thread
-                    .as_ref()
-                    .is_none_or(std::thread::JoinHandle::is_finished)
-            }) {
-                *slot = Some(run(&app)?);
-            }
-            return Ok(Value::Null);
+        if action == "visibility" && data == json!({"mode":"show"})
+            && slot.as_ref().is_none_or(|w| w.thread.as_ref().is_none_or(std::thread::JoinHandle::is_finished))
+            && hidden_preference(&app)
+        {
+            drop(slot);
+            return connect(&app, true);
         }
         if !matches!(action.as_str(), "release" | "bounds" | "dock" | "event" | "preview" | "visibility" | "dress" | "settings")
             || data.to_string().len() > 4096
@@ -497,8 +589,10 @@ pub async fn coopanion_control(
         {
             return Err("Invalid event".to_string());
         }
-        // UI controls and visibility wait for native acceptance. Reactions are best effort.
-        let (reply, confirmation) = if matches!(action.as_str(), "dress" | "settings" | "preview" | "visibility" | "dock" | "release") {
+        // UI controls and geometry wait for native acceptance. The host
+        // retries unacknowledged geometry without killing a healthy process.
+        // Reactions are best effort.
+        let (reply, confirmation) = if matches!(action.as_str(), "dress" | "settings" | "preview" | "visibility" | "dock" | "release" | "bounds") {
             let (tx, rx) = mpsc::sync_channel(1);
             (Some(tx), Some(rx))
         } else {

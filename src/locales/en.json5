@@ -93,8 +93,8 @@
     updatedCount: "Updated {count} plugins.",
     fallbackChecked: "Checked the backup catalog. The marketplace is temporarily unavailable.",
     checked: "Update check complete.",
-    automaticChecks: "Automatically check for plugin updates",
-    automaticDesc: "Check on startup and every six hours. Install updates manually.",
+    automaticChecks: "Update installed plugins with Island",
+    automaticDesc: "Some plugins couldn’t update. Their previous versions are still available. Island will retry.",
     installed: "Installed plugins ({count})",
     coreDescription: {
       music: "Control playback and see what’s playing.",

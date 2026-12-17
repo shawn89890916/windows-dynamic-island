@@ -72,6 +72,7 @@ export interface PluginManifest {
 
 export interface InstalledPlugin {
 	packageSha256?: string;
+	hostUpgradeFrom?: { to: string };
 	settingsRevision?: number;
 	manifest: PluginManifest;
 	installedAt: number;

@@ -114,9 +114,10 @@ export function CoopanionSetup({ allowStart }: { allowStart: boolean }) {
 	useEffect(() => {
 		if (!isTauri) return;
 		let active = true;
+		const completed = false;
 		void command<Result>("coopanion_provision", { action: "status" })
 			.then((status) => {
-				if (active) setStatus(status);
+				if (active && !completed) setStatus(status);
 			})
 			.catch(() => {});
 		void command<LocalState>("coopanion_provision", { action: "local-status" })
@@ -141,7 +142,9 @@ export function CoopanionSetup({ allowStart }: { allowStart: boolean }) {
 			if (result === "installed" || result === "present" || result === "updated") {
 				setStatus("present");
 				// The backend starts only with the user’s separate launch permission.
-				void command("coopanion_control", { action: "start", data: {} }).catch(() => {});
+				if (result !== "updated") {
+					void command("coopanion_control", { action: "start", data: {} }).catch(() => {});
+				}
 				notify({
 					message: t(result === "updated" ? "pluginSettings.companionUpdated" : "pluginSettings.companionInstalled"),
 				});
@@ -150,17 +153,19 @@ export function CoopanionSetup({ allowStart }: { allowStart: boolean }) {
 			const message = String(error);
 			notify({
 				message: t(
-					message.includes("disk-space")
-						? "pluginSettings.companionUpdateDisk"
-						: message.includes("pet-files-in-use")
-							? "pluginSettings.companionFilesInUse"
-							: message.includes("unsupported-local")
-								? "pluginSettings.companionUnsupportedLocal"
-								: message.includes("existing-invalid")
-									? "pluginSettings.companionKeepExisting"
-									: message.includes("network")
-										? "pluginSettings.companionNetwork"
-										: "pluginSettings.companionInstallFailed",
+					message.includes("standalone-running")
+						? "pluginSettings.petStandaloneOpen"
+						: message.includes("disk-space")
+							? "pluginSettings.companionUpdateDisk"
+							: message.includes("pet-files-in-use")
+								? "pluginSettings.companionFilesInUse"
+								: message.includes("unsupported-local")
+									? "pluginSettings.companionUnsupportedLocal"
+									: message.includes("existing-invalid")
+										? "pluginSettings.companionKeepExisting"
+										: message.includes("network")
+											? "pluginSettings.companionNetwork"
+											: "pluginSettings.companionInstallFailed",
 				),
 				error: true,
 			});

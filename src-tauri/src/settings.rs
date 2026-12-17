@@ -209,6 +209,121 @@ fn public_settings(mut snapshot: Map<String, Value>) -> Map<String, Value> {
     snapshot
 }
 
+/// Commit only the two package identity fields. Snapshot, preferences and consent are
+/// checked under the same lock as persistence; no stale frontend snapshot is replayed.
+pub(crate) fn advance_installed_package(
+    app: &AppHandle,
+    old: &Value,
+    manifest: &Value,
+    hash: &str,
+) -> Result<bool, String> {
+    let settings = app.state::<Settings>();
+    let snapshot = {
+        let mut data = settings.data.lock().unwrap();
+        let mut next = data.clone();
+        if !apply_reviewed_package(&mut next, old, manifest, hash) {
+            return Ok(false);
+        }
+        settings.save_atomically(&next)?;
+        *data = next;
+        public_settings(data.clone())
+    };
+    let _ = app.emit(CHANGED_EVENT, snapshot);
+    Ok(true)
+}
+
+fn apply_reviewed_package(
+    next: &mut Map<String, Value>,
+    old: &Value,
+    manifest: &Value,
+    hash: &str,
+) -> bool {
+    if next.get("plugins.restricted").and_then(Value::as_bool) == Some(true)
+        || next
+            .get("plugins.automaticChecks")
+            .is_some_and(|v| v.as_bool() != Some(true))
+    {
+        return false;
+    }
+    let Some(entry) = next
+        .get_mut("plugins.installed")
+        .and_then(Value::as_array_mut)
+        .and_then(|rows| {
+            rows.iter_mut()
+                .find(|row| row["manifest"]["id"] == old["manifest"]["id"])
+        })
+    else {
+        return false;
+    };
+    if entry["source"] != "marketplace"
+        || entry["packageSha256"] != old["packageSha256"]
+        || entry["manifest"] != old["manifest"]
+    {
+        return false;
+    }
+    entry["hostUpgradeFrom"] = serde_json::json!({"manifest": entry["manifest"], "sha256": entry["packageSha256"], "to": hash});
+    entry["manifest"] = manifest.clone();
+    entry["packageSha256"] = Value::String(hash.to_owned());
+    true
+}
+
+/// Reject only the current staged digest and never accept a replacement identity from JS.
+#[tauri::command]
+pub fn plugin_reject_host_update(
+    window: tauri::WebviewWindow,
+    id: String,
+    sha256: String,
+) -> Result<(), String> {
+    if window.label() != crate::window::ISLAND_LABEL {
+        return Err("Island window required".into());
+    }
+    let app = window.app_handle();
+    let settings = app.state::<Settings>();
+    let snapshot = {
+        let mut data = settings.data.lock().unwrap();
+        let mut next = data.clone();
+        let Some(row) = next
+            .get_mut("plugins.installed")
+            .and_then(Value::as_array_mut)
+            .and_then(|rows| rows.iter_mut().find(|r| r["manifest"]["id"] == id))
+        else {
+            return Ok(());
+        };
+        if row["source"] != "marketplace"
+            || row["enabled"] != true
+            || row["packageSha256"] != sha256
+            || row["hostUpgradeFrom"]["to"] != sha256
+        {
+            return Ok(());
+        }
+        let previous = row
+            .as_object_mut()
+            .unwrap()
+            .remove("hostUpgradeFrom")
+            .unwrap_or_default();
+        let Some(hash) = previous["sha256"].as_str() else {
+            return Ok(());
+        };
+        if !crate::plugins::previous_available(app, &id, hash, &previous["manifest"]) {
+            return Ok(());
+        }
+        row["manifest"] = previous["manifest"].clone();
+        row["packageSha256"] = previous["sha256"].clone();
+        row["rejectedHostUpgrade"] = Value::String(sha256);
+        settings.save_atomically(&next)?;
+        *data = next;
+        public_settings(data.clone())
+    };
+    let _ = app.emit(CHANGED_EVENT, snapshot);
+    crate::diagnostics::record(
+        app,
+        "warn",
+        "plugins",
+        "Plugin failed to start after update. Its previous version was restored.",
+    );
+    Ok(())
+}
+
 pub(crate) fn save_plugins(
     app: &AppHandle,
     mut value: Value,
@@ -694,5 +809,47 @@ mod tests {
         assert_eq!(legacy_map, data);
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod host_upgrade_settings_tests {
+    use super::*;
+    use serde_json::json;
+    #[test]
+    fn default_on_optout_safe_mode_cas_and_user_prefs() {
+        let entry = json!({"source":"marketplace","manifest":{"id":"com.test.example","version":"1.0.0"},"packageSha256":"old","enabled":false,"installedAt":42,"customSettings":{"color":"red"}});
+        let manifest = json!({"id":"com.test.example","version":"1.1.0"});
+        let baseline = json!({"plugins.installed":[entry.clone()]})
+            .as_object()
+            .unwrap()
+            .clone();
+        for key in ["plugins.automaticChecks", "plugins.restricted"] {
+            let mut data = baseline.clone();
+            data.insert(key.into(), json!(key == "plugins.restricted"));
+            let before = data.clone();
+            assert!(!apply_reviewed_package(&mut data, &entry, &manifest, "new"));
+            assert_eq!(data, before);
+        }
+        let mut removed = Map::new();
+        assert!(!apply_reviewed_package(
+            &mut removed,
+            &entry,
+            &manifest,
+            "new"
+        ));
+        assert!(removed.is_empty());
+        let mut data = baseline;
+        data["plugins.installed"][0]["customSettings"]["color"] = json!("blue");
+        assert!(apply_reviewed_package(&mut data, &entry, &manifest, "new"));
+        let current = &data["plugins.installed"][0];
+        assert_eq!(current["enabled"], false);
+        assert_eq!(current["installedAt"], 42);
+        assert_eq!(current["customSettings"]["color"], "blue");
+        assert_eq!(current["packageSha256"], "new");
+        assert_eq!(current["hostUpgradeFrom"]["sha256"], "old");
+        let before = data.clone();
+        assert!(!apply_reviewed_package(&mut data, &entry, &manifest, "new"));
+        assert_eq!(data, before);
     }
 }
