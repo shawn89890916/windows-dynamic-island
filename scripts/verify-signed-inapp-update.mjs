@@ -171,11 +171,10 @@ try {
 		requests.includes("/latest.json") && requests.includes(`/${installerName}`),
 		"feed AND signed installer actually received",
 	);
-	monitor = spawn(
-		"powershell.exe",
-		["-NoProfile", "-File", "scripts/island-relaunch-diagnostic.ps1", expected],
-		{ windowsHide: true, stdio: ["ignore", "pipe", "inherit"] },
-	);
+	monitor = spawn("powershell.exe", ["-NoProfile", "-File", "scripts/island-relaunch-diagnostic.ps1", expected], {
+		windowsHide: true,
+		stdio: ["ignore", "pipe", "inherit"],
+	});
 	await new Promise((resolve, reject) => {
 		let pendingLine = "";
 		const timeout = setTimeout(() => reject(Error("Scoped installer observer did not start")), 20000);
@@ -236,24 +235,45 @@ try {
 		75000,
 	).catch(async (originalError) => {
 		try {
-			console.log("Automatic relaunch failed. CONTROL ONLY: same sealed NSIS with documented flags; success does not pass updater QA.");
+			console.log(
+				"Automatic relaunch failed. CONTROL ONLY: same sealed NSIS with documented flags; success does not pass updater QA.",
+			);
 			const controlInstaller = join(release, installerName);
 			assert.equal(hash(await readFile(controlInstaller)), hash(installer));
 			const baseline = processes();
-			const control = spawn("powershell.exe", ["-NoProfile", "-Command",
-				'$ErrorActionPreference = "Stop"; $p = Start-Process -FilePath $env:ISLAND_QA_CONTROL_NSIS -ArgumentList "/S /UPDATE /R /ARGS" -PassThru; if(!$p.WaitForExit(45000)) { throw "Direct control installer exceeded its bounded completion time" }; Write-Output "Direct control installer exit $($p.ExitCode)"; exit $p.ExitCode'],
-				{ windowsHide: true, stdio: ["ignore", "inherit", "inherit"], env: { ...env, ISLAND_QA_CONTROL_NSIS: controlInstaller } });
-			const stableControl = await waitFor(() => processes().host.find((pid) => !baseline.host.includes(pid)),
-				"same signed NSIS launched a host in direct control", 45000).catch(() => null);
+			const control = spawn(
+				"powershell.exe",
+				[
+					"-NoProfile",
+					"-Command",
+					'$ErrorActionPreference = "Stop"; $p = Start-Process -FilePath $env:ISLAND_QA_CONTROL_NSIS -ArgumentList "/S /UPDATE /R /ARGS" -PassThru; if(!$p.WaitForExit(45000)) { throw "Direct control installer exceeded its bounded completion time" }; Write-Output "Direct control installer exit $($p.ExitCode)"; exit $p.ExitCode',
+				],
+				{
+					windowsHide: true,
+					stdio: ["ignore", "inherit", "inherit"],
+					env: { ...env, ISLAND_QA_CONTROL_NSIS: controlInstaller },
+				},
+			);
+			const stableControl = await waitFor(
+				() => processes().host.find((pid) => !baseline.host.includes(pid)),
+				"same signed NSIS launched a host in direct control",
+				45000,
+			).catch(() => null);
 			console.log("Direct control relaunched host PID (null = no host)", stableControl);
-			if (control.exitCode === null) await Promise.race([once(control,"exit"), sleep(5000)]);
-		} catch (controlError) { console.log("Direct control failed", controlError.message); }
+			if (control.exitCode === null) await Promise.race([once(control, "exit"), sleep(5000)]);
+		} catch (controlError) {
+			console.log("Direct control failed", controlError.message);
+		}
 		throw originalError;
 	});
 
 	for (const [label, match] of [
 		["predecessor", (p) => p.pid === child.pid && p.approvedHostPath],
-		["actual updater installer", (p) => p.name.endsWith("-installer.exe") && p.parentPid === child.pid && p.quiet && p.update && p.restart && p.args],
+		[
+			"actual updater installer",
+			(p) =>
+				p.name.endsWith("-installer.exe") && p.parentPid === child.pid && p.quiet && p.update && p.restart && p.args,
+		],
 		["restarted host", (p) => p.pid === after.host[0] && p.approvedHostPath],
 	]) {
 		const p = await waitFor(() => startedProcesses.find(match), label + " process telemetry", 12000);
@@ -261,7 +281,9 @@ try {
 		assert.equal(p.sameOwner, true, label + " same isolated user");
 		assert.equal(p.session, Number(env.ISLAND_QA_EXPECT_SESSION), label + " same interactive session");
 	}
-	console.log("Live predecessor, updater installer and relaunched host all use the same standard account and interactive session.");
+	console.log(
+		"Live predecessor, updater installer and relaunched host all use the same standard account and interactive session.",
+	);
 
 	const relaunchedAt = started(after.host[0]);
 	assert(relaunchedAt > originalStarted);

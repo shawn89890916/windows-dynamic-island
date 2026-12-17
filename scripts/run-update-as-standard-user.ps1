@@ -140,10 +140,17 @@ public static class IslandStandardDesktop {
   Write-Output ("Preflight tokenElevation=$elevation isStandard=$standard session=$session expectedSession=$ExpectedSession station=$station desktop=$desktop input=$inputDesktopName")
   if ($self.User.Value -ne $ExpectedSid -or $elevation -ne 0 -or !$standard -or $session -ne $ExpectedSession -or $station -ine 'WinSta0' -or $desktop -ine 'Default' -or $inputDesktopName -ine $desktop) { throw 'Independent standard-user interactive WinSta0 input desktop unavailable; did not attempt an install' }
   # Refuse an inherited administrator environment, even in the correct token.
-  $env:USERPROFILE = [Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)
-  $env:APPDATA = [Environment]::GetFolderPath([Environment+SpecialFolder]::ApplicationData)
-  $env:LOCALAPPDATA = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData)
-  if (!$env:USERPROFILE -or (Split-Path $env:USERPROFILE -Leaf) -notlike 'IslandQA*' -or !($env:APPDATA.StartsWith($env:USERPROFILE+'\')) -or !($env:LOCALAPPDATA.StartsWith($env:USERPROFILE+'\'))) { throw 'Temporary user did not get a separate loaded profile/AppData' }
+  $profileRoot = [Environment]::GetFolderPath([Environment+SpecialFolder]::UserProfile)
+  if (!$profileRoot -or (Split-Path $profileRoot -Leaf) -notlike 'IslandQA*') { throw 'Expected separate test user profile' }
+  $profileRoot = [IO.Path]::GetFullPath($profileRoot)
+  # A first logon may not yet have the Known Folders on disk. Decode their
+  # targets without touching another user's profile, then create only our own.
+  $roam = [Environment]::GetFolderPath([Environment+SpecialFolder]::ApplicationData, [Environment+SpecialFolderOption]::DoNotVerify)
+  $local = [Environment]::GetFolderPath([Environment+SpecialFolder]::LocalApplicationData, [Environment+SpecialFolderOption]::DoNotVerify)
+  if (!$roam -or !$local -or [IO.Path]::GetFullPath($roam) -ine (Join-Path $profileRoot 'AppData\Roaming') -or [IO.Path]::GetFullPath($local) -ine (Join-Path $profileRoot 'AppData\Local')) { throw 'Known Folder targets are not inside the new user profile; no directories changed' }
+  $env:USERPROFILE = $profileRoot
+  $env:APPDATA = (New-Item -ItemType Directory -Path $roam -Force).FullName
+  $env:LOCALAPPDATA = (New-Item -ItemType Directory -Path $local -Force).FullName
   $hive = [Microsoft.Win32.Registry]::Users.OpenSubKey($ExpectedSid)
   if (!$hive) { throw 'Temporary test user hive was not loaded' }
   $hive.Dispose()
