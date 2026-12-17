@@ -2,7 +2,7 @@ name: Island 0.9.66 · signed Windows stable candidate (artifact only)
 
 on:
   push:
-    branches: [codex/shared-usage-0966]
+    branches: [review/coopanion-native-0966]
 
 permissions:
   contents: read
@@ -22,7 +22,7 @@ env:
 jobs:
   build:
     name: Sign host candidate, never publish
-    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/codex/shared-usage-0966' && github.event.after == github.sha && github.event.deleted == false && github.event.forced == false
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/coopanion-native-0966' && github.event.after == github.sha && github.event.deleted == false && github.event.forced == false
     environment: windows-signed-candidate
     runs-on: windows-latest
     timeout-minutes: 45
