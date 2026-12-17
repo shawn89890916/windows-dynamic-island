@@ -8,6 +8,16 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.70": {
+		zh: [
+			"桌宠换装新增内置 YYQ，包含敬礼、喝水等 12 个动作。",
+			"默认仍是星星小狼；已选皮肤、原有设置和自行导入的同名皮肤保留。",
+		],
+		en: [
+			"YYQ is now built into the pet wardrobe with 12 poses, including saluting and drinking.",
+			"Starry Wolf remains the default. Your selected skin, settings, and any imported YYQ skin are kept.",
+		],
+	},
 	"0.9.69": {
 		zh: ["恢复星星小狼 20 个动作里的原版瑞中臂章。", "更新桌宠后，已选皮肤和原有设置保留。"],
 		en: [

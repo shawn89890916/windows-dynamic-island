@@ -1,0 +1,252 @@
+{
+  "manifest": 2,
+  "api": 2,
+  "id": "yyq",
+  "version": "1.0.0",
+  "name": {
+    "zh": "yyq",
+    "en": "yyq"
+  },
+  "about": {
+    "zh": "真人实拍大头与校服，12 个动作",
+    "en": "Photo cutouts and school uniform, with 12 distinct poses"
+  },
+  "entry": "figure.js",
+  "export": "createYyqBody",
+  "thumb": "poses/idle.webp",
+  "axes": [],
+  "parts": [
+    {
+      "id": "head",
+      "name": {
+        "zh": "头",
+        "en": "head"
+      }
+    },
+    {
+      "id": "body",
+      "name": {
+        "zh": "身体",
+        "en": "body"
+      }
+    }
+  ],
+  "vocab": [
+    {
+      "id": "yyq-idle",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "站立"
+        ],
+        "en": [
+          "standing"
+        ]
+      },
+      "about": {
+        "zh": "站立",
+        "en": "Standing"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "yyq-peace",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "比耶"
+        ],
+        "en": [
+          "peace-sign"
+        ]
+      },
+      "about": {
+        "zh": "比耶",
+        "en": "Peace sign"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "yyq-wave",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "挥手"
+        ],
+        "en": [
+          "wave"
+        ]
+      },
+      "about": {
+        "zh": "挥手",
+        "en": "Wave"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "yyq-toss",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "飞出去"
+        ],
+        "en": [
+          "airborne"
+        ]
+      },
+      "about": {
+        "zh": "飞出去",
+        "en": "Airborne"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "yyq-sleep",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "躺下休息"
+        ],
+        "en": [
+          "resting"
+        ]
+      },
+      "about": {
+        "zh": "躺下休息",
+        "en": "Resting"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "yyq-water",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "喝水"
+        ],
+        "en": [
+          "drinking"
+        ]
+      },
+      "about": {
+        "zh": "喝水",
+        "en": "Drinking"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "yyq-crossed",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "抱臂"
+        ],
+        "en": [
+          "arms-crossed"
+        ]
+      },
+      "about": {
+        "zh": "抱臂",
+        "en": "Arms crossed"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "yyq-crouch",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "蹲下蓄力"
+        ],
+        "en": [
+          "crouching"
+        ]
+      },
+      "about": {
+        "zh": "蹲下蓄力",
+        "en": "Crouching"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "yyq-jump",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "跳起来"
+        ],
+        "en": [
+          "jumping"
+        ]
+      },
+      "about": {
+        "zh": "跳起来",
+        "en": "Jumping"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "yyq-read",
+      "kind": "expression",
+      "names": {
+        "zh": [
+          "看书"
+        ],
+        "en": [
+          "reading"
+        ]
+      },
+      "about": {
+        "zh": "看书",
+        "en": "Reading"
+      },
+      "seconds": 1.25,
+      "lasting": false
+    },
+    {
+      "id": "yyq-salute",
+      "names": {
+        "en": [
+          "salute"
+        ],
+        "zh": [
+          "军训站姿"
+        ]
+      },
+      "about": {
+        "en": "At attention",
+        "zh": "军训站姿"
+      },
+      "kind": "expression",
+      "lasting": false,
+      "seconds": 1.25
+    },
+    {
+      "seconds": 1.25,
+      "about": {
+        "zh": "跑步",
+        "en": "Run"
+      },
+      "kind": "expression",
+      "lasting": false,
+      "names": {
+        "zh": [
+          "跑步"
+        ],
+        "en": [
+          "run"
+        ]
+      },
+      "id": "yyq-run"
+    }
+  ]
+}

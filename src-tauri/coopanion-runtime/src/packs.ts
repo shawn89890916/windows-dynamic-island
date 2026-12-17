@@ -409,21 +409,21 @@ export const BUILTIN_PACKS: ReadonlyArray<{ dir: string; base: string }> = [
 export function figurePacks(roots: readonly string[], language: Language = 'zh'): PackScan {
   const t = petText(language).packs;
   const result = scanPacks(BUILTIN_PACKS, roots, t);
-  // Keep an existing user's imported lxk as the first choice. The bundled copy is a
-  // verified fallback, enters the same sandbox and does not write to the profile.
-  if (!result.packs.some((p) => p.id === 'lxk')) {
-    const folder = fileURLToPath(new URL('../web/lxk/', import.meta.url));
-    if (existsSync(folder)) {
-      const notes: string[] = [];
-      const manifest = readManifest(folder, true, notes, t);
-      if (typeof manifest !== 'string' && manifest.id === 'lxk') {
-        result.packs.push({ id: 'lxk', dir: folder, base: '/web/lxk/', builtin: true, manifest });
-      } else {
-        const reason = typeof manifest === 'string' ? manifest : t.badId(JSON.stringify(manifest.id));
-        result.problems.push({ dir: folder, reason, loaded: false });
-      }
-      for (const reason of notes) result.problems.push({ dir: folder, reason, loaded: true });
+  // An imported skin remains authoritative. A bundled copy is only a verified
+  // fallback in the same sandbox, and never writes to the user's profile.
+  for (const id of ['lxk', 'yyq'] as const) {
+    if (result.packs.some((p) => p.id === id)) continue;
+    const folder = fileURLToPath(new URL(`../web/${id}/`, import.meta.url));
+    if (!existsSync(folder)) continue;
+    const notes: string[] = [];
+    const manifest = readManifest(folder, true, notes, t);
+    if (typeof manifest !== 'string' && manifest.id === id) {
+      result.packs.push({ id, dir: folder, base: `/web/${id}/`, builtin: true, manifest });
+    } else {
+      const reason = typeof manifest === 'string' ? manifest : t.badId(JSON.stringify(manifest.id));
+      result.problems.push({ dir: folder, reason, loaded: false });
     }
+    for (const reason of notes) result.problems.push({ dir: folder, reason, loaded: true });
   }
   const local = typeof process !== 'undefined' ? process.env.COOPANION_ISLAND_LOCAL_WHALE : undefined;
   // The Island desktop host gives this optional, single, locally verified skin directory.

@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
 const expectedPoseHash = "adf119abb6cecd745d7a7351fc5f1c25e19b83c4e05668b8e244696d4397ca61";
-async function wardrobe() {
+export async function wardrobe() {
 	assert.equal(process.env.RUNNER_ENVIRONMENT, "github-hosted");
 	const origin = execFileSync(
 		"powershell.exe",
@@ -40,7 +40,7 @@ export async function verifyLxk({ view, invoke, waitFor, mode }) {
 			assert.equal(createHash("sha256").update(bytes).digest("hex"), expectedPoseHash);
 		}
 	}
-	const selection = old ? "coo" : "lxk";
+	const selection = old && process.env.ISLAND_QA_YYQ !== "true" ? "coo" : "lxk";
 	const res = await fetch(new URL("/api/skin", origin), {
 		method: "POST",
 		redirect: "error",

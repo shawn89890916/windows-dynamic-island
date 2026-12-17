@@ -91,6 +91,7 @@ async function observer() {
 	const {
 		WOLF_REPORT: report,
 		WOLF_DPR,
+		ISLAND_QA_YYQ,
 		GITHUB_ACTIONS,
 		RUNNER_ENVIRONMENT,
 		ISLAND_BRIDGE_TOKEN: token,
@@ -98,7 +99,9 @@ async function observer() {
 		COOPANION_ISLAND_PORT: port,
 	} = process.env;
 	if (GITHUB_ACTIONS !== "true" || RUNNER_ENVIRONMENT !== "github-hosted" || !report || !token) return;
-	const proof = { dpr: Number(WOLF_DPR), ok: false, poses: [], stages: [] };
+	const yyq = ISLAND_QA_YYQ === "true";
+	const figure = yyq ? "yyq" : "ruian-wolf";
+	const proof = { figure, dpr: Number(WOLF_DPR), ok: false, poses: [], stages: [] };
 	const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 	let state, win;
 	const server = http.createServer((req, res) => {
@@ -178,15 +181,19 @@ async function observer() {
 			method: "POST",
 			headers: { Origin: origin, "Content-Type": "application/json" },
 			body: JSON.stringify({
-				skin: { figure: "ruian-wolf", scheme: "default" },
+				skin: { figure, scheme: "default" },
 			}),
 		});
 		assert(skin.ok);
-		await wait(() => state.figure === "ruian-wolf", "real Wolf selection");
+		await wait(() => state.figure === figure, "real native wardrobe selection");
 		const pose = async () => {
 			for (const frame of wc.mainFrame.framesInSubtree) {
 				const value = await frame
-					.executeJavaScript('document.querySelector("[data-wolf-pose]")?.getAttribute("data-wolf-pose") || null')
+					.executeJavaScript(
+						yyq
+							? 'document.querySelector("[data-yyq-pose]")?.getAttribute("data-yyq-pose") || null'
+							: 'document.querySelector("[data-wolf-pose]")?.getAttribute("data-wolf-pose") || null',
+					)
 					.catch(() => null);
 				if (value) return value;
 			}
@@ -234,16 +241,24 @@ async function observer() {
 		await setScale(1);
 		proof.before = await metrics(rect);
 		assert(proof.small.height < proof.before.height * 0.7);
-		await preview("unsupported-preview", 400);
-		await event("hydration.due");
-		await witness("drink", "water");
-		await event("timer.started");
-		await witness("focus", "write");
-		await event("music.playing", "low");
-		await witness("music");
-		await preview("wolf-approval");
-		await witness("approval", "worried");
-		await witness("idle", "blink", "sit");
+		if (yyq) {
+			await witness("idle");
+			await evaluate(
+				`(() => { const f=[...document.querySelectorAll("iframe.figure-frame")].find(x=>x.getAttribute("src")?.includes("pack=yyq")); if(!f) return false; f.contentWindow.postMessage({t:"do",word:"yyq-salute"},"*");return true })()`,
+			).then((v) => assert(v, "actual isolated native figure frame"));
+			await witness("salute");
+		} else {
+			await preview("unsupported-preview", 400);
+			await event("hydration.due");
+			await witness("drink", "water");
+			await event("timer.started");
+			await witness("focus", "write");
+			await event("music.playing", "low");
+			await witness("music");
+			await preview("wolf-approval");
+			await witness("approval", "worried");
+			await witness("idle", "blink", "sit");
+		}
 		const hidden = async (mode, shouldShow) => {
 			await visibility(mode);
 			await wait(() => win.isVisible() === shouldShow, `${mode} visible=${shouldShow}`);
@@ -477,7 +492,8 @@ async function observer() {
 				await position(tx, yStart);
 				await sleep(120);
 				await wait(async () => (await layout()).mode === "drag", "native drag", 5000);
-				await witness("grab", "swing", "dangle");
+				if (yyq) await witness("toss");
+				else await witness("grab", "swing", "dangle");
 				for (let j = 0; j < 8; ++j) {
 					await position(tx + 7 - j, Math.round(yStart + ((yRelease - yStart) * (j + 1)) / 8));
 					await sleep(13);
@@ -508,6 +524,15 @@ async function observer() {
 		proof.after = await metrics(rect);
 		assert(Math.abs(proof.before.height - proof.after.height) < 2.5);
 		assert.equal(await scale(), 1);
+		if (yyq) {
+			const expanded = { ...rect, x: rect.x + 64 };
+			await post("bounds", { islandRect: expanded });
+			const wider = await metrics(expanded);
+			assert(Math.abs(wider.bottom - proof.after.bottom) < 2.5 && Math.abs(wider.height - proof.after.height) < 2.5);
+			await post("bounds", { islandRect: rect });
+			const restored = await metrics(rect);
+			assert(Math.abs(restored.center - proof.after.center) < 2.5 && Math.abs(restored.bottom - wider.bottom) < 2.5);
+		}
 		const top = { ...rect, y: 4 };
 		await post("bounds", { islandRect: top });
 		proof.top = await metrics(top);

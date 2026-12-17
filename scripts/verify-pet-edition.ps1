@@ -19,8 +19,8 @@ $pet = (Resolve-Path 'candidate/Dynamic.Island.Pet-Setup.exe').Path
 $regular = (Resolve-Path "candidate/Dynamic.Island_${env:VERSION}_x64-setup.exe").Path
 $upgrade = $env:ISLAND_QA_LXK_UPGRADE -eq 'true'
 if ($upgrade) {
-  $oldVersion = if ($env:ISLAND_QA_BADGE_RELEASE -eq 'true') { '0.9.68' } else { '0.9.67' }
-  $oldHash = if ($oldVersion -eq '0.9.68') { '9AB9102A5CE7D345C05A2EC3B6B345CF57DDE767B4EFB7196996C785E7786C03' } else { '8869227BFB6CF96051A1C3F67D8F5B37F36293397823A8278B465A9E536543F5' }
+  $oldVersion = if ($env:ISLAND_QA_YYQ -eq 'true') { '0.9.69' } elseif ($env:ISLAND_QA_BADGE_RELEASE -eq 'true') { '0.9.68' } else { '0.9.67' }
+  $oldHash = if ($oldVersion -eq '0.9.69') { 'C9810F62ABE89D5C3BB8EA81CFB9407DE5DD29192D6064898292FCD3D4193DF1' } elseif ($oldVersion -eq '0.9.68') { '9AB9102A5CE7D345C05A2EC3B6B345CF57DDE767B4EFB7196996C785E7786C03' } else { '8869227BFB6CF96051A1C3F67D8F5B37F36293397823A8278B465A9E536543F5' }
   $pet = Join-Path $env:RUNNER_TEMP "Island-Pet-official-$oldVersion.exe"
   curl.exe --retry 3 -fLsS "https://github.com/shawn89890916/windows-dynamic-island/releases/download/v$oldVersion/Dynamic.Island.Pet-Setup.exe" -o $pet
   if ((Get-FileHash -LiteralPath $pet).Hash -ne $oldHash) { throw 'Wrong official v0.9.67 Pet predecessor' }
@@ -71,4 +71,9 @@ foreach ($mode in $modes) {
     [IO.File]::WriteAllText($settings, ($data | ConvertTo-Json -Depth 64 -Compress))
   }
   $saved = (Get-FileHash $settings).Hash
+}
+
+if ($env:ISLAND_QA_YYQ -eq 'true' -and !$upgrade) {
+  & $launcher.FullName --integrity Medium --direct node.exe scripts/verify-wolf-native-motion.mjs
+  if ($LASTEXITCODE) { throw 'Actual YYQ desktop and dock motion failed' }
 }

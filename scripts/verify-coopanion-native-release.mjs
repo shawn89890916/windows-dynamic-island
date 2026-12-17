@@ -151,6 +151,8 @@ try {
 			assert.equal(pair.portrait, false);
 			assert.equal(pair.paint, true);
 			assert(pair.w / pair.h > 1.15 && pair.w / pair.h < 1.24, "complete reference-shaped pet island");
+			const yyq = process.env.ISLAND_QA_YYQ === "true" ? await import("./verify-pet-yyq.mjs") : null;
+			if (yyq) await yyq.verifyYYQ({ view, invoke, waitFor, mode: "ordinary" });
 			const previous = (await invoke(view, "get_snapshot")).activities;
 			const alert = {
 				id: "system.monitor.memory",
@@ -274,6 +276,14 @@ try {
 			assert.ok((await lstat(join(tree, "Coopanion.exe"))).isFile());
 			assert.equal(await readFile(note, "utf8"), stub);
 			assert.equal(await view.evalCode('Boolean(document.querySelector("[data-pet-native-target]"))'), false);
+			if (yyq) {
+				await invoke(settings, "plugin_save_settings", {
+					plugins: [{ ...entry, customSettings: { allowSidecar: true } }],
+					expected: [entry],
+				});
+				await yyq.verifyYYQ({ view, invoke, waitFor, mode: "ordinary fresh runtime" });
+				await invoke(view, "coopanion_control", { action: "stop", data: {} });
+			}
 			console.log(
 				"Exact signed update; offline conversion; separate launch permission; native park/release; fresh pinned runtime install; profile unchanged.",
 			);
