@@ -97,7 +97,7 @@ if ($env:ISLAND_QA_YYQ -eq 'true' -and !$upgrade) {
 
 if ($env:ISLAND_QA_PET_GEOMETRY -eq 'true' -and !$upgrade) {
   try {
-    & $launcher.FullName --integrity Medium --direct node.exe scripts/verify-all-pet-ink-win.mjs
+    & $launcher.FullName --integrity Medium --direct node.exe scripts/verify-pet-ink-on-established-bridge.mjs
     if ($LASTEXITCODE) { throw 'Native silhouette and geometry proof failed' }
   } catch { $nativeErrors += "Native alpha: $_" }
 }
