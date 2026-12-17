@@ -15,16 +15,18 @@ jobs:
           $setup = Join-Path $env:RUNNER_TEMP 'Island-Pet-0.9.65.exe'
           curl.exe --retry 4 -fLsS https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.65/Dynamic.Island.Pet-Setup.exe -o $setup
           if ($LASTEXITCODE -or (Get-FileHash $setup).Hash -ne '9157b9da0b22cfa0c97982a5b08d7476dda25c1c73a593af6ada38dffa30ef66') { throw 'Unexpected installer integrity' }
-          Get-Command ffmpeg.exe -ErrorAction Stop
+          python -m pip install imageio-ffmpeg==0.6.0
+          if ($LASTEXITCODE) { throw 'Unable to prepare FFmpeg' }
+          $ffmpeg = python -c "import imageio_ffmpeg; print(imageio_ffmpeg.get_ffmpeg_exe())"
           Add-Type -AssemblyName System.Windows.Forms
           $r = [Windows.Forms.Screen]::PrimaryScreen.Bounds
           Write-Output "Session $((Get-Process -Id $PID).SessionId) Size $($r.Width)x$($r.Height)"
           Start-Process $setup
           Start-Sleep -Seconds 3
           mkdir capture
-          ffmpeg -v warning -f gdigrab -framerate 30 -i desktop -t 4 -an -vf 'scale=1280:-2' -c:v libx264 -preset ultrafast -movflags +faststart capture/setup-proof.mp4
+          & $ffmpeg -v warning -f gdigrab -framerate 30 -i desktop -t 4 -an -vf 'scale=1280:-2' -c:v libx264 -preset ultrafast -movflags +faststart capture/setup-proof.mp4
           if ($LASTEXITCODE) { throw 'Capture failed' }
-          ffmpeg -v error -i capture/setup-proof.mp4 -frames:v 1 capture/setup-proof.png
+          & $ffmpeg -v error -i capture/setup-proof.mp4 -frames:v 1 capture/setup-proof.png
       - uses: actions/upload-artifact@v4
         with:
           name: island-real-capture-proof
