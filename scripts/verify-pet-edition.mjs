@@ -205,6 +205,8 @@ try {
 				300000,
 			);
 			const badge = process.env.ISLAND_QA_BADGE_RELEASE === "true" ? await import("./verify-ruian-badge.mjs") : null;
+			const crest =
+				process.env.ISLAND_QA_OFFICIAL_CREST === "true" ? await import("./verify-ruian-official-crest.mjs") : null;
 			const upgraded = process.env.ISLAND_QA_LXK_UPGRADE === "true" && mode === "again";
 			const yyq = process.env.ISLAND_QA_YYQ === "true" ? await import("./verify-pet-yyq.mjs") : null;
 			const reconnect = process.env.ISLAND_QA_RECONNECT === "true";
@@ -232,6 +234,10 @@ try {
 				);
 				console.log("Automatic native component version and active LXK confirmed without Settings or Reconnect");
 			} else if (upgraded) {
+				if (crest) {
+					await crest.verifyCrest("before");
+					await crest.testExistingProfile(false);
+				}
 				if (badge) {
 					await badge.verifyBadge(yyq ? "after" : "before");
 					await badge.testExistingProfile(false);
@@ -342,6 +348,10 @@ try {
 			if (badge) {
 				await badge.verifyBadge(mode === "predecessor" && !yyq ? "before" : "after");
 				if (mode === "predecessor" || upgraded) await badge.testExistingProfile(mode === "predecessor");
+			}
+			if (crest) {
+				await crest.verifyCrest(mode === "predecessor" ? "before" : "after");
+				if (mode === "predecessor" || upgraded) await crest.testExistingProfile(mode === "predecessor");
 			}
 			if (yyq) {
 				// Unlike .69, the .70 predecessor genuinely already contains YYQ.

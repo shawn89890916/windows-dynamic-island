@@ -280,7 +280,7 @@ jobs:
           # `plugins.updater.pubkey` in tauri.conf.json.
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-          ISLAND_COOPANION_TREE_SHA256: 1eb0ba9bf8a79be06027467e6b5495ae06b0774a0eefc1890572d136ea22cdd3
+          ISLAND_COOPANION_TREE_SHA256: 99e6c494b159628b43f27009a1c7bdd6c77933489789b54f9e292f11121e5d03
           ISLAND_COOPANION_STOCK_EXE_SHA256: dcacf72dd3cf8451c08f8cc4db9db69dc9cf9679de6ec688e94e3ba7726047e8
           ISLAND_COOPANION_STOCK_WHALE_TREE_SHA256: cadedac7f7eb71a0782cc365fdc6f962df921b7b6614b98962f3365a4af9f7e2
           # OAuth client ("Desktop app") built in for Google Calendar sign-in.

@@ -12,8 +12,8 @@ use tauri::{Emitter, Manager, WebviewWindow};
 
 const PACKAGE_URL: &str = "https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.58/Coopanion-0.2.28-starry-wolf-win-x64-portable.zip";
 const PACKAGE_SHA: &str = "38f6c618e845864b0dcddad1193c84802ca624f4176bf9dc348b4154e0317631";
-const NATIVE_TREE: &str = "1eb0ba9bf8a79be06027467e6b5495ae06b0774a0eefc1890572d136ea22cdd3";
-pub(super) const PET_TREE: &str = "941824d170fa81c92bc83f2b472c225de57cb28edf6a090eb772ef0043391246";
+const NATIVE_TREE: &str = "99e6c494b159628b43f27009a1c7bdd6c77933489789b54f9e292f11121e5d03";
+pub(super) const PET_TREE: &str = "2955b2a06b7de42d49f0acb9cdc299cdf62b479423a63433b3ee2f1e5c592e50";
 pub(super) const NATIVE_TREE_0971: &str = "1e974ff54b36ef31d56e76f3dfc7f3e7cfb130a9c2d02e54648b4cd874464072";
 pub(super) const PET_TREE_0971: &str = "aaa1fc1019a53d23014377a8b85908a25eab6a18b3743a839cac88ee59126072";
 pub(super) const NATIVE_TREE_0970: &str = "58f20ac0faa893d3796421844aab9ae682b825ec408b981533383dd5eb97fbb4";
@@ -35,6 +35,10 @@ const PLUGIN_SHA: &str = "e0001aba6375b9b5c8619fd10a1363d4b40eee3bc9280b3b124474
 static INSTALL: Mutex<()> = Mutex::new(());
 static RUNTIME_SWAP: Mutex<()> = Mutex::new(());
 const PATCHES: &[(&str, &[u8])] = &[
+    ("web/ruian-wolf/pet_sleepy.png", include_bytes!("../../coopanion-runtime/web/ruian-wolf/pet-sleepy-crest.png")),
+    ("web/ruian-wolf/pet_idle.png", include_bytes!("../../coopanion-runtime/web/ruian-wolf/pet-idle-crest.png")),
+    ("web/ruian-wolf/pet_drinking.png", include_bytes!("../../coopanion-runtime/web/ruian-wolf/pet-drinking-crest.png")),
+    ("web/ruian-wolf/pet_alert.png", include_bytes!("../../coopanion-runtime/web/ruian-wolf/pet-alert-crest.png")),
     ("host/electron-main.cjs", include_bytes!("../../coopanion-runtime/host/electron-main.cjs")),
     ("host/island.cjs", include_bytes!("../../coopanion-runtime/host/island.cjs")),
     ("web/pet-app.js", include_bytes!("../../coopanion-runtime/web/pet-app.js")),
