@@ -1693,6 +1693,8 @@
     local: "Codex 本地快照",
     scopeNote: "更新于 {time}。仅展示 Codex 报告的额度，是否包含 ChatGPT 以账户用量页为准。Instant 文字聊天不占共享额度。",
     // {time}: 时间窗口，例如 "5h" 或 "7d"
+    failedLocal: "刷新失败 · 本地快照",
+    unknownWindow: "周期未知",
     limitWindow: "周期 · {time}",
     integration: {
       title: "Codex",

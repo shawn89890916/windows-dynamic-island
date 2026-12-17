@@ -1578,6 +1578,8 @@ export type MessageKey =
 	| "codex.account"
 	| "codex.local"
 	| "codex.scopeNote"
+	| "codex.failedLocal"
+	| "codex.unknownWindow"
 	| "codex.limitWindow"
 	| "codex.integration.title"
 	| "codex.integration.desc"

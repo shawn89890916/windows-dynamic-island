@@ -16,6 +16,7 @@ const PERIOD: u64 = 300_000;
 
 #[derive(Default)]
 pub(super) struct Refresh {
+    pub(super) failed: Option<bool>,
     due: u64,
     pending: Option<oneshot::Receiver<Option<Limits>>>,
     snapshot: Option<Limits>,
@@ -34,6 +35,7 @@ impl Refresh {
                 result => {
                     self.pending = None;
                     self.snapshot = result.ok().flatten();
+                    self.failed = Some(self.snapshot.is_none());
                     self.due = now
                         + if self.snapshot.is_some() {
                             PERIOD
@@ -60,6 +62,7 @@ impl Refresh {
                 });
             } else {
                 self.snapshot = None;
+                self.failed = None;
             }
         }
         // Do not merge windows across buckets, sessions, or accounts.
@@ -147,6 +150,13 @@ async fn request() -> Option<Limits> {
 fn parse(result: &Value, updated_at: u64) -> Option<Limits> {
     let buckets = result["rateLimitsByLimitId"].as_object();
     let bucket = match buckets {
+        Some(map) if !map.is_empty() && !map.contains_key("codex") => {
+            return Some(Limits {
+                updated_at,
+                source: LimitSource::Account,
+                ..Limits::default()
+            });
+        }
         Some(map) if !map.is_empty() => map.get("codex")?,
         _ => &result["rateLimits"],
     };
@@ -173,21 +183,41 @@ fn parse(result: &Value, updated_at: u64) -> Option<Limits> {
             resets_at: w["resetsAt"].as_u64(),
         })
     };
-    valid(
-        Some(&Limits {
-            primary: window(&bucket["primary"]),
-            secondary: window(&bucket["secondary"]),
-            source,
-            updated_at,
-        }),
-        updated_at / 1000,
-    )
+    if !bucket.is_object() {
+        return None;
+    }
+    let limits = Limits {
+        primary: window(&bucket["primary"]),
+        secondary: window(&bucket["secondary"]),
+        source,
+        updated_at,
+    };
+    if limits.primary.is_none()
+        && limits.secondary.is_none()
+        && (!bucket["primary"].is_null() || !bucket["secondary"].is_null())
+    {
+        return None;
+    }
+    Some(limits)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn empty_is_authoritative_and_zero_is_a_real_window() {
+        let empty = parse(&json!({"rateLimits":{"primary":null,"secondary":null}}), 1).unwrap();
+        assert!(valid(Some(&empty), 1).is_none());
+        assert!(parse(&json!({"error":{}}), 1).is_none());
+        let weekly = parse(
+            &json!({"rateLimits":{"secondary":{"usedPercent":0,"windowDurationMins":10080}}}),
+            1,
+        )
+        .unwrap();
+        assert_eq!(weekly.secondary.unwrap().used_pct, 0.0);
+    }
 
     #[test]
     fn uses_only_the_account_bucket_even_for_weekly_only_plans() {
@@ -222,7 +252,7 @@ mod tests {
         let data = json!({"rateLimits":{"planType":"plus",
             "primary":{"usedPercent":100,"resetsAt":10},
             "secondary":{"usedPercent":55,"resetsAt":20}}});
-        let limits = parse(&data, 10000).unwrap();
+        let limits = valid(parse(&data, 10000).as_ref(), 10).unwrap();
         assert_eq!(limits.source, LimitSource::Shared);
         assert!(limits.primary.is_none());
         assert_eq!(limits.secondary.unwrap().resets_at, Some(20));

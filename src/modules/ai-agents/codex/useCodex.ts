@@ -1,16 +1,13 @@
 import { useProvider } from "../../../core/bridge";
 import { type MessageKey, type Translate, useT } from "../../../core/i18n";
-import type { AgentSnapshot, AgentStatus, PendingPermission, UsageLimit } from "../common/types";
+import type { AgentSnapshot, AgentStatus, PendingPermission } from "../common/types";
 
-interface LimitWindow {
-	usedPct: number;
-	windowMinutes: number | null;
-	resetsAt: number | null;
-}
+import { codexWindows, type LimitWindow } from "./windows";
 
 /** Mirrors `CodexState` in `src-tauri/src/providers/codex/mod.rs`. */
 export interface CodexState {
 	available: boolean;
+	limitsFailed?: boolean | null;
 	sessions: {
 		id: string;
 		project: string;
@@ -43,7 +40,7 @@ export function useCodex(): AgentSnapshot {
 	const state = useProvider<CodexState>(PROVIDER);
 	const t = useT();
 
-	if (!state?.available) {
+	if (!state || (!state.available && state.limitsFailed == null)) {
 		return {
 			available: true,
 			model: "OpenAI Codex",
@@ -53,23 +50,29 @@ export function useCodex(): AgentSnapshot {
 		};
 	}
 
-	const limits: UsageLimit[] = [];
 	const { primary, secondary, source, updatedAt } = state.limits ?? {};
-	if (primary) limits.push(limit(t, "primary", primary, "agents.limit.fiveHour"));
-	if (secondary) limits.push(limit(t, "secondary", secondary, "agents.limit.sevenDay"));
+	const limits = codexWindows(t, primary, secondary);
 
 	return {
 		available: true,
 		model: state.model,
 		tokenLabel: t("codex.localTokens"),
 		limitScope: limits.length
-			? t(source === "shared" ? "codex.shared" : source === "account" ? "codex.account" : "codex.local")
+			? t(
+					source === "shared"
+						? "codex.shared"
+						: source === "account"
+							? "codex.account"
+							: state.limitsFailed
+								? "codex.failedLocal"
+								: "codex.local",
+				)
 			: undefined,
 		limitDetail: updatedAt ? t("codex.scopeNote", { time: new Date(updatedAt).toLocaleString() }) : undefined,
 		tokensToday: state.tokensToday,
 		usage: state.usage,
 		limits,
-		limitsHint: t("codex.limitsHint"),
+		limitsHint: limits.length ? undefined : t(state.limitsFailed === false ? "agents.noLimits" : "codex.limitsHint"),
 		sessions: state.sessions.map((s) => ({
 			id: s.id,
 			title: s.project,
@@ -85,24 +88,6 @@ export function useCodex(): AgentSnapshot {
 			cwd: s.cwd,
 			permission: s.permission ?? null,
 		})),
-	};
-}
-
-/** Labelled by its length: Codex's are 5h and a week today, but it says so itself. */
-function limit(t: Translate, id: string, w: LimitWindow, fallback: MessageKey): UsageLimit {
-	const m = w.windowMinutes;
-	const label =
-		m === 300 || (m == null && fallback === "agents.limit.fiveHour")
-			? t("agents.limit.fiveHour")
-			: m === 10_080 || m == null
-				? t(m === 10_080 ? "agents.limit.sevenDay" : fallback)
-				: t("codex.limitWindow", { time: m % 1440 === 0 ? `${m / 1440}d` : m % 60 === 0 ? `${m / 60}h` : `${m} min` });
-	return {
-		id,
-		label,
-		usedPct: w.usedPct,
-		windowMinutes: w.windowMinutes ?? (fallback === "agents.limit.fiveHour" ? 300 : 10_080),
-		resetsAt: w.resetsAt ? w.resetsAt * 1000 : null,
 	};
 }
 

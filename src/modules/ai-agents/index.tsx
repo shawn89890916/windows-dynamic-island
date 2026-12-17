@@ -272,6 +272,8 @@ function useStickyHot(hot?: AgentSessionRef) {
 }
 
 function usageWindow(limit: { id: string; label: string; windowMinutes?: number | null }): UsageAlert["window"] | null {
+	if (limit.id.startsWith("codex-"))
+		return limit.windowMinutes === 300 ? "5h" : limit.windowMinutes === 10080 ? "weekly" : null;
 	const value = `${limit.id} ${limit.label}`.toLowerCase();
 	if (limit.windowMinutes === 300 || limit.id === "5h" || /(^|[-_ ])5h\b|five.?hour/.test(value)) return "5h";
 	if (limit.windowMinutes === 10_080 || limit.id === "7d" || /weekly|seven.?day|7d\b/.test(value)) return "weekly";

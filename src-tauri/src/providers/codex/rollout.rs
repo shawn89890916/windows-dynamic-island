@@ -146,7 +146,8 @@ pub fn scan_loop(hub: Arc<Hub>) {
         let current = account.current(&hub, now, limits.as_ref());
         let sessions = sessions(&mut files, now);
         let state = CodexState {
-            available: home.is_dir(),
+            available: home.is_dir() || current.is_some(),
+            limits_failed: account.failed,
             model: sessions
                 .iter()
                 .max_by_key(|s| s.last_event_at)
@@ -407,14 +408,17 @@ fn parse_limits(rl: &Value, ts_ms: u64) -> Option<Limits> {
         return None;
     }
     let window = |w: &Value| {
-        w["used_percent"].as_f64().map(|used_pct| LimitWindow {
-            used_pct,
-            window_minutes: w["window_minutes"].as_u64(),
-            // Older versions sent a relative `resets_in_seconds`.
-            resets_at: w["resets_at"]
-                .as_u64()
-                .or_else(|| w["resets_in_seconds"].as_u64().map(|s| ts_ms / 1000 + s)),
-        })
+        w["used_percent"]
+            .as_f64()
+            .filter(|pct| (0.0..=100.0).contains(pct))
+            .map(|used_pct| LimitWindow {
+                used_pct,
+                window_minutes: w["window_minutes"].as_u64(),
+                // Older versions sent a relative `resets_in_seconds`.
+                resets_at: w["resets_at"]
+                    .as_u64()
+                    .or_else(|| w["resets_in_seconds"].as_u64().map(|s| ts_ms / 1000 + s)),
+            })
     };
     let primary = window(&rl["primary"]);
     let secondary = window(&rl["secondary"]);

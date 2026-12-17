@@ -8,6 +8,16 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.67": {
+		zh: [
+			"Codex 按实际返回的周期展示额度，仅有周额度时自动居中。",
+			"区分 0% 用量、无可用额度数据和刷新失败，不再猜测未知周期。",
+		],
+		en: [
+			"Codex now uses reported quota windows and centers a single weekly limit.",
+			"Zero usage, absent limits and refresh failures are distinct. Unknown periods are no longer guessed.",
+		],
+	},
 	"0.9.66": {
 		zh: [
 			"Codex 账户额度独立刷新，与本机今日 Token 分开显示。共享范围未确认或仅有本地快照时会明确标注。",

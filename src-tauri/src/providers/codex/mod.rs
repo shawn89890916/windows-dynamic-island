@@ -75,6 +75,7 @@ pub struct CodexState {
     pub available: bool,
     pub sessions: Vec<Session>,
     pub limits: Option<Limits>,
+    pub limits_failed: Option<bool>,
     pub model: Option<String>,
     pub tokens_today: TokenStats,
     pub usage: Usage,

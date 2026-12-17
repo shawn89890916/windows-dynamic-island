@@ -67,6 +67,7 @@ export function AgentCard({
 					<button
 						type="button"
 						className="-m-1.5 flex w-[calc(100%+12px)] flex-col gap-1.5 rounded-[10px] p-1.5 text-left transition-[background] duration-200 enabled:hover:bg-white/5 disabled:cursor-default"
+						style={snapshot.limitScope && limits.length === 1 ? { flexGrow: 1, justifyContent: "center" } : undefined}
 						disabled={!agent.usageUrl}
 						onClick={(e) => {
 							e.stopPropagation();
