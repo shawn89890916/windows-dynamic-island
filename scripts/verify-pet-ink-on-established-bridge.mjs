@@ -2,13 +2,13 @@
 // No application/profile writes: inject a single fixed observer into a disposable copy,
 // never the installed runtime. No inspector port, external RPC or desktop screenshots.
 import assert from "node:assert/strict";
-import { deflateSync } from "node:zlib";
 import { spawn } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { once } from "node:events";
-import { mkdir, cp, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { join } from "node:path";
+import { deflateSync } from "node:zlib";
 
 const env = process.env;
 assert.equal(env.GITHUB_ACTIONS, "true");
@@ -169,7 +169,7 @@ async function observer() {
 	if (GITHUB_ACTIONS !== "true" || RUNNER_ENVIRONMENT !== "github-hosted" || !report || !token) return;
 	const yyq = ISLAND_QA_YYQ === "true";
 	const figure = yyq ? "yyq" : "ruian-wolf";
-	const proof = { figure, dpr: Number(WOLF_DPR), ok: false, poses: [], stages: [] };
+	const proof = { figure, dpr: Number(WOLF_DPR), ok: false, poses: [], stages: [], samples: [], pixelFailures: [] };
 	const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 	let state, win;
 	const server = http.createServer((req, res) => {
@@ -208,10 +208,6 @@ async function observer() {
 		});
 		assert.equal(r.status, expected, `${route} status ${r.status} expected ${expected}`);
 	};
-	const visibility = (mode) => post("visibility", { mode });
-	const base = { source: "dynamic-island", motion: "high" };
-	const event = (event, motion = "high") => post("event", { ...base, event, motion });
-	const preview = (word, expected) => post("preview", { ...base, word }, expected);
 	try {
 		status();
 		await wait(() => state?.experienceV1, "real bridge", 30000);
@@ -322,10 +318,10 @@ async function observer() {
 				fs.writeFileSync(join(process.env.INK_OUTPUT, `pet-ink-${proof.dpr}-${id}-${i}.png`), sample.png);
 				delete sample.png;
 			}
-			(proof.samples ??= []).push({ id, rect: [rect.width, rect.height], before: a, expanded: b, returned: c });
+			proof.samples.push({ id, rect: [rect.width, rect.height], before: a, expanded: b, returned: c });
 			status();
 
-			const failures = (proof.pixelFailures ??= []);
+			const failures = proof.pixelFailures;
 			for (const [i, q] of [a, b, c].entries()) {
 				if (!(q.top <= -0.4 && q.top >= -8)) failures.push([id, i, "head", q.top]);
 				if (!(Math.abs(q.bottom - rect.height) < 2.3)) failures.push([id, i, "feet", q.bottom]);
