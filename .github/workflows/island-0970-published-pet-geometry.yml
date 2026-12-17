@@ -23,6 +23,7 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+          fetch-depth: 40
       - name: Pin and exercise the released Windows installers on a disposable profile
         shell: pwsh
         run: |
