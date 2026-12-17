@@ -1,0 +1,57 @@
+name: Island 0.9.68 · sealed Pet runtime lock and recovery
+on:
+  push:
+    branches: [review/pet-update-lock-instrumented-0968]
+permissions:
+  contents: read
+  actions: read
+env:
+  VERSION: "0.9.68"
+  SOURCE_SHA: 7cf42344f79d47a958ff4a6a02e76f94639876a3
+  CANDIDATE_RUN: "50002005718"
+  CANDIDATE_ARTIFACT: "17091399338"
+jobs:
+  replay:
+    name: Verify native file lock, preservation, and retry
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/pet-update-lock-instrumented-0968' && github.event.after == github.sha && github.event.forced == false
+    environment: windows-signed-candidate
+    runs-on: windows-latest
+    timeout-minutes: 38
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 50
+      - name: Restrict replay to fixture and pin original sealed artifact
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          if ((git rev-parse HEAD^) -ne $env:SOURCE_SHA) { throw 'Wrong source parent' }
+          $changed = @(git diff --name-only $env:SOURCE_SHA HEAD)
+          if (($changed -join '|') -ne '.github/workflows/island-0968-pet-update-lock-recovery.yml|scripts/verify-pet-edition.mjs') { throw 'Shipping tree changed' }
+          node --check scripts/verify-pet-edition.mjs
+          $a = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$env:CANDIDATE_ARTIFACT" | ConvertFrom-Json
+          if ($a.expired -or $a.workflow_run.id -ne [long]$env:CANDIDATE_RUN -or $a.workflow_run.head_sha -ne $env:SOURCE_SHA -or $a.digest -ne 'sha256:d81835998e1b0ab7d5dda3ba3c72d35af92a555687858c83c8c1b4e02fa2794e') { throw 'Wrong sealed artifact provenance' }
+      - uses: actions/download-artifact@v4
+        with:
+          name: island-0968-signed-host-7cf42344f79d47a958ff4a6a02e76f94639876a3
+          run-id: 50002005718
+          github-token: ${{ github.token }}
+          path: sealed
+      - name: Verify seal and real Pet rollback and retry
+        shell: pwsh
+        env:
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+          ISLAND_QA_LXK_UPGRADE: "true"
+          ISLAND_QA_LOCK_ROLLBACK: "true"
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          node scripts/seal-release-candidate.mjs unseal sealed candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          $receipt = node scripts/release-candidate.mjs verify candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          if ($receipt.Trim() -ne 'bdfe83dccabf3c6b1e50c6a475cdba3c4f9ee60e667c88b33c254f6f7e4ac646') { throw 'Signed candidate receipt changed' }
+          ./scripts/verify-pet-edition.ps1
