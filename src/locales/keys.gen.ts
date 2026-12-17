@@ -2,6 +2,8 @@
 export type MessageKey =
 	| "pluginSettings.petTitle"
 	| "pluginSettings.petStandaloneOpen"
+	| "pluginSettings.petManagedReconnectBlocked"
+	| "pluginSettings.petUpdateInProgress"
 	| "pluginSettings.petComponentUpdate"
 	| "pluginSettings.petNativeDress"
 	| "pluginSettings.petWardrobe"

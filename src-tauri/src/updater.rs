@@ -128,7 +128,17 @@ pub fn install(app: &AppHandle) -> Result<(), String> {
         .unwrap()
         .take()
         .ok_or("No downloaded update")?;
+    #[cfg(all(windows, feature = "coopanion"))]
+    let resume_pet = match crate::coopanion::pause_for_update(app) {
+        Ok(resume) => resume,
+        Err(e) => {
+            *pending.installer.lock().unwrap() = Some((update, bytes));
+            return Err(e.into());
+        }
+    };
     if let Err(e) = update.install(&bytes) {
+        #[cfg(all(windows, feature = "coopanion"))]
+        crate::coopanion::recover_failed_update(app, resume_pet);
         // Retain the verified installer for another attempt if Windows could not launch it.
         *pending.installer.lock().unwrap() = Some((update, bytes));
         return Err(e.to_string());

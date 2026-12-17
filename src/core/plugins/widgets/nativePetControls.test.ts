@@ -38,4 +38,8 @@ test("never offer a no-op for a missing or connecting sidecar; expose reconnect 
 		state: "petStandaloneOpen",
 		action: "retry",
 	});
+	expect(nativePetControls({ place: "offline", managedReconnectBlocked: true })).toEqual({
+		state: "petManagedReconnectBlocked",
+		action: "retry",
+	});
 });

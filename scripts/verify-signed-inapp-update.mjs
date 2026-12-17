@@ -1,0 +1,204 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
+import { once } from "node:events";
+import { readFile } from "node:fs/promises";
+import { createServer } from "node:https";
+import { basename, dirname, join } from "node:path";
+
+const { env } = process;
+assert.equal(env.GITHUB_ACTIONS, "true");
+assert.equal(env.RUNNER_ENVIRONMENT, "github-hosted");
+const [exe, pfx, release, expected] = process.argv.slice(2);
+assert(/^\d+\.\d+\.\d+$/.test(expected));
+const manifest = JSON.parse(await readFile(join(release, "latest.json"), "utf8"));
+assert.equal(manifest.version, expected);
+const platform = manifest.platforms["windows-x86_64"];
+const installerName = `Dynamic.Island_${expected}_x64-setup.exe`;
+assert.equal(basename(new URL(platform.url).pathname), installerName);
+const installer = await readFile(join(release, installerName));
+assert.equal(platform.signature.trim(), (await readFile(join(release, `${installerName}.sig`), "utf8")).trim());
+const hash = (bytes) => createHash("sha256").update(bytes).digest("hex");
+const prior = hash(await readFile(exe));
+const next = await readFile(join(release, "host-sha256.txt"), "utf8");
+const requests = [];
+let serveTamperedBytes = true;
+const server = createServer({ pfx: await readFile(pfx), passphrase: env.ISLAND_QA_TLS_PASSWORD }, (req, res) => {
+	requests.push(req.url);
+	if (req.url === "/latest.json") {
+		res.setHeader("Content-Type", "application/json");
+		const feed = { ...platform, url: `https://localhost:45167/${installerName}` };
+		res.end(JSON.stringify({ ...manifest, platforms: { "windows-x86_64": feed, "windows-x86_64-nsis": feed } }));
+	} else if (req.url === `/${installerName}`) {
+		res.setHeader("Content-Type", "application/octet-stream");
+		res.setHeader("Content-Length", installer.length);
+		if (serveTamperedBytes) {
+			const negative = Buffer.from(installer);
+			negative[negative.length - 1] ^= 1;
+			res.end(negative);
+		} else res.end(installer);
+	} else {
+		res.statusCode = 404;
+		res.end();
+	}
+});
+server.listen(45167, "127.0.0.1");
+await once(server, "listening");
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function waitFor(fn, label, ms = 30000) {
+	let detail;
+	for (let stop = Date.now() + ms; Date.now() < stop; ) {
+		try {
+			const v = await fn();
+			if (v) return v;
+		} catch (e) {
+			detail = e.message;
+		}
+		await sleep(220);
+	}
+	throw Error(`Timed out: ${label}${detail ? ` (${detail})` : ""}`);
+}
+async function getView() {
+	const pages = await (await fetch("http://127.0.0.1:48357/json/list", { signal: AbortSignal.timeout(1000) })).json();
+	for (const page of pages) {
+		if (page.type !== "page") continue;
+		const ws = new WebSocket(page.webSocketDebuggerUrl);
+		await once(ws, "open");
+		let id = 0;
+		const awaiting = new Map();
+		ws.onmessage = ({ data }) => {
+			const d = JSON.parse(data);
+			awaiting.get(d.id)?.(d);
+			awaiting.delete(d.id);
+		};
+		const run = (expression) =>
+			new Promise((resolve, reject) => {
+				const n = ++id;
+				const delay = setTimeout(() => {
+					awaiting.delete(n);
+					reject(Error("CDP timeout"));
+				}, 6000);
+				awaiting.set(n, (r) => {
+					clearTimeout(delay);
+					if (r.error || r.result?.exceptionDetails) reject(Error("WebView evaluation failed"));
+					else resolve(r.result.result.value);
+				});
+				ws.send(
+					JSON.stringify({
+						id: n,
+						method: "Runtime.evaluate",
+						params: { expression, awaitPromise: true, returnByValue: true, userGesture: true },
+					}),
+				);
+			});
+		if (await run('Boolean(document.querySelector("[data-island-surface]"))').catch(() => false))
+			return { run, close: () => ws.close() };
+		ws.close();
+	}
+}
+const invoke = (v, n, args = {}) =>
+	v.run(`window.__TAURI_INTERNALS__.invoke(${JSON.stringify(n)},${JSON.stringify(args)})`);
+const state = (v) => invoke(v, "coopanion_control", { action: "state", data: {} });
+function processes() {
+	return JSON.parse(
+		execFileSync(
+			"powershell.exe",
+			[
+				"-NoProfile",
+				"-Command",
+				`
+$root = Join-Path $env:LOCALAPPDATA 'com.heyyczer.dynamicisland/coopanion/portable'
+$app = $env:ISLAND_QA_EXE
+@{ host = @(Get-CimInstance Win32_Process -Filter "Name='dynamic-island.exe'" | Where-Object ExecutablePath -eq $app | ForEach-Object ProcessId); pet = @(Get-CimInstance Win32_Process -Filter "Name='Coopanion.exe'" | Where-Object { $_.ExecutablePath -eq (Join-Path $root 'Coopanion.exe') -and $_.CommandLine -match '--pet-host' } | ForEach-Object ProcessId) } | ConvertTo-Json -Compress
+`,
+			],
+			{ encoding: "utf8", windowsHide: true },
+		),
+	);
+}
+const child = spawn(exe, [], {
+	cwd: dirname(exe),
+	windowsHide: true,
+	stdio: "ignore",
+	env: {
+		...env,
+		ISLAND_QA_TLS_PASSWORD: "",
+		WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-address=127.0.0.1 --remote-debugging-port=48357",
+	},
+});
+let view;
+try {
+	view = await waitFor(getView, "instrumented predecessor WebView");
+	await waitFor(
+		async () => {
+			const q = await state(view);
+			return q?.nativeDock && q.figure === "ruian-wolf" && !q.hidden;
+		},
+		"pre-update active native Pet",
+		300000,
+	);
+	const before = processes();
+	assert.deepEqual(before.host, [child.pid]);
+	assert.equal(before.pet.length, 1);
+	const records = await invoke(view, "get_settings");
+	await assert.rejects(invoke(view, "check_update"), "the real updater must reject the modified installer");
+	assert(requests.includes(`/${installerName}`), "negative check actually fetched installer");
+	assert.equal(await invoke(view, "ready_update"), null);
+	serveTamperedBytes = false;
+	requests.length = 0;
+	assert.equal(await invoke(view, "check_update"), expected);
+	assert.equal(await invoke(view, "ready_update"), expected);
+	assert(
+		requests.includes("/latest.json") && requests.includes(`/${installerName}`),
+		"feed AND signed installer actually received",
+	);
+	const gone = once(child, "exit");
+	void invoke(view, "install_update").catch(() => {});
+	await Promise.race([
+		gone,
+		sleep(35000).then(() => {
+			throw Error("Old host did not exit through real updater");
+		}),
+	]);
+	view.close();
+	view = null;
+	await waitFor(
+		async () => hash(await readFile(exe)) === next.trim(),
+		"installer placed exact final executable",
+		60000,
+	);
+	assert.notEqual(prior, next.trim());
+	view = await waitFor(getView, "installer automatically relaunched native app", 60000);
+	await waitFor(
+		async () => {
+			const q = await state(view);
+			return q?.nativeDock && q.figure === "ruian-wolf" && !q.hidden;
+		},
+		"Pet recovered without manual reconnect",
+		45000,
+	);
+	const after = processes();
+	assert.equal(after.host.length, 1);
+	assert.equal(after.pet.length, 1);
+	assert.notEqual(after.host[0], child.pid);
+	assert.notEqual(after.pet[0], before.pet[0]);
+	assert.equal((await invoke(view, "get_settings"))["test.upgrade.sentinel"], records["test.upgrade.sentinel"]);
+	assert.deepEqual((await invoke(view, "get_settings"))["plugins.installed"], records["plugins.installed"]);
+	console.log("Verified Tauri HTTPS download, signer, installer-driven relaunch, and one recovered native Pet");
+} finally {
+	if (view) {
+		try {
+			await invoke(view, "coopanion_control", { action: "stop", data: {} });
+		} catch {}
+		try {
+			view.close();
+		} catch {}
+	}
+	for (const pid of processes().host) {
+		try {
+			execFileSync("taskkill.exe", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore" });
+		} catch {}
+	}
+	server.close();
+}

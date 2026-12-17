@@ -2,13 +2,15 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { PawPrint } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useLocale, useSyncLocale } from "../core/i18n";
+import { useLocale, useSyncLocale, useT } from "../core/i18n";
+import { petStartupIssue } from "../core/plugins/coopanionModel";
 import { preparePetEdition } from "../core/plugins/registry";
 
 // One job per installer window, even when React replays effects.
 let job: { attempt: number; run: Promise<void> } | undefined;
 export function PetInstaller() {
 	useSyncLocale();
+	const t = useT();
 	const zh = useLocale().startsWith("zh");
 	const [progress, setProgress] = useState(0);
 	const [error, setError] = useState("");
@@ -33,14 +35,13 @@ export function PetInstaller() {
 			void off.then((f) => f()).catch(() => {});
 		};
 	}, [attempt]);
-	const message = error.includes("restricted")
-		? zh
-			? "受限模式已开启，请在插件设置中解除限制"
-			: "Community plugins are disabled in restricted mode"
-		: error.includes("standalone-running")
+	const issue = petStartupIssue(error);
+	const message = issue
+		? t(`pluginSettings.${issue}`)
+		: error.includes("restricted")
 			? zh
-				? "请先退出独立运行的 Coopanion"
-				: "Quit standalone Coopanion first"
+				? "受限模式已开启，请在插件设置中解除限制"
+				: "Community plugins are disabled in restricted mode"
 			: error.includes("disk-space")
 				? zh
 					? "磁盘空间不足，请清理后重试"
@@ -69,17 +70,19 @@ export function PetInstaller() {
 						<button type="button" onClick={() => void getCurrentWindow().close()}>
 							{zh ? "关闭" : "Close"}
 						</button>
-						<button
-							type="button"
-							onClick={() => {
-								job = undefined;
-								setError("");
-								setProgress(0);
-								setAttempt((x) => x + 1);
-							}}
-						>
-							{zh ? "重试" : "Retry"}
-						</button>
+						{issue !== "petUpdateInProgress" && (
+							<button
+								type="button"
+								onClick={() => {
+									job = undefined;
+									setError("");
+									setProgress(0);
+									setAttempt((x) => x + 1);
+								}}
+							>
+								{zh ? "重试" : "Retry"}
+							</button>
+						)}
 					</div>
 				</>
 			) : (

@@ -9,6 +9,8 @@ export type Pet = {
 	hidden?: boolean;
 	magnet?: boolean;
 	standaloneOpen?: boolean;
+	managedReconnectBlocked?: boolean;
+	updateInProgress?: boolean;
 	updateAvailable?: boolean;
 	busy?: boolean;
 	retry?: boolean;
@@ -24,6 +26,13 @@ export type Snapshot = {
 	magnet?: boolean;
 	figuresV1?: boolean;
 };
+export function petStartupIssue(error: unknown) {
+	const message = String(error);
+	if (message.includes("standalone-running")) return "petStandaloneOpen";
+	if (message.includes("managed-rebind-unavailable")) return "petManagedReconnectBlocked";
+	if (message.includes("pet-update-in-progress")) return "petUpdateInProgress";
+}
+
 export const safePortrait = (value: unknown): value is string =>
 	typeof value === "string" && value.length < 8600 && /^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(value);
 export const mergePet = (pet: Pet, data: Snapshot): Pet => {
@@ -34,6 +43,10 @@ export const mergePet = (pet: Pet, data: Snapshot): Pet => {
 		...pet,
 		place,
 		figure,
+		standaloneOpen: typeof data.docked === "boolean" ? undefined : pet.standaloneOpen,
+		managedReconnectBlocked: typeof data.docked === "boolean" ? undefined : pet.managedReconnectBlocked,
+		updateInProgress: typeof data.docked === "boolean" ? undefined : pet.updateInProgress,
+		updateAvailable: typeof data.docked === "boolean" ? undefined : pet.updateAvailable,
 		portrait: safePortrait(data.portrait) ? data.portrait : figure === pet.figure ? pet.portrait : undefined,
 		nativeDock: data.nativeDock ?? pet.nativeDock,
 		experienceV1: data.experienceV1 ?? pet.experienceV1,

@@ -163,6 +163,22 @@ pub(super) fn standalone_is_open(_managed: &Path) -> bool {
     false
 }
 
+// The caller has already verified the entire portable tree. A path match
+// here is only grounds to refuse a duplicate; it never grants trust or control.
+#[cfg(windows)]
+pub(super) fn managed_process_is_open(root: &Path) -> bool {
+    let Ok(expected) = fs::canonicalize(root.join("Coopanion.exe")) else {
+        return false;
+    };
+    crate::providers::process::find_exes("coopanion", 24)
+        .into_iter()
+        .any(|path| fs::canonicalize(path).is_ok_and(|path| path == expected))
+}
+#[cfg(not(windows))]
+pub(super) fn managed_process_is_open(_root: &Path) -> bool {
+    false
+}
+
 fn link_path(managed: &Path) -> PathBuf {
     managed.join(LOCAL_LINK)
 }

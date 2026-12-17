@@ -2,10 +2,15 @@ import type { Pet } from "../coopanionModel";
 
 export type PanelPet = Pet & { hidden?: boolean };
 export function nativePetControls(pet: PanelPet | null) {
-	if (!pet || pet.place === "starting") return { state: "petConnecting", action: null } as const;
+	if (!pet || pet.place === "starting")
+		return { state: pet?.updateInProgress ? "petUpdateInProgress" : "petConnecting", action: null } as const;
 	if (pet.place === "offline") {
 		return {
-			state: pet.standaloneOpen ? "petStandaloneOpen" : "petOffline",
+			state: pet.managedReconnectBlocked
+				? "petManagedReconnectBlocked"
+				: pet.standaloneOpen
+					? "petStandaloneOpen"
+					: "petOffline",
 			action: "retry",
 		} as const;
 	}

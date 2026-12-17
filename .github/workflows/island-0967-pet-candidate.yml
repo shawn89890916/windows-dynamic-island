@@ -351,5 +351,81 @@ jobs:
           path: |
             pet-geometry-*.png
             pet-geometry-*.json
+            pet-reconnect-host.json
           if-no-files-found: error
           retention-days: 3
+
+  updater-predecessor:
+    name: Build isolated updater predecessor (test-only)
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/coopanion-native-0967' && github.event.after == github.sha && github.event.deleted == false && github.event.forced == false
+    environment: windows-signed-candidate
+    runs-on: windows-latest
+    timeout-minutes: 36
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: island-windows-updater-qa-a
+          save-if: false
+      - name: Compile without installer or signing permission
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:ISLAND_COOPANION_TREE_SHA256 = $env:BETA_SIDECAR_TREE_SHA256
+          $config = Join-Path $env:RUNNER_TEMP 'island-updater-qa.json'
+          [IO.File]::WriteAllText($config, '{"version":"0.9.66","plugins":{"updater":{"endpoints":["https://localhost:45167/latest.json"]}}}')
+          bun run app:build --features coopanion --no-bundle --config $config
+          if ((Get-Item -LiteralPath 'src-tauri/target/release/dynamic-island.exe').VersionInfo.ProductVersion -notlike '0.9.66*') { throw 'QA version override did not affect the executable' }
+      - name: Seal test-only host; no signing secrets
+        shell: pwsh
+        env:
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: node scripts/seal-updater-fixture.mjs encrypt src-tauri/target/release/dynamic-island.exe updater-predecessor.bin
+      - uses: actions/upload-artifact@v4
+        with:
+          name: island-0967-updater-test-only-${{ github.sha }}
+          path: updater-predecessor.bin
+          if-no-files-found: error
+          retention-days: 2
+          compression-level: 0
+
+  updater-acceptance:
+    name: Verify actual signed in-app update and Pet recovery
+    needs: [build, updater-predecessor]
+    environment: windows-signed-candidate
+    runs-on: windows-latest
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: sealed
+      - uses: actions/download-artifact@v4
+        with:
+          name: island-0967-updater-test-only-${{ github.sha }}
+          path: predecessor-envelope
+      - name: Unseal and verify exact repository revision and release assets
+        shell: pwsh
+        env:
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          node scripts/seal-release-candidate.mjs unseal sealed candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          node scripts/release-candidate.mjs verify candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          New-Item -ItemType Directory -Path updater-predecessor | Out-Null
+          node scripts/seal-updater-fixture.mjs decrypt predecessor-envelope/updater-predecessor.bin updater-predecessor/dynamic-island.exe
+      - name: Exercise the actual native updater with the signed installer
+        shell: pwsh
+        run: ./scripts/verify-signed-inapp-update.ps1

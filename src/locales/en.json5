@@ -7,7 +7,9 @@
 {
   pluginSettings: {
     petTitle: "Desktop pet",
-    petStandaloneOpen: "Quit the original Coopanion, then retry here.",
+    petStandaloneOpen: "Standalone Coopanion cannot dock. To use Island’s pet, quit standalone Coopanion and retry.",
+    petManagedReconnectBlocked: "Your Island pet is still running without a connection. Quit it from its tray menu, then retry.",
+    petUpdateInProgress: "Desktop pet update in progress. No need to retry.",
     petComponentUpdate: "Desktop pet update needed",
     petNativeDress: "Open Coopanion wardrobe",
     petWardrobe: "Dress up",

@@ -147,6 +147,8 @@ try {
 			if (mode === "fresh" && process.env.ISLAND_PET_LIFECYCLE === "fresh") {
 				const { verifyNativeGeometry } = await import("./verify-pet-geometry-0967.mjs");
 				await verifyNativeGeometry({ view, invoke, waitFor, sleep, mode });
+				const { verifyPetReconnect } = await import("./verify-pet-reconnect.mjs");
+				await verifyPetReconnect({ view, getView, invoke, waitFor, sleep });
 			}
 			assert.equal((await getView("settings"))?.close, undefined, "no settings page left open");
 			await invoke(view, "coopanion_control", { action: "stop", data: {} });

@@ -7,7 +7,8 @@ import { command } from "../bridge";
 import { useT } from "../i18n";
 import { createStore } from "../island";
 import { PET_REACTION_CHANNEL, petEventData, petMotion, wolfPreviewActions } from "./coopanionEvents";
-import { type Figure, mergePet, type Pet, type Snapshot, safePortrait } from "./coopanionModel";
+import { type Figure, mergePet, type Pet, petStartupIssue, type Snapshot, safePortrait } from "./coopanionModel";
+import { resumePetSession } from "./coopanionSession";
 
 export const PET_ID = "com.island.coopanion";
 export const PET_HASH = "e0001aba6375b9b5c8619fd10a1363d4b40eee3bc9280b3b124474a266cce669";
@@ -16,7 +17,7 @@ export const petState = createStore<Pet | null>(null);
 
 const eventName = "island-coopanion-host";
 export const PET_ANCHOR_CHANNEL = "island-coopanion-anchor";
-const invoke = (action: string, data: unknown = {}) => command("coopanion_control", { action, data });
+const invoke = <T = unknown>(action: string, data: unknown = {}) => command<T>("coopanion_control", { action, data });
 type Action =
 	| "dress"
 	| "dock"
@@ -43,6 +44,7 @@ const standardEvents = new Set([
 	"power.low_battery",
 	"pet.sleep",
 ]);
+const PET_START_TIMEOUT_MS = 65_000; // Native startup allows up to 60 seconds.
 const wolfWords = new Set(wolfPreviewActions.map(({ id }) => id));
 export function previewWolf(word: string, profile: unknown) {
 	if (!wolfWords.has(word)) return Promise.reject(Error("unknown-reaction"));
@@ -104,19 +106,23 @@ export function PetPanel({ settings }: { settings: Record<string, unknown> }) {
 				? "Coo"
 				: t("pluginSettings.petTitle");
 	const away = place === "desktop";
-	const status = pet?.updateAvailable
-		? "petComponentUpdate"
-		: pet?.standaloneOpen
-			? "petStandaloneOpen"
-			: pet?.retry
-				? "petRetry"
-				: place === "island"
-					? "petOnIsland"
-					: away
-						? "petOnDesktop"
-						: place === "offline"
-							? "petOffline"
-							: "petConnecting";
+	const status = pet?.updateInProgress
+		? "petUpdateInProgress"
+		: pet?.updateAvailable
+			? "petComponentUpdate"
+			: pet?.managedReconnectBlocked
+				? "petManagedReconnectBlocked"
+				: pet?.standaloneOpen
+					? "petStandaloneOpen"
+					: pet?.retry
+						? "petRetry"
+						: place === "island"
+							? "petOnIsland"
+							: away
+								? "petOnDesktop"
+								: place === "offline"
+									? "petOffline"
+									: "petConnecting";
 	const canStart = settings.allowSidecar === true;
 	const ActionIcon = away ? ArrowUpLeft : ArrowDownRight;
 	const primary =
@@ -259,18 +265,22 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 	useEffect(() => {
 		if (!allowed) return;
 		const reduced = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
-		let askedStart = false,
-			cancelled = false,
+		let cancelled = false,
+			stateRevision = 0,
 			connecting = false,
+			startupTimer = 0,
 			timer = 0,
 			swap = 0,
 			geometry = "",
-			masked = true,
+			masked: boolean | null = null,
 			syncingNow = false;
 		const place = (pet: Pet | null) => {
 			if (!cancelled) petState.set(pet);
 		};
-		const fail = () => place({ place: "offline" });
+		const fail = () => {
+			window.clearTimeout(startupTimer);
+			place({ place: "offline" });
+		};
 		const coords = () => {
 			// A native body must follow its dedicated dock, never the main alert’s moving panel.
 			const surface = petState.get()?.nativeDock
@@ -303,9 +313,9 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 			const pet = petState.get();
 			if (cancelled || syncingNow || (pet?.place !== "desktop" && !(pet?.nativeDock && pet.place === "island"))) return;
 			const islandRect = pet.hidden ? null : coords();
-			if (!islandRect && (!pet.experienceV1 || masked)) return;
+			if (!islandRect && (!pet.experienceV1 || masked === true)) return;
 			const key = islandRect ? JSON.stringify(islandRect) : "";
-			if (islandRect && key === geometry && (!pet.experienceV1 || !masked)) return;
+			if (islandRect && key === geometry && (!pet.experienceV1 || masked === false)) return;
 			syncingNow = true;
 			try {
 				if (!islandRect) {
@@ -315,7 +325,7 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 				} else {
 					await invoke("bounds", { islandRect });
 					if (cancelled) return;
-					if (masked && pet.experienceV1 && !petState.get()?.hidden && coords()) {
+					if (masked !== false && pet.experienceV1 && !petState.get()?.hidden && coords()) {
 						await invoke("visibility", { mode: "unmask" });
 						masked = false;
 					}
@@ -327,20 +337,60 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 				syncingNow = false;
 			}
 		};
-		const start = async (retry = false) => {
+		const acceptSnapshot = (payload: Snapshot) => {
+			if (cancelled) return;
+			const before = petState.get() ?? { place: "starting" };
+			if (connecting && before.place === "starting" && payload.offline) return;
+			// A magnet pulse is partial and must not mask the only complete state on rebind.
+			if (typeof payload.docked === "boolean" || payload.offline) {
+				stateRevision++;
+				window.clearTimeout(startupTimer);
+			}
+			const next = mergePet(before, payload);
+			if (Boolean(before.hidden) !== Boolean(next.hidden)) {
+				// Manual hide invalidates the native anchor; show must install fresh bounds even
+				// if this capsule returned to exactly the same pixels.
+				masked = true;
+				geometry = "";
+			}
+			if (before.place !== "desktop" && next.place === "desktop") geometry = "";
+			place(next);
+			void syncing();
+		};
+		const watchStartup = () => {
+			window.clearTimeout(startupTimer);
+			startupTimer = window.setTimeout(() => {
+				if (petState.get()?.place === "starting") fail();
+			}, PET_START_TIMEOUT_MS);
+		};
+		const start = async () => {
 			if (cancelled || connecting) return;
 			connecting = true;
 			geometry = "";
-			masked = true;
+			masked = null;
 			place({ place: "starting" });
+			watchStartup();
 			try {
-				if (retry) await invoke("stop");
-				if (!cancelled) {
-					askedStart = true;
-					await invoke("start");
+				await resumePetSession({
+					start: () => invoke("start"),
+					read: () => invoke<Snapshot | null>("state"),
+					current: () => !cancelled,
+					revision: () => stateRevision,
+					apply: acceptSnapshot,
+					onUpdating: () => {
+						window.clearTimeout(startupTimer);
+						if (!petState.get()?.updateInProgress) place({ place: "starting", updateInProgress: true });
+					},
+				});
+				if (!cancelled && petState.get()?.place === "starting") {
+					place({ place: "starting" });
+					watchStartup();
 				}
 			} catch (error) {
-				if (String(error).includes("standalone-running")) place({ place: "offline", standaloneOpen: true });
+				window.clearTimeout(startupTimer);
+				const issue = petStartupIssue(error);
+				if (issue === "petStandaloneOpen") place({ place: "offline", standaloneOpen: true });
+				else if (issue === "petManagedReconnectBlocked") place({ place: "offline", managedReconnectBlocked: true });
 				else if (String(error).includes("pet-update-available")) place({ place: "offline", updateAvailable: true });
 				else fail();
 			} finally {
@@ -365,7 +415,7 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 			const pet = petState.get();
 			if (cancelled || !pet) return;
 			if (name === "retry" && pet.place === "offline") {
-				void start(true);
+				void start();
 				return;
 			}
 			if (pet.place !== "island" && pet.place !== "desktop") return;
@@ -411,7 +461,7 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 					);
 				const placeOnIsland = async () => {
 					await invoke("bounds", { islandRect });
-					if (pet.experienceV1 && masked && !cancelled && coords()) {
+					if (pet.experienceV1 && masked !== false && !cancelled && coords()) {
 						await invoke("visibility", { mode: "unmask" });
 						masked = false;
 					}
@@ -430,21 +480,11 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 			}
 		};
 		const offs = [
-			listen<Snapshot>("coopanion://state", ({ payload }) => {
-				if (connecting && payload.offline) return;
-				const before = petState.get() ?? { place: "starting" };
-				const next = mergePet(before, payload);
-				if (Boolean(before.hidden) !== Boolean(next.hidden)) {
-					// Manual hide invalidates the native anchor; show must install fresh bounds even
-					// if this capsule returned to exactly the same pixels.
-					masked = true;
-					geometry = "";
-				}
-				if (before.place !== "desktop" && next.place === "desktop") geometry = "";
-				place(next);
-				void syncing();
+			listen<Snapshot>("coopanion://state", ({ payload }) => acceptSnapshot(payload)),
+			listen("coopanion://error", () => {
+				stateRevision++;
+				fail();
 			}),
-			listen("coopanion://error", fail),
 		];
 		void Promise.all(offs)
 			.then(() => start())
@@ -466,10 +506,12 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 			window.removeEventListener(eventName, action);
 			window.removeEventListener(PET_REACTION_CHANNEL, automaticReaction);
 			window.clearInterval(poll);
+			window.clearTimeout(startupTimer);
 			window.clearTimeout(timer);
 			window.clearTimeout(swap);
 			for (const off of offs) void off.then((f) => f()).catch(() => {});
-			if (askedStart) void invoke("stop").catch(() => {});
+			// Rust owns the process lifetime and watches the saved opt-in. A WebView remount
+			// must drop its listeners without shutting down the running companion.
 		};
 	}, [allowed]);
 	return null;

@@ -3,7 +3,9 @@
 {
   pluginSettings: {
     petTitle: "桌宠",
-    petStandaloneOpen: "退出原版 Coopanion 后，在这里重试",
+    petStandaloneOpen: "独立版 Coopanion 不支持上岛。要使用灵动岛桌宠，请退出独立版后重试。",
+    petManagedReconnectBlocked: "灵动岛桌宠仍在运行，但连接已断开。请从桌宠的托盘菜单退出后重试。",
+    petUpdateInProgress: "桌宠正在更新，无需重试。",
     petComponentUpdate: "桌宠需要更新",
     petNativeDress: "在 Coopanion 打开装扮",
     petWardrobe: "换装",

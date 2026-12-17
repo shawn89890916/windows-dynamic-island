@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mergePet } from "./coopanionModel";
+import { mergePet, petStartupIssue } from "./coopanionModel";
 
 test("keeps the dock location until the native placement changes", () => {
 	const moving = mergePet({ place: "desktop", busy: true }, { figure: "ruian-wolf" });
@@ -16,4 +16,13 @@ test("a figure change cannot reuse the old portrait or import outside images", (
 	expect(wolf.portrait).toBe(portrait);
 	const switched = mergePet(wolf, { figure: "coo", portrait: "https://example.com/img" });
 	expect(switched.portrait).toBeUndefined();
+});
+
+test("distinguishes a standalone pet from a stranded managed pet", () => {
+	expect(petStartupIssue(new Error("standalone-running"))).toBe("petStandaloneOpen");
+	expect(petStartupIssue("managed-rebind-unavailable")).toBe("petManagedReconnectBlocked");
+	expect(petStartupIssue("unknown")).toBeUndefined();
+	const connected = mergePet({ place: "offline", managedReconnectBlocked: true }, { docked: true });
+	expect(connected.place).toBe("island");
+	expect(connected.managedReconnectBlocked).toBeUndefined();
 });

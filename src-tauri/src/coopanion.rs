@@ -12,6 +12,7 @@ use std::{
     process::{Child, Command},
     sync::{
         Mutex,
+        atomic::{AtomicBool, Ordering},
         mpsc::{self, SyncSender},
     },
     time::Duration,
@@ -50,7 +51,35 @@ struct BridgeAction {
 }
 type Tx = SyncSender<BridgeAction>;
 #[derive(Default)]
-struct Runtime(Mutex<Option<Worker>>, Mutex<Option<(usize, u32)>>, Mutex<Option<Value>>);
+struct Runtime(Mutex<Option<Worker>>, Mutex<Option<(usize, u32)>>, Mutex<Option<Value>>, AtomicBool);
+
+/// The Windows updater exits directly, bypassing RunEvent::Exit. Join only
+/// our existing worker before launching the installer. Never touch stock.
+#[cfg(windows)]
+pub(crate) fn pause_for_update(app: &tauri::AppHandle) -> Result<bool, &'static str> {
+    let runtime = app.state::<Runtime>();
+    let mut slot = runtime.0.lock().map_err(|_| "Bridge unavailable")?;
+    runtime.3.store(true, Ordering::Relaxed);
+    let resume = slot.as_ref().and_then(|worker| worker.thread.as_ref())
+        .is_some_and(|thread| !thread.is_finished())
+        && runtime.2.lock().is_ok_and(|state| state.as_ref().is_some_and(|v| v["hidden"] == false));
+    *slot = None;
+    Ok(resume)
+}
+
+#[cfg(windows)]
+pub(crate) fn recover_failed_update(app: &tauri::AppHandle, resume: bool) {
+    let runtime = app.state::<Runtime>();
+    if let Ok(mut slot) = runtime.0.lock() {
+        runtime.3.store(false, Ordering::Relaxed);
+        if resume && slot.is_none() && enabled(app) {
+            match run(app) {
+                Ok(worker) => *slot = Some(worker),
+                Err(e) => { let _ = app.emit("coopanion://error", e); }
+            }
+        }
+    }
+}
 
 // Coopanion's verified launcher starts Core and then a separate renderer
 // process. Accept a surface only from that process tree, not just its name.
@@ -339,6 +368,11 @@ fn run(app: &tauri::AppHandle) -> Result<Worker, String> {
         if provision::needs_update(&actual) { return Err("pet-update-available".into()); }
         return Err("便携包完整性校验失败".into());
     }
+    // A bridge from a previous Island process has no way to accept this
+    // session's new token. Never start a second process against its profile.
+    if local::managed_process_is_open(&root) {
+        return Err("managed-rebind-unavailable".into());
+    }
     let server = Server::http("127.0.0.1:0").map_err(|e| e.to_string())?;
     let callback_port = server
         .server_addr()
@@ -482,6 +516,9 @@ pub async fn coopanion_control(
             return Ok(state.clone().unwrap_or(Value::Null));
         }
         if action == "start" {
+            if runtime.3.load(Ordering::Relaxed) {
+                return Err("pet-update-in-progress".into());
+            }
             if slot.as_ref().is_none_or(|w| {
                 w.thread
                     .as_ref()

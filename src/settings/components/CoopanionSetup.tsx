@@ -5,7 +5,7 @@ import { command, isTauri } from "../../core/bridge";
 import { useLocale, useT } from "../../core/i18n";
 import { wolfPreviewActions } from "../../core/plugins/coopanionEvents";
 import { previewWolf, setPetVisibility } from "../../core/plugins/coopanionHost";
-import type { Snapshot } from "../../core/plugins/coopanionModel";
+import { petStartupIssue, type Snapshot } from "../../core/plugins/coopanionModel";
 import { useSettingsToast } from "./SettingsToast";
 
 type LocalState =
@@ -98,13 +98,10 @@ export function CoopanionSetup({ allowStart }: { allowStart: boolean }) {
 				}
 			}
 		} catch (error) {
+			const issue = petStartupIssue(error);
 			notify({
-				message: t(
-					String(error).includes("standalone-running")
-						? "pluginSettings.petStandaloneOpen"
-						: "pluginSettings.companionNativeSettingsFailed",
-				),
-				error: true,
+				message: t(issue ? `pluginSettings.${issue}` : "pluginSettings.companionNativeSettingsFailed"),
+				error: issue !== "petUpdateInProgress",
 			});
 		} finally {
 			setOpening(false);
@@ -148,19 +145,22 @@ export function CoopanionSetup({ allowStart }: { allowStart: boolean }) {
 			}
 		} catch (error) {
 			const message = String(error);
+			const issue = petStartupIssue(error);
 			notify({
 				message: t(
-					message.includes("disk-space")
-						? "pluginSettings.companionUpdateDisk"
-						: message.includes("unsupported-local")
-							? "pluginSettings.companionUnsupportedLocal"
-							: message.includes("existing-invalid")
-								? "pluginSettings.companionKeepExisting"
-								: message.includes("network")
-									? "pluginSettings.companionNetwork"
-									: "pluginSettings.companionInstallFailed",
+					issue
+						? `pluginSettings.${issue}`
+						: message.includes("disk-space")
+							? "pluginSettings.companionUpdateDisk"
+							: message.includes("unsupported-local")
+								? "pluginSettings.companionUnsupportedLocal"
+								: message.includes("existing-invalid")
+									? "pluginSettings.companionKeepExisting"
+									: message.includes("network")
+										? "pluginSettings.companionNetwork"
+										: "pluginSettings.companionInstallFailed",
 				),
-				error: true,
+				error: issue !== "petUpdateInProgress",
 			});
 		} finally {
 			setActivity(null);
