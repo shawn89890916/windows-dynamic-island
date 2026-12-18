@@ -178,7 +178,6 @@ function SelectPhoto([string] $Label, [string] $Path) {
   [IslandPhotoQAMouse]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
   $id = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, '1148')
   $okId = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, '1')
-  $okButton = [Windows.Automation.AndCondition]::new($okId, [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, $button))
   $pickerInfo = Need {
     $active = [IslandPhotoQAMouse]::GetForegroundWindow()
     if ($active -eq [IntPtr]::Zero) { return }
@@ -193,20 +192,28 @@ function SelectPhoto([string] $Label, [string] $Path) {
     }
     if (!$owned) { return }
     $edit = $entry.FindFirst($desc,$id)
-    $open = $entry.FindFirst($desc,$okButton)
-    if (!$open) { $open = FindUI $entry 'Open' $button }
-    if ($edit -and $open) { return [pscustomobject]@{ Hwnd=$active; Edit=$edit; Open=$open } }
+    $open = $entry.FindFirst($desc,$okId)
+    if (!$open) { $open = FindUI $entry 'Open' }
+    if ($edit -and $open) { return [pscustomobject]@{ Hwnd=$active; Edit=$edit } }
   } 'owned native Open dialog'
-  Write-Host 'Verified native foreground picker belongs to exact managed wardrobe by Win32 owner or working popup'
-  $edit = $pickerInfo.Edit
-  $value = $null
-  if (!$edit -or !$edit.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref] $value)) {
-    throw 'Native filename input inaccessible'
-  }
-  $value.SetValue($Path)
   $pickerHandle = $pickerInfo.Hwnd
-  if ([IslandPhotoQAMouse]::GetForegroundWindow() -ne $pickerHandle) { throw 'Native picker lost foreground before submission' }
-  Press $pickerInfo.Open
+  $edit = $pickerInfo.Edit
+  Write-Host 'Verified native foreground picker belongs to exact managed wardrobe by Win32 owner or working popup'
+  if ($Path -notmatch '^[A-Za-z]:\\[A-Za-z0-9 ._\\-]+$') { throw 'Unexpected synthetic fixture path for the keyboard test' }
+  if ([IslandPhotoQAMouse]::GetForegroundWindow() -ne $pickerHandle) { throw 'Native picker lost foreground before Alt+N' }
+  [Windows.Forms.SendKeys]::SendWait('%n')
+  $hasFilenameFocus = {
+    if ([IslandPhotoQAMouse]::GetForegroundWindow() -ne $pickerHandle) { return $false }
+    $focus = [Windows.Automation.AutomationElement]::FocusedElement
+    return $focus -and $focus.Current.AutomationId -eq '1148' -and $focus.Equals($edit)
+  }
+  $null = Need $hasFilenameFocus 'owned native filename field focus after Alt+N'
+  [Windows.Forms.SendKeys]::SendWait('^a')
+  if (!(& $hasFilenameFocus)) { throw 'Native picker filename field lost focus before typing' }
+  [Windows.Forms.SendKeys]::SendWait($Path)
+  if (!(& $hasFilenameFocus)) { throw 'Native picker filename field lost focus before Enter' }
+  [Windows.Forms.SendKeys]::SendWait('{ENTER}')
+  Write-Host 'Submitted pinned synthetic path using the exact owned native filename field'
   $null = Need { [IslandPhotoQAMouse]::GetForegroundWindow() -ne $pickerHandle } 'native chooser closed'
   $null = Need { FindUI $wardrobe 'Cutout ready. Drag to adjust it' } 'local automatic cutout success' 70
 }
