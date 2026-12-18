@@ -61,7 +61,7 @@ function Press($Item) {
 $button = [Windows.Automation.ControlType]::Button
 $wardrobe = Need { OwnedWindows | Where-Object { FindUI $_ 'Photo Pet' $button } | Select-Object -First 1 } 'managed Cortico wardrobe'
 Press (FindUI $wardrobe 'Photo Pet' $button)
-$chooser = Need { FindUI $wardrobe 'Choose a photo · Default photo' } 'default photo chooser'
+$chooser = Need { FindUI $wardrobe ('Choose a photo '+[char]0x00B7+' Default photo') } 'default photo chooser'
 Press $chooser
 $picker = Need { OwnedWindows | Where-Object { $_.Current.ClassName -eq '#32770' -and (FindUI $_ 'Open' $button) } | Select-Object -First 1 } 'owned native Open dialog'
 $id = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, '1148')
