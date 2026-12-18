@@ -11,6 +11,9 @@ Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Windows.Forms
 Add-Type @'
 using System.Runtime.InteropServices;
 public static class IslandPhotoQAMouse {
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int left, top, right, bottom; }
+  [DllImport("user32.dll")] public static extern bool GetWindowRect(System.IntPtr hwnd, ref RECT rect);
+  [DllImport("user32.dll")] public static extern bool PrintWindow(System.IntPtr hwnd, System.IntPtr dc, uint flags);
   [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern System.IntPtr GetWindow(System.IntPtr window, uint command);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr window, out uint process);
@@ -176,69 +179,51 @@ function SelectPhoto([string] $Label, [string] $Path) {
   if (![IslandPhotoQAMouse]::SetCursorPos($x,$y)) { throw 'Cannot position cursor on visible photo chooser' }
   [IslandPhotoQAMouse]::mouse_event(2,0,0,0,[UIntPtr]::Zero)
   [IslandPhotoQAMouse]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
-  $id = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, '1148')
-  $okId = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, '1')
-  $okButton = [Windows.Automation.AndCondition]::new($okId, [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, $button))
-  $pickerInfo = Need {
+  if (!$env:ISLAND_QA_PICKER_SCREENSHOT) { throw 'Evidence-only run needs exact temporary output path' }
+  if ($Path -ne $file) { throw 'Evidence-only run permits no action photo or native file submission' }
+  $popup = Need {
     $active = [IslandPhotoQAMouse]::GetForegroundWindow()
     if ($active -eq [IntPtr]::Zero) { return }
     $entry = [Windows.Automation.AutomationElement]::FromHandle($active)
     if (!$entry -or $entry.Current.ClassName -ne '#32770') { return }
-    $owned = [IslandPhotoQAMouse]::GetLastActivePopup($wardrobeHandle) -eq $active
-    $currentOwner = $active
-    for ($depth=0; !$owned -and $depth -lt 8; $depth++) {
-      $currentOwner = [IslandPhotoQAMouse]::GetWindow($currentOwner,4)
-      if ($currentOwner -eq [IntPtr]::Zero) { break }
-      $owned = $currentOwner -eq $wardrobeHandle
+    $ownerMatch = $false
+    $owner = $active
+    for($depth=0; $depth -lt 8; $depth++){
+      $owner = [IslandPhotoQAMouse]::GetWindow($owner,4)
+      if ($owner -eq [IntPtr]::Zero) { break }
+      if ($owner -eq $wardrobeHandle) { $ownerMatch=$true; break }
     }
-    if (!$owned) { return }
-    $edit = $entry.FindFirst($desc,$id)
-    $open = $entry.FindFirst($desc,$okButton)
-    if (!$open) { $open = FindUI $entry 'Open' $button }
-    if ($edit -and $open) { return [pscustomobject]@{ Hwnd=$active; Edit=$edit; Open=$open } }
+    if ($ownerMatch -and [IslandPhotoQAMouse]::GetLastActivePopup($wardrobeHandle) -eq $active) { return $active }
   } 'owned native Open dialog'
-  Write-Host 'Verified native foreground picker belongs to exact managed wardrobe by Win32 owner or working popup'
-  $edit = $pickerInfo.Edit
-  $value = $null
-  if (!$edit -or !$edit.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref] $value)) {
-    throw 'Native filename input inaccessible'
-  }
-  $value.SetValue($Path)
-  $pickerHandle = $pickerInfo.Hwnd
-  if ([IslandPhotoQAMouse]::GetForegroundWindow() -ne $pickerHandle) { throw 'Native picker lost foreground before submission' }
-  Press $pickerInfo.Open
-  $null = Need { [IslandPhotoQAMouse]::GetForegroundWindow() -ne $pickerHandle } 'native chooser closed'
-  $null = Need { FindUI $wardrobe 'Cutout ready. Drag to adjust it' } 'local automatic cutout success' 70
-}
-$dot = ' ' + [char]0x00B7 + ' '
-SelectPhoto ('Choose a photo' + $dot + 'Default photo') $file
-if ($WithWave) {
   Add-Type -AssemblyName System.Drawing
-  $variant = Join-Path $env:RUNNER_TEMP ('island-photo-wave-' + [guid]::NewGuid().Guid + '.png')
+  $bounds = New-Object 'IslandPhotoQAMouse+RECT'
+  if (![IslandPhotoQAMouse]::GetWindowRect($popup,[ref]$bounds)) { throw 'Cannot determine exact HWND bounds' }
+  $width=$bounds.right-$bounds.left; $height=$bounds.bottom-$bounds.top
+  if ($width -lt 240 -or $height -lt 160 -or $width -gt 1800 -or $height -gt 1400) { throw 'Invalid bounded picker size' }
+  $out=[System.IO.Path]::GetFullPath($env:ISLAND_QA_PICKER_SCREENSHOT)
+  $expected=Join-Path $env:RUNNER_TEMP 'island-native-picker-evidence.png'
+  if ($out -ne $expected -or [System.IO.File]::Exists($out)) { throw 'Unsafe temporary screenshot destination' }
+  $image = [System.Drawing.Bitmap]::new($width,$height)
   try {
-    $src = [System.Drawing.Bitmap]::new($file)
+    $g=[System.Drawing.Graphics]::FromImage($image)
     try {
-      $b = [System.Drawing.Bitmap]::new($src.Width, $src.Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+      $dc=$g.GetHdc()
       try {
-        $g = [System.Drawing.Graphics]::FromImage($b)
-        try { $g.DrawImageUnscaled($src, 0, 0) } finally { $g.Dispose() }
-        $b.RotateFlip([System.Drawing.RotateFlipType]::RotateNoneFlipX)
-        for ($y=0; $y -lt $b.Height; $y++) {
-          for ($x=0; $x -lt $b.Width; $x++) {
-            $c = $b.GetPixel($x,$y)
-            $b.SetPixel($x,$y,[System.Drawing.Color]::FromArgb($c.A,[int]($c.R * 0.8),$c.G,[Math]::Min(255,$c.B + 35)))
-          }
-        }
-        $b.Save($variant,[System.Drawing.Imaging.ImageFormat]::Png)
-      } finally { $b.Dispose() }
-    } finally { $src.Dispose() }
-    Press (Need { FindUI $wardrobe 'Choose separate photos for actions' } 'action photo disclosure')
-    $group = Need { FindUI $wardrobe 'Choose separate photos for actions' ([Windows.Automation.ControlType]::Group) } 'action photo slots'
-    Press (Need { FindUI $group 'Wave' $button } 'Wave photo slot')
-    SelectPhoto ('Choose a photo' + $dot + 'Wave') $variant
-  } finally {
-    [System.IO.File]::Delete($variant)
-  }
+        if ([IslandPhotoQAMouse]::GetForegroundWindow() -ne $popup -or
+            [IslandPhotoQAMouse]::GetLastActivePopup($wardrobeHandle) -ne $popup) { throw 'Exact owned picker lost foreground' }
+        if (![IslandPhotoQAMouse]::PrintWindow($popup,$dc,2)) { throw 'Exact HWND rendering was unavailable' }
+      } finally {$g.ReleaseHdc($dc)}
+    } finally {$g.Dispose()}
+    $samples=@()
+    for($row=1; $row -lt 8; $row++) { for($col=1; $col -lt 8; $col++) {
+      $samples+=$image.GetPixel([int]($width*$col/8),[int]($height*$row/8)).ToArgb()
+    }}
+    if ((@($samples | Select-Object -Unique)).Count -lt 4) { throw 'Exact window screenshot is blank' }
+    if ([IslandPhotoQAMouse]::GetForegroundWindow() -ne $popup -or
+        [IslandPhotoQAMouse]::GetLastActivePopup($wardrobeHandle) -ne $popup) { throw 'Owned picker lost foreground after capture' }
+    $image.Save($out,[System.Drawing.Imaging.ImageFormat]::Png)
+    [System.IO.File]::WriteAllText($out+'.receipt', "exact-ac36e26-owned-native-window:${width}x${height}:no-file-submitted")
+    throw 'Evidence only: captured exact native picker; no file selected'
+  } finally {$image.Dispose()}
 }
-Press (Need { FindUI $wardrobe 'Use as desktop pet' $button } 'Apply button')
-Write-Output 'Used actual managed wardrobe, native chooser and local automatic cutout'
+SelectPhoto ('Choose a photo ' + [char]0x00B7 + ' Default photo') $file
