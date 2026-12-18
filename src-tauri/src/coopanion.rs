@@ -140,7 +140,7 @@ impl Worker {
         self.sender.as_ref().ok_or("pet-files-in-use")?
             .try_send(BridgeAction { action: "owner-quit".into(), data: Value::Null, reply: Some(reply) })
             .map_err(|_| "pet-files-in-use")?;
-        confirmation.recv_timeout(Duration::from_secs(9))
+        confirmation.recv_timeout(Duration::from_secs(17))
             .ok().and_then(Result::ok).ok_or("pet-files-in-use")
     }
 }
@@ -577,7 +577,7 @@ fn run(app: &tauri::AppHandle, show_hidden: bool) -> Result<Worker, String> {
                     let written = process.0.stdin.as_mut().is_some_and(|stdin| {
                         stdin.write_all(format!("ISLAND-QUIT-V1 {token}\n").as_bytes()).is_ok()
                     });
-                    let deadline = std::time::Instant::now() + Duration::from_secs(7);
+                    let deadline = std::time::Instant::now() + Duration::from_secs(15);
                     let mut exited = false;
                     while written && std::time::Instant::now() < deadline {
                         match process.0.try_wait() {

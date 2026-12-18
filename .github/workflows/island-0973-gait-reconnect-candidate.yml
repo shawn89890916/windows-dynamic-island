@@ -13,7 +13,7 @@ concurrency:
 
 env:
   VERSION: "0.9.73"
-  BETA_SIDECAR_TREE_SHA256: 856c83a6bd8da7d998f176528791adf67fabfbaa62d1697b19b019203118b526
+  BETA_SIDECAR_TREE_SHA256: 7123ff439d710e4b16a230e001899d904faf3424940c94d63b86dc29ee412c59
   ISLAND_COOPANION_STOCK_EXE_SHA256: dcacf72dd3cf8451c08f8cc4db9db69dc9cf9679de6ec688e94e3ba7726047e8
   ISLAND_COOPANION_STOCK_WHALE_TREE_SHA256: cadedac7f7eb71a0782cc365fdc6f962df921b7b6614b98962f3365a4af9f7e2
   SOURCE_SHA: ${{ github.sha }}
@@ -51,7 +51,7 @@ jobs:
       - name: Test native motion and exact reviewed artwork
         env:
           STARRY_WOLF_REQUIRE_ART: "1"
-        run: node --test scripts/verify-coopanion-native-motion.mjs scripts/verify-starry-wolf.mjs scripts/verify-pet-ink.mjs scripts/verify-raster-gait.mjs
+        run: node --test scripts/verify-coopanion-native-motion.mjs scripts/verify-starry-wolf.mjs scripts/verify-pet-ink.mjs scripts/verify-raster-gait.mjs scripts/verify-pet-managed-quit.mjs
       - name: Verify native host including optional bridge
         working-directory: src-tauri
         shell: pwsh

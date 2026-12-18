@@ -753,6 +753,7 @@ if (process.env.ISLAND_OWNER_QUIT_PIPE === '1' && /^[a-f0-9]{64}$/.test(process.
   const expected = Buffer.from(`ISLAND-QUIT-V1 ${process.env.ISLAND_BRIDGE_TOKEN}\n`);
   let offset = 0;
   const { stdin } = process;
+  function retryInput() { offset = 0; stdin.on('data', onOwnerInput); stdin.resume(); }
   function closeInput() { stdin.removeListener('data', onOwnerInput); stdin.pause(); }
   function onOwnerInput(chunk) {
     if (!Buffer.isBuffer(chunk) || offset + chunk.length > expected.length ||
@@ -761,7 +762,16 @@ if (process.env.ISLAND_OWNER_QUIT_PIPE === '1' && /^[a-f0-9]{64}$/.test(process.
       return;
     }
     offset += chunk.length;
-    if (offset === expected.length) { closeInput(); app.quit(); }
+    if (offset === expected.length) {
+      closeInput();
+      // Unlike user-requested application quit, an update never forces Core
+      // to exit. If it is busy or cannot drain, the Island installer waits.
+      void core.stop(9_000, 0, false).then(stopped => {
+        if (!stopped) { retryInput(); return; }
+        quitting = true;
+        app.quit();
+      }).catch(() => { retryInput(); });
+    }
   }
   stdin.on('data', onOwnerInput);
   stdin.on('error', closeInput);

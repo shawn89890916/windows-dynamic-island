@@ -12,9 +12,9 @@ use tauri::{Emitter, Manager, WebviewWindow};
 
 const PACKAGE_URL: &str = "https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.58/Coopanion-0.2.28-starry-wolf-win-x64-portable.zip";
 const PACKAGE_SHA: &str = "38f6c618e845864b0dcddad1193c84802ca624f4176bf9dc348b4154e0317631";
-const NATIVE_TREE: &str = "856c83a6bd8da7d998f176528791adf67fabfbaa62d1697b19b019203118b526";
+const NATIVE_TREE: &str = "7123ff439d710e4b16a230e001899d904faf3424940c94d63b86dc29ee412c59";
 pub(super) const NATIVE_TREE_0972: &str = "99e6c494b159628b43f27009a1c7bdd6c77933489789b54f9e292f11121e5d03";
-pub(super) const PET_TREE: &str = "2412dee2064240e387d5609f0120ac5edf355c0c9fd47cf626145de073ba7faa";
+pub(super) const PET_TREE: &str = "ce0ade536241691d11b3a0963f30b4a3fb9cc2d57716f243a149523aa31ad558";
 pub(super) const PET_TREE_0972: &str = "2955b2a06b7de42d49f0acb9cdc299cdf62b479423a63433b3ee2f1e5c592e50";
 pub(super) const NATIVE_TREE_0971: &str = "1e974ff54b36ef31d56e76f3dfc7f3e7cfb130a9c2d02e54648b4cd874464072";
 pub(super) const PET_TREE_0971: &str = "aaa1fc1019a53d23014377a8b85908a25eab6a18b3743a839cac88ee59126072";
@@ -196,8 +196,9 @@ fn apply_native(root: &Path) -> Result<(), &'static str> {
     if !is_patch_source(&source) {
         return Err("checksum");
     }
-    let launcher = root.join("resources/app/app/main.cjs");
-    fs::write(&launcher, include_bytes!("../../coopanion-runtime/host/managed-main.cjs")).map_err(disk_error)?;
+    let supervisor = root.join("resources/app/app");
+    fs::write(supervisor.join("main.cjs"), include_bytes!("../../coopanion-runtime/host/managed-main.cjs")).map_err(disk_error)?;
+    fs::write(supervisor.join("core-host.cjs"), include_bytes!("../../coopanion-runtime/host/managed-core-host.cjs")).map_err(disk_error)?;
     let module = root.join("resources/app/node_modules/cortico-world-desktop-pet");
     fs::create_dir_all(module.join("web/lxk/poses")).map_err(disk_error)?;
     fs::create_dir_all(module.join("web/yyq/poses")).map_err(disk_error)?;
