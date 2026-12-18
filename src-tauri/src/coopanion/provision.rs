@@ -602,7 +602,7 @@ pub(super) async fn auto_update(app: tauri::AppHandle) -> Result<(), String> {
     }
     let root = app.path().app_local_data_dir().map_err(|_| "disk")?.join("coopanion");
     let result = provision_runtime(app.clone(), root.clone(), "update".into(), None, true).await;
-    if result.as_deref() == Err(LEGACY_HELD) {
+    if result.as_ref().err().map(String::as_str) == Some(LEGACY_HELD) {
         watch_legacy_release(app, root);
     }
     result.map(|_| ())
@@ -637,8 +637,8 @@ fn watch_legacy_release(app: tauri::AppHandle, root: PathBuf) {
             // The normal swap re-verifies package bytes and rechecks process
             // locks under INSTALL; no snapshot state or profile is rewritten.
             let result = provision_runtime(app.clone(), root.clone(), "update".into(), None, true).await;
-            match result.as_deref() {
-                Err("busy" | LEGACY_HELD) => {}
+            match result.as_ref().err().map(String::as_str) {
+                Some("busy" | LEGACY_HELD) => {}
                 _ => return,
             }
         }
