@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const exe = process.env.ISLAND_QA_EXE;
@@ -226,13 +226,17 @@ async function runFixture() {
 					const root = join(process.env.LOCALAPPDATA, "com.heyyczer.dynamicisland", "coopanion");
 					const beforeRuntime = join(root, "portable/resources/app/app/main.cjs");
 					const savedProfile = join(root, "profile", "qa-ruian-existing-profile");
+					let lastOutcome;
 					const held = await waitFor(async () => {
-						try {
-							await invoke(view, "coopanion_control", { action: "start", data: {} });
-						} catch (e) {
-							return String(e).includes("legacy-managed-in-use");
+						const outcome = await view.evalCode(
+							`window.__TAURI_INTERNALS__.invoke("coopanion_control", {action:"start",data:{}}).then(value => ({ok: true, dormant: value?.dormant === true}), error => ({ok: false, reason: String(error)}))`,
+						);
+						const diagnostic = outcome?.ok ? (outcome.dormant ? "dormant" : "unexpected-start") : outcome?.reason;
+						if (diagnostic !== lastOutcome) {
+							console.log("Legacy exact fixture native outcome:", diagnostic);
+							lastOutcome = diagnostic;
 						}
-						return false;
+						return outcome?.ok === false && outcome.reason === "legacy-managed-in-use";
 					}, "persistent old runtime safely reports its required one-time quit");
 					assert.ok(held);
 					const fingerprint = () =>
@@ -251,7 +255,28 @@ async function runFixture() {
 					console.log(
 						"Verified legacy-held guidance and safe deferral: pinned managed PID, bytes and profile preserved",
 					);
-					return;
+					if (process.env.ISLAND_QA_LEGACY_GUI_QUIT !== "true") return;
+					const knownOwned = (
+						await readFile(join(process.env.RUNNER_TEMP, "island-legacy-owned-pet.txt"), "utf8")
+					).trim();
+					assert.equal(originalPid, knownOwned, "same managed pet proven under v0.9.72");
+					execFileSync(
+						"powershell.exe",
+						[
+							"-NoProfile",
+							"-NonInteractive",
+							"-File",
+							"scripts/verify-pet-legacy-quit-ui.ps1",
+							"-Expected",
+							knownOwned,
+						],
+						{ stdio: "inherit", windowsHide: true, timeout: 50_000 },
+					);
+					assert.deepEqual(
+						await readFile(savedProfile),
+						originalProfile,
+						"confirmed legacy Quit did not disturb the profile",
+					);
 				}
 				if (automatic) {
 					const module = join(
@@ -436,6 +461,9 @@ async function runFixture() {
 							},
 						).trim();
 					const before = fingerprint();
+					if (process.env.ISLAND_QA_LEGACY_GUI_QUIT === "true") {
+						await writeFile(join(process.env.RUNNER_TEMP, "island-legacy-owned-pet.txt"), before, { flag: "wx" });
+					}
 					const exited = once(child, "exit");
 					// ONLY the disposable Island GUI. Its already-running pet and Core
 					// are not terminated, matching the old updater's skipped Rust hook.
