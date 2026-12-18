@@ -1,0 +1,110 @@
+name: Island 0.9.75-beta.1 · Windows opt-in manual package (artifact only)
+
+on:
+  push:
+    branches: [review/island-0975-beta1-artifact]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: island-0975-beta1-artifact
+  cancel-in-progress: true
+
+env:
+  VERSION: "0.9.75-beta.1"
+  BETA_SIDECAR_TREE_SHA256: 026095b784f2718204ee373014dd2a85f6143bc26c93fcc6c32be9209892ce39
+  ISLAND_COOPANION_STOCK_EXE_SHA256: dcacf72dd3cf8451c08f8cc4db9db69dc9cf9679de6ec688e94e3ba7726047e8
+  ISLAND_COOPANION_STOCK_WHALE_TREE_SHA256: cadedac7f7eb71a0782cc365fdc6f962df921b7b6614b98962f3365a4af9f7e2
+  SOURCE_SHA: ${{ github.sha }}
+  ARTIFACT_NAME: island-0975-beta1-manual-${{ github.sha }}
+
+jobs:
+  build:
+    name: Sign host candidate, never publish
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/island-0975-beta1-artifact' && github.event.after == github.sha && github.event.deleted == false && github.event.forced == false
+    environment: windows-signed-candidate
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify parity with current public standalone Windows release
+        env:
+          PARITY_GITHUB_API_TOKEN: ${{ github.token }}
+        run: python scripts/stage-photo-parity.py --check-channel
+      - uses: oven-sh/setup-bun@v2
+      - name: Install pinned Rust toolchain
+        working-directory: src-tauri
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Validate clean host-only build prerequisites
+        shell: pwsh
+        env:
+          CANDIDATE_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          if ($env:CANDIDATE_KEY -notmatch '^[a-fA-F0-9]{64}$') { throw 'Sealed candidate key not configured' }
+          if ($env:COOPANION_FIGURE_DIR -or $env:ISLAND_COOPANION_TREE_SHA256) { throw 'Unexpected implicit payload or fingerprint' }
+          if ($env:BETA_SIDECAR_TREE_SHA256 -notmatch '^[a-f0-9]{64}$') { throw 'No reviewed sidecar tree fingerprint' }
+          if ((Get-Content package.json -Raw | ConvertFrom-Json).version -ne $env:VERSION) { throw 'Version mismatch' }
+          if (git ls-files '*pet_idle.png' '*pet_drinking.png' '*pet_alert.png' '*pet_sleepy.png' '*Coopanion.exe') { throw 'Unexpected sidecar art or executable tracked in host repository' }
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun test src
+      - name: Test native motion and exact reviewed artwork
+        env:
+          STARRY_WOLF_REQUIRE_ART: "1"
+        run: node --test scripts/verify-coopanion-native-motion.mjs scripts/verify-starry-wolf.mjs scripts/verify-pet-ink.mjs scripts/verify-raster-gait.mjs scripts/verify-pet-managed-quit.mjs
+      - name: Verify native host including optional bridge
+        working-directory: src-tauri
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          cargo clippy --locked --features coopanion -- -D warnings
+          cargo test --locked --features coopanion --lib
+      - name: Prepare verified NSIS tools
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./scripts/prepare-nsis.ps1
+      - name: Build and sign manual beta NSIS
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $env:ISLAND_COOPANION_TREE_SHA256 = $env:BETA_SIDECAR_TREE_SHA256
+          bun run app:build --features coopanion --bundles nsis
+          $files = @(Get-ChildItem 'src-tauri/target/release/bundle/nsis' -Filter '*-setup.exe' -File)
+          if ($files.Count -ne 1) { throw 'Expected exactly one beta NSIS' }
+          New-Item -Path candidate -ItemType Directory | Out-Null
+          $name = "Dynamic.Island_${env:VERSION}_x64-setup.exe"
+          Copy-Item -LiteralPath $files[0].FullName -Destination "candidate/$name"
+          Copy-Item -LiteralPath "$($files[0].FullName).sig" -Destination "candidate/$name.sig"
+      - name: Build Pet setup with the same beta executable
+        shell: pwsh
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: ./scripts/package-pet-edition.ps1
+      - name: Verify beta signature and absence of updater feed
+        shell: pwsh
+        run: |
+          node scripts/manual-beta-candidate.mjs prepare candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          Get-Content -LiteralPath candidate/candidate.json
+      - name: Seal manual beta only
+        shell: pwsh
+        env:
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: node scripts/seal-manual-beta-candidate.mjs seal candidate sealed $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: sealed/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3
