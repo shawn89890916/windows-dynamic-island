@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
-import { readFile } from "node:fs/promises";
+import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 
 const exe = process.env.ISLAND_QA_EXE;
@@ -251,7 +251,28 @@ async function runFixture() {
 					console.log(
 						"Verified legacy-held guidance and safe deferral: pinned managed PID, bytes and profile preserved",
 					);
-					return;
+					if (process.env.ISLAND_QA_LEGACY_GUI_QUIT !== "true") return;
+					const knownOwned = (
+						await readFile(join(process.env.RUNNER_TEMP, "island-legacy-owned-pet.txt"), "utf8")
+					).trim();
+					assert.equal(originalPid, knownOwned, "same managed pet proven under v0.9.72");
+					execFileSync(
+						"powershell.exe",
+						[
+							"-NoProfile",
+							"-NonInteractive",
+							"-File",
+							"scripts/verify-pet-legacy-quit-ui.ps1",
+							"-Expected",
+							knownOwned,
+						],
+						{ stdio: "inherit", windowsHide: true, timeout: 50_000 },
+					);
+					assert.deepEqual(
+						await readFile(savedProfile),
+						originalProfile,
+						"confirmed legacy Quit did not disturb the profile",
+					);
 				}
 				if (automatic) {
 					const module = join(
@@ -436,6 +457,9 @@ async function runFixture() {
 							},
 						).trim();
 					const before = fingerprint();
+					if (process.env.ISLAND_QA_LEGACY_GUI_QUIT === "true") {
+						await writeFile(join(process.env.RUNNER_TEMP, "island-legacy-owned-pet.txt"), before, { flag: "wx" });
+					}
 					const exited = once(child, "exit");
 					// ONLY the disposable Island GUI. Its already-running pet and Core
 					// are not terminated, matching the old updater's skipped Rust hook.
