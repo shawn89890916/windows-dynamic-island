@@ -13,9 +13,11 @@ export async function verifyIslandPhotos({ view, invoke, waitFor }) {
 	const photoId = /^photo-[a-f0-9]{16}$/;
 	const origin = await waitFor(wardrobe, "authenticated host's installed wardrobe origin");
 
-	const workerCsp = (await fetch(new URL("/web/photo-pet-cutout-worker.js", origin), {
-		redirect: "error",
-	})).headers.get("content-security-policy");
+	const workerCsp = (
+		await fetch(new URL("/web/photo-pet-cutout-worker.js", origin), {
+			redirect: "error",
+		})
+	).headers.get("content-security-policy");
 	assert(workerCsp, "installed photo worker must have a Content Security Policy");
 	assert.match(workerCsp, /(?:^|;)\s*default-src 'none'(?:;|$)/);
 	const connect = workerCsp.split(";").find((rule) => rule.trim().startsWith("connect-src "));
