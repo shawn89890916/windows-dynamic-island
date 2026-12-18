@@ -61,29 +61,29 @@ jobs:
           $cert = Join-Path $env:RUNNER_TEMP 'island-evidence-recipient.crt'
           @'
           -----BEGIN CERTIFICATE-----
-          MIIEOzCCAqOgAwIBAgIUBDFQHXAHWFGZUfUycroEufKEap0wDQYJKoZIhvcNAQEL
-          BQAwLTErMCkGA1UEAwwiSXNvbGF0ZWQgSXNsYW5kIFdpbmRvd3MgYWNjZXB0YW5j
-          ZTAeFw0yNjEyMTgxMTEzMjhaFw0yNzAxMDExMTEzMjhaMC0xKzApBgNVBAMMIklz
-          b2xhdGVkIElzbGFuZCBXaW5kb3dzIGFjY2VwdGFuY2UwggGiMA0GCSqGSIb3DQEB
-          AQUAA4IBjwAwggGKAoIBgQDiMJbiFBCCiSauq5orgkicphnpW0N60a45jnMSatey
-          rdGC78w1S7bOBEZqtkH0E3X6cMUUKvlORFw6ubRJLDO2gt1uaXaXEHB3mHqXJKer
-          9JAnrj9ARrGMJqdGorvmqlzwnrBywVbeemE5hp9+y0AWqYLLuOFCpLlEHjt/IMWv
-          Di2FI9vPnihLGYovjwfwZwXvV0fzM2OxIwKvTVAu8YABhD3xtG+nZW83mLvqGv4M
-          IzL1G6wLF0bxGidUCffsTCBUrlASZ88RTVz5/WiGt30S48Wl1KNexF0j3ZfdmlZU
-          DeZKMgzPDzjnCUcxzwkBPgyHhrlBOXfRmV3xA1n6LW1LcOqOyuhKABZcZd9swPmM
-          SKQ457csoQmchnYvpkRXh6bRFebOpqmvQGbjQL7WUaHXDGvcQ6c1oj310dilfkaf
-          XYq/bOPM2n9ODuYAXhXqYSQWmrFNruJfL6kUO5HYwT+Exk7fPPl6s09y0E2Bbbqk
-          PQFtIScGL4T9U9x6iCZGRLkCAwEAAaNTMFEwHQYDVR0OBBYEFOCEvyFccePYBXNK
-          xMnc14G18ModMB8GA1UdIwQYMBaAFOCEvyFccePYBXNKxMnc14G18ModMA8GA1Ud
-          EwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAJddcpa4z8ZahsCeTkVzaOrz
-          WthSqpuzr9FIISfy6p8n2uesMGi0J0OPgwpLyUGO+N2Z/Sv3Qet+dCH3AZ4lEOMy
-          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
+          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
+          P+phmLkrIBB7ujuGHPYRafyLK79w56PAsg==
           -----END CERTIFICATE-----
           '@ | Set-Content -LiteralPath $cert -Encoding ascii
           $archive = Join-Path $env:RUNNER_TEMP 'island-native-picker-evidence.zip'
