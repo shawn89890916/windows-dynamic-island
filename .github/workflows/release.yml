@@ -5,7 +5,7 @@ name: Release
 # by hand from the Actions tab; the release is named after the app version.
 on:
   push:
-    tags: ["v*"]
+    tags: ["v*", "!v0.9.74"]
     branches: ["release/island-0.9.27-intelligence", "release/island-drop-v0.9.28", "release/island-0.9.32-neon-reconciled"]
   workflow_dispatch:
     inputs:
@@ -20,8 +20,10 @@ concurrency:
 
 jobs:
   windows:
-    # This specific release is built and promoted by the dual-installer workflow.
-    if: github.ref_name != 'v0.9.65' && github.ref_name != 'v0.9.71' && github.ref_name != 'v0.9.72'
+    # Sealed releases must never race a direct signed build or updater feed upload.
+    if: >-
+      github.ref_name != 'v0.9.65' && github.ref_name != 'v0.9.71' && github.ref_name != 'v0.9.72'
+      && github.ref_name != 'v0.9.74' && !startsWith(github.ref_name, 'review/island-photo-parity-')
     runs-on: windows-latest
     env:
       ISLAND_DROP_RELEASE: ${{ github.ref_name == 'v0.9.28' || github.ref_name == 'release/island-drop-v0.9.28' }}
@@ -32,6 +34,18 @@ jobs:
         with:
           # Tags and full history, so the notes can diff against the last release.
           fetch-depth: 0
+
+      - name: Require sealed parity promotion for current and future releases
+        shell: pwsh
+        run: |
+          $version = (Get-Content -LiteralPath package.json -Raw | ConvertFrom-Json).version
+          $parsed = [regex]::Match($version, '^([0-9]+\.[0-9]+\.[0-9]+)(?:[-+].+)?$')
+          if (!$parsed.Success) {
+            throw 'Unrecognized app release version'
+          }
+          if ([version] ($parsed.Groups[1].Value) -ge [version] '0.9.74') {
+            throw 'Use reviewed sealed Windows artifacts and standalone parity validation; direct publishing is disabled'
+          }
 
       - name: Verify the v0.9.28 release retry
         if: github.ref_name == 'release/island-drop-v0.9.28'

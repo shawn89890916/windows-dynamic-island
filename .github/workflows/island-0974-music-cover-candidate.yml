@@ -8,7 +8,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: coopanion-native-0974-photo-parity
+  group: coopanion-native-0974-photo-parity-release-interlocked
   cancel-in-progress: true
 
 env:
@@ -31,6 +31,13 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Verify the release guard and standalone parity fixtures
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          python -m unittest discover -s scripts -p test_photo_parity.py
+          node --test scripts/verify-island-release-interlock.mjs
       - name: Verify parity with current public standalone Windows release
         env:
           PARITY_GITHUB_API_TOKEN: ${{ github.token }}
