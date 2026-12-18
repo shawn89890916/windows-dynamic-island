@@ -9,7 +9,15 @@ if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hoste
 Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Windows.Forms
 $exePath = (Resolve-Path -LiteralPath $Exe).Path
 $file = (Resolve-Path -LiteralPath $Fixture).Path
-if ((Get-FileHash -LiteralPath $file).Hash -ne '623E4121E3F1F6676B8BFF51884812EE26595347A1812F32307A6985D1A71079') {
+$fileStream = [System.IO.File]::OpenRead($file)
+$hasher = [System.Security.Cryptography.SHA256]::Create()
+try {
+  $fixtureHash = [System.BitConverter]::ToString($hasher.ComputeHash($fileStream)).Replace('-', '')
+} finally {
+  $hasher.Dispose()
+  $fileStream.Dispose()
+}
+if ($fixtureHash -ne '623E4121E3F1F6676B8BFF51884812EE26595347A1812F32307A6985D1A71079') {
   throw 'Photo gate fixture differs from the standalone synthetic portrait'
 }
 $root = [Windows.Automation.AutomationElement]::RootElement
