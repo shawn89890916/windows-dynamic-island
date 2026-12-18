@@ -430,6 +430,10 @@ async function runFixture() {
 					});
 					if (reconnect || mode !== "predecessor") await verifyLxk({ view, invoke, waitFor, mode });
 				}
+				if (!upgraded && mode === "again" && process.env.ISLAND_QA_PHOTO_WARDROBE === "true") {
+					const { verifyIslandPhotos } = await import("./verify-island-photo-wardrobe.mjs");
+					await verifyIslandPhotos({ view, invoke, waitFor });
+				}
 				if (reconnect && mode === "predecessor") await seedOfficialOldTimer(view);
 				if (reconnect && upgraded) await verifyOfficialTimer(view, automatic);
 				if (automatic) {
