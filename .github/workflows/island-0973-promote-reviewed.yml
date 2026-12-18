@@ -1,0 +1,142 @@
+name: Island 0.9.73 · promote exact reviewed Windows stable candidate
+on:
+  push:
+    branches: [release/island-0.9.73-promote-reviewed]
+permissions:
+  actions: read
+  contents: read
+concurrency:
+  group: island-signed-candidate
+  cancel-in-progress: false
+jobs:
+  promote:
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/release/island-0.9.73-promote-reviewed' && github.event.after == github.sha && !github.event.forced
+    runs-on: ubuntu-latest
+    environment: windows-signed-candidate
+    timeout-minutes: 18
+    permissions:
+      actions: read
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: "0.9.73"
+      SOURCE: 7e018aacd756207f4b37b310f97fab392b22a182
+      PREDECESSOR: dc17a6fe4092a2323b727388aec8fab7c250c03a
+      SIGN_RUN: "50204661187"
+      SIGN_JOB: "154834078014"
+      STANDARD_JOB: "154843418880"
+      CLEAN_JOB: "154843688624"
+      FRESH_JOB: "154840404697"
+      EN_JOB: "154840404620"
+      ZH_JOB: "154840404637"
+      HELD_TEST_SOURCE: 7004805cf3eb993364595a9f59447586d7794183
+      HELD_TEST_JOB: "154850573751"
+      CLEAN_TEST_SOURCE: 8e9c9171c7750daf786d19928cfdc7f8971a2cef
+      LOCK_TEST_SOURCE: 700c69c935e91980cf66387468967cbaddea98cb
+      LOCK_TEST_JOB: "154848458267"
+      ARTIFACT: "17187385669"
+      ZIP_SHA: 597787d1ddbd5b464655accbc8d71217a9a3b59e7b002b4b26343986451b3f95
+      RECEIPT: 2c771e193a39941aa5897810e706e69742f8c278032ded7d4076adb9eed13ab5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Confirm exact provenance, independent acceptance jobs, and free release slot
+        shell: bash
+        run: |
+          set -euo pipefail
+          p="repos/$GITHUB_REPOSITORY"
+          tag="v$VERSION"
+          test "$(git rev-parse HEAD^)" = "$SOURCE"
+          diff -u <(printf '%s\n' .github/workflows/island-0973-promote-reviewed.yml docs/changelog/island-0.9.73.md) <(git diff --name-only "$SOURCE" HEAD)
+          for f in package.json src-tauri/tauri.conf.json scripts/release-candidate.mjs scripts/seal-release-candidate.mjs; do
+            git diff --exit-code "$SOURCE" HEAD -- "$f"
+          done
+          gh api "$p/actions/runs/$SIGN_RUN" | jq -e --arg repo "$GITHUB_REPOSITORY" --arg source "$SOURCE" '
+            .repository.full_name == $repo and .head_repository.full_name == $repo and .head_sha == $source and
+            .head_branch == "review/coopanion-legacy-recovery-0973" and .event == "push" and
+            (.path | split("@")[0]) == ".github/workflows/island-0973-gait-reconnect-candidate.yml"'
+          function gate() {
+            local job="$1" sha="$2" name="$3" run_id="${4:-}"
+            gh api "$p/actions/jobs/$job" | jq -e --arg sha "$sha" --arg name "$name" --arg run "$run_id" '
+              .head_sha == $sha and .name == $name and .status == "completed" and .conclusion == "success"
+              and (($run == "") or (.run_id | tostring) == $run)'
+          }
+          gate "$SIGN_JOB" "$SOURCE" "Sign host candidate, never publish" "$SIGN_RUN"
+          gate "$STANDARD_JOB" "$SOURCE" "Validate, install, and hash exact sealed host candidate" "$SIGN_RUN"
+          gate "$FRESH_JOB" "$SOURCE" "Validate Pet installation, automatic launch and ordinary reinstall (fresh)" "$SIGN_RUN"
+          gate "$EN_JOB" "$SOURCE" "Verify actual 0.9.72 upgrade and localized native summary (en)" "$SIGN_RUN"
+          gate "$ZH_JOB" "$SOURCE" "Verify actual 0.9.72 upgrade and localized native summary (zh-CN)" "$SIGN_RUN"
+          gate "$CLEAN_JOB" "$CLEAN_TEST_SOURCE" "exact-pet-auto-upgrade" "50207551294"
+          gate "$HELD_TEST_JOB" "$HELD_TEST_SOURCE" "exact-pet-auto-upgrade" "50209606737"
+          gate "$LOCK_TEST_JOB" "$LOCK_TEST_SOURCE" "own-lock-only" "50208975070"
+          [[ "$(gh release view --json tagName --jq .tagName)" == v0.9.72 ]]
+          [[ "$(git ls-remote origin refs/tags/v0.9.72 | cut -f1)" == "$PREDECESSOR" ]]
+          [[ -z "$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}")" ]]
+          gh api --paginate "$p/releases" | jq -s -e --arg tag "$tag" 'all(.[][]; .tag_name != $tag)'
+          gh api "$p/actions/artifacts/$ARTIFACT" |
+            jq -e --arg run "$SIGN_RUN" --arg sha "$SOURCE" --arg zip "sha256:$ZIP_SHA" '
+              .name == ("island-0973-signed-host-" + $sha) and (.expired == false) and .digest == $zip
+              and (.workflow_run.id | tostring) == $run and .workflow_run.head_sha == $sha'
+          gh api "$p/actions/artifacts/$ARTIFACT/zip" > sealed.zip
+          echo "$ZIP_SHA  sealed.zip" | sha256sum --check --strict
+          unzip -q sealed.zip -d sealed
+      - name: Decrypt and verify the exact accepted signed receipt
+        shell: bash
+        env:
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          node scripts/seal-release-candidate.mjs unseal sealed candidate "$VERSION" "$SOURCE" "$GITHUB_REPOSITORY"
+          [[ "$(node scripts/release-candidate.mjs verify candidate "$VERSION" "$SOURCE" "$GITHUB_REPOSITORY")" == "$RECEIPT" ]]
+      - name: Open a new exact-target draft, verify every uploaded byte, then publish
+        shell: bash
+        run: |
+          set -euo pipefail
+          p="repos/$GITHUB_REPOSITORY"
+          tag="v$VERSION"
+          [[ "$(gh release view --json tagName --jq .tagName)" == v0.9.72 ]]
+          [[ -z "$(git ls-remote origin "refs/tags/$tag" "refs/tags/$tag^{}")" ]]
+          gh api --paginate "$p/releases" | jq -s -e --arg tag "$tag" 'all(.[][]; .tag_name != $tag)'
+          (cd candidate && sha256sum -- *) > SHA256SUMS.txt
+          gh release create "$tag" candidate/* SHA256SUMS.txt --draft --title "Island for Windows $tag" \
+            --target "$SOURCE" --notes-file "docs/changelog/island-$VERSION.md"
+          draft="$(gh release view "$tag" --json id,isDraft,isPrerelease,targetCommitish,tagName)"
+          jq -e --arg source "$SOURCE" --arg tag "$tag" '.isDraft and (.isPrerelease|not) and .targetCommitish == $source and .tagName == $tag' <<<"$draft"
+          draft_id="$(jq -er .id <<<"$draft")"
+          gh release download "$tag" --dir uploaded
+          cmp --silent SHA256SUMS.txt uploaded/SHA256SUMS.txt
+          mv uploaded/SHA256SUMS.txt uploaded-checksums.txt
+          (cd uploaded && sha256sum --check --strict ../uploaded-checksums.txt)
+          [[ "$(node scripts/release-candidate.mjs verify uploaded "$VERSION" "$SOURCE" "$GITHUB_REPOSITORY")" == "$RECEIPT" ]]
+          [[ "$(gh release view --json tagName --jq .tagName)" == v0.9.72 ]]
+          [[ "$(gh release view "$tag" --json id,isDraft,targetCommitish --jq '[.id,.isDraft,.targetCommitish]|@tsv')" == "$draft_id"$'\ttrue\t'"$SOURCE" ]]
+          gh release edit "$tag" --draft=false --latest
+          gh release view "$tag" --json url,isDraft,isPrerelease,tagName
+      - name: Verify public update manifest, release notes, tag target, and every asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$VERSION"
+          for attempt in {1..10}; do
+            if curl -fsSL --max-time 25 "https://github.com/$GITHUB_REPOSITORY/releases/latest/download/latest.json" -o live.json &&
+              cmp --silent live.json candidate/latest.json &&
+              [[ "$(git ls-remote origin "refs/tags/$tag" | cut -f1)" == "$SOURCE" ]] &&
+              [[ "$(gh release view --json tagName --jq .tagName)" == "$tag" ]]; then
+              break
+            fi
+            if [[ "$attempt" == 10 ]]; then exit 1; fi
+            sleep 8
+          done
+          mkdir public
+          while IFS= read -r asset; do
+            curl -fsSL --retry 4 --retry-all-errors --max-time 110 "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$asset" -o "public/$asset"
+          done < <(find candidate -maxdepth 1 -type f -printf '%f\n' | sort)
+          [[ "$(node scripts/release-candidate.mjs verify public "$VERSION" "$SOURCE" "$GITHUB_REPOSITORY")" == "$RECEIPT" ]]
+          curl -fsSL --retry 4 --retry-all-errors --max-time 25 "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/SHA256SUMS.txt" -o public-checksums.txt
+          cmp --silent SHA256SUMS.txt public-checksums.txt
+          (cd public && sha256sum --check --strict ../public-checksums.txt)
+          gh release view "$tag" --json body --jq .body > live-notes.md
+          node -e 'const fs=require("node:fs"); const assert=require("node:assert/strict"); assert.equal(fs.readFileSync(process.argv[1],"utf8").trimEnd(),fs.readFileSync(process.argv[2],"utf8").trimEnd())' "docs/changelog/island-$VERSION.md" live-notes.md
+          echo "Verified published Windows stable receipt: $RECEIPT"
