@@ -44,6 +44,40 @@ function Need([scriptblock] $Probe, [string] $What, [int] $Seconds = 25) {
     } catch [Windows.Automation.ElementNotAvailableException] {}
     Start-Sleep -Milliseconds 250
   } while ([DateTime]::UtcNow -lt $until)
+  if ($What -eq 'owned native Open dialog') {
+    try {
+      $active = [IslandPhotoQAMouse]::GetForegroundWindow()
+      $entry = [Windows.Automation.AutomationElement]::FromHandle($active)
+      $focus = [Windows.Automation.AutomationElement]::FocusedElement
+      $windowInventory = @($root.FindAll($kids,$all) | ForEach-Object {
+        $native = [IntPtr]$_.Current.NativeWindowHandle
+        if ($native -ne [IntPtr]::Zero) {
+          $owner = [IslandPhotoQAMouse]::GetAncestor($native,3)
+          $sameProcess = $_.Current.ProcessId -eq $wardrobe.Current.ProcessId
+          $owned = $owner -eq [IntPtr]$wardrobe.Current.NativeWindowHandle
+          if ($sameProcess -or $owned -or $native -eq $active -or $_.Current.ClassName -eq '#32770') {
+            [pscustomobject]@{
+              windowClass = $_.Current.ClassName
+              sameProcess = $sameProcess
+              owned = $owned
+              foreground = ($native -eq $active)
+              hasOpenAction = [bool](FindUI $_ 'Open' $button)
+              hasFileNameEdit = [bool]($_.FindFirst($desc, [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty,'1148')))
+            }
+          }
+        }
+      })
+      $diagnostics = [pscustomobject]@{
+        activeClass = $entry.Current.ClassName
+        focusType = $focus.Current.ControlType.ProgrammaticName
+        focusInWardrobeProcess = ($focus.Current.ProcessId -eq $wardrobe.Current.ProcessId)
+        editorStillPresent = [bool](FindUI $wardrobe 'Use as desktop pet' $button)
+        chooserActivation = $script:photoChooserActivation
+        windows = $windowInventory
+      }
+      Write-Host ("Native picker inventory: " + ($diagnostics | ConvertTo-Json -Depth 4 -Compress))
+    } catch { Write-Host ("Native picker inventory failed: " + $_.Exception.GetType().Name) }
+  }
   throw "Missing native photo wardrobe UI: $What"
 }
 function OwnedWindows {
@@ -90,8 +124,10 @@ function SelectPhoto([string] $Label, [string] $Path) {
   $null = [IslandPhotoQAMouse]::SetForegroundWindow($wardrobeHandle)
   $null = Need { [IslandPhotoQAMouse]::GetForegroundWindow() -eq $wardrobeHandle } 'wardrobe foreground before photo chooser'
   if ($chooser.Current.Name -eq $Label) {
+    $script:photoChooserActivation = 'accessible-input'
     Press $chooser
   } else {
+    $script:photoChooserActivation = 'visible-label-mouse'
     # Chromium may hide the clipped input from UIA; click only its visible native label.
     $rect = $chooser.Current.BoundingRectangle
     $x = [int]($rect.Left + $rect.Width / 2)
