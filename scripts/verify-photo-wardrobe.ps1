@@ -121,8 +121,8 @@ function SelectPhoto([string] $Label, [string] $Path) {
     throw 'Native filename input inaccessible'
   }
   $value.SetValue($Path)
-  Press (FindUI $picker 'Open' $button)
   $pickerHandle = [IntPtr]$picker.Current.NativeWindowHandle
+  Press (FindUI $picker 'Open' $button)
   $null = Need { [IslandPhotoQAMouse]::GetForegroundWindow() -ne $pickerHandle } 'native chooser closed'
   $null = Need { FindUI $wardrobe 'Cutout ready. Drag to adjust it' } 'local automatic cutout success' 70
 }
