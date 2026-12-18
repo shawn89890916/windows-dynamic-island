@@ -1,0 +1,48 @@
+name: Island Windows native chooser diagnostic (reuse signed artifact only)
+on:
+  push:
+    branches: [review/island-0975-exact-artifact-photo-diagnostic]
+permissions:
+  contents: read
+  actions: read
+env:
+  VERSION: "0.9.75"
+  SOURCE_SHA: "ac36e2603513bcb3587b46f733438408b370a896"
+  ARTIFACT_ID: "17216761790"
+  ARTIFACT_DIGEST: "dbe2a3570ee1c4acd8f3348ad2a56e3fa3674b36237345dcdd6282b0b2ebe32a"
+jobs:
+  inspect:
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/island-0975-exact-artifact-photo-diagnostic' && github.event.after == github.sha && github.event.deleted == false && github.event.forced == false
+    runs-on: windows-latest
+    environment: windows-signed-candidate
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify and open the same sealed artifact, without rebuilding
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $info = gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$env:ARTIFACT_ID" | ConvertFrom-Json
+          if ($info.expired -or $info.workflow_run.head_sha -ne $env:SOURCE_SHA -or $info.workflow_run.id -ne 50272680925 -or $info.digest -ne "sha256:$env:ARTIFACT_DIGEST") { throw 'Unexpected signed artifact identity' }
+          $url = "https://api.github.com/repos/$env:GITHUB_REPOSITORY/actions/artifacts/$env:ARTIFACT_ID/zip"
+          curl.exe --fail --silent --show-error --location --oauth2-bearer "$env:GH_TOKEN" "$url" -o sealed.zip
+          if ((Get-FileHash -LiteralPath sealed.zip).Hash -ne $env:ARTIFACT_DIGEST) { throw 'Wrong sealed artifact digest' }
+          Expand-Archive -LiteralPath sealed.zip -DestinationPath sealed
+          node scripts/seal-release-candidate.mjs unseal sealed candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          node scripts/release-candidate.mjs verify candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+      - name: Run unchanged native chooser path with sanitized ownership diagnosis
+        env:
+          ISLAND_QA_OFFICIAL_CREST: "true"
+          ISLAND_QA_YYQ: "true"
+          ISLAND_QA_RECONNECT: "true"
+          ISLAND_QA_PET_GEOMETRY: "true"
+          ISLAND_QA_PHOTO_WARDROBE: "true"
+        shell: pwsh
+        run: ./scripts/verify-pet-edition.ps1
