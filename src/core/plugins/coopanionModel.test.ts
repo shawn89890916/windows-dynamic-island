@@ -17,3 +17,12 @@ test("a figure change cannot reuse the old portrait or import outside images", (
 	const switched = mergePet(wolf, { figure: "coo", portrait: "https://example.com/img" });
 	expect(switched.portrait).toBeUndefined();
 });
+
+test("clears the legacy hold only when native placement is verified", () => {
+	const old = { place: "offline", legacyHeld: true } as const;
+	expect(mergePet(old, { figure: "lxk" }).legacyHeld).toBe(true);
+	const restored = mergePet(old, { docked: true, figure: "lxk", hidden: false });
+	expect(restored.legacyHeld).toBeUndefined();
+	expect(restored.place).toBe("island");
+	expect(restored.figure).toBe("lxk");
+});

@@ -4,6 +4,7 @@
   pluginSettings: {
     petTitle: "星星小狼",
     starryWolfDescription: "让桌宠在桌面与灵动岛之间切换，基于 Coopanion 运行。",
+    petLegacyHeld: "旧版桌宠还在后台。请在旧桌宠菜单选择一次「退出应用」再继续更新，原有设置会保留。",
     petStandaloneOpen: "退出原版 Coopanion 后，在这里重试",
     petComponentUpdate: "桌宠需要更新",
     petNativeDress: "打开星星小狼装扮",

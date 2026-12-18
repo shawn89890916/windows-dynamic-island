@@ -100,9 +100,11 @@ export function CoopanionSetup({ allowStart }: { allowStart: boolean }) {
 		} catch (error) {
 			notify({
 				message: t(
-					String(error).includes("standalone-running")
-						? "pluginSettings.petStandaloneOpen"
-						: "pluginSettings.companionNativeSettingsFailed",
+					String(error).includes("legacy-managed-in-use")
+						? "pluginSettings.petLegacyHeld"
+						: String(error).includes("standalone-running")
+							? "pluginSettings.petStandaloneOpen"
+							: "pluginSettings.companionNativeSettingsFailed",
 				),
 				error: true,
 			});
@@ -125,12 +127,16 @@ export function CoopanionSetup({ allowStart }: { allowStart: boolean }) {
 				if (active) setLocal(result);
 			})
 			.catch(() => {});
+		const onUpdated = listen("coopanion://component-updated", () => {
+			if (active) setStatus("present");
+		});
 		const off = listen<number>("coopanion://install-progress", ({ payload }) => {
 			if (active && Number.isInteger(payload) && payload >= 0 && payload <= 100) setProgress(payload);
 		});
 		return () => {
 			active = false;
 			void off.then((fn) => fn()).catch(() => {});
+			void onUpdated.then((fn) => fn()).catch(() => {});
 		};
 	}, []);
 
@@ -153,19 +159,21 @@ export function CoopanionSetup({ allowStart }: { allowStart: boolean }) {
 			const message = String(error);
 			notify({
 				message: t(
-					message.includes("standalone-running")
-						? "pluginSettings.petStandaloneOpen"
-						: message.includes("disk-space")
-							? "pluginSettings.companionUpdateDisk"
-							: message.includes("pet-files-in-use")
-								? "pluginSettings.companionFilesInUse"
-								: message.includes("unsupported-local")
-									? "pluginSettings.companionUnsupportedLocal"
-									: message.includes("existing-invalid")
-										? "pluginSettings.companionKeepExisting"
-										: message.includes("network")
-											? "pluginSettings.companionNetwork"
-											: "pluginSettings.companionInstallFailed",
+					message.includes("legacy-managed-in-use")
+						? "pluginSettings.petLegacyHeld"
+						: message.includes("standalone-running")
+							? "pluginSettings.petStandaloneOpen"
+							: message.includes("disk-space")
+								? "pluginSettings.companionUpdateDisk"
+								: message.includes("pet-files-in-use")
+									? "pluginSettings.companionFilesInUse"
+									: message.includes("unsupported-local")
+										? "pluginSettings.companionUnsupportedLocal"
+										: message.includes("existing-invalid")
+											? "pluginSettings.companionKeepExisting"
+											: message.includes("network")
+												? "pluginSettings.companionNetwork"
+												: "pluginSettings.companionInstallFailed",
 				),
 				error: true,
 			});

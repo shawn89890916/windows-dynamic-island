@@ -2,13 +2,13 @@ name: Island 0.9.73 · signed Windows stable candidate (artifact only)
 
 on:
   push:
-    branches: [review/coopanion-gait-reconnect-0973]
+    branches: [review/coopanion-legacy-recovery-0973]
 
 permissions:
   contents: read
 
 concurrency:
-  group: coopanion-native-0973-candidate
+  group: coopanion-native-0973-legacy-recovery-candidate
   cancel-in-progress: true
 
 env:
@@ -22,7 +22,7 @@ env:
 jobs:
   build:
     name: Sign host candidate, never publish
-    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/coopanion-gait-reconnect-0973' && github.event.after == github.sha && github.event.deleted == false && github.event.forced == false
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/coopanion-legacy-recovery-0973' && github.event.after == github.sha && github.event.deleted == false && github.event.forced == false
     environment: windows-signed-candidate
     runs-on: windows-latest
     timeout-minutes: 45
@@ -322,7 +322,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        lifecycle: [fresh, auto-upgrade]
+        lifecycle: [fresh, auto-upgrade, legacy-hold]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -346,7 +346,9 @@ jobs:
           ISLAND_QA_RECONNECT: "true"
           ISLAND_QA_PET_GEOMETRY: "true"
           ISLAND_QA_LXK_UPGRADE: ${{ matrix.lifecycle != 'fresh' }}
-          ISLAND_QA_AUTOMATIC_UPDATE: ${{ matrix.lifecycle == 'auto-upgrade' }}
+          ISLAND_QA_AUTOMATIC_UPDATE: ${{ matrix.lifecycle != 'fresh' }}
+          ISLAND_QA_KEEP_PREDECESSOR_PET: ${{ matrix.lifecycle == 'legacy-hold' }}
+          ISLAND_QA_EXPECT_LEGACY_HOLD: ${{ matrix.lifecycle == 'legacy-hold' }}
         run: |
           $ErrorActionPreference = 'Stop'
           $PSNativeCommandUseErrorActionPreference = $true

@@ -2,6 +2,7 @@
 export type MessageKey =
 	| "pluginSettings.petTitle"
 	| "pluginSettings.starryWolfDescription"
+	| "pluginSettings.petLegacyHeld"
 	| "pluginSettings.petStandaloneOpen"
 	| "pluginSettings.petComponentUpdate"
 	| "pluginSettings.petNativeDress"

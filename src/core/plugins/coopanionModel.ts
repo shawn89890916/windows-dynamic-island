@@ -10,6 +10,7 @@ export type Pet = {
 	hidden?: boolean;
 	magnet?: boolean;
 	standaloneOpen?: boolean;
+	legacyHeld?: boolean;
 	updateAvailable?: boolean;
 	busy?: boolean;
 	retry?: boolean;
@@ -34,6 +35,7 @@ export const mergePet = (pet: Pet, data: Snapshot): Pet => {
 	const figure = typeof data.figure === "string" && data.figure ? data.figure : pet.figure;
 	return {
 		...pet,
+		legacyHeld: typeof data.docked === "boolean" ? undefined : pet.legacyHeld,
 		place,
 		figure,
 		inkAspect:

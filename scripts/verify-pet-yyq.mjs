@@ -5,7 +5,8 @@ import { wardrobe } from "./verify-pet-lxk.mjs";
 
 const manifest = JSON.parse(await readFile(new URL("./verify-pet-yyq.json", import.meta.url), "utf8"));
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
-export async function verifyYYQ({ view, invoke, waitFor, mode }) {
+const yyqFigure072 = "f4853b7103a2f38783abc475f0205e4dfe3738d9ea99c97b67364d1b39e799ac";
+export async function verifyYYQ({ view, invoke, waitFor, mode, baseline }) {
 	const origin = await waitFor(wardrobe, "real isolated native wardrobe");
 	const figures = await (await fetch(new URL("/api/figures", origin), { redirect: "error" })).json();
 	if (mode === "predecessor") {
@@ -30,7 +31,8 @@ export async function verifyYYQ({ view, invoke, waitFor, mode }) {
 	for (const [path, hash] of Object.entries(manifest.files)) {
 		const response = await fetch(new URL(yyq.base + path, origin), { redirect: "error" });
 		assert(response.ok, path);
-		assert.equal(digest(Buffer.from(await response.arrayBuffer())), hash, path);
+		const expected = baseline === "0.9.72" && path === "figure.js" ? yyqFigure072 : hash;
+		assert.equal(digest(Buffer.from(await response.arrayBuffer())), expected, path);
 	}
 	const selected = await fetch(new URL("/api/skin", origin), {
 		method: "POST",

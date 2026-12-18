@@ -8,6 +8,7 @@
   pluginSettings: {
     petTitle: "Starry Wolf",
     starryWolfDescription: "Move your pet between the desktop and Island. Built on the Coopanion runtime.",
+    petLegacyHeld: "The old desktop pet is still open. Choose Quit app in its own menu once to continue the upgrade. Your settings are kept.",
     petStandaloneOpen: "Quit the original Coopanion, then retry here.",
     petComponentUpdate: "Desktop pet update needed",
     petNativeDress: "Open Starry Wolf wardrobe",

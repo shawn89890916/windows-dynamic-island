@@ -467,6 +467,11 @@ fn run(app: &tauri::AppHandle, show_hidden: bool) -> Result<Worker, String> {
         if provision::needs_update(&actual) { return Err("pet-update-available".into()); }
         return Err("便携包完整性校验失败".into());
     }
+    // Exact older managed bytes can still be in use after the old host's
+    // updater returns. This is distinct from a separately installed pet.
+    if provision::pinned_legacy_0972(&actual) && managed_executable_open(&root) {
+        return Err(provision::LEGACY_HELD.into());
+    }
     // Do not start a pre-handoff portable during an authorized host-upgrade
     // migration; it cannot cooperate once its files are in use.
     if !provision::cooperative_tree(&actual)

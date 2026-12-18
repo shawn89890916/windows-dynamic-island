@@ -104,19 +104,21 @@ export function PetPanel({ settings }: { settings: Record<string, unknown> }) {
 				? "Coo"
 				: t("pluginSettings.petTitle");
 	const away = place === "desktop";
-	const status = pet?.updateAvailable
-		? "petComponentUpdate"
-		: pet?.standaloneOpen
-			? "petStandaloneOpen"
-			: pet?.retry
-				? "petRetry"
-				: place === "island"
-					? "petOnIsland"
-					: away
-						? "petOnDesktop"
-						: place === "offline"
-							? "petOffline"
-							: "petConnecting";
+	const status = pet?.legacyHeld
+		? "petLegacyHeld"
+		: pet?.updateAvailable
+			? "petComponentUpdate"
+			: pet?.standaloneOpen
+				? "petStandaloneOpen"
+				: pet?.retry
+					? "petRetry"
+					: place === "island"
+						? "petOnIsland"
+						: away
+							? "petOnDesktop"
+							: place === "offline"
+								? "petOffline"
+								: "petConnecting";
 	const canStart = settings.allowSidecar === true;
 	const ActionIcon = away ? ArrowUpLeft : ArrowDownRight;
 	const primary =
@@ -181,7 +183,7 @@ export function PetPanel({ settings }: { settings: Record<string, unknown> }) {
 						<ActionIcon size={15} aria-hidden />
 						{t(away ? "pluginSettings.petDock" : "pluginSettings.petRelease")}
 					</button>
-				) : canStart && place === "offline" && !pet?.updateAvailable ? (
+				) : canStart && place === "offline" && !pet?.updateAvailable && !pet?.legacyHeld ? (
 					<button type="button" data-no-drag className={primary} onClick={() => requestPet("retry")}>
 						{t("pluginSettings.petReconnect")}
 					</button>
@@ -343,7 +345,8 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 					void syncing();
 				}
 			} catch (error) {
-				if (String(error).includes("standalone-running")) place({ place: "offline", standaloneOpen: true });
+				if (String(error).includes("legacy-managed-in-use")) place({ place: "offline", legacyHeld: true });
+				else if (String(error).includes("standalone-running")) place({ place: "offline", standaloneOpen: true });
 				else if (String(error).includes("pet-update-available")) place({ place: "offline", updateAvailable: true });
 				else fail();
 			} finally {
@@ -447,9 +450,10 @@ export function PetBridge({ settings }: { settings: Record<string, unknown> }) {
 				place(next);
 				void syncing();
 			}),
-			listen("coopanion://error", () => {
+			listen<string>("coopanion://error", ({ payload }) => {
 				++stateEpoch;
-				fail();
+				if (payload === "legacy-managed-in-use") place({ place: "offline", legacyHeld: true });
+				else fail();
 			}),
 		];
 		void Promise.all(offs)

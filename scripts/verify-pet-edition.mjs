@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -138,6 +139,7 @@ async function verifyOfficialTimer(view, automaticallyUpdated) {
 	console.log(`Verified real marketplace Timer ${expected.version}; disabled and settings preserved`);
 }
 
+let oldHostExitedWithoutStoppingPet = false;
 const child = spawn(exe, [], {
 	windowsHide: true,
 	stdio: "ignore",
@@ -146,266 +148,340 @@ const child = spawn(exe, [], {
 		WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: "--remote-debugging-address=127.0.0.1 --remote-debugging-port=48357",
 	},
 });
-try {
-	const view = await waitFor(() => getView("island"), "installed signed Island");
+async function runFixture() {
 	try {
-		if (mode === "disabled") {
-			await sleep(5000);
-			const pet = (await invoke(view, "get_settings"))["plugins.installed"][0];
-			assert.equal(pet.enabled, false);
-			assert.equal(pet.customSettings.allowSidecar, false);
-			assert.equal(await view.evalCode('Boolean(document.querySelector("[data-pet-native-target]"))'), false);
-		} else if (mode === "hidden-restart") {
-			const control = (action, data = {}) => invoke(view, "coopanion_control", { action, data });
-			await waitFor(async () => {
-				const state = await control("state");
-				return state?.hidden && state.dormant;
-			}, "manually hidden preference survives a full Island process restart");
-			execFileSync(
-				"powershell.exe",
-				["-NoProfile", "-NonInteractive", "-File", "scripts/verify-pet-process.ps1", "-ExpectNone"],
-				{
-					windowsHide: true,
-				},
-			);
-			await control("visibility", { mode: "show" });
-			await waitFor(async () => {
-				const state = await control("state");
-				return state?.visibilityMemoryV1 && state.figure === "lxk" && !state.hidden;
-			}, "explicit show launches exactly the saved LXK pet after restart");
-			await control("stop");
-		} else if (mode === "invalid") {
-			const setup = await waitFor(() => getView("settings"), "failed Pet install");
-			try {
-				await waitFor(
-					() => setup.evalCode('document.querySelector("[role=alert]")?.innerText.includes("Existing files")'),
-					"invalid runtime kept",
-				);
-				assert.deepEqual((await invoke(view, "get_settings"))["plugins.installed"], []);
-			} finally {
-				setup.close();
-			}
-		} else if (mode === "restricted") {
-			const setup = await waitFor(() => getView("settings"), "restricted Pet window");
-			try {
-				await waitFor(
-					() => setup.evalCode('document.querySelector("[role=alert]")?.innerText.includes("restricted")'),
-					"restricted mode respected",
-				);
-				assert.deepEqual((await invoke(view, "get_settings"))["plugins.installed"], []);
-			} finally {
-				setup.close();
-			}
-		} else {
-			await waitFor(
-				async () => {
-					const p = (await invoke(view, "get_settings"))["plugins.installed"]?.find(
-						(p) => p.manifest.id === "com.island.coopanion",
-					);
-					return (
-						p?.enabled &&
-						p.customSettings.allowSidecar === true &&
-						p.packageSha256 === "e0001aba6375b9b5c8619fd10a1363d4b40eee3bc9280b3b124474a266cce669"
-					);
-				},
-				"automatic trusted plugin installation without settings clicks",
-				300000,
-			);
-			const badge = process.env.ISLAND_QA_BADGE_RELEASE === "true" ? await import("./verify-ruian-badge.mjs") : null;
-			const crest =
-				process.env.ISLAND_QA_OFFICIAL_CREST === "true" ? await import("./verify-ruian-official-crest.mjs") : null;
-			const upgraded = process.env.ISLAND_QA_LXK_UPGRADE === "true" && mode === "again";
-			const yyq = process.env.ISLAND_QA_YYQ === "true" ? await import("./verify-pet-yyq.mjs") : null;
-			const reconnect = process.env.ISLAND_QA_RECONNECT === "true";
-			const automatic = upgraded && process.env.ISLAND_QA_AUTOMATIC_UPDATE === "true";
-			const expectedFigure = upgraded || mode === "again" ? (upgraded && !yyq ? "coo" : "lxk") : "ruian-wolf";
-			if (automatic) {
-				const module = join(
-					process.env.LOCALAPPDATA,
-					"com.heyyczer.dynamicisland/coopanion/portable/resources/app/app",
-					"main.cjs",
-				);
-				const digest = async (path) =>
-					createHash("sha256")
-						.update(await readFile(path))
-						.digest("hex");
-				const wanted = await digest("src-tauri/coopanion-runtime/host/managed-main.cjs");
-				await waitFor(
-					async () => {
-						if ((await digest(module)) !== wanted) return false;
-						const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
-						return state?.visibilityMemoryV1 && !state.hidden && state.figure === expectedFigure;
-					},
-					"signed host upgrade auto-applies the verified pet component and reconnects without clicks",
-					210000,
-				);
-				console.log("Automatic native component version and active LXK confirmed without Settings or Reconnect");
-			} else if (upgraded) {
-				if (crest) {
-					await crest.verifyCrest("before");
-					await crest.testExistingProfile(false);
-				}
-				if (badge) {
-					await badge.verifyBadge(yyq ? "after" : "before");
-					await badge.testExistingProfile(false);
-				}
+		const view = await waitFor(() => getView("island"), "installed signed Island");
+		try {
+			if (mode === "disabled") {
+				await sleep(5000);
+				const pet = (await invoke(view, "get_settings"))["plugins.installed"][0];
+				assert.equal(pet.enabled, false);
+				assert.equal(pet.customSettings.allowSidecar, false);
+				assert.equal(await view.evalCode('Boolean(document.querySelector("[data-pet-native-target]"))'), false);
+			} else if (mode === "hidden-restart") {
+				const control = (action, data = {}) => invoke(view, "coopanion_control", { action, data });
 				await waitFor(async () => {
-					const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
-					return state?.nativeDock && !state.hidden && state.figure === expectedFigure;
-				}, "old authorized native pet is already running before the update button");
-				console.log("Previous Pet skin was active before clicking update", expectedFigure);
-				await invoke(view, "open_settings");
-				const settings = await waitFor(() => getView("settings"), "ordinary update opens real settings window");
-				try {
-					assert.equal(await invoke(settings, "coopanion_provision", { action: "status" }), "update");
-					await settings.evalCode(
-						'localStorage.setItem("settings_navigate","/plugins/com.island.coopanion");window.dispatchEvent(new StorageEvent("storage",{key:"settings_navigate"}));true',
-					);
-					const offer =
-						'[...document.querySelectorAll("button")].find(e=>/^(Update desktop pet|更新桌宠)$/.test(e.textContent.trim())&&!e.disabled)';
-					await waitFor(() => settings.evalCode(`Boolean(${offer})`), "localized desktop pet runtime update button");
-					await settings.evalCode(`${offer}.click();true`);
-					await waitFor(
-						async () => (await invoke(settings, "coopanion_provision", { action: "status" })) === "present",
-						"verified LXK asset update through real settings",
-						210000,
-					);
-					await waitFor(async () => {
-						const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
-						return state?.nativeDock && !state.hidden && state.figure === expectedFigure;
-					}, "settings update auto-reconnects the prior authorized pet with its existing figure and visibility");
-					console.log("Verified automatic pet reconnect and original selection", expectedFigure);
-					await settings.evalCode(
-						'setTimeout(()=>document.querySelector(".settings-titlebar button:last-child").click(),100);true',
-					);
-				} finally {
-					settings.close();
-				}
-				await waitFor(async () => {
-					const open = await getView("settings");
-					open?.close();
-					return !open;
-				}, "close the real settings after update");
-			}
-			if (upgraded && reconnect) {
-				await invoke(view, "coopanion_control", { action: "visibility", data: { mode: "hide" } });
-				await waitFor(async () => {
-					const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
-					return state?.hidden;
-				}, "manually hidden pet remains connected");
-				const fingerprint = () =>
-					execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-File", "scripts/verify-pet-process.ps1"], {
-						encoding: "utf8",
-						windowsHide: true,
-					}).trim();
-				const beforeReload = fingerprint();
-				await view.evalCode("setTimeout(() => location.reload(), 75); true");
-				await sleep(1800);
-				await waitFor(async () => {
-					const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
-					return state?.hidden && state.figure === expectedFigure;
-				}, "native connection survives an Island WebView reload");
-				assert.equal(fingerprint(), beforeReload, "same original managed pet keeps running during Island reload");
-				const state = await invoke(view, "coopanion_control", { action: "start", data: {} });
-				assert.equal(state?.hidden, true, "explicit reconnect reuses its authenticated native snapshot");
-				assert.equal(fingerprint(), beforeReload, "explicit reconnect neither restarts nor duplicates the pet");
-				await invoke(view, "coopanion_control", { action: "visibility", data: { mode: "show" } });
-			}
-			await waitFor(async () => {
-				const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
-				if (!state?.nativeDock || state.hidden || state.figure !== expectedFigure) return false;
-				console.log("Verified native Starry Wolf", mode, state.figure);
-				return true;
-			}, "automatic native pet with expected current figure").catch(async (e) => {
-				const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
-				console.log("Actual native state", state?.figure, state?.nativeDock, state?.hidden);
-				throw e;
-			});
-			await waitFor(
-				() =>
-					execFileSync("powershell.exe", ["-NoProfile", "-File", "scripts/verify-pet-hwnd.ps1"], {
-						encoding: "utf8",
-						windowsHide: true,
-					}).trim(),
-				"automatic native pet window",
-			);
-			console.log("Verified native pet HWND before any clicks", mode);
-			await sleep(3000);
-			const inspect = () =>
-				view.evalCode(
-					'({target:!!document.querySelector("[data-pet-native-target]"),surface:document.querySelector("[data-island-surface]")?.getBoundingClientRect().toJSON(),hit:!!document.querySelector("[data-pet-native-target] button"),hidden:document.hidden})',
-				);
-			console.log("Pet UI", mode, await inspect());
-			await waitFor(async () => (await inspect()).target, "automatic drop target", 25000);
-			assert.ok((await inspect()).hit, "automatic desktop pet can return to the island");
-			await view.evalCode('document.querySelector("[data-pet-native-target] button").click();true');
-			await waitFor(async () => {
-				const target = await view.evalCode('Boolean(document.querySelector("[data-pet-native-target]"))');
-				const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
-				return target && state?.docked && !state.hidden;
-			}, "live native companion target");
-			assert.equal((await getView("settings"))?.close, undefined, "no settings page left open");
-			if (process.env.ISLAND_QA_PET_GEOMETRY === "true" && mode === "fresh") {
-				await invoke(view, "set_setting", { key: "appearance.style", value: "windows" });
-				const { verifyNativeGeometry } = await import("./verify-pet-geometry-0972.mjs");
-				await verifyNativeGeometry({ view, invoke, waitFor, sleep, mode });
-			}
-			const { verifyLxk } = await import("./verify-pet-lxk.mjs");
-			await verifyLxk({ view, invoke, waitFor, mode });
-			if (badge) {
-				await badge.verifyBadge(mode === "predecessor" && !yyq ? "before" : "after");
-				if (mode === "predecessor" || upgraded) await badge.testExistingProfile(mode === "predecessor");
-			}
-			if (crest) {
-				await crest.verifyCrest(mode === "predecessor" && process.env.VERSION !== "0.9.73" ? "before" : "after");
-				if (mode === "predecessor" || upgraded) await crest.testExistingProfile(mode === "predecessor");
-			}
-			if (yyq) {
-				// Unlike .69, the .70 predecessor genuinely already contains YYQ.
-				await yyq.verifyYYQ({
-					view,
-					invoke,
-					waitFor,
-					mode: reconnect && mode === "predecessor" ? "already-bundled" : mode,
-				});
-				if (reconnect || mode !== "predecessor") await verifyLxk({ view, invoke, waitFor, mode });
-			}
-			if (reconnect && mode === "predecessor") await seedOfficialOldTimer(view);
-			if (reconnect && upgraded) await verifyOfficialTimer(view, automatic);
-			if (automatic) {
-				await invoke(view, "coopanion_control", { action: "visibility", data: { mode: "hide" } });
-				const file = join(process.env.APPDATA, "com.heyyczer.dynamicisland", "settings.json");
-				await waitFor(
-					async () => JSON.parse(await readFile(file, "utf8"))["coopanion.manualHidden"] === true,
-					"manual hide is saved for the next real native start",
-				);
-			}
-			await invoke(view, "coopanion_control", { action: "stop", data: {} });
-			if (process.env.VERSION === "0.9.73" && mode !== "predecessor") {
+					const state = await control("state");
+					return state?.hidden && state.dormant;
+				}, "manually hidden preference survives a full Island process restart");
 				execFileSync(
 					"powershell.exe",
 					["-NoProfile", "-NonInteractive", "-File", "scripts/verify-pet-process.ps1", "-ExpectNone"],
-					{ windowsHide: true },
+					{
+						windowsHide: true,
+					},
 				);
-				console.log("Verified owned launcher stopped without leaving the renderer behind");
+				await control("visibility", { mode: "show" });
+				await waitFor(async () => {
+					const state = await control("state");
+					return state?.visibilityMemoryV1 && state.figure === "lxk" && !state.hidden;
+				}, "explicit show launches exactly the saved LXK pet after restart");
+				await control("stop");
+			} else if (mode === "invalid") {
+				const setup = await waitFor(() => getView("settings"), "failed Pet install");
+				try {
+					await waitFor(
+						() => setup.evalCode('document.querySelector("[role=alert]")?.innerText.includes("Existing files")'),
+						"invalid runtime kept",
+					);
+					assert.deepEqual((await invoke(view, "get_settings"))["plugins.installed"], []);
+				} finally {
+					setup.close();
+				}
+			} else if (mode === "restricted") {
+				const setup = await waitFor(() => getView("settings"), "restricted Pet window");
+				try {
+					await waitFor(
+						() => setup.evalCode('document.querySelector("[role=alert]")?.innerText.includes("restricted")'),
+						"restricted mode respected",
+					);
+					assert.deepEqual((await invoke(view, "get_settings"))["plugins.installed"], []);
+				} finally {
+					setup.close();
+				}
+			} else {
+				await waitFor(
+					async () => {
+						const p = (await invoke(view, "get_settings"))["plugins.installed"]?.find(
+							(p) => p.manifest.id === "com.island.coopanion",
+						);
+						return (
+							p?.enabled &&
+							p.customSettings.allowSidecar === true &&
+							p.packageSha256 === "e0001aba6375b9b5c8619fd10a1363d4b40eee3bc9280b3b124474a266cce669"
+						);
+					},
+					"automatic trusted plugin installation without settings clicks",
+					300000,
+				);
+				const badge = process.env.ISLAND_QA_BADGE_RELEASE === "true" ? await import("./verify-ruian-badge.mjs") : null;
+				const crest =
+					process.env.ISLAND_QA_OFFICIAL_CREST === "true" ? await import("./verify-ruian-official-crest.mjs") : null;
+				const upgraded = process.env.ISLAND_QA_LXK_UPGRADE === "true" && mode === "again";
+				const yyq = process.env.ISLAND_QA_YYQ === "true" ? await import("./verify-pet-yyq.mjs") : null;
+				const reconnect = process.env.ISLAND_QA_RECONNECT === "true";
+				const automatic = upgraded && process.env.ISLAND_QA_AUTOMATIC_UPDATE === "true";
+				const expectedFigure = upgraded || mode === "again" ? (upgraded && !yyq ? "coo" : "lxk") : "ruian-wolf";
+				if (automatic && process.env.ISLAND_QA_EXPECT_LEGACY_HOLD === "true") {
+					const root = join(process.env.LOCALAPPDATA, "com.heyyczer.dynamicisland", "coopanion");
+					const beforeRuntime = join(root, "portable/resources/app/app/main.cjs");
+					const savedProfile = join(root, "profile", "qa-ruian-existing-profile");
+					const held = await waitFor(async () => {
+						try {
+							await invoke(view, "coopanion_control", { action: "start", data: {} });
+						} catch (e) {
+							return String(e).includes("legacy-managed-in-use");
+						}
+						return false;
+					}, "persistent old runtime safely reports its required one-time quit");
+					assert.ok(held);
+					const fingerprint = () =>
+						execFileSync(
+							"powershell.exe",
+							["-NoProfile", "-NonInteractive", "-File", "scripts/verify-pet-process.ps1"],
+							{ encoding: "utf8", windowsHide: true },
+						).trim();
+					const originalPid = fingerprint();
+					const originalRuntime = await readFile(beforeRuntime);
+					const originalProfile = await readFile(savedProfile);
+					await sleep(8_000);
+					assert.equal(fingerprint(), originalPid, "the exact old pet was neither restarted nor forcibly closed");
+					assert.deepEqual(await readFile(beforeRuntime), originalRuntime, "a held package was not overwritten");
+					assert.deepEqual(await readFile(savedProfile), originalProfile, "a held profile was not rewritten");
+					console.log(
+						"Verified legacy-held guidance and safe deferral: pinned managed PID, bytes and profile preserved",
+					);
+					return;
+				}
+				if (automatic) {
+					const module = join(
+						process.env.LOCALAPPDATA,
+						"com.heyyczer.dynamicisland/coopanion/portable/resources/app/app",
+						"main.cjs",
+					);
+					const digest = async (path) =>
+						createHash("sha256")
+							.update(await readFile(path))
+							.digest("hex");
+					const wanted = await digest("src-tauri/coopanion-runtime/host/managed-main.cjs");
+					await waitFor(
+						async () => {
+							if ((await digest(module)) !== wanted) return false;
+							const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
+							return state?.visibilityMemoryV1 && !state.hidden && state.figure === expectedFigure;
+						},
+						"signed host upgrade auto-applies the verified pet component and reconnects without clicks",
+						210000,
+					);
+					console.log("Automatic native component version and active LXK confirmed without Settings or Reconnect");
+				} else if (upgraded) {
+					if (crest) {
+						await crest.verifyCrest("before");
+						await crest.testExistingProfile(false);
+					}
+					if (badge) {
+						await badge.verifyBadge(yyq ? "after" : "before");
+						await badge.testExistingProfile(false);
+					}
+					await waitFor(async () => {
+						const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
+						return state?.nativeDock && !state.hidden && state.figure === expectedFigure;
+					}, "old authorized native pet is already running before the update button");
+					console.log("Previous Pet skin was active before clicking update", expectedFigure);
+					await invoke(view, "open_settings");
+					const settings = await waitFor(() => getView("settings"), "ordinary update opens real settings window");
+					try {
+						assert.equal(await invoke(settings, "coopanion_provision", { action: "status" }), "update");
+						await settings.evalCode(
+							'localStorage.setItem("settings_navigate","/plugins/com.island.coopanion");window.dispatchEvent(new StorageEvent("storage",{key:"settings_navigate"}));true',
+						);
+						const offer =
+							'[...document.querySelectorAll("button")].find(e=>/^(Update desktop pet|更新桌宠)$/.test(e.textContent.trim())&&!e.disabled)';
+						await waitFor(() => settings.evalCode(`Boolean(${offer})`), "localized desktop pet runtime update button");
+						await settings.evalCode(`${offer}.click();true`);
+						await waitFor(
+							async () => (await invoke(settings, "coopanion_provision", { action: "status" })) === "present",
+							"verified LXK asset update through real settings",
+							210000,
+						);
+						await waitFor(async () => {
+							const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
+							return state?.nativeDock && !state.hidden && state.figure === expectedFigure;
+						}, "settings update auto-reconnects the prior authorized pet with its existing figure and visibility");
+						console.log("Verified automatic pet reconnect and original selection", expectedFigure);
+						await settings.evalCode(
+							'setTimeout(()=>document.querySelector(".settings-titlebar button:last-child").click(),100);true',
+						);
+					} finally {
+						settings.close();
+					}
+					await waitFor(async () => {
+						const open = await getView("settings");
+						open?.close();
+						return !open;
+					}, "close the real settings after update");
+				}
+				if (upgraded && reconnect) {
+					await invoke(view, "coopanion_control", { action: "visibility", data: { mode: "hide" } });
+					await waitFor(async () => {
+						const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
+						return state?.hidden;
+					}, "manually hidden pet remains connected");
+					const fingerprint = () =>
+						execFileSync(
+							"powershell.exe",
+							["-NoProfile", "-NonInteractive", "-File", "scripts/verify-pet-process.ps1"],
+							{
+								encoding: "utf8",
+								windowsHide: true,
+							},
+						).trim();
+					const beforeReload = fingerprint();
+					await view.evalCode("setTimeout(() => location.reload(), 75); true");
+					await sleep(1800);
+					await waitFor(async () => {
+						const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
+						return state?.hidden && state.figure === expectedFigure;
+					}, "native connection survives an Island WebView reload");
+					assert.equal(fingerprint(), beforeReload, "same original managed pet keeps running during Island reload");
+					const state = await invoke(view, "coopanion_control", { action: "start", data: {} });
+					assert.equal(state?.hidden, true, "explicit reconnect reuses its authenticated native snapshot");
+					assert.equal(fingerprint(), beforeReload, "explicit reconnect neither restarts nor duplicates the pet");
+					await invoke(view, "coopanion_control", { action: "visibility", data: { mode: "show" } });
+				}
+				await waitFor(async () => {
+					const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
+					if (!state?.nativeDock || state.hidden || state.figure !== expectedFigure) return false;
+					console.log("Verified native Starry Wolf", mode, state.figure);
+					return true;
+				}, "automatic native pet with expected current figure").catch(async (e) => {
+					const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
+					console.log("Actual native state", state?.figure, state?.nativeDock, state?.hidden);
+					throw e;
+				});
+				await waitFor(
+					() =>
+						execFileSync("powershell.exe", ["-NoProfile", "-File", "scripts/verify-pet-hwnd.ps1"], {
+							encoding: "utf8",
+							windowsHide: true,
+						}).trim(),
+					"automatic native pet window",
+				);
+				console.log("Verified native pet HWND before any clicks", mode);
+				await sleep(3000);
+				const inspect = () =>
+					view.evalCode(
+						'({target:!!document.querySelector("[data-pet-native-target]"),surface:document.querySelector("[data-island-surface]")?.getBoundingClientRect().toJSON(),hit:!!document.querySelector("[data-pet-native-target] button"),hidden:document.hidden})',
+					);
+				console.log("Pet UI", mode, await inspect());
+				await waitFor(async () => (await inspect()).target, "automatic drop target", 25000);
+				assert.ok((await inspect()).hit, "automatic desktop pet can return to the island");
+				await view.evalCode('document.querySelector("[data-pet-native-target] button").click();true');
+				await waitFor(async () => {
+					const target = await view.evalCode('Boolean(document.querySelector("[data-pet-native-target]"))');
+					const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
+					return target && state?.docked && !state.hidden;
+				}, "live native companion target");
+				assert.equal((await getView("settings"))?.close, undefined, "no settings page left open");
+				if (process.env.ISLAND_QA_PET_GEOMETRY === "true" && mode === "fresh") {
+					await invoke(view, "set_setting", { key: "appearance.style", value: "windows" });
+					const { verifyNativeGeometry } = await import("./verify-pet-geometry-0972.mjs");
+					await verifyNativeGeometry({ view, invoke, waitFor, sleep, mode });
+				}
+				const { verifyLxk } = await import("./verify-pet-lxk.mjs");
+				await verifyLxk({ view, invoke, waitFor, mode });
+				if (badge) {
+					await badge.verifyBadge(mode === "predecessor" && !yyq ? "before" : "after");
+					if (mode === "predecessor" || upgraded) await badge.testExistingProfile(mode === "predecessor");
+				}
+				if (crest) {
+					await crest.verifyCrest(mode === "predecessor" && process.env.VERSION !== "0.9.73" ? "before" : "after");
+					if (mode === "predecessor" || upgraded) await crest.testExistingProfile(mode === "predecessor");
+				}
+				if (yyq) {
+					// Unlike .69, the .70 predecessor genuinely already contains YYQ.
+					await yyq.verifyYYQ({
+						view,
+						invoke,
+						waitFor,
+						mode: reconnect && mode === "predecessor" ? "already-bundled" : mode,
+						baseline: mode === "predecessor" && process.env.VERSION === "0.9.73" ? "0.9.72" : undefined,
+					});
+					if (reconnect || mode !== "predecessor") await verifyLxk({ view, invoke, waitFor, mode });
+				}
+				if (reconnect && mode === "predecessor") await seedOfficialOldTimer(view);
+				if (reconnect && upgraded) await verifyOfficialTimer(view, automatic);
+				if (automatic) {
+					await invoke(view, "coopanion_control", { action: "visibility", data: { mode: "hide" } });
+					const file = join(process.env.APPDATA, "com.heyyczer.dynamicisland", "settings.json");
+					await waitFor(
+						async () => JSON.parse(await readFile(file, "utf8"))["coopanion.manualHidden"] === true,
+						"manual hide is saved for the next real native start",
+					);
+				}
+				if (mode === "predecessor" && process.env.ISLAND_QA_KEEP_PREDECESSOR_PET === "true") {
+					const snapshot = await invoke(view, "coopanion_control", { action: "state", data: {} });
+					assert.equal(
+						snapshot?.figure,
+						"lxk",
+						"old managed pet still live and authenticated before updater-equivalent exit",
+					);
+					const fingerprint = () =>
+						execFileSync(
+							"powershell.exe",
+							["-NoProfile", "-NonInteractive", "-File", "scripts/verify-pet-process.ps1"],
+							{
+								encoding: "utf8",
+								windowsHide: true,
+							},
+						).trim();
+					const before = fingerprint();
+					const exited = once(child, "exit");
+					// ONLY the disposable Island GUI. Its already-running pet and Core
+					// are not terminated, matching the old updater's skipped Rust hook.
+					assert(child.kill(), "legacy Island host exited without its Rust shutdown hook");
+					await exited;
+					oldHostExitedWithoutStoppingPet = true;
+					console.log("Legacy managed pet active immediately before abrupt host exit:", before);
+					try {
+						console.log("Legacy managed pet remains after Island exits:", fingerprint());
+					} catch {
+						console.log("Legacy managed pet left on its own after Island exited");
+					}
+				} else {
+					await invoke(view, "coopanion_control", { action: "stop", data: {} });
+				}
+				if (process.env.VERSION === "0.9.73" && mode !== "predecessor") {
+					execFileSync(
+						"powershell.exe",
+						["-NoProfile", "-NonInteractive", "-File", "scripts/verify-pet-process.ps1", "-ExpectNone"],
+						{ windowsHide: true },
+					);
+					console.log("Verified owned launcher stopped without leaving the renderer behind");
+				}
 			}
+			assert.equal(
+				await readFile(join(process.env.APPDATA, "com.heyyczer.dynamicisland", "pet-setup.pending")).then(
+					() => true,
+					() => false,
+				),
+				false,
+			);
+			console.log("Pet edition Windows acceptance passed:", mode);
+		} finally {
+			view.close();
 		}
-		assert.equal(
-			await readFile(join(process.env.APPDATA, "com.heyyczer.dynamicisland", "pet-setup.pending")).then(
-				() => true,
-				() => false,
-			),
-			false,
-		);
-		console.log("Pet edition Windows acceptance passed:", mode);
 	} finally {
-		view.close();
+		if (!oldHostExitedWithoutStoppingPet && child.pid && child.exitCode === null)
+			try {
+				execFileSync(
+					join(process.env.SystemRoot, "System32", "taskkill.exe"),
+					["/PID", String(child.pid), "/T", "/F"],
+					{
+						stdio: "ignore",
+					},
+				);
+			} catch {}
 	}
-} finally {
-	if (child.pid && child.exitCode === null)
-		try {
-			execFileSync(join(process.env.SystemRoot, "System32", "taskkill.exe"), ["/PID", String(child.pid), "/T", "/F"], {
-				stdio: "ignore",
-			});
-		} catch {}
 }
+await runFixture();

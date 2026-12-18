@@ -24,7 +24,7 @@ if ($upgrade) {
   $pet = Join-Path $env:RUNNER_TEMP "Island-Pet-official-$oldVersion.exe"
   curl.exe --retry 3 -fLsS "https://github.com/shawn89890916/windows-dynamic-island/releases/download/v$oldVersion/Dynamic.Island.Pet-Setup.exe" -o $pet
   if ((Get-FileHash -LiteralPath $pet).Hash -ne $oldHash) { throw 'Wrong official Pet predecessor' }
-  $modes = @('predecessor','again','disabled')
+  $modes = if ($env:ISLAND_QA_EXPECT_LEGACY_HOLD -eq 'true') { @('predecessor','again') } else { @('predecessor','again','disabled') }
 } else {
   $modes = @('restricted','invalid','fresh','again','disabled')
 }
@@ -73,7 +73,7 @@ foreach ($mode in $modes) {
   & $launcher.FullName --integrity Medium --direct node.exe scripts/verify-pet-edition.mjs $mode
   if ($LASTEXITCODE) { throw "Pet mode failed: $mode" }
   Start-Sleep -Seconds 3
-  if ($mode -eq 'again' -and $env:ISLAND_QA_AUTOMATIC_UPDATE -eq 'true') {
+  if ($mode -eq 'again' -and $env:ISLAND_QA_AUTOMATIC_UPDATE -eq 'true' -and $env:ISLAND_QA_EXPECT_LEGACY_HOLD -ne 'true') {
     & $launcher.FullName --integrity Medium --direct node.exe scripts/verify-pet-edition.mjs hidden-restart
     if ($LASTEXITCODE) { throw 'Manually hidden pet auto-start guard failed' }
     Start-Sleep -Seconds 3

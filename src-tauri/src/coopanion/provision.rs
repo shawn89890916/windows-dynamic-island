@@ -35,6 +35,8 @@ const MAX_EXPANDED: u64 = 900 * 1024 * 1024;
 const MAX_ENTRIES: usize = 7000;
 const PLUGIN_SHA: &str = "e0001aba6375b9b5c8619fd10a1363d4b40eee3bc9280b3b124474a266cce669";
 static INSTALL: Mutex<()> = Mutex::new(());
+static LEGACY_WATCH_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub(super) const LEGACY_HELD: &str = "legacy-managed-in-use";
 static RUNTIME_SWAP: Mutex<()> = Mutex::new(());
 const PATCHES: &[(&str, &[u8])] = &[
     ("web/kit/body.js", include_bytes!("../../coopanion-runtime/web/kit/body.js")),
@@ -185,6 +187,9 @@ const PATCHES: &[(&str, &[u8])] = &[
 ];
 pub(super) fn guard() -> Result<std::sync::MutexGuard<'static, ()>, String> {
     INSTALL.try_lock().map_err(|_| "Desktop pet update in progress".into())
+}
+pub(super) fn pinned_legacy_0972(tree: &str) -> bool {
+    matches!(tree, NATIVE_TREE_0972 | PET_TREE_0972)
 }
 pub(super) fn cooperative_tree(tree: &str) -> bool {
     matches!(tree, NATIVE_TREE | PET_TREE)
@@ -596,7 +601,48 @@ pub(super) async fn auto_update(app: tauri::AppHandle) -> Result<(), String> {
         return Ok(());
     }
     let root = app.path().app_local_data_dir().map_err(|_| "disk")?.join("coopanion");
-    provision_runtime(app, root, "update".into(), None, true).await.map(|_| ())
+    let result = provision_runtime(app.clone(), root.clone(), "update".into(), None, true).await;
+    if result.as_deref() == Err(LEGACY_HELD) {
+        watch_legacy_release(app, root);
+    }
+    result.map(|_| ())
+}
+
+/// Legacy packages do not understand the cooperative request. Watch only
+/// the exact managed runtime already found locked; never signal any process.
+fn watch_legacy_release(app: tauri::AppHandle, root: PathBuf) {
+    use std::sync::atomic::Ordering;
+    if LEGACY_WATCH_ACTIVE.swap(true, Ordering::AcqRel) {
+        return;
+    }
+    struct WatchSlot;
+    impl Drop for WatchSlot {
+        fn drop(&mut self) {
+            LEGACY_WATCH_ACTIVE.store(false, Ordering::Release);
+        }
+    }
+    tauri::async_runtime::spawn(async move {
+        let _slot = WatchSlot;
+        let target = root.join("portable");
+        for _ in 0..120 {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            if !automatic_allowed(&app) {
+                return;
+            }
+            let path = target.clone();
+            let check = tauri::async_runtime::spawn_blocking(move || super::managed_executable_open(&path)).await;
+            if !matches!(check, Ok(false)) {
+                continue;
+            }
+            // The normal swap re-verifies package bytes and rechecks process
+            // locks under INSTALL; no snapshot state or profile is rewritten.
+            let result = provision_runtime(app.clone(), root.clone(), "update".into(), None, true).await;
+            match result.as_deref() {
+                Err("busy" | LEGACY_HELD) => {}
+                _ => return,
+            }
+        }
+    });
 }
 
 async fn provision_runtime(
@@ -608,6 +654,7 @@ async fn provision_runtime(
 ) -> Result<String, String> {
     let target = root.join("portable");
     let resume = app.clone();
+    let change = app.clone();
     let updating = action == "update";
     let result = tauri::async_runtime::spawn_blocking(move || -> Result<String, &'static str> {
         let _guard = INSTALL.try_lock().map_err(|_| "busy")?;
@@ -621,6 +668,9 @@ async fn provision_runtime(
         if matches!(existing.as_deref(), Some(NATIVE_TREE | PET_TREE)) { return Ok("present".into()); }
         if existing.as_deref().is_some_and(|t| !needs_update(t)) { return Err("existing-invalid"); }
         if existing.is_some() != (action == "update") { return Err("existing-invalid"); }
+        if existing.as_deref().is_some_and(pinned_legacy_0972) && super::managed_executable_open(&target) {
+            return Err(LEGACY_HELD);
+        }
         fs::create_dir_all(&root).map_err(disk_error)?;
         if !directory(&root) { return Err("disk"); }
         let backup = root.join("portable.previous");
@@ -697,12 +747,24 @@ async fn provision_runtime(
     if updating && !matches!(result.as_deref(), Ok("skipped")) {
         let _ = tauri::async_runtime::spawn_blocking(move || super::resume_after_provision(&resume)).await;
     }
+    if matches!(result.as_deref(), Ok("updated")) {
+        let _ = change.emit("coopanion://component-updated", ());
+    }
     result
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn legacy_recovery_only_classifies_the_exact_two_0972_trees() {
+        assert!(pinned_legacy_0972(NATIVE_TREE_0972));
+        assert!(pinned_legacy_0972(PET_TREE_0972));
+        for other in [PACKAGE_TREE, NATIVE_TREE, PET_TREE, NATIVE_TREE_0971, PET_TREE_0971, "unverified"] {
+            assert!(!pinned_legacy_0972(other));
+        }
+    }
+
     #[test]
     fn status_inventory_waits_for_the_swap() {
         let root = tempfile::tempdir().unwrap();
