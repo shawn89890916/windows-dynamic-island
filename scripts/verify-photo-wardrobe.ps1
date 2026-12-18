@@ -13,6 +13,8 @@ using System.Runtime.InteropServices;
 public static class IslandPhotoQAMouse {
   [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern System.IntPtr GetWindow(System.IntPtr window, uint command);
+  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr window, out uint process);
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(System.IntPtr window, System.Text.StringBuilder output, int maximum);
   [DllImport("user32.dll")] public static extern System.IntPtr GetLastActivePopup(System.IntPtr window);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr window);
   [DllImport("user32.dll")] public static extern System.IntPtr GetAncestor(System.IntPtr window, uint flags);
@@ -71,6 +73,39 @@ function Need([scriptblock] $Probe, [string] $What, [int] $Seconds = 25) {
           }
         }
       })
+      $activeOwnerChain = @()
+      $current = $active
+      $wardrobeHwnd = [IntPtr]$wardrobe.Current.NativeWindowHandle
+      for ($depth=0; $current -ne [IntPtr]::Zero -and $depth -lt 8; $depth++) {
+        $classBuffer = [Text.StringBuilder]::new(128)
+        $null = [IslandPhotoQAMouse]::GetClassName($current, $classBuffer, 128)
+        [uint32]$processId = 0
+        $null = [IslandPhotoQAMouse]::GetWindowThreadProcessId($current, [ref]$processId)
+        $ax = [Windows.Automation.AutomationElement]::FromHandle($current)
+        $roles = @()
+        if ($ax) {
+          $roles = @($ax.FindAll($desc,$all) | Where-Object {
+            $_.Current.AutomationId -in @('1','2','1148') -or
+            $_.Current.Name -in @('Open','File name:','Cancel','Choose a photo')
+          } | Select-Object -First 16 | ForEach-Object {
+            [pscustomobject]@{
+              role = $_.Current.ControlType.ProgrammaticName
+              pickerId = $_.Current.AutomationId -in @('1','2','1148')
+              open = ($_.Current.Name -eq 'Open')
+              visible = !$_.Current.IsOffscreen
+            }
+          })
+        }
+        $activeOwnerChain += [pscustomobject]@{
+          windowClass = $classBuffer.ToString()
+          exactWardrobe = $current -eq $wardrobeHwnd
+          wardrobeProcess = $processId -eq $wardrobe.Current.ProcessId
+          lastWardrobePopup = $current -eq [IslandPhotoQAMouse]::GetLastActivePopup($wardrobeHwnd)
+          pickerSemantics = $roles
+        }
+        $current = [IslandPhotoQAMouse]::GetWindow($current,4)
+      }
+      Write-Host ("Native picker verified owner chain diagnostics: " + (ConvertTo-Json -InputObject $activeOwnerChain -Depth 6 -Compress))
       $diagnostics = [pscustomobject]@{
         activeClass = $entry.Current.ClassName
         focusType = $focus.Current.ControlType.ProgrammaticName
