@@ -2,18 +2,18 @@ name: Island 0.9.74 · signed Windows stable candidate (artifact only)
 
 on:
   push:
-    branches: [review/island-music-0974]
+    branches: [review/island-photo-parity-0974]
 
 permissions:
   contents: read
 
 concurrency:
-  group: coopanion-native-0974-legacy-recovery-candidate
+  group: coopanion-native-0974-photo-parity
   cancel-in-progress: true
 
 env:
   VERSION: "0.9.74"
-  BETA_SIDECAR_TREE_SHA256: 5c43a78b5c59f5ddf230ab702d489483789c8d1a6d22e3fd88b4aad8f5fa504e
+  BETA_SIDECAR_TREE_SHA256: 026095b784f2718204ee373014dd2a85f6143bc26c93fcc6c32be9209892ce39
   ISLAND_COOPANION_STOCK_EXE_SHA256: dcacf72dd3cf8451c08f8cc4db9db69dc9cf9679de6ec688e94e3ba7726047e8
   ISLAND_COOPANION_STOCK_WHALE_TREE_SHA256: cadedac7f7eb71a0782cc365fdc6f962df921b7b6614b98962f3365a4af9f7e2
   SOURCE_SHA: ${{ github.sha }}
@@ -22,7 +22,7 @@ env:
 jobs:
   build:
     name: Sign host candidate, never publish
-    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/island-music-0974' && github.event.after == github.sha && github.event.deleted == false && github.event.forced == false
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/island-photo-parity-0974' && github.event.after == github.sha && github.event.deleted == false && github.event.forced == false
     environment: windows-signed-candidate
     runs-on: windows-latest
     timeout-minutes: 45
@@ -31,6 +31,8 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Verify parity with current public standalone Windows release
+        run: python scripts/stage-photo-parity.py --check-channel
       - uses: oven-sh/setup-bun@v2
       - name: Install pinned Rust toolchain
         working-directory: src-tauri

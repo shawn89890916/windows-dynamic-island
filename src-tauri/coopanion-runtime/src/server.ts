@@ -47,6 +47,7 @@ const MIME: Record<string, string> = {
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.webp': 'image/webp',
+  '.wasm': 'application/wasm',
   '.json': 'application/json; charset=utf-8',
   '.ogg': 'audio/ogg',
   '.mp3': 'audio/mpeg',
@@ -62,6 +63,17 @@ const PORT_ATTEMPTS = 10;
 const PACK_CSP = "sandbox allow-scripts; default-src 'none'";
 /** The pages' own CSP. */
 const PAGE_CSP = "default-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://127.0.0.1:* ws://localhost:*; img-src 'self' data:; media-src 'self' blob:; worker-src 'self' blob:; frame-ancestors 'self' http://127.0.0.1:* http://localhost:*";
+/** Photo cutout is a dedicated offline worker. Do not extend the wardrobe or figure sandbox's CSP. */
+const PHOTO_CUTOUT_WORKER = '/web/photo-pet-cutout-worker.js';
+function photoCutoutCsp(self: string): string {
+  const assets = self + '/web/photo-cutout/';
+  return [
+    "default-src 'none'",
+    `script-src ${assets}vision.js ${assets}vision_wasm_internal.js 'wasm-unsafe-eval'`,
+    `connect-src ${assets}vision_wasm_internal.wasm ${assets}selfie.tflite`,
+    "base-uri 'none'", "frame-ancestors 'none'",
+  ].join('; ');
+}
 /** What a watching pet page may still send: input that is the person's whichever page it came from. */
 const WATCHER_MESSAGES = new Set(['text', 'prefs', 'control']);
 
@@ -386,6 +398,7 @@ export class PetServer {
     const full = normalize(join(root, file));
     if (!full.startsWith(root)) { res.writeHead(403).end(); return; }
     if (PAGES[path]) return this.sendPage(res, full);
+    if (path === PHOTO_CUTOUT_WORKER) return this.sendFile(res, full, photoCutoutCsp(`http://${req.headers.host}`));
     return this.sendFile(res, full, null, path.startsWith('/web/') && req.headers.origin === 'null');
   }
 

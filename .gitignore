@@ -14,3 +14,25 @@ src-tauri/gen
 website/.astro/
 
 .astro
+
+# Photo DIY is staged from the released standalone distribution after verifying its SHA256.
+src-tauri/coopanion-runtime/web/dress.css
+src-tauri/coopanion-runtime/web/dress.js
+src-tauri/coopanion-runtime/web/photo-cutout/LICENSE.txt
+src-tauri/coopanion-runtime/web/photo-cutout/NOTICE.txt
+src-tauri/coopanion-runtime/web/photo-cutout/selfie.tflite
+src-tauri/coopanion-runtime/web/photo-cutout/vision.js
+src-tauri/coopanion-runtime/web/photo-cutout/vision_wasm_internal.js
+src-tauri/coopanion-runtime/web/photo-cutout/vision_wasm_internal.wasm
+src-tauri/coopanion-runtime/web/photo-pet-archive.js
+src-tauri/coopanion-runtime/web/photo-pet-bodies/README.txt
+src-tauri/coopanion-runtime/web/photo-pet-bodies/idle.webp
+src-tauri/coopanion-runtime/web/photo-pet-bodies/jump.webp
+src-tauri/coopanion-runtime/web/photo-pet-bodies/walk-a.webp
+src-tauri/coopanion-runtime/web/photo-pet-bodies/walk-b.webp
+src-tauri/coopanion-runtime/web/photo-pet-bodies/wave.webp
+src-tauri/coopanion-runtime/web/photo-pet-cutout-worker.js
+src-tauri/coopanion-runtime/web/photo-pet-cutout.js
+src-tauri/coopanion-runtime/web/photo-pet-install.js
+src-tauri/coopanion-runtime/web/photo-pet-maker.css
+src-tauri/coopanion-runtime/web/photo-pet-maker.js

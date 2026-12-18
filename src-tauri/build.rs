@@ -3,6 +3,14 @@ use std::path::Path;
 use serde_json::{Map, Value};
 
 fn main() {
+    if std::env::var_os("CARGO_FEATURE_COOPANION").is_some() {
+        println!("cargo:rerun-if-changed=coopanion-runtime/photo-release.lock.json");
+        println!("cargo:rerun-if-changed=../scripts/stage-photo-parity.py");
+        let py = if cfg!(windows) { "python" } else { "python3" };
+        let ok = std::process::Command::new(py).arg("../scripts/stage-photo-parity.py").status()
+            .expect("Python 3 is required to stage release-pinned standalone wardrobe assets");
+        assert!(ok.success(), "Could not stage verified offline photo DIY assets");
+    }
     embed_locales();
     embed_identifier();
     println!("cargo:rerun-if-changed=app.manifest");

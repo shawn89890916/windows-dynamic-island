@@ -12,9 +12,11 @@ use tauri::{Emitter, Manager, WebviewWindow};
 
 const PACKAGE_URL: &str = "https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.58/Coopanion-0.2.28-starry-wolf-win-x64-portable.zip";
 const PACKAGE_SHA: &str = "38f6c618e845864b0dcddad1193c84802ca624f4176bf9dc348b4154e0317631";
-const NATIVE_TREE: &str = "5c43a78b5c59f5ddf230ab702d489483789c8d1a6d22e3fd88b4aad8f5fa504e";
+const NATIVE_TREE: &str = "026095b784f2718204ee373014dd2a85f6143bc26c93fcc6c32be9209892ce39";
+pub(super) const NATIVE_TREE_0973: &str = "5c43a78b5c59f5ddf230ab702d489483789c8d1a6d22e3fd88b4aad8f5fa504e";
 pub(super) const NATIVE_TREE_0972: &str = "99e6c494b159628b43f27009a1c7bdd6c77933489789b54f9e292f11121e5d03";
-pub(super) const PET_TREE: &str = "74f012d5868600cc19571505e9d9099dfa3aa9f8afce12cfcc3efc48ac0f1538";
+pub(super) const PET_TREE: &str = "b21bea5384ea9d1f5597ee8e920237403fa36f715999b8005e823080101db82d";
+pub(super) const PET_TREE_0973: &str = "74f012d5868600cc19571505e9d9099dfa3aa9f8afce12cfcc3efc48ac0f1538";
 pub(super) const PET_TREE_0972: &str = "2955b2a06b7de42d49f0acb9cdc299cdf62b479423a63433b3ee2f1e5c592e50";
 pub(super) const NATIVE_TREE_0971: &str = "1e974ff54b36ef31d56e76f3dfc7f3e7cfb130a9c2d02e54648b4cd874464072";
 pub(super) const PET_TREE_0971: &str = "aaa1fc1019a53d23014377a8b85908a25eab6a18b3743a839cac88ee59126072";
@@ -39,6 +41,26 @@ static LEGACY_WATCH_ACTIVE: std::sync::atomic::AtomicBool = std::sync::atomic::A
 pub(super) const LEGACY_HELD: &str = "legacy-managed-in-use";
 static RUNTIME_SWAP: Mutex<()> = Mutex::new(());
 const PATCHES: &[(&str, &[u8])] = &[
+    ("web/dress.css", include_bytes!("../../coopanion-runtime/web/dress.css")),
+    ("web/dress.js", include_bytes!("../../coopanion-runtime/web/dress.js")),
+    ("web/photo-cutout/LICENSE.txt", include_bytes!("../../coopanion-runtime/web/photo-cutout/LICENSE.txt")),
+    ("web/photo-cutout/NOTICE.txt", include_bytes!("../../coopanion-runtime/web/photo-cutout/NOTICE.txt")),
+    ("web/photo-cutout/selfie.tflite", include_bytes!("../../coopanion-runtime/web/photo-cutout/selfie.tflite")),
+    ("web/photo-cutout/vision.js", include_bytes!("../../coopanion-runtime/web/photo-cutout/vision.js")),
+    ("web/photo-cutout/vision_wasm_internal.js", include_bytes!("../../coopanion-runtime/web/photo-cutout/vision_wasm_internal.js")),
+    ("web/photo-cutout/vision_wasm_internal.wasm", include_bytes!("../../coopanion-runtime/web/photo-cutout/vision_wasm_internal.wasm")),
+    ("web/photo-pet-archive.js", include_bytes!("../../coopanion-runtime/web/photo-pet-archive.js")),
+    ("web/photo-pet-bodies/README.txt", include_bytes!("../../coopanion-runtime/web/photo-pet-bodies/README.txt")),
+    ("web/photo-pet-bodies/idle.webp", include_bytes!("../../coopanion-runtime/web/photo-pet-bodies/idle.webp")),
+    ("web/photo-pet-bodies/jump.webp", include_bytes!("../../coopanion-runtime/web/photo-pet-bodies/jump.webp")),
+    ("web/photo-pet-bodies/walk-a.webp", include_bytes!("../../coopanion-runtime/web/photo-pet-bodies/walk-a.webp")),
+    ("web/photo-pet-bodies/walk-b.webp", include_bytes!("../../coopanion-runtime/web/photo-pet-bodies/walk-b.webp")),
+    ("web/photo-pet-bodies/wave.webp", include_bytes!("../../coopanion-runtime/web/photo-pet-bodies/wave.webp")),
+    ("web/photo-pet-cutout-worker.js", include_bytes!("../../coopanion-runtime/web/photo-pet-cutout-worker.js")),
+    ("web/photo-pet-cutout.js", include_bytes!("../../coopanion-runtime/web/photo-pet-cutout.js")),
+    ("web/photo-pet-install.js", include_bytes!("../../coopanion-runtime/web/photo-pet-install.js")),
+    ("web/photo-pet-maker.css", include_bytes!("../../coopanion-runtime/web/photo-pet-maker.css")),
+    ("web/photo-pet-maker.js", include_bytes!("../../coopanion-runtime/web/photo-pet-maker.js")),
     ("web/kit/body.js", include_bytes!("../../coopanion-runtime/web/kit/body.js")),
     ("web/raster-gait.js", include_bytes!("../../coopanion-runtime/web/raster-gait.js")),
     ("web/ruian-wolf/pet_sleepy.png", include_bytes!("../../coopanion-runtime/web/ruian-wolf/pet-sleepy-crest.png")),
@@ -192,7 +214,7 @@ pub(super) fn pinned_legacy_0972(tree: &str) -> bool {
     matches!(tree, NATIVE_TREE_0972 | PET_TREE_0972)
 }
 pub(super) fn cooperative_tree(tree: &str) -> bool {
-    matches!(tree, NATIVE_TREE | PET_TREE)
+    matches!(tree, NATIVE_TREE | PET_TREE | NATIVE_TREE_0973 | PET_TREE_0973)
 }
 
 fn apply_native(root: &Path) -> Result<(), &'static str> {
@@ -207,10 +229,11 @@ fn apply_native(root: &Path) -> Result<(), &'static str> {
     let module = root.join("resources/app/node_modules/cortico-world-desktop-pet");
     fs::create_dir_all(module.join("web/lxk/poses")).map_err(disk_error)?;
     fs::create_dir_all(module.join("web/yyq/poses")).map_err(disk_error)?;
+    for dir in ["web/photo-cutout","web/photo-pet-bodies"] { fs::create_dir_all(module.join(dir)).map_err(disk_error)?; }
     for &(relative, bytes) in PATCHES {
         fs::write(module.join(relative), bytes).map_err(disk_error)?;
     }
-    let expected = if matches!(source.as_str(), PET_TREE_PRE_LXK | PET_TREE_PRE_BADGE | PET_TREE_PRE_YYQ | PET_TREE_0970 | PET_TREE_0971 | PET_TREE_0972) { PET_TREE } else { NATIVE_TREE };
+    let expected = if matches!(source.as_str(), PET_TREE_PRE_LXK | PET_TREE_PRE_BADGE | PET_TREE_PRE_YYQ | PET_TREE_0970 | PET_TREE_0971 | PET_TREE_0972 | PET_TREE_0973) { PET_TREE } else { NATIVE_TREE };
     if !portable_tree(root).is_ok_and(|tree| tree == expected) {
         return Err("checksum");
     }
@@ -239,7 +262,7 @@ pub(super) fn needs_update(tree: &str) -> bool {
     is_patch_source(tree) || tree == super::LEGACY_COO_TREE_SHA256
 }
 fn is_patch_source(tree: &str) -> bool {
-    matches!(tree, PACKAGE_TREE | NATIVE_TREE_0972 | PET_TREE_0972 | NATIVE_TREE_0971 | PET_TREE_0971 | NATIVE_TREE_0970 | PET_TREE_0970 | NATIVE_TREE_PRE_YYQ | PET_TREE_PRE_YYQ | NATIVE_TREE_PRE_BADGE | PET_TREE_PRE_BADGE | NATIVE_TREE_PRE_LXK | PET_TREE_PRE_LXK | PREVIOUS_NATIVE_TREE | NATIVE_TREE_0962 | NATIVE_TREE_0961)
+    matches!(tree, PACKAGE_TREE | NATIVE_TREE_0973 | PET_TREE_0973 | NATIVE_TREE_0972 | PET_TREE_0972 | NATIVE_TREE_0971 | PET_TREE_0971 | NATIVE_TREE_0970 | PET_TREE_0970 | NATIVE_TREE_PRE_YYQ | PET_TREE_PRE_YYQ | NATIVE_TREE_PRE_BADGE | PET_TREE_PRE_BADGE | NATIVE_TREE_PRE_LXK | PET_TREE_PRE_LXK | PREVIOUS_NATIVE_TREE | NATIVE_TREE_0962 | NATIVE_TREE_0961)
 }
 fn disk_error(e: io::Error) -> &'static str {
     match e.raw_os_error() {
