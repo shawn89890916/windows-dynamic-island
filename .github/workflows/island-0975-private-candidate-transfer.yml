@@ -1,0 +1,79 @@
+name: Privately re-seal exact Island Windows acceptance installer
+on:
+  push:
+    branches: [review/island-0975-private-transfer]
+permissions:
+  contents: read
+  actions: read
+env:
+  VERSION: "0.9.75"
+  SOURCE_SHA: "ac36e2603513bcb3587b46f733438408b370a896"
+  ARTIFACT_ID: "17216761790"
+  ARTIFACT_DIGEST: "dbe2a3570ee1c4acd8f3348ad2a56e3fa3674b36237345dcdd6282b0b2ebe32a"
+  RECEIPT_SHA256: "7e1e6cd633868da03f7f972331f5e0f704b5d11cec27790c1ff9745d59dceb05"
+jobs:
+  seal-for-disposable-test:
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/island-0975-private-transfer' && github.event.after == github.sha && github.event.deleted == false && github.event.forced == false
+    runs-on: ubuntu-latest
+    environment: windows-signed-candidate
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - name: Verify existing sealed candidate and re-encrypt the exact Pet installer
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          repo="$GITHUB_REPOSITORY"
+          [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
+          gh api "repos/$repo/actions/artifacts/$ARTIFACT_ID" | jq -e --arg sha "$SOURCE_SHA" --arg digest "sha256:$ARTIFACT_DIGEST" '.expired == false and .workflow_run.head_sha == $sha and .workflow_run.id == 50272680925 and .digest == $digest' >/dev/null
+          gh api "repos/$repo/actions/artifacts/$ARTIFACT_ID/zip" > sealed.zip
+          printf '%s  sealed.zip\n' "$ARTIFACT_DIGEST" | sha256sum -c -
+          unzip -q sealed.zip -d sealed
+          node scripts/seal-release-candidate.mjs unseal sealed candidate "$VERSION" "$SOURCE_SHA" "$repo"
+          receipt="$(node scripts/release-candidate.mjs verify candidate "$VERSION" "$SOURCE_SHA" "$repo")"
+          [[ "$receipt" == "$RECEIPT_SHA256" ]]
+          cat > recipient.crt <<'ISLAND_RECIPIENT'
+          -----BEGIN CERTIFICATE-----
+          MIIEOzCCAqOgAwIBAgIUBDFQHXAHWFGZUfUycroEufKEap0wDQYJKoZIhvcNAQEL
+          BQAwLTErMCkGA1UEAwwiSXNvbGF0ZWQgSXNsYW5kIFdpbmRvd3MgYWNjZXB0YW5j
+          ZTAeFw0yNjEyMTgxMTEzMjhaFw0yNzAxMDExMTEzMjhaMC0xKzApBgNVBAMMIklz
+          b2xhdGVkIElzbGFuZCBXaW5kb3dzIGFjY2VwdGFuY2UwggGiMA0GCSqGSIb3DQEB
+          AQUAA4IBjwAwggGKAoIBgQDiMJbiFBCCiSauq5orgkicphnpW0N60a45jnMSatey
+          rdGC78w1S7bOBEZqtkH0E3X6cMUUKvlORFw6ubRJLDO2gt1uaXaXEHB3mHqXJKer
+          9JAnrj9ARrGMJqdGorvmqlzwnrBywVbeemE5hp9+y0AWqYLLuOFCpLlEHjt/IMWv
+          Di2FI9vPnihLGYovjwfwZwXvV0fzM2OxIwKvTVAu8YABhD3xtG+nZW83mLvqGv4M
+          IzL1G6wLF0bxGidUCffsTCBUrlASZ88RTVz5/WiGt30S48Wl1KNexF0j3ZfdmlZU
+          DeZKMgzPDzjnCUcxzwkBPgyHhrlBOXfRmV3xA1n6LW1LcOqOyuhKABZcZd9swPmM
+          SKQ457csoQmchnYvpkRXh6bRFebOpqmvQGbjQL7WUaHXDGvcQ6c1oj310dilfkaf
+          XYq/bOPM2n9ODuYAXhXqYSQWmrFNruJfL6kUO5HYwT+Exk7fPPl6s09y0E2Bbbqk
+          PQFtIScGL4T9U9x6iCZGRLkCAwEAAaNTMFEwHQYDVR0OBBYEFOCEvyFccePYBXNK
+          xMnc14G18ModMB8GA1UdIwQYMBaAFOCEvyFccePYBXNKxMnc14G18ModMA8GA1Ud
+          EwEB/wQFMAMBAf8wDQYJKoZIhvcNAQELBQADggGBAJddcpa4z8ZahsCeTkVzaOrz
+          WthSqpuzr9FIISfy6p8n2uesMGi0J0OPgwpLyUGO+N2Z/Sv3Qet+dCH3AZ4lEOMy
+          E1n2m6KCx69JmbfupiiDIKj9EsJC0EpW/ulnTT7zCNZ2jDhvPW6qu/oYvA/ddLhR
+          5d9MKbqnHeAwulDmDv6wjh9LhmY+xNfrxHFJq91rXHiRzCiCwMPlVoDGYGnQ5UiU
+          /gpNWxZX+DmyNPnDk3IUAhYFiWo3VM1P1juwmqe0xp+MxGbQH4oG+Oa6sxirXrd1
+          6sG0/5nLbILvx1CiXztIB2Q2GyI/fzqhZCQDofCY7st28sO7UZeFSPzjXqT6aeEm
+          tFTpVqJxeHa+1612X9Cx8FWy/QYH3R9vJ2Ez2jF57pA6sJ5H410CTH4NajTn30zh
+          JoIxcbdDYXmJaXRRQUBzqFsRhRrZ4Uqh2xSX0KT86w7tpdH1S0s/xKcl3JTHHvcw
+          Hya65B+5x/MW/O7Dprdl8uYQXaig/flo2m6SxbHpBg==
+          -----END CERTIFICATE-----
+          ISLAND_RECIPIENT
+          tar -C candidate -cf - candidate.json Dynamic.Island.Pet-Setup.exe Dynamic.Island.Pet-Setup.exe.sig |
+            openssl cms -encrypt -binary -aes-256-gcm -outform DER -out pet-test-transfer.cms recipient.crt
+          test -s pet-test-transfer.cms
+          sha256sum pet-test-transfer.cms
+      - uses: actions/upload-artifact@v4
+        with:
+          name: island-ac36e26-encrypted-test-transfer
+          path: pet-test-transfer.cms
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
