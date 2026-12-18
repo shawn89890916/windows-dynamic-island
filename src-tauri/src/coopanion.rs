@@ -312,7 +312,7 @@ const LEGACY_COO_TREE_SHA256: &str =
     "de4e08338d87baeeafde058a737346d6ed8a8858bd232572fa04f271d58bcde7";
 
 fn approved_portable_tree(actual: &str, expected: &str) -> bool {
-    actual == expected || matches!(actual, provision::PET_TREE | provision::NATIVE_TREE_0972 | provision::PET_TREE_0972 | provision::NATIVE_TREE_0971 | provision::PET_TREE_0971 | provision::NATIVE_TREE_0970 | provision::PET_TREE_0970 | provision::NATIVE_TREE_PRE_YYQ | provision::PET_TREE_PRE_YYQ | provision::NATIVE_TREE_PRE_BADGE | provision::PET_TREE_PRE_BADGE | provision::NATIVE_TREE_PRE_LXK | provision::PET_TREE_PRE_LXK) || actual == LEGACY_COO_TREE_SHA256 || actual == provision::PACKAGE_TREE
+    actual == expected || matches!(actual, provision::PET_TREE | provision::PET_TREE_0974 | provision::NATIVE_TREE_0974 | provision::NATIVE_TREE_0972 | provision::PET_TREE_0972 | provision::NATIVE_TREE_0971 | provision::PET_TREE_0971 | provision::NATIVE_TREE_0970 | provision::PET_TREE_0970 | provision::NATIVE_TREE_PRE_YYQ | provision::PET_TREE_PRE_YYQ | provision::NATIVE_TREE_PRE_BADGE | provision::PET_TREE_PRE_BADGE | provision::NATIVE_TREE_PRE_LXK | provision::PET_TREE_PRE_LXK) || actual == LEGACY_COO_TREE_SHA256 || actual == provision::PACKAGE_TREE
 }
 
 #[cfg(test)]

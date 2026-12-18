@@ -45,7 +45,8 @@ async function connect(page) {
 					if (response.error || response.result?.exceptionDetails)
 						reject(
 							Error(
-								response.result?.exceptionDetails?.exception?.description ??
+								response.result?.exceptionDetails?.exception?.value ??
+									response.result?.exceptionDetails?.exception?.description ??
 									response.error?.message ??
 									"WebView evaluation failed",
 							),
@@ -310,7 +311,12 @@ async function runFixture() {
 							await lastSeen();
 							if ((await digest(module)) !== wanted) return false;
 							const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
-							return state?.visibilityMemoryV1 && !state.hidden && state.figure === expectedFigure;
+							return (
+								state?.visibilityMemoryV1 &&
+								!state.hidden &&
+								state.figure === expectedFigure &&
+								(await invoke(view, "coopanion_provision", { action: "status" })) === "present"
+							);
 						},
 						"signed host upgrade auto-applies the verified pet component and reconnects without clicks",
 						210000,
@@ -453,6 +459,10 @@ async function runFixture() {
 					});
 					if (reconnect || mode !== "predecessor") await verifyLxk({ view, invoke, waitFor, mode });
 				}
+				if (!upgraded && mode === "again" && process.env.ISLAND_QA_PHOTO_WARDROBE === "true") {
+					const { verifyIslandPhotos } = await import("./verify-island-photo-wardrobe.mjs");
+					await verifyIslandPhotos({ view, invoke, waitFor });
+				}
 				if (reconnect && mode === "predecessor") await seedOfficialOldTimer(view);
 				if (reconnect && upgraded) await verifyOfficialTimer(view, automatic);
 				if (automatic) {
@@ -495,7 +505,7 @@ async function runFixture() {
 				} else {
 					await invoke(view, "coopanion_control", { action: "stop", data: {} });
 				}
-				if (["0.9.73", "0.9.74"].includes(process.env.VERSION) && mode !== "predecessor") {
+				if (["0.9.73", "0.9.74", "0.9.75"].includes(process.env.VERSION) && mode !== "predecessor") {
 					execFileSync(
 						"powershell.exe",
 						["-NoProfile", "-NonInteractive", "-File", "scripts/verify-pet-process.ps1", "-ExpectNone"],
