@@ -54,7 +54,7 @@ export const musicModule: IslandModule = {
 			icon: <MusicIcon size={16} />,
 			split: music
 				? {
-						icon: <Artwork src={music.thumbnail} size={16} radius={4} />,
+						icon: <Artwork src={music.thumbnail} size={music.thumbnail ? 22 : 16} radius={4} />,
 						value: music.title || music.appName,
 						accent,
 						pulse: music.playing,
