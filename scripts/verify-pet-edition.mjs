@@ -395,7 +395,9 @@ async function runFixture() {
 					if (mode === "predecessor" || upgraded) await badge.testExistingProfile(mode === "predecessor");
 				}
 				if (crest) {
-					await crest.verifyCrest(mode === "predecessor" && process.env.VERSION !== "0.9.73" ? "before" : "after");
+					await crest.verifyCrest(
+						mode === "predecessor" && !["0.9.73", "0.9.74"].includes(process.env.VERSION) ? "before" : "after",
+					);
 					if (mode === "predecessor" || upgraded) await crest.testExistingProfile(mode === "predecessor");
 				}
 				if (yyq) {
@@ -405,7 +407,7 @@ async function runFixture() {
 						invoke,
 						waitFor,
 						mode: reconnect && mode === "predecessor" ? "already-bundled" : mode,
-						baseline: mode === "predecessor" && process.env.VERSION === "0.9.73" ? "0.9.72" : undefined,
+						baseline: mode === "predecessor" ? process.env.ISLAND_QA_PREDECESSOR : undefined,
 					});
 					if (reconnect || mode !== "predecessor") await verifyLxk({ view, invoke, waitFor, mode });
 				}
@@ -451,7 +453,7 @@ async function runFixture() {
 				} else {
 					await invoke(view, "coopanion_control", { action: "stop", data: {} });
 				}
-				if (process.env.VERSION === "0.9.73" && mode !== "predecessor") {
+				if (["0.9.73", "0.9.74"].includes(process.env.VERSION) && mode !== "predecessor") {
 					execFileSync(
 						"powershell.exe",
 						["-NoProfile", "-NonInteractive", "-File", "scripts/verify-pet-process.ps1", "-ExpectNone"],
