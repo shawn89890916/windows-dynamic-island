@@ -13,6 +13,16 @@ using System.Runtime.InteropServices;
 public static class IslandPhotoQAMouse {
   [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern System.IntPtr GetWindow(System.IntPtr window, uint command);
+  [StructLayout(LayoutKind.Sequential)] public struct RECT { public int left, top, right, bottom; }
+  [StructLayout(LayoutKind.Sequential)] public struct GUITHREADINFO {
+    public int cbSize, flags;
+    public System.IntPtr hwndActive, hwndFocus, hwndCapture, hwndMenuOwner, hwndMoveSize, hwndCaret;
+    public RECT rcCaret;
+  }
+  [DllImport("user32.dll")] public static extern bool GetGUIThreadInfo(uint thread, ref GUITHREADINFO info);
+  [DllImport("user32.dll")] public static extern int GetDlgCtrlID(System.IntPtr hwnd);
+  [DllImport("user32.dll")] public static extern bool IsChild(System.IntPtr parent, System.IntPtr child);
+  [DllImport("user32.dll")] public static extern System.IntPtr GetParent(System.IntPtr hwnd);
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(System.IntPtr window, out uint process);
   [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern int GetClassName(System.IntPtr window, System.Text.StringBuilder output, int maximum);
   [DllImport("user32.dll")] public static extern System.IntPtr GetLastActivePopup(System.IntPtr window);
@@ -204,8 +214,21 @@ function SelectPhoto([string] $Label, [string] $Path) {
   [Windows.Forms.SendKeys]::SendWait('%n')
   $hasFilenameFocus = {
     if ([IslandPhotoQAMouse]::GetForegroundWindow() -ne $pickerHandle) { return $false }
-    $focus = [Windows.Automation.AutomationElement]::FocusedElement
-    return $focus -and $focus.Current.AutomationId -eq '1148' -and $focus.Equals($edit)
+    [uint32]$dialogProcess = 0
+    $thread = [IslandPhotoQAMouse]::GetWindowThreadProcessId($pickerHandle, [ref]$dialogProcess)
+    $info = New-Object 'IslandPhotoQAMouse+GUITHREADINFO'
+    $info.cbSize = [Runtime.InteropServices.Marshal]::SizeOf($info)
+    if (!$thread -or ![IslandPhotoQAMouse]::GetGUIThreadInfo($thread,[ref]$info) -or
+        $info.hwndFocus -eq [IntPtr]::Zero -or ![IslandPhotoQAMouse]::IsChild($pickerHandle,$info.hwndFocus)) { return $false }
+    $class = [Text.StringBuilder]::new(80)
+    $null = [IslandPhotoQAMouse]::GetClassName($info.hwndFocus,$class,80)
+    if ($class.ToString() -ne 'Edit') { return $false }
+    $child = $info.hwndFocus
+    for ($depth=0; $depth -lt 5 -and [IslandPhotoQAMouse]::IsChild($pickerHandle,$child); $depth++) {
+      if ([IslandPhotoQAMouse]::GetDlgCtrlID($child) -eq 1148) { return $true }
+      $child = [IslandPhotoQAMouse]::GetParent($child)
+    }
+    return $false
   }
   $null = Need $hasFilenameFocus 'owned native filename field focus after Alt+N'
   [Windows.Forms.SendKeys]::SendWait('^a')
