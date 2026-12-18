@@ -1,0 +1,148 @@
+name: Promote exact verified Island 0.9.74 stable release
+
+# Publish only the immutable signed candidate after all Windows acceptance jobs pass.
+on:
+  push:
+    branches: [review/monitor-bubble-promote-0974-resume]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: island-0974-resume-stable-only
+  cancel-in-progress: false
+
+env:
+  GH_REPO: shawn89890916/windows-dynamic-island
+  CANDIDATE_SHA: b7e7eaa3bdd105b4b2512940a2e89e5290df02d9
+  CANDIDATE_RUN: "50214581843"
+  CHECK_RUN: "50214581816"
+  CANDIDATE_ATTEMPT: "1"
+  ARTIFACT_ID: "17192205073"
+  ARTIFACT_DIGEST: "sha256:e960df05e85d7caf7a6c890e79632bfbd89dc16da5364829b6cc16b75ffc758c"
+  MANIFEST_SHA: d950beda71775c9a0588a5c0dcef1ed764b2d2769af07fe519fa1631c8c76dc2
+  BASE_TAG: v0.9.73
+  BASE_SHA: 7e018aacd756207f4b37b310f97fab392b22a182
+  VERSION: "0.9.74"
+  TAG: v0.9.74
+
+jobs:
+  verify:
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/monitor-bubble-promote-0974-resume' && github.event.after == github.sha && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-latest
+    environment: windows-signed-candidate
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+      - name: Verify all signed candidate and Windows acceptance jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          [[ "$CANDIDATE_SHA" =~ ^[a-f0-9]{40}$ ]]
+          [[ "$MANIFEST_SHA" =~ ^[a-f0-9]{64}$ ]]
+          [[ "$ARTIFACT_DIGEST" =~ ^sha256:[a-f0-9]{64}$ ]]
+          [[ "$ARTIFACT_ID" =~ ^[0-9]+$ ]]
+          [[ "$CANDIDATE_RUN" =~ ^[0-9]+$ ]]
+          [[ "$CHECK_RUN" =~ ^[0-9]+$ ]]
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          gh api "repos/$GH_REPO/actions/runs/$CHECK_RUN" | jq -e --arg sha "$CANDIDATE_SHA" '
+            .head_sha == $sha and .head_branch == "review/monitor-bubble-0974-resume" and .event == "push"
+            and .status == "completed" and .conclusion == "success" and .path == ".github/workflows/check.yml"'
+          gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN" | jq -e --arg sha "$CANDIDATE_SHA" --arg attempt "$CANDIDATE_ATTEMPT" '
+            .head_sha == $sha and .head_branch == "review/monitor-bubble-0974-resume" and .event == "push"
+            and .status == "completed" and .conclusion == "success"
+            and .path == ".github/workflows/island-0974-monitor-candidate.yml" and (.run_attempt|tostring) == $attempt'
+          gh api "repos/$GH_REPO/actions/runs/$CANDIDATE_RUN/attempts/$CANDIDATE_ATTEMPT/jobs?per_page=100" | jq -e '
+            ([.jobs[].conclusion] | length == 7 and all(. == "success"))'
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID" | jq -e \
+            --arg sha "$CANDIDATE_SHA" --arg run "$CANDIDATE_RUN" --arg digest "$ARTIFACT_DIGEST" '
+            .digest == $digest and .expired == false
+            and .name == ("island-0974-signed-host-" + $sha)
+            and .workflow_run.head_sha == $sha and (.workflow_run.id|tostring) == $run'
+          gh run download "$CANDIDATE_RUN" --name "island-0974-signed-host-$CANDIDATE_SHA" --dir sealed
+          node scripts/seal-release-candidate.mjs unseal sealed candidate "$VERSION" "$CANDIDATE_SHA" "$GH_REPO"
+          test "$(node scripts/release-candidate.mjs verify candidate "$VERSION" "$CANDIDATE_SHA" "$GH_REPO")" = "$MANIFEST_SHA"
+          jq -e --arg v "$VERSION" --arg repo "$GH_REPO" --arg tag "$TAG" '
+            .version == $v and (.platforms | length) > 0 and
+            ([.platforms[].url] | all(startswith("https://github.com/" + $repo + "/releases/download/" + $tag + "/Dynamic.Island_") and (contains("Pet") | not)))
+          ' candidate/latest.json
+
+  release:
+    name: Verify draft, then publish exact Windows files
+    needs: verify
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/monitor-bubble-promote-0974-resume' && github.event.after == github.sha && !github.event.deleted && !github.event.forced
+    runs-on: ubuntu-latest
+    timeout-minutes: 17
+    environment: windows-signed-candidate
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.CANDIDATE_SHA }}
+          persist-credentials: false
+      - name: Stage and verify both downloads before promoting
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$CANDIDATE_SHA"
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$BASE_TAG"
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$BASE_TAG" --jq .object.sha)" = "$BASE_SHA"
+          test -z "$(git ls-remote origin "refs/tags/$TAG")"
+          existing="$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[] | .tag_name')"
+          if grep -Fxq "$TAG" <<< "$existing"; then echo "Release already exists; do not overwrite it"; exit 1; fi
+          gh run download "$CANDIDATE_RUN" --name "island-0974-signed-host-$CANDIDATE_SHA" --dir sealed
+          node scripts/seal-release-candidate.mjs unseal sealed candidate "$VERSION" "$CANDIDATE_SHA" "$GH_REPO"
+          test "$(node scripts/release-candidate.mjs verify candidate "$VERSION" "$CANDIDATE_SHA" "$GH_REPO")" = "$MANIFEST_SHA"
+          (
+            cd candidate
+            printf '%s\n' "candidate.json" "latest.json" \
+              "Dynamic.Island_${VERSION}_x64-setup.exe" "Dynamic.Island_${VERSION}_x64-setup.exe.sig" \
+              "Dynamic.Island_${VERSION}_x64_en-US.msi" "Dynamic.Island_${VERSION}_x64_en-US.msi.sig" \
+              "Dynamic.Island_${VERSION}_x64-portable.zip" "Dynamic.Island.Pet-Setup.exe" "Dynamic.Island.Pet-Setup.exe.sig" \
+              | LC_ALL=C sort > ../expected-files.txt
+            find . -mindepth 1 -maxdepth 1 -type f -printf '%f\n' | LC_ALL=C sort > ../actual-files.txt
+            cmp -s ../expected-files.txt ../actual-files.txt
+            sha256sum -- * > SHA256SUMS.txt
+          )
+          gh release create "$TAG" candidate/* --repo "$GH_REPO" --target "$CANDIDATE_SHA" --draft \
+            --title "Dynamic Island $TAG" --notes-file "docs/changelog/island-$VERSION.md"
+          draft_id="$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"$TAG\") | .id")"
+          [[ "$draft_id" =~ ^[0-9]+$ ]]
+          gh api "repos/$GH_REPO/releases/$draft_id" > staged.json
+          jq -e --arg t "$TAG" --arg sha "$CANDIDATE_SHA" '
+            .draft and (.prerelease == false) and .tag_name == $t and .target_commitish == $sha and (.assets | length == 10)' staged.json
+          for file in candidate/*; do
+            name="${file##*/}"; digest="sha256:$(sha256sum "$file" | cut -d' ' -f 1)"
+            jq -e --arg name "$name" --arg digest "$digest" \
+              '[.assets[] | select(.name == $name and .state == "uploaded" and .digest == $digest)] | length == 1' staged.json
+          done
+          test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$BASE_TAG"
+          gh api --method PATCH "repos/$GH_REPO/releases/$draft_id" -F draft=false -F prerelease=false -f make_latest=true \
+            | jq -e --arg t "$TAG" '.draft == false and .prerelease == false and .tag_name == $t'
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/$TAG" --jq .object.sha)" = "$CANDIDATE_SHA"
+          for asset in "Dynamic.Island_${VERSION}_x64-setup.exe" "Dynamic.Island_${VERSION}_x64_en-US.msi" "Dynamic.Island_${VERSION}_x64-portable.zip" "Dynamic.Island.Pet-Setup.exe" "Dynamic.Island.Pet-Setup.exe.sig"; do
+            curl -fSL --retry 3 --connect-timeout 15 --max-time 150 "https://github.com/$GH_REPO/releases/download/$TAG/$asset" -o public-check
+            cmp -s public-check "candidate/$asset"
+          done
+          for attempt in {1..8}; do
+            if curl -fsSL --connect-timeout 15 --max-time 35 \
+              "https://github.com/$GH_REPO/releases/latest/download/latest.json" -o manifest-live.json &&
+              cmp -s manifest-live.json candidate/latest.json &&
+              test "$(gh api "repos/$GH_REPO/releases/latest" --jq .tag_name)" = "$TAG"; then
+              echo "Both public packages and the ordinary signed updater manifest match the exact accepted candidate."
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::Release is public, but the updater response does not match the accepted manifest"
+          exit 1
