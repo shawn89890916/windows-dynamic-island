@@ -367,6 +367,7 @@ try {
 					invoke,
 					waitFor,
 					mode: reconnect && mode === "predecessor" ? "already-bundled" : mode,
+					baseline: mode === "predecessor" && process.env.VERSION === "0.9.73" ? "0.9.72" : undefined,
 				});
 				if (reconnect || mode !== "predecessor") await verifyLxk({ view, invoke, waitFor, mode });
 			}
