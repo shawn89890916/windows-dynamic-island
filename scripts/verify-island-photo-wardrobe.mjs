@@ -19,7 +19,11 @@ export async function verifyIslandPhotos({ view, invoke, waitFor }) {
 	assert(workerCsp, "installed photo worker must have a Content Security Policy");
 	assert.match(workerCsp, /(?:^|;)\s*default-src 'none'(?:;|$)/);
 	const connect = workerCsp.split(";").find((rule) => rule.trim().startsWith("connect-src "));
-	assert.equal(connect?.trim(), `connect-src ${origin}/web/photo-cutout/`);
+	assert.deepEqual(connect?.trim().split(/\s+/), [
+		"connect-src",
+		`${origin}/web/photo-cutout/vision_wasm_internal.wasm`,
+		`${origin}/web/photo-cutout/selfie.tflite`,
+	]);
 	console.log("Installed cutter CSP limits work to the local bundled model path.");
 
 	const savedFigure = async () => JSON.parse(await readFile(config, "utf8")).worlds["desktop-pet"].skin.figure;
