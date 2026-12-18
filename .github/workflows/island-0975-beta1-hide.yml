@@ -1,0 +1,57 @@
+name: Hide only withdrawn Island 0.9.75-beta.1 prerelease
+on:
+  push:
+    branches: [review/island-0975-beta1-hide]
+permissions:
+  contents: write
+concurrency:
+  group: island-beta0751-hide
+  cancel-in-progress: false
+jobs:
+  hide:
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/island-0975-beta1-hide' && github.event.after == github.sha && github.event.deleted == false && github.event.forced == false
+    runs-on: ubuntu-latest
+    environment: windows-signed-candidate
+    timeout-minutes: 5
+    steps:
+      - name: Verify exact mutable release then return it to draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          tag="v0.9.75-beta.1"
+          sha="4a58241562d95cfd761138b0059e993c1f379565"
+          verify_stable() {
+            curl -fLsS "https://github.com/$repo/releases/latest/download/latest.json" > stable.json
+            jq -e '.version == "0.9.74"' stable.json >/dev/null
+            printf '%s  stable.json\n' 'b5dbab91a7a9ef3d4619cfd7b3f7939fcb85148c41773b7e0e871fdfe821bde2' | sha256sum -c -
+          }
+          verify_stable
+          [[ "$(git ls-remote --refs "https://github.com/$repo.git" "refs/tags/$tag" | cut -f1)" == "$sha" ]]
+          gh api "repos/$repo/releases/tags/$tag" > before.json
+          jq -e --arg tag "$tag" '.tag_name == $tag and .draft == false and .prerelease == true and .immutable == false and (.assets | length == 5 and all(.name != "latest.json"))' before.json >/dev/null
+          id="$(jq -er .id before.json)"
+          [[ "$id" =~ ^[0-9]+$ ]]
+          gh api -X PATCH "repos/$repo/releases/$id" -F draft=true -F prerelease=true -f make_latest=false > draft.json
+          jq -e --arg tag "$tag" '.tag_name == $tag and .draft == true and .prerelease == true' draft.json >/dev/null
+          jq -S '[.assets[] | {id,name,digest,size}] | sort_by(.id)' before.json > before-assets.json
+          jq -S '[.assets[] | {id,name,digest,size}] | sort_by(.id)' draft.json > draft-assets.json
+          cmp before-assets.json draft-assets.json
+          [[ "$(git ls-remote --refs "https://github.com/$repo.git" "refs/tags/$tag" | cut -f1)" == "$sha" ]]
+          verify_stable
+          verify_hidden() {
+            url="$1"
+            for attempt in 1 2 3 4 5; do
+              code="$(curl -sSL -o /dev/null -w '%{http_code}' --max-time 15 "$url?withdraw=${GITHUB_RUN_ID}-$attempt")"
+              if [[ "$code" == "404" ]]; then return; fi
+              sleep 2
+            done
+            echo "Anonymous request did not return 404: HTTP $code" >&2
+            return 1
+          }
+          verify_hidden "https://github.com/$repo/releases/tag/$tag"
+          verify_hidden "https://github.com/$repo/releases/download/$tag/Dynamic.Island_0.9.75-beta.1_x64-setup.exe"
+          verify_hidden "https://github.com/$repo/releases/download/$tag/Dynamic.Island.Pet-Setup.exe"
+          echo 'Exact beta release is a draft; original five assets and tag remain, stable feed unchanged.'
