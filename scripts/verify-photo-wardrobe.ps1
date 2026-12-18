@@ -1,6 +1,7 @@
 param(
   [Parameter(Mandatory)][string] $Exe,
-  [Parameter(Mandatory)][string] $Fixture
+  [Parameter(Mandatory)][string] $Fixture,
+  [switch] $WithWave
 )
 $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') {
@@ -61,17 +62,50 @@ function Press($Item) {
 $button = [Windows.Automation.ControlType]::Button
 $wardrobe = Need { OwnedWindows | Where-Object { FindUI $_ 'Photo Pet' $button } | Select-Object -First 1 } 'managed Cortico wardrobe'
 Press (FindUI $wardrobe 'Photo Pet' $button)
-$chooser = Need { FindUI $wardrobe ('Choose a photo '+[char]0x00B7+' Default photo') } 'default photo chooser'
-Press $chooser
-$picker = Need { OwnedWindows | Where-Object { $_.Current.ClassName -eq '#32770' -and (FindUI $_ 'Open' $button) } | Select-Object -First 1 } 'owned native Open dialog'
-$id = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, '1148')
-$edit = $picker.FindFirst($desc, $id)
-$value = $null
-if (!$edit -or !$edit.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref] $value)) {
-  throw 'Native filename input inaccessible'
+function SelectPhoto([string] $Label, [string] $Path) {
+  $chooser = Need { FindUI $wardrobe $Label } 'default photo chooser'
+  Press $chooser
+  $picker = Need { OwnedWindows | Where-Object { $_.Current.ClassName -eq '#32770' -and (FindUI $_ 'Open' $button) } | Select-Object -First 1 } 'owned native Open dialog'
+  $id = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, '1148')
+  $edit = $picker.FindFirst($desc, $id)
+  $value = $null
+  if (!$edit -or !$edit.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref] $value)) {
+    throw 'Native filename input inaccessible'
+  }
+  $value.SetValue($Path)
+  Press (FindUI $picker 'Open' $button)
+  $null = Need { !(OwnedWindows | Where-Object { $_.Current.ClassName -eq '#32770' }) } 'native chooser closed'
+  $null = Need { FindUI $wardrobe 'Cutout ready. Drag to adjust it' } 'local automatic cutout success' 70
 }
-$value.SetValue($file)
-Press (FindUI $picker 'Open' $button)
-$null = Need { FindUI $wardrobe 'Cutout ready. Drag to adjust it' } 'local automatic cutout success' 70
+$dot = ' ' + [char]0x00B7 + ' '
+SelectPhoto ('Choose a photo' + $dot + 'Default photo') $file
+if ($WithWave) {
+  Add-Type -AssemblyName System.Drawing
+  $variant = Join-Path $env:RUNNER_TEMP ('island-photo-wave-' + [guid]::NewGuid().Guid + '.png')
+  try {
+    $src = [System.Drawing.Bitmap]::new($file)
+    try {
+      $b = [System.Drawing.Bitmap]::new($src.Width, $src.Height, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+      try {
+        $g = [System.Drawing.Graphics]::FromImage($b)
+        try { $g.DrawImageUnscaled($src, 0, 0) } finally { $g.Dispose() }
+        $b.RotateFlip([System.Drawing.RotateFlipType]::RotateNoneFlipX)
+        for ($y=0; $y -lt $b.Height; $y++) {
+          for ($x=0; $x -lt $b.Width; $x++) {
+            $c = $b.GetPixel($x,$y)
+            $b.SetPixel($x,$y,[System.Drawing.Color]::FromArgb($c.A,[int]($c.R * 0.8),$c.G,[Math]::Min(255,$c.B + 35)))
+          }
+        }
+        $b.Save($variant,[System.Drawing.Imaging.ImageFormat]::Png)
+      } finally { $b.Dispose() }
+    } finally { $src.Dispose() }
+    Press (Need { FindUI $wardrobe 'Choose separate photos for actions' } 'action photo disclosure')
+    $group = Need { FindUI $wardrobe 'Choose separate photos for actions' ([Windows.Automation.ControlType]::Group) } 'action photo slots'
+    Press (Need { FindUI $group 'Wave' $button } 'Wave photo slot')
+    SelectPhoto ('Choose a photo' + $dot + 'Wave') $variant
+  } finally {
+    [System.IO.File]::Delete($variant)
+  }
+}
 Press (Need { FindUI $wardrobe 'Use as desktop pet' $button } 'Apply button')
 Write-Output 'Used actual managed wardrobe, native chooser and local automatic cutout'
