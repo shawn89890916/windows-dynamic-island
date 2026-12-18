@@ -140,7 +140,7 @@ impl Worker {
         self.sender.as_ref().ok_or("pet-files-in-use")?
             .try_send(BridgeAction { action: "owner-quit".into(), data: Value::Null, reply: Some(reply) })
             .map_err(|_| "pet-files-in-use")?;
-        confirmation.recv_timeout(Duration::from_secs(17))
+        confirmation.recv_timeout(Duration::from_secs(20))
             .ok().and_then(Result::ok).ok_or("pet-files-in-use")
     }
 }
@@ -586,8 +586,22 @@ fn run(app: &tauri::AppHandle, show_hidden: bool) -> Result<Worker, String> {
                             Ok(None) => std::thread::sleep(Duration::from_millis(50)),
                         }
                     }
-                    let _ = reply.send(if exited { Ok(()) } else { Err("pet-files-in-use".into()) });
-                    if exited { break; }
+                    if exited {
+                        // The renderer observes Core exit asynchronously. An
+                        // installer must not replace the verified tree while
+                        // it still has executable files open.
+                        let deadline = std::time::Instant::now() + Duration::from_secs(3);
+                        while managed_executable_open(&root) && std::time::Instant::now() < deadline {
+                            std::thread::sleep(Duration::from_millis(75));
+                        }
+                        let _ = reply.send(if managed_executable_open(&root) {
+                            Err("pet-files-in-use".into())
+                        } else {
+                            Ok(())
+                        });
+                        break;
+                    }
+                    let _ = reply.send(Err("pet-files-in-use".into()));
                 }
                 Ok(BridgeAction { action, data, reply }) if ready => {
                     let result = client
