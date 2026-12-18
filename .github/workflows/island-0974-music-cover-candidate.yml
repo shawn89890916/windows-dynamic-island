@@ -208,7 +208,11 @@ jobs:
         env:
           ISLAND_QA_YYQ: "true"
           ISLAND_QA_PET_GEOMETRY: "true"
-        run: ./scripts/verify-coopanion-native-release.ps1
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          git fetch --no-tags --depth=1 https://github.com/shawn89890916/windows-dynamic-island.git e823d2d9012e5e8d5f6ab0683019abeff8a49438
+          ./scripts/verify-coopanion-native-release.ps1
 
   notes:
     name: Verify actual 0.9.73 upgrade and localized native summary

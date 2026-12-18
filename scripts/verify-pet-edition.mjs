@@ -45,7 +45,8 @@ async function connect(page) {
 					if (response.error || response.result?.exceptionDetails)
 						reject(
 							Error(
-								response.result?.exceptionDetails?.exception?.description ??
+								response.result?.exceptionDetails?.exception?.value ??
+									response.result?.exceptionDetails?.exception?.description ??
 									response.error?.message ??
 									"WebView evaluation failed",
 							),
@@ -226,14 +227,19 @@ async function runFixture() {
 					const root = join(process.env.LOCALAPPDATA, "com.heyyczer.dynamicisland", "coopanion");
 					const beforeRuntime = join(root, "portable/resources/app/app/main.cjs");
 					const savedProfile = join(root, "profile", "qa-ruian-existing-profile");
+					let observed = "no state";
 					const held = await waitFor(async () => {
 						try {
 							await invoke(view, "coopanion_control", { action: "start", data: {} });
+							observed = "start returned without a legacy hold";
 						} catch (e) {
-							return String(e).includes("legacy-managed-in-use");
+							observed = String(e);
+							return observed.includes("legacy-managed-in-use");
 						}
 						return false;
-					}, "persistent old runtime safely reports its required one-time quit");
+					}, "persistent old runtime safely reports its required one-time quit").catch((error) => {
+						throw new Error(`${error.message} (last start: ${observed})`);
+					});
 					assert.ok(held);
 					const fingerprint = () =>
 						execFileSync(
@@ -264,15 +270,28 @@ async function runFixture() {
 							.update(await readFile(path))
 							.digest("hex");
 					const wanted = await digest("src-tauri/coopanion-runtime/host/managed-main.cjs");
+					let lastState = null;
 					await waitFor(
 						async () => {
 							if ((await digest(module)) !== wanted) return false;
 							const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
+							lastState = state && {
+								figure: state.figure,
+								hidden: state.hidden,
+								visibilityMemoryV1: state.visibilityMemoryV1,
+							};
 							return state?.visibilityMemoryV1 && !state.hidden && state.figure === expectedFigure;
 						},
 						"signed host upgrade auto-applies the verified pet component and reconnects without clicks",
 						210000,
-					);
+					).catch(async (error) => {
+						const mainHash = await digest(module).catch(() => "unreadable");
+						const status = await invoke(view, "coopanion_provision", { action: "status" }).catch(String);
+						throw new Error(
+							`${error.message} (status=${status}, installed supervisor matches=${mainHash === wanted}, last state=${JSON.stringify(lastState)})`,
+						);
+					});
+					assert.equal(await invoke(view, "coopanion_provision", { action: "status" }), "present");
 					console.log("Automatic native component version and active LXK confirmed without Settings or Reconnect");
 				} else if (upgraded) {
 					if (crest) {

@@ -6,7 +6,7 @@ const root = new URL("../src-tauri/coopanion-runtime/web/", import.meta.url);
 const load = (name) => readFile(new URL(name, root), "utf8");
 const code = await load("raster-gait.js");
 const { FOOT_CONTACT, chooseGaitPose, footingTransform, groundedTilt, yyqFootMotion } = await import(
-	"data:text/javascript;base64," + Buffer.from(code).toString("base64")
+	`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`
 );
 
 test("each raster skin opts into its own measured shoe-width shadow", async () => {
@@ -19,7 +19,7 @@ test("each raster skin opts into its own measured shoe-width shadow", async () =
 		["lxk", "lxk"],
 		["yyq", "yyq"],
 	]) {
-		assert.match(await load(dir + "/figure.js"), new RegExp("FOOT_CONTACT\\." + skin));
+		assert.match(await load(`${dir}/figure.js`), new RegExp(`FOOT_CONTACT\\.${skin}`));
 	}
 });
 
