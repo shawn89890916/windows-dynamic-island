@@ -269,6 +269,20 @@ async function runFixture() {
 							.update(await readFile(path))
 							.digest("hex");
 					const wanted = await digest("src-tauri/coopanion-runtime/host/managed-main.cjs");
+					const lockedPhotos =
+						process.env.VERSION === "0.9.75"
+							? Object.entries(
+									JSON.parse(await readFile("src-tauri/coopanion-runtime/photo-release.lock.json", "utf8")).files,
+								)
+							: [];
+					const managedWeb = join(
+						process.env.LOCALAPPDATA,
+						"com.heyyczer.dynamicisland/coopanion/portable/resources/app/node_modules/cortico-world-desktop-pet/web",
+					);
+					const exactPhotos = async () =>
+						(
+							await Promise.all(lockedPhotos.map(async ([file, sha]) => (await digest(join(managedWeb, file))) === sha))
+						).every(Boolean);
 					let previous = "";
 					const profile = join(process.env.APPDATA, "com.heyyczer.dynamicisland");
 					const versions = [
@@ -312,10 +326,7 @@ async function runFixture() {
 							if ((await digest(module)) !== wanted) return false;
 							const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
 							return (
-								state?.visibilityMemoryV1 &&
-								!state.hidden &&
-								state.figure === expectedFigure &&
-								(await invoke(view, "coopanion_provision", { action: "status" })) === "present"
+								state?.visibilityMemoryV1 && !state.hidden && state.figure === expectedFigure && (await exactPhotos())
 							);
 						},
 						"signed host upgrade auto-applies the verified pet component and reconnects without clicks",
