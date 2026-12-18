@@ -1,8 +1,8 @@
-name: Island 0.9.73 · exact existing signed Pet auto-upgrade proof
+name: Island 0.9.73 · exact signed Pet upgrade with old helper still running
 
 on:
   push:
-    branches: [review/coopanion-gait-reconnect-0973-replay]
+    branches: [review/coopanion-gait-reconnect-0973-live-replay]
 
 permissions:
   actions: read
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   exact-pet-auto-upgrade:
-    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/coopanion-gait-reconnect-0973-replay' && github.event.after == github.sha && !github.event.forced
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/coopanion-gait-reconnect-0973-live-replay' && github.event.after == github.sha && !github.event.forced
     environment: windows-signed-candidate
     runs-on: windows-latest
     timeout-minutes: 25
@@ -25,6 +25,7 @@ jobs:
       ISLAND_QA_PET_GEOMETRY: "true"
       ISLAND_QA_LXK_UPGRADE: "true"
       ISLAND_QA_AUTOMATIC_UPDATE: "true"
+      ISLAND_QA_KEEP_PREDECESSOR_PET: "true"
     steps:
       - uses: actions/checkout@v4
         with:

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 
@@ -138,6 +139,7 @@ async function verifyOfficialTimer(view, automaticallyUpdated) {
 	console.log(`Verified real marketplace Timer ${expected.version}; disabled and settings preserved`);
 }
 
+let oldHostExitedWithoutStoppingPet = false;
 const child = spawn(exe, [], {
 	windowsHide: true,
 	stdio: "ignore",
@@ -381,7 +383,34 @@ try {
 					"manual hide is saved for the next real native start",
 				);
 			}
-			await invoke(view, "coopanion_control", { action: "stop", data: {} });
+			if (mode === "predecessor" && process.env.ISLAND_QA_KEEP_PREDECESSOR_PET === "true") {
+				const snapshot = await invoke(view, "coopanion_control", { action: "state", data: {} });
+				assert.equal(
+					snapshot?.figure,
+					"lxk",
+					"old managed pet still live and authenticated before updater-equivalent exit",
+				);
+				const fingerprint = () =>
+					execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-File", "scripts/verify-pet-process.ps1"], {
+						encoding: "utf8",
+						windowsHide: true,
+					}).trim();
+				const before = fingerprint();
+				const exited = once(child, "exit");
+				// ONLY the disposable Island GUI. Its already-running pet and Core
+				// are not terminated, matching the old updater's skipped Rust hook.
+				assert(child.kill(), "legacy Island host exited without its Rust shutdown hook");
+				await exited;
+				oldHostExitedWithoutStoppingPet = true;
+				console.log("Legacy managed pet active immediately before abrupt host exit:", before);
+				try {
+					console.log("Legacy managed pet remains after Island exits:", fingerprint());
+				} catch {
+					console.log("Legacy managed pet left on its own after Island exited");
+				}
+			} else {
+				await invoke(view, "coopanion_control", { action: "stop", data: {} });
+			}
 			if (process.env.VERSION === "0.9.73" && mode !== "predecessor") {
 				execFileSync(
 					"powershell.exe",
@@ -403,7 +432,7 @@ try {
 		view.close();
 	}
 } finally {
-	if (child.pid && child.exitCode === null)
+	if (!oldHostExitedWithoutStoppingPet && child.pid && child.exitCode === null)
 		try {
 			execFileSync(join(process.env.SystemRoot, "System32", "taskkill.exe"), ["/PID", String(child.pid), "/T", "/F"], {
 				stdio: "ignore",
