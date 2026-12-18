@@ -14,7 +14,9 @@ def release_gate():
     urls='https://api.github.com/repos/shawn89890916/Coopanion/releases?per_page=100&page='
     versions=[]
     for page in range(1,21):
-        with urllib.request.urlopen(urls+str(page),timeout=45) as rsp: releases=json.load(rsp)
+        headers={'Accept':'application/vnd.github+json','User-Agent':'Island-Windows-photo-parity'}
+        if os.environ.get('PARITY_GITHUB_API_TOKEN'):headers['Authorization']='Bearer '+os.environ['PARITY_GITHUB_API_TOKEN']
+        with urllib.request.urlopen(urllib.request.Request(urls+str(page),headers=headers),timeout=45) as rsp: releases=json.load(rsp)
         for rel in releases:
             tag=rel['tag_name'];m=re.fullmatch(r'starry-wolf-(\d+\.\d+\.\d+)',tag)
             if not m or rel['draft'] or rel['prerelease']:continue

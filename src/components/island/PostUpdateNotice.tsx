@@ -9,8 +9,14 @@ const NOTICE_MS = 10_000;
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
 	"0.9.74": {
-		zh: ["放大音乐副岛的专辑封面，点击范围不变。"],
-		en: ["The music side island now shows larger album art without changing the hit area."],
+		zh: [
+			"放大音乐副岛的专辑封面，点击范围不变。",
+			"在桌宠装扮中选一张或多张照片，本机自动抠图并直接设为桌宠。",
+		],
+		en: [
+			"The music side island now shows larger album art without changing the hit area.",
+			"Create and apply a photo pet in the wardrobe, with automatic offline cutout and optional photos for different actions.",
+		],
 	},
 	"0.9.73": {
 		zh: [

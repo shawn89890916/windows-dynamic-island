@@ -32,6 +32,8 @@ jobs:
           ref: ${{ github.sha }}
           persist-credentials: false
       - name: Verify parity with current public standalone Windows release
+        env:
+          PARITY_GITHUB_API_TOKEN: ${{ github.token }}
         run: python scripts/stage-photo-parity.py --check-channel
       - uses: oven-sh/setup-bun@v2
       - name: Install pinned Rust toolchain
