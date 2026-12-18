@@ -1,0 +1,66 @@
+name: Promote exact Island 0.9.75-beta.1 manual download
+on:
+  push:
+    branches: [review/island-0975-beta1-promote]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: island-beta0751-promotion
+  cancel-in-progress: false
+env:
+  VERSION: "0.9.75-beta.1"
+  SOURCE_SHA: "4a58241562d95cfd761138b0059e993c1f379565"
+  BUILD_RUN: "50272943572"
+  ARTIFACT_ID: "17216079962"
+  ARTIFACT_DIGEST: "bf2e41f258ab3943b80c43d69925a0c0597cc873c5ca7a3ef2bd7d70e1f0b55b"
+  EXPECTED_STABLE_SHA256: "b5dbab91a7a9ef3d4619cfd7b3f7939fcb85148c41773b7e0e871fdfe821bde2"
+jobs:
+  promote:
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/island-0975-beta1-promote' && github.event.after == github.sha && github.event.deleted == false && github.event.forced == false
+    environment: windows-signed-candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - name: Verify exact artifacts and prepare a beta-only draft
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" && "$ARTIFACT_ID" =~ ^[0-9]+$ && "$ARTIFACT_DIGEST" =~ ^[a-f0-9]{64}$ ]]
+          repo="$GITHUB_REPOSITORY"
+          tag="v$VERSION"
+          gh api "repos/$repo/actions/runs/$BUILD_RUN" | jq -e --arg sha "$SOURCE_SHA" '.head_sha == $sha and .status == "completed" and .conclusion == "success"' >/dev/null
+          gh api "repos/$repo/actions/artifacts/$ARTIFACT_ID" | jq -e --arg sha "$SOURCE_SHA" --arg digest "sha256:$ARTIFACT_DIGEST" --arg run "$BUILD_RUN" '.expired == false and .workflow_run.head_sha == $sha and (.workflow_run.id|tostring) == $run and .digest == $digest' >/dev/null
+          gh api "repos/$repo/actions/artifacts/$ARTIFACT_ID/zip" > artifact.zip
+          printf '%s  artifact.zip\n' "$ARTIFACT_DIGEST" | sha256sum -c -
+          unzip -q artifact.zip -d sealed
+          node scripts/seal-manual-beta-candidate.mjs unseal sealed candidate "$VERSION" "$SOURCE_SHA" "$repo"
+          node scripts/manual-beta-candidate.mjs verify candidate "$VERSION" "$SOURCE_SHA" "$repo"
+          verify_stable() {
+            curl -fLsS "https://github.com/$repo/releases/latest/download/latest.json" > stable.json
+            jq -e '.version == "0.9.74"' stable.json >/dev/null
+            printf '%s  stable.json\n' "$EXPECTED_STABLE_SHA256" | sha256sum -c -
+          }
+          verify_stable
+          [[ -z "$(git ls-remote --refs "https://github.com/$repo.git" "refs/tags/$tag")" ]]
+          gh api --paginate --slurp "repos/$repo/releases?per_page=100" |
+            jq -e --arg tag "$tag" 'all(.[][]; .tag_name != $tag)' >/dev/null
+          gh api "repos/$repo/git/refs" -X POST -f ref="refs/tags/$tag" -f sha="$SOURCE_SHA" >/dev/null
+          printf '%s\n' '## 中文' 'Windows Beta，仅手动下载安装；稳定版仍是 0.9.74，自动更新和官网不变。' '照片 DIY 是实验功能，完整原生流程尚未验收。安装包通过 Tauri 签名校验，但没有 Windows Authenticode 签名，SmartScreen 可能提示。' '' '## English' 'Windows Beta, manual download only. The stable 0.9.74 channel and website are unchanged.' 'Photo DIY is experimental and its full native flow is not yet verified. Installers passed Tauri signature verification but are not Authenticode-signed; SmartScreen may warn.' > beta-notes.md
+          gh release create "$tag" --repo "$repo" --verify-tag --draft --prerelease --latest=false --title "Dynamic Island $VERSION" --notes-file beta-notes.md candidate/*
+          gh release view "$tag" --repo "$repo" --json isDraft,isPrerelease,assets > draft.json
+          jq -e '.isDraft and .isPrerelease and ([.assets[].name] | length == 5 and all(. != "latest.json"))' draft.json >/dev/null
+          mkdir staged
+          gh release download "$tag" --repo "$repo" --pattern '*' --dir staged
+          node scripts/manual-beta-candidate.mjs verify staged "$VERSION" "$SOURCE_SHA" "$repo"
+          verify_stable
+          gh release edit "$tag" --repo "$repo" --draft=false --prerelease --latest=false
+          verify_stable
+          gh release view "$tag" --repo "$repo" --json tagName,isDraft,isPrerelease,assets | jq -e --arg tag "$tag" '.tagName == $tag and .isPrerelease and (.isDraft|not) and ([.assets[].name] | length == 5 and all(. != "latest.json"))'
