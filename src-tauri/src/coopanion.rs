@@ -6,10 +6,10 @@ mod local;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{
-    io::Read,
+    io::{Read, Write},
     net::TcpListener,
     path::Path,
-    process::{Child, Command},
+    process::{Child, Command, Stdio},
     sync::{
         Mutex,
         atomic::{AtomicBool, Ordering},
@@ -128,8 +128,21 @@ pub(crate) fn paint_window(app: &tauri::AppHandle) -> Option<windows::Win32::Fou
     Some(candidate)
 }
 struct Worker {
+    cooperative: bool,
     sender: Option<Tx>,
     thread: Option<std::thread::JoinHandle<()>>,
+}
+impl Worker {
+    fn stop_cooperatively(&self) -> Result<(), &'static str> {
+        let Some(thread) = &self.thread else { return Ok(()); };
+        if thread.is_finished() { return Ok(()); }
+        let (reply, confirmation) = mpsc::sync_channel(1);
+        self.sender.as_ref().ok_or("pet-files-in-use")?
+            .try_send(BridgeAction { action: "owner-quit".into(), data: Value::Null, reply: Some(reply) })
+            .map_err(|_| "pet-files-in-use")?;
+        confirmation.recv_timeout(Duration::from_secs(9))
+            .ok().and_then(Result::ok).ok_or("pet-files-in-use")
+    }
 }
 impl Drop for Worker {
     fn drop(&mut self) {
@@ -337,6 +350,9 @@ fn stop_for_provision(app: &tauri::AppHandle) -> Result<(), &'static str> {
     if let Some(hidden) = hidden {
         crate::settings::set(app, MANUAL_HIDDEN_KEY, json!(hidden));
     }
+    if let Some(worker) = slot.as_ref() {
+        worker.stop_cooperatively()?;
+    }
     *slot = None;
     Ok(())
 }
@@ -361,6 +377,12 @@ pub(crate) fn prepare_for_host_update(app: &tauri::AppHandle) -> Result<HostUpda
         state.as_ref().and_then(|value| value["hidden"].as_bool())
     }) {
         crate::settings::set(app, MANUAL_HIDDEN_KEY, json!(hidden));
+    }
+    if let Some(active) = worker.as_ref()
+        && let Err(error) = active.stop_cooperatively()
+    {
+        runtime.3.store(false, Ordering::Release);
+        return Err(error);
     }
     *worker = None;
     Ok(HostUpdateGuard { app: app.clone(), was_running })
@@ -445,6 +467,14 @@ fn run(app: &tauri::AppHandle, show_hidden: bool) -> Result<Worker, String> {
         if provision::needs_update(&actual) { return Err("pet-update-available".into()); }
         return Err("便携包完整性校验失败".into());
     }
+    // Do not start a pre-handoff portable during an authorized host-upgrade
+    // migration; it cannot cooperate once its files are in use.
+    if !provision::cooperative_tree(&actual)
+        && provision::needs_update(&actual)
+        && provision::automatic_allowed(app)
+    {
+        return Err("pet-update-available".into());
+    }
     // A manually started verified portable without this worker's random
     // session cannot be attached safely. Never start a duplicate or kill it.
     if managed_executable_open(&root) {
@@ -470,9 +500,12 @@ fn run(app: &tauri::AppHandle, show_hidden: bool) -> Result<Worker, String> {
     let mut command = Command::new(root.join("Coopanion.exe"));
     // Clear inherited values: only our own verified opt-in may choose an optional local skin.
     command.env_remove("COOPANION_ISLAND_LOCAL_WHALE");
+    command.env_remove("ISLAND_OWNER_QUIT_PIPE");
     if let Some(figure) = local::linked_figure(&base) {
         command.env("COOPANION_ISLAND_LOCAL_WHALE", figure);
     }
+    let cooperative = provision::cooperative_tree(&actual);
+    if cooperative { command.stdin(Stdio::piped()).env("ISLAND_OWNER_QUIT_PIPE", "1"); }
     let mut process = Process(
         command
             .current_dir(&root)
@@ -540,6 +573,22 @@ fn run(app: &tauri::AppHandle, show_hidden: bool) -> Result<Worker, String> {
                 }
             }
             match rx.try_recv() {
+                Ok(BridgeAction { action, reply: Some(reply), .. }) if action == "owner-quit" => {
+                    let written = process.0.stdin.as_mut().is_some_and(|stdin| {
+                        stdin.write_all(format!("ISLAND-QUIT-V1 {token}\n").as_bytes()).is_ok()
+                    });
+                    let deadline = std::time::Instant::now() + Duration::from_secs(7);
+                    let mut exited = false;
+                    while written && std::time::Instant::now() < deadline {
+                        match process.0.try_wait() {
+                            Ok(Some(status)) if status.success() => { exited = true; break; }
+                            Ok(Some(_)) | Err(_) => break,
+                            Ok(None) => std::thread::sleep(Duration::from_millis(50)),
+                        }
+                    }
+                    let _ = reply.send(if exited { Ok(()) } else { Err("pet-files-in-use".into()) });
+                    if exited { break; }
+                }
                 Ok(BridgeAction { action, data, reply }) if ready => {
                     let result = client
                         .post(format!("http://127.0.0.1:{port}/island/{action}"))
@@ -579,6 +628,7 @@ fn run(app: &tauri::AppHandle, show_hidden: bool) -> Result<Worker, String> {
         let _ = handle.emit("coopanion://state", json!({"offline":true}));
     });
     Ok(Worker {
+        cooperative,
         sender: Some(tx),
         thread: Some(thread),
     })
@@ -603,6 +653,9 @@ pub async fn coopanion_control(
             .lock()
             .map_err(|_| "Bridge unavailable".to_string())?;
         if action == "stop" {
+            if let Some(active) = slot.as_ref().filter(|worker| worker.cooperative) {
+                active.stop_cooperatively()?;
+            }
             *slot = None;
             return Ok(Value::Null);
         }

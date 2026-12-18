@@ -12,9 +12,9 @@ use tauri::{Emitter, Manager, WebviewWindow};
 
 const PACKAGE_URL: &str = "https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.58/Coopanion-0.2.28-starry-wolf-win-x64-portable.zip";
 const PACKAGE_SHA: &str = "38f6c618e845864b0dcddad1193c84802ca624f4176bf9dc348b4154e0317631";
-const NATIVE_TREE: &str = "370abb72382de5cb39a4b30edebcbb46efd82f368f09141822a08c68998c8734";
+const NATIVE_TREE: &str = "856c83a6bd8da7d998f176528791adf67fabfbaa62d1697b19b019203118b526";
 pub(super) const NATIVE_TREE_0972: &str = "99e6c494b159628b43f27009a1c7bdd6c77933489789b54f9e292f11121e5d03";
-pub(super) const PET_TREE: &str = "e2086f1f4151657c8d7d7d15d47e2635ea807ba38394bbfa4ad1a6b87961aa52";
+pub(super) const PET_TREE: &str = "2412dee2064240e387d5609f0120ac5edf355c0c9fd47cf626145de073ba7faa";
 pub(super) const PET_TREE_0972: &str = "2955b2a06b7de42d49f0acb9cdc299cdf62b479423a63433b3ee2f1e5c592e50";
 pub(super) const NATIVE_TREE_0971: &str = "1e974ff54b36ef31d56e76f3dfc7f3e7cfb130a9c2d02e54648b4cd874464072";
 pub(super) const PET_TREE_0971: &str = "aaa1fc1019a53d23014377a8b85908a25eab6a18b3743a839cac88ee59126072";
@@ -186,12 +186,18 @@ const PATCHES: &[(&str, &[u8])] = &[
 pub(super) fn guard() -> Result<std::sync::MutexGuard<'static, ()>, String> {
     INSTALL.try_lock().map_err(|_| "Desktop pet update in progress".into())
 }
+pub(super) fn cooperative_tree(tree: &str) -> bool {
+    matches!(tree, NATIVE_TREE | PET_TREE)
+}
+
 fn apply_native(root: &Path) -> Result<(), &'static str> {
     if !directory(root) { return Err("checksum"); }
     let source = portable_tree(root).map_err(|_| "checksum")?;
     if !is_patch_source(&source) {
         return Err("checksum");
     }
+    let launcher = root.join("resources/app/app/main.cjs");
+    fs::write(&launcher, include_bytes!("../../coopanion-runtime/host/managed-main.cjs")).map_err(disk_error)?;
     let module = root.join("resources/app/node_modules/cortico-world-desktop-pet");
     fs::create_dir_all(module.join("web/lxk/poses")).map_err(disk_error)?;
     fs::create_dir_all(module.join("web/yyq/poses")).map_err(disk_error)?;
@@ -572,7 +578,7 @@ pub async fn request(
     provision_runtime(app, root, action, src, false).await
 }
 
-fn automatic_allowed(app: &tauri::AppHandle) -> bool {
+pub(super) fn automatic_allowed(app: &tauri::AppHandle) -> bool {
     let changes = app.state::<crate::settings::Settings>();
     cfg!(all(target_os = "windows", target_arch = "x86_64"))
         && changes.get("plugins.automaticChecks").as_ref().and_then(serde_json::Value::as_bool) != Some(false)

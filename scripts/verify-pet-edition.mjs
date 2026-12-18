@@ -374,6 +374,14 @@ try {
 				);
 			}
 			await invoke(view, "coopanion_control", { action: "stop", data: {} });
+			if (process.env.VERSION === "0.9.73" && mode !== "predecessor") {
+				execFileSync(
+					"powershell.exe",
+					["-NoProfile", "-NonInteractive", "-File", "scripts/verify-pet-process.ps1", "-ExpectNone"],
+					{ windowsHide: true },
+				);
+				console.log("Verified owned launcher stopped without leaving the renderer behind");
+			}
 		}
 		assert.equal(
 			await readFile(join(process.env.APPDATA, "com.heyyczer.dynamicisland", "pet-setup.pending")).then(
