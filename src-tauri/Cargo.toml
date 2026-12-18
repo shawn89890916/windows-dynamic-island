@@ -1,6 +1,6 @@
 [package]
 name = "dynamic-island"
-version = "0.9.75"
+version = "0.9.75-beta.1"
 description = "Island for Windows"
 license = "GPL-3.0-or-later"
 edition = "2024"
