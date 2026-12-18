@@ -268,8 +268,46 @@ async function runFixture() {
 							.update(await readFile(path))
 							.digest("hex");
 					const wanted = await digest("src-tauri/coopanion-runtime/host/managed-main.cjs");
+					let previous = "";
+					const profile = join(process.env.APPDATA, "com.heyyczer.dynamicisland");
+					const versions = [
+						"update-last-launched",
+						"update-notice.pending",
+						"plugin-host-upgrade.pending",
+						"plugin-host-upgrade.complete",
+					];
+					const lastSeen = async () => {
+						const marks = Object.fromEntries(
+							await Promise.all(
+								versions.map(async (name) => [
+									name,
+									(await readFile(join(profile, name), "utf8").catch(() => "")).trim().slice(0, 20),
+								]),
+							),
+						);
+						const status = await invoke(view, "coopanion_control", { action: "state", data: {} });
+						const settings = await invoke(view, "get_settings");
+						const info = JSON.stringify({
+							marks,
+							automaticChecks: settings["plugins.automaticChecks"],
+							deferred: settings["plugins.hostUpgradeDeferred"],
+							managedMain: await digest(module).catch(() => null),
+							wanted,
+							pet: status && {
+								figure: status.figure,
+								hidden: status.hidden,
+								dormant: status.dormant,
+								visibilityMemoryV1: status.visibilityMemoryV1,
+							},
+						});
+						if (info !== previous) {
+							console.log("Native upgrade public state and pinned module:", info);
+							previous = info;
+						}
+					};
 					await waitFor(
 						async () => {
+							await lastSeen();
 							if ((await digest(module)) !== wanted) return false;
 							const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
 							return state?.visibilityMemoryV1 && !state.hidden && state.figure === expectedFigure;

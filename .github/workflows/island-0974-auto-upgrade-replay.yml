@@ -1,0 +1,58 @@
+name: Island 0.9.74 · exact signed clean Pet upgrade with native diagnostics
+
+on:
+  push:
+    branches: [review/monitor-bubble-0974-clean]
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  exact-pet-auto-upgrade:
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/monitor-bubble-0974-clean' && github.event.after == github.sha && !github.event.forced
+    environment: windows-signed-candidate
+    runs-on: windows-latest
+    timeout-minutes: 25
+    env:
+      VERSION: "0.9.74"
+      SOURCE_SHA: b3eaf30921235588e16f511476cf51443f61b4d1
+      ARTIFACT_ID: "17189836928"
+      ARTIFACT_SHA256: "0cde8cd13b76ac3bb0a447d5cb93108cd822f0fcae06dddc6e4f52552b8a2f4e"
+      ISLAND_QA_OFFICIAL_CREST: "true"
+      ISLAND_QA_YYQ: "true"
+      ISLAND_QA_RECONNECT: "true"
+      ISLAND_QA_PET_GEOMETRY: "true"
+      ISLAND_QA_LXK_UPGRADE: "true"
+      ISLAND_QA_AUTOMATIC_UPDATE: "true"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 25
+          persist-credentials: false
+      - name: Fetch and verify the original sealed artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $changes = @(git diff --name-only $env:SOURCE_SHA HEAD)
+          $allowed = @('.github/workflows/island-0974-auto-upgrade-replay.yml','scripts/verify-pet-edition.mjs')
+          if ($changes.Count -ne $allowed.Count -or @($changes | Where-Object { $_ -notin $allowed }).Count) { throw 'Only the test harness may differ' }
+          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$env:ARTIFACT_ID/zip" > sealed.zip
+          if ((Get-FileHash -Algorithm SHA256 -LiteralPath 'sealed.zip').Hash.ToLowerInvariant() -ne $env:ARTIFACT_SHA256) { throw 'Wrong sealed artifact digest' }
+          Expand-Archive -LiteralPath 'sealed.zip' -DestinationPath sealed
+          node scripts/seal-release-candidate.mjs unseal sealed candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+      - name: Verify automatic reattachment after clean legacy shutdown
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $before = node scripts/release-candidate.mjs verify candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          ./scripts/verify-pet-edition.ps1
+          $after = node scripts/release-candidate.mjs verify candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          if (($before -join '') -ne ($after -join '')) { throw 'Sealed Windows candidate changed during tests' }
+          Write-Output $after
