@@ -1,0 +1,31 @@
+name: Island 0.9.73 · watcher with real Windows synthetic sharing lock
+on:
+  push:
+    branches: [review/coopanion-legacy-native-lock-proof]
+permissions:
+  contents: read
+jobs:
+  own-lock-only:
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/coopanion-legacy-native-lock-proof' && github.event.after == github.sha && !github.event.forced
+    runs-on: windows-latest
+    timeout-minutes: 8
+    env:
+      SIGNED_CANDIDATE_SOURCE: 7e018aacd756207f4b37b310f97fab392b22a182
+      WATCHER_SOURCE_BLOB: 178d5d0ee56fc1df30a9ab4876ff714413aaac4e
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Verify fixture-only diff from the exact signed candidate source
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $changes = @(git diff --name-only $env:SIGNED_CANDIDATE_SOURCE HEAD)
+          $allowed = @('scripts/verify-legacy-watch-lock-fixture.mjs','.github/workflows/island-0973-legacy-lock-component.yml')
+          if ($changes.Count -ne $allowed.Count -or @($changes | Where-Object { $_ -notin $allowed }).Count) { throw 'Production files must not differ' }
+          if ((git rev-parse 'HEAD:src-tauri/src/coopanion/provision.rs') -cne $env:WATCHER_SOURCE_BLOB) { throw 'Unexpected production watcher bytes' }
+          rustc --version
+          node scripts/verify-legacy-watch-lock-fixture.mjs
