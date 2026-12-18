@@ -41,7 +41,14 @@ async function connect(page) {
 			new Promise((resolve, reject) => {
 				const id = ++seq;
 				pending.set(id, (response) => {
-					if (response.error || response.result?.exceptionDetails) reject(Error("WebView evaluation failed"));
+					if (response.error || response.result?.exceptionDetails)
+						reject(
+							Error(
+								response.result?.exceptionDetails?.exception?.description ??
+									response.error?.message ??
+									"WebView evaluation failed",
+							),
+						);
 					else resolve(response.result.result.value);
 				});
 				ws.send(
@@ -215,14 +222,14 @@ try {
 			if (automatic) {
 				const module = join(
 					process.env.LOCALAPPDATA,
-					"com.heyyczer.dynamicisland/coopanion/portable/resources/app/node_modules/cortico-world-desktop-pet",
-					"host/electron-main.cjs",
+					"com.heyyczer.dynamicisland/coopanion/portable/resources/app/app",
+					"main.cjs",
 				);
 				const digest = async (path) =>
 					createHash("sha256")
 						.update(await readFile(path))
 						.digest("hex");
-				const wanted = await digest("src-tauri/coopanion-runtime/host/electron-main.cjs");
+				const wanted = await digest("src-tauri/coopanion-runtime/host/managed-main.cjs");
 				await waitFor(
 					async () => {
 						if ((await digest(module)) !== wanted) return false;
@@ -350,7 +357,7 @@ try {
 				if (mode === "predecessor" || upgraded) await badge.testExistingProfile(mode === "predecessor");
 			}
 			if (crest) {
-				await crest.verifyCrest(mode === "predecessor" ? "before" : "after");
+				await crest.verifyCrest(mode === "predecessor" && process.env.VERSION !== "0.9.73" ? "before" : "after");
 				if (mode === "predecessor" || upgraded) await crest.testExistingProfile(mode === "predecessor");
 			}
 			if (yyq) {

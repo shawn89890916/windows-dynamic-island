@@ -1,21 +1,22 @@
 import assert from "node:assert/strict";
+import crypto, { createHash } from "node:crypto";
 import { EventEmitter } from "node:events";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import nodePath from "node:path";
 import test from "node:test";
 import vm from "node:vm";
 
 const file = (name) => readFileSync(new URL(`../src-tauri/coopanion-runtime/host/${name}`, import.meta.url), "utf8");
 const supervisor = file("managed-main.cjs");
-const start = supervisor.indexOf("if (process.env.ISLAND_OWNER_QUIT_PIPE");
+const start = supervisor.indexOf("// One-shot");
 const listener = supervisor.slice(start, supervisor.indexOf("app.on('before-quit'", start));
 const key = "a".repeat(64);
-const wire = `ISLAND-QUIT-V1 ${key}\n`;
+const proof = createHash("sha256").update(`island-owner-quit/v1:${key}`).digest("hex");
 
 function launch({ allowed = true, stops = [true] } = {}) {
-	const stdin = new EventEmitter();
-	stdin.pause = () => {};
-	stdin.resume = () => {};
+	let tick = () => {};
+	let value = "";
 	let quits = 0;
 	const core = {
 		stop: async (...params) => {
@@ -23,58 +24,77 @@ function launch({ allowed = true, stops = [true] } = {}) {
 			return stops.shift();
 		},
 	};
+	const fixtures = {
+		"node:path": nodePath,
+		"node:crypto": crypto,
+		"node:fs": {
+			openSync: () => 1,
+			readSync: (_, buffer) => {
+				return Buffer.from(value).copy(buffer);
+			},
+			closeSync: () => {},
+			unlinkSync: () => {
+				value = "";
+			},
+		},
+	};
 	vm.runInNewContext(listener, {
 		core,
 		Buffer,
-		process: { env: { ISLAND_OWNER_QUIT_PIPE: allowed ? "1" : "", ISLAND_BRIDGE_TOKEN: key }, stdin },
+		require: (name) => fixtures[name],
+		process: {
+			env: { ISLAND_OWNER_QUIT_PATH: allowed ? "/local/.island-owner-aBc012/quit.v1" : "", ISLAND_BRIDGE_TOKEN: key },
+		},
 		app: {
 			quit() {
 				quits += 1;
 			},
 		},
+		setInterval: (callback) => {
+			tick = callback;
+			return { unref() {} };
+		},
+		clearInterval: () => {
+			tick = () => {};
+		},
 	});
 	return {
-		write(data) {
-			stdin.emit("data", Buffer.from(data));
+		write: async (data) => {
+			value = data;
+			tick();
+			await Promise.resolve();
+			await Promise.resolve();
 		},
-		count() {
-			return quits;
-		},
+		count: () => quits,
 	};
 }
 
-test("private pipe accepts the exact authenticated command once even across chunks", async () => {
+test("private request accepts the precise proof once and retries a partial file", async () => {
 	const app = launch();
-	for (const chunk of wire) app.write(chunk);
-	await Promise.resolve();
-	await Promise.resolve();
+	await app.write(proof.slice(0, -1));
+	assert.equal(app.count(), 0);
+	await app.write(proof);
 	assert.equal(app.count(), 1);
-	app.write(wire);
+	await app.write(proof);
 	assert.equal(app.count(), 1);
 });
 
-test("unmanaged, truncated, and wrong commands do not quit", async () => {
+test("unmanaged, oversized, and wrong requests do not quit", async () => {
 	for (const [app, data] of [
-		[launch({ allowed: false }), wire],
-		[launch(), wire.slice(0, -1)],
-		[launch(), `${wire}bad`],
-		[launch(), wire.replace("a", "b")],
+		[launch({ allowed: false }), proof],
+		[launch(), `${proof}bad`],
+		[launch(), "0".repeat(64)],
 	]) {
-		app.write(data);
-		await Promise.resolve();
+		await app.write(data);
 		assert.equal(app.count(), 0);
 	}
 });
 
 test("a busy Core stays open and an authorized updater can retry", async () => {
 	const app = launch({ stops: [false, true] });
-	app.write(wire);
-	await Promise.resolve();
-	await Promise.resolve();
+	await app.write(proof);
 	assert.equal(app.count(), 0);
-	app.write(wire);
-	await Promise.resolve();
-	await Promise.resolve();
+	await app.write(proof);
 	assert.equal(app.count(), 1);
 });
 

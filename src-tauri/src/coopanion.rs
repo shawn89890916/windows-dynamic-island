@@ -9,7 +9,7 @@ use std::{
     io::{Read, Write},
     net::TcpListener,
     path::Path,
-    process::{Child, Command, Stdio},
+    process::{Child, Command},
     sync::{
         Mutex,
         atomic::{AtomicBool, Ordering},
@@ -500,12 +500,19 @@ fn run(app: &tauri::AppHandle, show_hidden: bool) -> Result<Worker, String> {
     let mut command = Command::new(root.join("Coopanion.exe"));
     // Clear inherited values: only our own verified opt-in may choose an optional local skin.
     command.env_remove("COOPANION_ISLAND_LOCAL_WHALE");
-    command.env_remove("ISLAND_OWNER_QUIT_PIPE");
+    command.env_remove("ISLAND_OWNER_QUIT_PATH");
     if let Some(figure) = local::linked_figure(&base) {
         command.env("COOPANION_ISLAND_LOCAL_WHALE", figure);
     }
     let cooperative = provision::cooperative_tree(&actual);
-    if cooperative { command.stdin(Stdio::piped()).env("ISLAND_OWNER_QUIT_PIPE", "1"); }
+    let owner_quit = if cooperative {
+        let lease = tempfile::Builder::new().prefix(".island-owner-").tempdir_in(&base)
+            .map_err(|e| e.to_string())?;
+        command.env("ISLAND_OWNER_QUIT_PATH", lease.path().join("quit.v1"));
+        Some(lease)
+    } else {
+        None
+    };
     let mut process = Process(
         command
             .current_dir(&root)
@@ -574,8 +581,11 @@ fn run(app: &tauri::AppHandle, show_hidden: bool) -> Result<Worker, String> {
             }
             match rx.try_recv() {
                 Ok(BridgeAction { action, reply: Some(reply), .. }) if action == "owner-quit" => {
-                    let written = process.0.stdin.as_mut().is_some_and(|stdin| {
-                        stdin.write_all(format!("ISLAND-QUIT-V1 {token}\n").as_bytes()).is_ok()
+                    let request = owner_quit.as_ref().map(|lease| lease.path().join("quit.v1"));
+                    let written = request.as_ref().is_some_and(|path| {
+                        let proof = format!("{:x}", Sha256::digest(format!("island-owner-quit/v1:{token}")));
+                        std::fs::OpenOptions::new().write(true).create_new(true).open(path)
+                            .and_then(|mut file| file.write_all(proof.as_bytes())).is_ok()
                     });
                     let deadline = std::time::Instant::now() + Duration::from_secs(15);
                     let mut exited = false;
@@ -601,7 +611,13 @@ fn run(app: &tauri::AppHandle, show_hidden: bool) -> Result<Worker, String> {
                         });
                         break;
                     }
-                    let _ = reply.send(Err("pet-files-in-use".into()));
+                    let reason = if request.as_ref().is_some_and(|path| path.exists()) {
+                        if let Some(path) = &request { let _ = std::fs::remove_file(path); }
+                        "pet-files-in-use: owner request not acknowledged"
+                    } else {
+                        "pet-files-in-use: stop not confirmed"
+                    };
+                    let _ = reply.send(Err(reason.into()));
                 }
                 Ok(BridgeAction { action, data, reply }) if ready => {
                     let result = client

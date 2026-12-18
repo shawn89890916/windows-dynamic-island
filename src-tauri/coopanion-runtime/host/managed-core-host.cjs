@@ -280,7 +280,7 @@ class CoreHost extends EventEmitter {
         new Promise((r) => { expired = r; arm(); }),
       ]).finally(() => { clearTimeout(timer); child.off('message', phase); });
     };
-    const stopping = within(graceMs, true);
+    const stopping = within(graceMs, allowForce);
     try { child.send({ type: 'companion:shutdown' }); } catch { /* channel already closed */ }
     if (await stopping) return true;
     if (!allowForce) {

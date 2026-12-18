@@ -748,33 +748,37 @@ app.on('second-instance', (_event, _argv, _cwd, data) => {
 // macOS: opening the app again while it runs
 app.on('activate', bringBack);
 app.on('window-all-closed', () => { /* stays in the tray */ });
-// Island's verified managed launcher alone receives its private child stdin.
-if (process.env.ISLAND_OWNER_QUIT_PIPE === '1' && /^[a-f0-9]{64}$/.test(process.env.ISLAND_BRIDGE_TOKEN || '')) {
-  const expected = Buffer.from(`ISLAND-QUIT-V1 ${process.env.ISLAND_BRIDGE_TOKEN}\n`);
-  let offset = 0;
-  const { stdin } = process;
-  function retryInput() { offset = 0; stdin.on('data', onOwnerInput); stdin.resume(); }
-  function closeInput() { stdin.removeListener('data', onOwnerInput); stdin.pause(); }
-  function onOwnerInput(chunk) {
-    if (!Buffer.isBuffer(chunk) || offset + chunk.length > expected.length ||
-        !chunk.equals(expected.subarray(offset, offset + chunk.length))) {
-      closeInput();
-      return;
-    }
-    offset += chunk.length;
-    if (offset === expected.length) {
-      closeInput();
-      // Unlike user-requested application quit, an update never forces Core
-      // to exit. If it is busy or cannot drain, the Island installer waits.
+// One-shot, per-launch request in an Island-owned random private directory.
+// Windows GUI executables do not reliably expose Node stdin.
+{
+  const { ISLAND_OWNER_QUIT_PATH: request, ISLAND_BRIDGE_TOKEN: token } = process.env;
+  const { basename, dirname, isAbsolute } = require('node:path');
+  const { openSync, readSync, closeSync, unlinkSync } = require('node:fs');
+  const { createHash, timingSafeEqual } = require('node:crypto');
+  if (request && isAbsolute(request) && basename(request) === 'quit.v1' &&
+      /^\.island-owner-[a-zA-Z0-9]+$/.test(basename(dirname(request))) && /^[a-f0-9]{64}$/.test(token || '')) {
+    const expected = Buffer.from(createHash('sha256').update(`island-owner-quit/v1:${token}`).digest('hex'));
+    let draining = false;
+    const observe = setInterval(() => {
+      if (draining) return;
+      try {
+        const fd = openSync(request, 'r');
+        const received = Buffer.alloc(65);
+        let length;
+        try { length = readSync(fd, received, 0, 65, 0); } finally { closeSync(fd); }
+        if (length !== expected.length || !timingSafeEqual(received.subarray(0, length), expected)) return;
+        unlinkSync(request);
+      } catch { return; }
+      draining = true;
       void core.stop(9_000, 0, false).then(stopped => {
-        if (!stopped) { retryInput(); return; }
+        if (!stopped) { draining = false; return; }
+        clearInterval(observe);
         quitting = true;
         app.quit();
-      }).catch(() => { retryInput(); });
-    }
+      }).catch(() => { draining = false; });
+    }, 125);
+    observe.unref();
   }
-  stdin.on('data', onOwnerInput);
-  stdin.on('error', closeInput);
 }
 app.on('before-quit', (e) => {
   if (quitting) return;

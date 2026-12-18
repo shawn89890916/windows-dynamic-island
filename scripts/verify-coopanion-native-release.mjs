@@ -39,7 +39,14 @@ async function connect(page) {
 			new Promise((resolve, reject) => {
 				const id = ++seq;
 				pending.set(id, (response) => {
-					if (response.error || response.result?.exceptionDetails) reject(Error("WebView evaluation failed"));
+					if (response.error || response.result?.exceptionDetails)
+						reject(
+							Error(
+								response.result?.exceptionDetails?.exception?.description ??
+									response.error?.message ??
+									"WebView evaluation failed",
+							),
+						);
 					else resolve(response.result.result.value);
 				});
 				ws.send(

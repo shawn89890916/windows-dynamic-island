@@ -12,9 +12,9 @@ use tauri::{Emitter, Manager, WebviewWindow};
 
 const PACKAGE_URL: &str = "https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.58/Coopanion-0.2.28-starry-wolf-win-x64-portable.zip";
 const PACKAGE_SHA: &str = "38f6c618e845864b0dcddad1193c84802ca624f4176bf9dc348b4154e0317631";
-const NATIVE_TREE: &str = "7123ff439d710e4b16a230e001899d904faf3424940c94d63b86dc29ee412c59";
+const NATIVE_TREE: &str = "5c43a78b5c59f5ddf230ab702d489483789c8d1a6d22e3fd88b4aad8f5fa504e";
 pub(super) const NATIVE_TREE_0972: &str = "99e6c494b159628b43f27009a1c7bdd6c77933489789b54f9e292f11121e5d03";
-pub(super) const PET_TREE: &str = "ce0ade536241691d11b3a0963f30b4a3fb9cc2d57716f243a149523aa31ad558";
+pub(super) const PET_TREE: &str = "74f012d5868600cc19571505e9d9099dfa3aa9f8afce12cfcc3efc48ac0f1538";
 pub(super) const PET_TREE_0972: &str = "2955b2a06b7de42d49f0acb9cdc299cdf62b479423a63433b3ee2f1e5c592e50";
 pub(super) const NATIVE_TREE_0971: &str = "1e974ff54b36ef31d56e76f3dfc7f3e7cfb130a9c2d02e54648b4cd874464072";
 pub(super) const PET_TREE_0971: &str = "aaa1fc1019a53d23014377a8b85908a25eab6a18b3743a839cac88ee59126072";
