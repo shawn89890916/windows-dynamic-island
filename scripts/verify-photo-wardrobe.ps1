@@ -12,6 +12,8 @@ Add-Type @'
 using System.Runtime.InteropServices;
 public static class IslandPhotoQAMouse {
   [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern System.IntPtr GetWindow(System.IntPtr window, uint command);
+  [DllImport("user32.dll")] public static extern System.IntPtr GetLastActivePopup(System.IntPtr window);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr window);
   [DllImport("user32.dll")] public static extern System.IntPtr GetAncestor(System.IntPtr window, uint flags);
   [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }
@@ -139,27 +141,37 @@ function SelectPhoto([string] $Label, [string] $Path) {
   if (![IslandPhotoQAMouse]::SetCursorPos($x,$y)) { throw 'Cannot position cursor on visible photo chooser' }
   [IslandPhotoQAMouse]::mouse_event(2,0,0,0,[UIntPtr]::Zero)
   [IslandPhotoQAMouse]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
-  $picker = Need {
-    # Modern IFileOpenDialog may not appear in Chromium's UIA subtree or as an owned process window.
-    # Start with the actual foreground HWND and prove the native dialog belongs to this wardrobe.
+  $id = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, '1148')
+  $okId = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, '1')
+  $okButton = [Windows.Automation.AndCondition]::new($okId, [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, $button))
+  $pickerInfo = Need {
     $active = [IslandPhotoQAMouse]::GetForegroundWindow()
     if ($active -eq [IntPtr]::Zero) { return }
     $entry = [Windows.Automation.AutomationElement]::FromHandle($active)
     if (!$entry -or $entry.Current.ClassName -ne '#32770') { return }
-    $owner = [IslandPhotoQAMouse]::GetAncestor($active, 3)
-    if ($entry.Current.ProcessId -ne $wardrobe.Current.ProcessId -and
-        $owner -ne [IntPtr]$wardrobe.Current.NativeWindowHandle) { return }
-    if (FindUI $entry 'Open' $button) { return $entry }
+    $owned = [IslandPhotoQAMouse]::GetLastActivePopup($wardrobeHandle) -eq $active
+    $currentOwner = $active
+    for ($depth=0; !$owned -and $depth -lt 8; $depth++) {
+      $currentOwner = [IslandPhotoQAMouse]::GetWindow($currentOwner,4)
+      if ($currentOwner -eq [IntPtr]::Zero) { break }
+      $owned = $currentOwner -eq $wardrobeHandle
+    }
+    if (!$owned) { return }
+    $edit = $entry.FindFirst($desc,$id)
+    $open = $entry.FindFirst($desc,$okButton)
+    if (!$open) { $open = FindUI $entry 'Open' $button }
+    if ($edit -and $open) { return [pscustomobject]@{ Hwnd=$active; Edit=$edit; Open=$open } }
   } 'owned native Open dialog'
-  $id = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, '1148')
-  $edit = $picker.FindFirst($desc, $id)
+  Write-Host 'Verified native foreground picker belongs to exact managed wardrobe by Win32 owner or working popup'
+  $edit = $pickerInfo.Edit
   $value = $null
   if (!$edit -or !$edit.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref] $value)) {
     throw 'Native filename input inaccessible'
   }
   $value.SetValue($Path)
-  $pickerHandle = [IntPtr]$picker.Current.NativeWindowHandle
-  Press (FindUI $picker 'Open' $button)
+  $pickerHandle = $pickerInfo.Hwnd
+  if ([IslandPhotoQAMouse]::GetForegroundWindow() -ne $pickerHandle) { throw 'Native picker lost foreground before submission' }
+  Press $pickerInfo.Open
   $null = Need { [IslandPhotoQAMouse]::GetForegroundWindow() -ne $pickerHandle } 'native chooser closed'
   $null = Need { FindUI $wardrobe 'Cutout ready. Drag to adjust it' } 'local automatic cutout success' 70
 }
