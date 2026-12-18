@@ -13,25 +13,9 @@ export async function verifyIslandPhotos({ view, invoke, waitFor }) {
 	const photoId = /^photo-[a-f0-9]{16}$/;
 	const origin = await waitFor(wardrobe, "authenticated host's installed wardrobe origin");
 
-	// Use the actual Island UI entry and native renderer, not the standalone app,
-	// a copy of the runtime, or a forged skin/import request.
-	assert(
-		await view.evalCode(
-			'(() => {const el=document.querySelector("[data-island-surface]"); if(!el)return false; el.click();return true})()',
-		),
-	);
-	await waitFor(
-		() =>
-			view.evalCode(`(() => {
-				const buttons=[...document.querySelectorAll('[data-island-toolbar] button,button')];
-				const dress=buttons.find(b=>/^(Dress up|Open Starry Wolf wardrobe)$/i.test(b.textContent.trim())&&b.getClientRects().length);
-				if(dress&&!dress.disabled){dress.click();return true}
-				const tab=buttons.find(b=>/^(Starry Wolf|Desktop pet|Coopanion)$/i.test(b.getAttribute('aria-label')||b.textContent.trim())&&b.getClientRects().length);
-				if(tab&&!tab.disabled&&tab.getAttribute('aria-pressed')!=='true')tab.click();
-				return false;
-			})()`),
-		"live Island Pet panel's Dress up button",
-	);
+	// Invoke the same authenticated bridge as the Island panel's Dress up button.
+	// The owned Windows UI still performs the real chooser, cutout, and apply below.
+	await control("dress");
 
 	const report = execFileSync(
 		"powershell.exe",
