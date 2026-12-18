@@ -15,12 +15,9 @@ export function PetInstaller() {
 	useEffect(() => {
 		let live = true;
 
-		const off = listen<number>(
-			"coopanion://install-progress",
-			({ payload }) => {
-				if (live) setProgress(payload);
-			},
-		);
+		const off = listen<number>("coopanion://install-progress", ({ payload }) => {
+			if (live) setProgress(payload);
+		});
 		if (job?.attempt !== attempt) job = { attempt, run: preparePetEdition() };
 		void job.run.then(
 			() => {
@@ -72,10 +69,7 @@ export function PetInstaller() {
 						{message}
 					</p>
 					<div className="flex gap-4 text-sm">
-						<button
-							type="button"
-							onClick={() => void getCurrentWindow().close()}
-						>
+						<button type="button" onClick={() => void getCurrentWindow().close()}>
 							{zh ? "关闭" : "Close"}
 						</button>
 						<button
@@ -95,8 +89,7 @@ export function PetInstaller() {
 				<>
 					<progress className="w-64" max="100" value={progress || undefined} />
 					<span role="status" className="text-sm text-white/70">
-						{zh ? "正在安装并启动桌宠" : "Installing and starting your pet"}{" "}
-						{progress ? `${progress}%` : ""}
+						{zh ? "正在安装并启动桌宠" : "Installing and starting your pet"} {progress ? `${progress}%` : ""}
 					</span>
 				</>
 			)}
