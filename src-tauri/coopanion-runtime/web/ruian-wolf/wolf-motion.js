@@ -1,3 +1,4 @@
+import { chooseGaitPose } from "../raster-gait.js";
 // Starry Wolf's own pose vocabulary. The Coopanion kit still owns geometry, physics and input.
 const originals = { idle: "pet_idle.png", drink: "pet_drinking.png", alert: "pet_alert.png", sleep: "pet_sleepy.png" };
 export const stockExpressions = ["neutral", "happy", "wink", "love", "shy", "surprised", "angry", "sad", "sleepy", "thinking", "smug", "pout", "worried", "determined", "flustered", "scared", "excited", "cry", "confused"];
@@ -74,6 +75,8 @@ export function chooseWolfPose(frame, state) {
   if (mode === "air") return elapsed > .29 ? "fall" : "flight";
   if (mode === "land") return elapsed < .13 ? "brace" : "land";
   if (mode === "dizzy") return "dizzy";
+  const gait = chooseGaitPose(frame,chill,"idle",["step-a","step-b"],["run-a","run-b"]);
+  if (gait) return gait; // listening or a cue never replaces a travelling pair of feet
   if (mode === "wake" && !state.cue) return elapsed < .18 ? "morning" : "stretch";
   if (mode === "sleep" && !state.cue) return "sleep";
   if (state.listening) return "listen";

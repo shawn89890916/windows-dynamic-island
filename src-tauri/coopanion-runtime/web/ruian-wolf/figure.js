@@ -1,3 +1,4 @@
+import { FOOT_CONTACT, WALKING, groundedTilt, setFooting } from "../raster-gait.js";
 import { clipForWolfAction, fallbackWolfPose, isWolfMotion, makeWolfMotion, wolfFile, wolfSpecials } from "./wolf-motion.js";
 const svg = "http://www.w3.org/2000/svg";
 const stageSet = new Set(["jump", "hop", "walk", "run", "spin", "flap"]);
@@ -37,15 +38,23 @@ export function createWolfBody(base, { kit, host, loadImage }) {
     }, () => { inFlight.delete(pose); missing.add(pose); });
   };
   const figure = {
+    get rasterLocomotion() { return !motion.docked; },
+    get groundContact() { return motion.docked ? null : FOOT_CONTACT.wolf; },
+    groupTilt(mode,tilt,lean) { return groundedTilt(mode,tilt,lean,motion.docked); },
     draw(group, _face, frame) {
       if (sprite.parentNode !== group) group.appendChild(sprite);
       selected = motion.pose(frame);
       needsDraw(selected);
+      if (WALKING(frame?.mode)) {
+        const pair = frame.mode === "walk" ? ["step-a","step-b"] : ["run-a","run-b"];
+        for (const frame of pair) needsDraw(frame);
+      }
       for (const upcoming of motion.upcoming) needsDraw(upcoming);
       // Keep the last real pose while an adjacent frame decodes, instead of flashing to idle.
       const next = ready.has(selected) || originals.has(selected)
         ? selected
         : drawn && !missing.has(selected) ? drawn : fallbackWolfPose(selected);
+      setFooting(sprite,"wolf",next,motion.docked);
       if (next === drawn) return;
       if (ready.has(next)) { const image=ready.get(next); ready.delete(next); ready.set(next,image); }
       sprite.setAttribute("href", uri(next));
@@ -85,6 +94,6 @@ export function createWolfBody(base, { kit, host, loadImage }) {
   };
   body.step = (dt, draw) => { motion.update(dt); return step(dt,draw); };
   body.set = (value) => { if (typeof value.islandPreview === "boolean") preview = value.islandPreview; motion.signal(value); return set(value); };
-  for (const pose of ["idle", "blink", "grab", "flight"]) needsDraw(pose);
+  for (const pose of ["idle", "step-a", "step-b", "grab"]) needsDraw(pose);
   return body;
 }

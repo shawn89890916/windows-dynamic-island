@@ -12,6 +12,7 @@ use std::{
     process::{Child, Command},
     sync::{
         Mutex,
+        atomic::{AtomicBool, Ordering},
         mpsc::{self, SyncSender},
     },
     time::Duration,
@@ -50,7 +51,7 @@ struct BridgeAction {
 }
 type Tx = SyncSender<BridgeAction>;
 #[derive(Default)]
-struct Runtime(Mutex<Option<Worker>>, Mutex<Option<(usize, u32)>>, Mutex<Option<Value>>);
+struct Runtime(Mutex<Option<Worker>>, Mutex<Option<(usize, u32)>>, Mutex<Option<Value>>, AtomicBool);
 
 // Coopanion's verified launcher starts Core and then a separate renderer
 // process. Accept a surface only from that process tree, not just its name.
@@ -298,7 +299,7 @@ const LEGACY_COO_TREE_SHA256: &str =
     "de4e08338d87baeeafde058a737346d6ed8a8858bd232572fa04f271d58bcde7";
 
 fn approved_portable_tree(actual: &str, expected: &str) -> bool {
-    actual == expected || matches!(actual, provision::PET_TREE | provision::NATIVE_TREE_0971 | provision::PET_TREE_0971 | provision::NATIVE_TREE_0970 | provision::PET_TREE_0970 | provision::NATIVE_TREE_PRE_YYQ | provision::PET_TREE_PRE_YYQ | provision::NATIVE_TREE_PRE_BADGE | provision::PET_TREE_PRE_BADGE | provision::NATIVE_TREE_PRE_LXK | provision::PET_TREE_PRE_LXK) || actual == LEGACY_COO_TREE_SHA256 || actual == provision::PACKAGE_TREE
+    actual == expected || matches!(actual, provision::PET_TREE | provision::NATIVE_TREE_0972 | provision::PET_TREE_0972 | provision::NATIVE_TREE_0971 | provision::PET_TREE_0971 | provision::NATIVE_TREE_0970 | provision::PET_TREE_0970 | provision::NATIVE_TREE_PRE_YYQ | provision::PET_TREE_PRE_YYQ | provision::NATIVE_TREE_PRE_BADGE | provision::PET_TREE_PRE_BADGE | provision::NATIVE_TREE_PRE_LXK | provision::PET_TREE_PRE_LXK) || actual == LEGACY_COO_TREE_SHA256 || actual == provision::PACKAGE_TREE
 }
 
 #[cfg(test)]
@@ -340,6 +341,42 @@ fn stop_for_provision(app: &tauri::AppHandle) -> Result<(), &'static str> {
     Ok(())
 }
 
+/// Scope updater shutdown to the worker held by this Island process.
+/// Do not touch separately launched or standalone companion instances.
+pub(crate) struct HostUpdateGuard {
+    app: tauri::AppHandle,
+    was_running: bool,
+}
+
+pub(crate) fn prepare_for_host_update(app: &tauri::AppHandle) -> Result<HostUpdateGuard, &'static str> {
+    let runtime = app.state::<Runtime>();
+    let mut worker = runtime.0.lock().map_err(|_| "Bridge unavailable")?;
+    let was_running = worker.as_ref().is_some_and(|w| {
+        w.thread.as_ref().is_some_and(|thread| !thread.is_finished())
+    });
+    runtime.3.store(true, Ordering::Release);
+    // The worker persists every authenticated visibility change; preserve the
+    // older snapshot too, before joining the worker and discarding session state.
+    if let Some(hidden) = runtime.2.lock().ok().and_then(|state| {
+        state.as_ref().and_then(|value| value["hidden"].as_bool())
+    }) {
+        crate::settings::set(app, MANUAL_HIDDEN_KEY, json!(hidden));
+    }
+    *worker = None;
+    Ok(HostUpdateGuard { app: app.clone(), was_running })
+}
+
+impl Drop for HostUpdateGuard {
+    fn drop(&mut self) {
+        // On Windows the updater exits the process on success. A normal drop
+        // is rollback: unblock starts and restore only a previously live pet.
+        self.app.state::<Runtime>().3.store(false, Ordering::Release);
+        if self.was_running {
+            resume_after_provision(&self.app);
+        }
+    }
+}
+
 const MANUAL_HIDDEN_KEY: &str = "coopanion.manualHidden";
 
 /// Reuse the authenticated worker, including its current native state.
@@ -356,6 +393,9 @@ fn sleeping_snapshot() -> Value {
 fn connect(app: &tauri::AppHandle, show_hidden: bool) -> Result<Value, String> {
     let runtime = app.state::<Runtime>();
     let mut slot = runtime.0.lock().map_err(|_| "Bridge unavailable")?;
+    if runtime.3.load(Ordering::Acquire) {
+        return Err("host-update-in-progress".into());
+    }
     if !enabled(app) {
         return Err("请在插件设置中允许启动桌宠".into());
     }

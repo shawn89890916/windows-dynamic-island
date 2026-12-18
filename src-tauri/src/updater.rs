@@ -128,6 +128,16 @@ pub fn install(app: &AppHandle) -> Result<(), String> {
         .unwrap()
         .take()
         .ok_or("No downloaded update")?;
+    // Tauri's Windows updater exits directly after spawning the installer:
+    // normal RunEvent::Exit cleanup does not run on that path.
+    #[cfg(all(windows, feature = "coopanion"))]
+    let _pet_shutdown = match crate::coopanion::prepare_for_host_update(app) {
+        Ok(guard) => guard,
+        Err(error) => {
+            *pending.installer.lock().unwrap() = Some((update, bytes));
+            return Err(error.into());
+        }
+    };
     if let Err(e) = update.install(&bytes) {
         // Retain the verified installer for another attempt if Windows could not launch it.
         *pending.installer.lock().unwrap() = Some((update, bytes));

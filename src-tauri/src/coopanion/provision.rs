@@ -12,8 +12,10 @@ use tauri::{Emitter, Manager, WebviewWindow};
 
 const PACKAGE_URL: &str = "https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.58/Coopanion-0.2.28-starry-wolf-win-x64-portable.zip";
 const PACKAGE_SHA: &str = "38f6c618e845864b0dcddad1193c84802ca624f4176bf9dc348b4154e0317631";
-const NATIVE_TREE: &str = "99e6c494b159628b43f27009a1c7bdd6c77933489789b54f9e292f11121e5d03";
-pub(super) const PET_TREE: &str = "2955b2a06b7de42d49f0acb9cdc299cdf62b479423a63433b3ee2f1e5c592e50";
+const NATIVE_TREE: &str = "370abb72382de5cb39a4b30edebcbb46efd82f368f09141822a08c68998c8734";
+pub(super) const NATIVE_TREE_0972: &str = "99e6c494b159628b43f27009a1c7bdd6c77933489789b54f9e292f11121e5d03";
+pub(super) const PET_TREE: &str = "e2086f1f4151657c8d7d7d15d47e2635ea807ba38394bbfa4ad1a6b87961aa52";
+pub(super) const PET_TREE_0972: &str = "2955b2a06b7de42d49f0acb9cdc299cdf62b479423a63433b3ee2f1e5c592e50";
 pub(super) const NATIVE_TREE_0971: &str = "1e974ff54b36ef31d56e76f3dfc7f3e7cfb130a9c2d02e54648b4cd874464072";
 pub(super) const PET_TREE_0971: &str = "aaa1fc1019a53d23014377a8b85908a25eab6a18b3743a839cac88ee59126072";
 pub(super) const NATIVE_TREE_0970: &str = "58f20ac0faa893d3796421844aab9ae682b825ec408b981533383dd5eb97fbb4";
@@ -35,6 +37,8 @@ const PLUGIN_SHA: &str = "e0001aba6375b9b5c8619fd10a1363d4b40eee3bc9280b3b124474
 static INSTALL: Mutex<()> = Mutex::new(());
 static RUNTIME_SWAP: Mutex<()> = Mutex::new(());
 const PATCHES: &[(&str, &[u8])] = &[
+    ("web/kit/body.js", include_bytes!("../../coopanion-runtime/web/kit/body.js")),
+    ("web/raster-gait.js", include_bytes!("../../coopanion-runtime/web/raster-gait.js")),
     ("web/ruian-wolf/pet_sleepy.png", include_bytes!("../../coopanion-runtime/web/ruian-wolf/pet-sleepy-crest.png")),
     ("web/ruian-wolf/pet_idle.png", include_bytes!("../../coopanion-runtime/web/ruian-wolf/pet-idle-crest.png")),
     ("web/ruian-wolf/pet_drinking.png", include_bytes!("../../coopanion-runtime/web/ruian-wolf/pet-drinking-crest.png")),
@@ -194,7 +198,7 @@ fn apply_native(root: &Path) -> Result<(), &'static str> {
     for &(relative, bytes) in PATCHES {
         fs::write(module.join(relative), bytes).map_err(disk_error)?;
     }
-    let expected = if matches!(source.as_str(), PET_TREE_PRE_LXK | PET_TREE_PRE_BADGE | PET_TREE_PRE_YYQ | PET_TREE_0970 | PET_TREE_0971) { PET_TREE } else { NATIVE_TREE };
+    let expected = if matches!(source.as_str(), PET_TREE_PRE_LXK | PET_TREE_PRE_BADGE | PET_TREE_PRE_YYQ | PET_TREE_0970 | PET_TREE_0971 | PET_TREE_0972) { PET_TREE } else { NATIVE_TREE };
     if !portable_tree(root).is_ok_and(|tree| tree == expected) {
         return Err("checksum");
     }
@@ -223,7 +227,7 @@ pub(super) fn needs_update(tree: &str) -> bool {
     is_patch_source(tree) || tree == super::LEGACY_COO_TREE_SHA256
 }
 fn is_patch_source(tree: &str) -> bool {
-    matches!(tree, PACKAGE_TREE | NATIVE_TREE_0971 | PET_TREE_0971 | NATIVE_TREE_0970 | PET_TREE_0970 | NATIVE_TREE_PRE_YYQ | PET_TREE_PRE_YYQ | NATIVE_TREE_PRE_BADGE | PET_TREE_PRE_BADGE | NATIVE_TREE_PRE_LXK | PET_TREE_PRE_LXK | PREVIOUS_NATIVE_TREE | NATIVE_TREE_0962 | NATIVE_TREE_0961)
+    matches!(tree, PACKAGE_TREE | NATIVE_TREE_0972 | PET_TREE_0972 | NATIVE_TREE_0971 | PET_TREE_0971 | NATIVE_TREE_0970 | PET_TREE_0970 | NATIVE_TREE_PRE_YYQ | PET_TREE_PRE_YYQ | NATIVE_TREE_PRE_BADGE | PET_TREE_PRE_BADGE | NATIVE_TREE_PRE_LXK | PET_TREE_PRE_LXK | PREVIOUS_NATIVE_TREE | NATIVE_TREE_0962 | NATIVE_TREE_0961)
 }
 fn disk_error(e: io::Error) -> &'static str {
     match e.raw_os_error() {
@@ -253,16 +257,26 @@ fn rename_runtime(from: &Path, to: &Path) -> Result<(), &'static str> {
     })
 }
 #[cfg(windows)]
-fn ensure_space(path: &Path, download: bool) -> Result<(), &'static str> {
+fn ensure_space(path: &Path, copy: Option<&Path>) -> Result<(), &'static str> {
     use windows::{core::HSTRING, Win32::Storage::FileSystem::GetDiskFreeSpaceExW};
     let mut free = 0_u64;
     unsafe { GetDiskFreeSpaceExW(&HSTRING::from(path.as_os_str()), Some(&mut free), None, None) }
         .map_err(|_| "disk")?;
-    let need = MAX_EXPANDED + 64 * 1024 * 1024 + if download { PACKAGE_BYTES } else { 0 };
+    // A verified predecessor is already uncompressed. Reserve its actual
+    // tree size plus headroom, not the archive parser's worst-case limit.
+    let estimate = if let Some(source) = copy {
+        let mut files = Vec::new();
+        let mut budget = super::TreeBudget::default();
+        super::inventory(source, source, &mut files, &mut budget).map_err(|_| "disk")?;
+        budget.bytes
+    } else {
+        MAX_EXPANDED + PACKAGE_BYTES
+    };
+    let need = estimate + 64 * 1024 * 1024;
     if free < need { Err("disk-space") } else { Ok(()) }
 }
 #[cfg(not(windows))]
-fn ensure_space(_path: &Path, _download: bool) -> Result<(), &'static str> { Err("unavailable") }
+fn ensure_space(_path: &Path, _copy: Option<&Path>) -> Result<(), &'static str> { Err("unavailable") }
 fn install_native(staged: &Path, target: &Path, backup: &Path, old: bool) -> Result<(), &'static str> {
     let _swap = RUNTIME_SWAP.lock().map_err(|_| "busy")?;
     if !old {
@@ -448,20 +462,20 @@ fn copy_verified_tree(
     if depth > 22 {
         return Err("unsupported-local");
     }
-    for entry in fs::read_dir(src).map_err(|_| "disk")? {
+    for entry in fs::read_dir(src).map_err(disk_error)? {
         budget.entries += 1;
         if budget.entries > MAX_ENTRIES {
             return Err("unsupported-local");
         }
-        let entry = entry.map_err(|_| "disk")?;
+        let entry = entry.map_err(disk_error)?;
         let file = entry.path();
-        let meta = fs::symlink_metadata(&file).map_err(|_| "disk")?;
+        let meta = fs::symlink_metadata(&file).map_err(disk_error)?;
         if linked(&meta) {
             return Err("unsupported-local");
         }
         let next = dest.join(entry.file_name());
         if meta.is_dir() {
-            fs::create_dir(&next).map_err(|_| "disk")?;
+            fs::create_dir(&next).map_err(disk_error)?;
             copy_verified_tree(&file, &next, depth + 1, budget)?;
         } else if meta.is_file() {
             let size = meta.len();
@@ -471,14 +485,14 @@ fn copy_verified_tree(
                 .filter(|v| *v <= MAX_EXPANDED)
                 .ok_or("unsupported-local")?;
             let mut from = File::open(file)
-                .map_err(|_| "disk")?
+                .map_err(disk_error)?
                 .take(size.saturating_add(1));
             let mut to = OpenOptions::new()
                 .create_new(true)
                 .write(true)
                 .open(next)
-                .map_err(|_| "disk")?;
-            if io::copy(&mut from, &mut to).map_err(|_| "disk")? != size {
+                .map_err(disk_error)?;
+            if io::copy(&mut from, &mut to).map_err(disk_error)? != size {
                 return Err("unsupported-local");
             }
         } else {
@@ -617,7 +631,7 @@ async fn provision_runtime(
             None
         };
         let copy = src.as_deref().or_else(|| existing.as_deref().is_some_and(is_patch_source).then_some(target.as_path()));
-        ensure_space(&root, copy.is_none())?;
+        ensure_space(&root, copy)?;
         let stage = tempfile::Builder::new().prefix(".companion-").tempdir_in(&root).map_err(disk_error)?;
         let staged = stage.path().join("portable");
         fs::create_dir(&staged).map_err(disk_error)?;

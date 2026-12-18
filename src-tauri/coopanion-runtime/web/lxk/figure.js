@@ -1,3 +1,4 @@
+import { FOOT_CONTACT, chooseGaitPose, groundedTilt, setFooting } from "../raster-gait.js";
 // lxk v2: permissioned portrait cutouts and original body sprites. No network or storage access.
 const poses = "idle peace thumbs wave dangle toss land sit walk-a walk-b listen speak sleep water laugh cheer think alert crossed sad crouch jump read rhythm".split(" ");
 const preset = Object.fromEntries(poses.map(p => ["lxk-"+p, [p]]));
@@ -21,11 +22,17 @@ export function createLxkBody(base, {kit, host, loadImage}) {
   for(const p of ["idle","dangle","toss","land","walk-a","walk-b"])preload(p);
   const play=(frames,duration=1.25)=>{cue={frames,at:now,duration};for(const p of frames)preload(p);};
   const alt=(a,b,hz)=>reduced?a:(Math.floor(now*hz)%2?b:a);
-  const figure={draw(group,_f,frame){
+  const figure={
+    get rasterLocomotion(){return !active;},
+    get groundContact(){return active?null:FOOT_CONTACT.lxk;},
+    groupTilt(mode,tilt,lean){return groundedTilt(mode,tilt,lean,active);},
+    draw(group,_f,frame){
     const mode = frame?.mode??"idle", age=frame?.modeT??0;
     currentMode=mode; if(mode==='drag'||mode==='land')cue=null;
     let next;
-    if(mode==="drag")next="dangle";
+    const gait=chooseGaitPose(frame,reduced,"idle",["walk-a","walk-b"]);
+    if(gait)next=gait;
+    else if(mode==="drag")next="dangle";
     else if(mode==="crouch")next="crouch";
     else if(mode==="air")next=cue?.frames.includes('jump')&&now-cue.at<cue.duration?'jump':age<.34?'toss':'dangle';
     else if(mode==="land")next=age<.15?"land":"idle";
@@ -41,6 +48,7 @@ export function createLxkBody(base, {kit, host, loadImage}) {
     else if((frame?.drowse??0)>.7)next="sit";
     else next="idle";
     if(sprite.parentNode!==group)group.appendChild(sprite);
+    setFooting(sprite,"lxk",next,active);
     if(next===drawn)return;drawn=next;
     sprite.setAttribute("href",uri(next));sprite.setAttribute("data-lxk-pose",next);
   },poke(point){if(!physical.has(currentMode))play(point.y<145?["peace","laugh"]:["wave","thumbs"],.9);return {part:point.y<145?"head":"body"};}};
