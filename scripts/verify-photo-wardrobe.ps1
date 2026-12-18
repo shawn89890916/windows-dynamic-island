@@ -14,6 +14,8 @@ public static class IslandPhotoQAMouse {
   [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr window);
   [DllImport("user32.dll")] public static extern System.IntPtr GetAncestor(System.IntPtr window, uint flags);
+  [StructLayout(LayoutKind.Sequential)] public struct POINT { public int X; public int Y; }
+  [DllImport("user32.dll")] public static extern System.IntPtr WindowFromPoint(POINT point);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, System.UIntPtr extra);
 }
@@ -110,34 +112,33 @@ function SelectPhoto([string] $Label, [string] $Path) {
   $chooser = Need {
     # Confirm the actual photo editor, not the underlying wardrobe.
     if (!(FindUI $wardrobe 'Use as desktop pet' $button)) { return }
-    $exact = FindUI $wardrobe $Label
-    if ($exact -and !$exact.Current.IsOffscreen) { return $exact }
     $slot = ($Label -split [char]0x00B7)[-1].Trim()
     if (!(FindUI $wardrobe $slot)) { return }
     $labelCondition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Choose a photo')
     $labels = @($wardrobe.FindAll($desc, $labelCondition) | Where-Object {
-      !$_.Current.IsOffscreen -and !$_.Current.BoundingRectangle.IsEmpty -and $_.Current.BoundingRectangle.Width -gt 8
+      !$_.Current.IsOffscreen -and !$_.Current.BoundingRectangle.IsEmpty -and $_.Current.BoundingRectangle.Width -gt 8 -and $_.Current.BoundingRectangle.Height -gt 8
     })
     if ($labels.Count -eq 1) { return $labels[0] }
   } ("visible native photo chooser: " + $Label)
   $wardrobeHandle = [IntPtr]$wardrobe.Current.NativeWindowHandle
   $null = [IslandPhotoQAMouse]::SetForegroundWindow($wardrobeHandle)
   $null = Need { [IslandPhotoQAMouse]::GetForegroundWindow() -eq $wardrobeHandle } 'wardrobe foreground before photo chooser'
-  if ($chooser.Current.Name -eq $Label) {
-    $script:photoChooserActivation = 'accessible-input'
-    Press $chooser
-  } else {
-    $script:photoChooserActivation = 'visible-label-mouse'
-    # Chromium may hide the clipped input from UIA; click only its visible native label.
-    $rect = $chooser.Current.BoundingRectangle
-    $x = [int]($rect.Left + $rect.Width / 2)
-    $y = [int]($rect.Top + $rect.Height / 2)
-    $hit = [Windows.Automation.AutomationElement]::FromPoint([System.Windows.Point]::new($x, $y))
-    if (!$hit -or $hit.Current.ProcessId -ne $wardrobe.Current.ProcessId) { throw 'Visible chooser is covered by a different process' }
-    if (![IslandPhotoQAMouse]::SetCursorPos($x,$y)) { throw 'Cannot position cursor on visible photo chooser' }
-    [IslandPhotoQAMouse]::mouse_event(2,0,0,0,[UIntPtr]::Zero)
-    [IslandPhotoQAMouse]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
+  # The real label, not Chromium's clipped hidden input, is the user's click target.
+  $script:photoChooserActivation = 'visible-label-mouse'
+  $rect = $chooser.Current.BoundingRectangle
+  $x = [int]($rect.Left + $rect.Width / 2)
+  $y = [int]($rect.Top + $rect.Height / 2)
+  $point = New-Object 'IslandPhotoQAMouse+POINT'
+  $point.X = $x
+  $point.Y = $y
+  $hit = [IslandPhotoQAMouse]::WindowFromPoint($point)
+  if ($hit -eq [IntPtr]::Zero -or [IslandPhotoQAMouse]::GetAncestor($hit, 2) -ne $wardrobeHandle -or
+      [IslandPhotoQAMouse]::GetForegroundWindow() -ne $wardrobeHandle) {
+    throw 'Visible native photo chooser is not in the foreground wardrobe'
   }
+  if (![IslandPhotoQAMouse]::SetCursorPos($x,$y)) { throw 'Cannot position cursor on visible photo chooser' }
+  [IslandPhotoQAMouse]::mouse_event(2,0,0,0,[UIntPtr]::Zero)
+  [IslandPhotoQAMouse]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
   $picker = Need {
     # Modern IFileOpenDialog may not appear in Chromium's UIA subtree or as an owned process window.
     # Start with the actual foreground HWND and prove the native dialog belongs to this wardrobe.
