@@ -284,7 +284,16 @@ try {
 				plugins: [entry],
 				expected: [{ ...entry, customSettings: { allowSidecar: true } }],
 			});
-			await rename(tree, archived);
+			// Windows may retain the runtime directory briefly after stop returns.
+			for (let attempt = 0; ; attempt++) {
+				try {
+					await rename(tree, archived);
+					break;
+				} catch (error) {
+					if (!["EPERM", "EBUSY"].includes(error.code) || attempt >= 20) throw error;
+					await sleep(250);
+				}
+			}
 			assert.equal(await invoke(settings, "coopanion_provision", { action: "status" }), "missing");
 			assert.equal(await invoke(settings, "coopanion_provision", { action: "install" }), "installed");
 			assert.equal(await invoke(settings, "coopanion_provision", { action: "status" }), "present");

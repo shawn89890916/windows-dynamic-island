@@ -659,13 +659,16 @@ async fn provision_runtime(
     let result = tauri::async_runtime::spawn_blocking(move || -> Result<String, &'static str> {
         let _guard = INSTALL.try_lock().map_err(|_| "busy")?;
         let existing = current_tree(&target)?;
-        if automatic && !existing.as_deref().is_some_and(is_patch_source) {
-            return Ok("skipped".into());
-        }
         if automatic && !automatic_allowed(&app) {
             return Ok("skipped".into());
         }
-        if matches!(existing.as_deref(), Some(NATIVE_TREE | PET_TREE)) { return Ok("present".into()); }
+        // The initial bridge start can lose INSTALL.try_lock() to this inventory.
+        // Return "present" so the existing post-lock reconnect runs for pinned
+        // current installations too. Unknown or missing trees must stay skipped.
+        if existing.as_deref().is_some_and(cooperative_tree) { return Ok("present".into()); }
+        if automatic && !existing.as_deref().is_some_and(is_patch_source) {
+            return Ok("skipped".into());
+        }
         if existing.as_deref().is_some_and(|t| !needs_update(t)) { return Err("existing-invalid"); }
         if existing.is_some() != (action == "update") { return Err("existing-invalid"); }
         if existing.as_deref().is_some_and(pinned_legacy_0972) && super::managed_executable_open(&target) {

@@ -226,13 +226,17 @@ async function runFixture() {
 					const root = join(process.env.LOCALAPPDATA, "com.heyyczer.dynamicisland", "coopanion");
 					const beforeRuntime = join(root, "portable/resources/app/app/main.cjs");
 					const savedProfile = join(root, "profile", "qa-ruian-existing-profile");
+					let lastOutcome;
 					const held = await waitFor(async () => {
-						try {
-							await invoke(view, "coopanion_control", { action: "start", data: {} });
-						} catch (e) {
-							return String(e).includes("legacy-managed-in-use");
+						const outcome = await view.evalCode(
+							`window.__TAURI_INTERNALS__.invoke("coopanion_control", {action:"start",data:{}}).then(value => ({ok: true, dormant: value?.dormant === true}), error => ({ok: false, reason: String(error)}))`,
+						);
+						const diagnostic = outcome?.ok ? (outcome.dormant ? "dormant" : "unexpected-start") : outcome?.reason;
+						if (diagnostic !== lastOutcome) {
+							console.log("Legacy exact fixture native outcome:", diagnostic);
+							lastOutcome = diagnostic;
 						}
-						return false;
+						return outcome?.ok === false && outcome.reason === "legacy-managed-in-use";
 					}, "persistent old runtime safely reports its required one-time quit");
 					assert.ok(held);
 					const fingerprint = () =>
@@ -264,8 +268,46 @@ async function runFixture() {
 							.update(await readFile(path))
 							.digest("hex");
 					const wanted = await digest("src-tauri/coopanion-runtime/host/managed-main.cjs");
+					let previous = "";
+					const profile = join(process.env.APPDATA, "com.heyyczer.dynamicisland");
+					const versions = [
+						"update-last-launched",
+						"update-notice.pending",
+						"plugin-host-upgrade.pending",
+						"plugin-host-upgrade.complete",
+					];
+					const lastSeen = async () => {
+						const marks = Object.fromEntries(
+							await Promise.all(
+								versions.map(async (name) => [
+									name,
+									(await readFile(join(profile, name), "utf8").catch(() => "")).trim().slice(0, 20),
+								]),
+							),
+						);
+						const status = await invoke(view, "coopanion_control", { action: "state", data: {} });
+						const settings = await invoke(view, "get_settings");
+						const info = JSON.stringify({
+							marks,
+							automaticChecks: settings["plugins.automaticChecks"],
+							deferred: settings["plugins.hostUpgradeDeferred"],
+							managedMain: await digest(module).catch(() => null),
+							wanted,
+							pet: status && {
+								figure: status.figure,
+								hidden: status.hidden,
+								dormant: status.dormant,
+								visibilityMemoryV1: status.visibilityMemoryV1,
+							},
+						});
+						if (info !== previous) {
+							console.log("Native upgrade public state and pinned module:", info);
+							previous = info;
+						}
+					};
 					await waitFor(
 						async () => {
+							await lastSeen();
 							if ((await digest(module)) !== wanted) return false;
 							const state = await invoke(view, "coopanion_control", { action: "state", data: {} });
 							return state?.visibilityMemoryV1 && !state.hidden && state.figure === expectedFigure;
@@ -395,7 +437,9 @@ async function runFixture() {
 					if (mode === "predecessor" || upgraded) await badge.testExistingProfile(mode === "predecessor");
 				}
 				if (crest) {
-					await crest.verifyCrest(mode === "predecessor" && process.env.VERSION !== "0.9.73" ? "before" : "after");
+					await crest.verifyCrest(
+						mode === "predecessor" && process.env.ISLAND_QA_PREDECESSOR === "0.9.71" ? "before" : "after",
+					);
 					if (mode === "predecessor" || upgraded) await crest.testExistingProfile(mode === "predecessor");
 				}
 				if (yyq) {
@@ -405,7 +449,7 @@ async function runFixture() {
 						invoke,
 						waitFor,
 						mode: reconnect && mode === "predecessor" ? "already-bundled" : mode,
-						baseline: mode === "predecessor" && process.env.VERSION === "0.9.73" ? "0.9.72" : undefined,
+						baseline: mode === "predecessor" && process.env.ISLAND_QA_PREDECESSOR === "0.9.72" ? "0.9.72" : undefined,
 					});
 					if (reconnect || mode !== "predecessor") await verifyLxk({ view, invoke, waitFor, mode });
 				}
@@ -451,7 +495,7 @@ async function runFixture() {
 				} else {
 					await invoke(view, "coopanion_control", { action: "stop", data: {} });
 				}
-				if (process.env.VERSION === "0.9.73" && mode !== "predecessor") {
+				if (["0.9.73", "0.9.74"].includes(process.env.VERSION) && mode !== "predecessor") {
 					execFileSync(
 						"powershell.exe",
 						["-NoProfile", "-NonInteractive", "-File", "scripts/verify-pet-process.ps1", "-ExpectNone"],
