@@ -7,7 +7,14 @@ $ErrorActionPreference = 'Stop'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted' -or $env:RUNNER_OS -ne 'Windows') {
   throw 'Hosted Windows runner only'
 }
-Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Windows.Forms
+Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Windows.Forms,WindowsBase
+Add-Type @'
+using System.Runtime.InteropServices;
+public static class IslandPhotoQAMouse {
+  [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, System.UIntPtr extra);
+}
+'@
 $exePath = (Resolve-Path -LiteralPath $Exe).Path
 $file = (Resolve-Path -LiteralPath $Fixture).Path
 $fileStream = [System.IO.File]::OpenRead($file)
@@ -63,8 +70,32 @@ $button = [Windows.Automation.ControlType]::Button
 $wardrobe = Need { OwnedWindows | Where-Object { FindUI $_ 'Photo Pet' $button } | Select-Object -First 1 } 'managed Cortico wardrobe'
 Press (FindUI $wardrobe 'Photo Pet' $button)
 function SelectPhoto([string] $Label, [string] $Path) {
-  $chooser = Need { FindUI $wardrobe $Label } 'default photo chooser'
-  Press $chooser
+  $chooser = Need {
+    # Confirm the actual photo editor, not the underlying wardrobe.
+    if (!(FindUI $wardrobe 'Use as desktop pet' $button)) { return }
+    $exact = FindUI $wardrobe $Label
+    if ($exact -and !$exact.Current.IsOffscreen) { return $exact }
+    $slot = ($Label -split [char]0x00B7)[-1].Trim()
+    if (!(FindUI $wardrobe $slot)) { return }
+    $labelCondition = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty, 'Choose a photo')
+    $labels = @($wardrobe.FindAll($desc, $labelCondition) | Where-Object {
+      !$_.Current.IsOffscreen -and !$_.Current.BoundingRectangle.IsEmpty -and $_.Current.BoundingRectangle.Width -gt 8
+    })
+    if ($labels.Count -eq 1) { return $labels[0] }
+  } ("visible native photo chooser: " + $Label)
+  if ($chooser.Current.Name -eq $Label) {
+    Press $chooser
+  } else {
+    # Chromium may hide the clipped input from UIA; click only its visible native label.
+    $rect = $chooser.Current.BoundingRectangle
+    $x = [int]($rect.Left + $rect.Width / 2)
+    $y = [int]($rect.Top + $rect.Height / 2)
+    $hit = [Windows.Automation.AutomationElement]::FromPoint([System.Windows.Point]::new($x, $y))
+    if (!$hit -or $hit.Current.ProcessId -ne $wardrobe.Current.ProcessId) { throw 'Visible chooser is covered by a different process' }
+    if (![IslandPhotoQAMouse]::SetCursorPos($x,$y)) { throw 'Cannot position cursor on visible photo chooser' }
+    [IslandPhotoQAMouse]::mouse_event(2,0,0,0,[UIntPtr]::Zero)
+    [IslandPhotoQAMouse]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
+  }
   $picker = Need { OwnedWindows | Where-Object { $_.Current.ClassName -eq '#32770' -and (FindUI $_ 'Open' $button) } | Select-Object -First 1 } 'owned native Open dialog'
   $id = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, '1148')
   $edit = $picker.FindFirst($desc, $id)
