@@ -34,7 +34,7 @@ import { requestFindFocus } from "../modules/find/store";
 import { AmbientBubbles, SideBubbles } from "./island/Bubbles";
 import { islandContent } from "./island/content";
 import {
-	ambientWidth,
+	ambientLayout,
 	anchorIslandTop,
 	balanceSideTasks,
 	fitGeometry,
@@ -296,7 +296,7 @@ export function Island() {
 				space: Infinity,
 			})
 		: null;
-	const ambientLeftExtra = ambientWidth(ambientCount, main.height / 38, main.height);
+	const ambientLeftExtra = ambientLayout(ambientCount, main.height, 0, attachedNotch).width;
 	const viewportWidth = Math.max(1, viewport.width - 24 - ambientLeftExtra);
 	const mainReserve = Math.min(desiredRight.rightExtra + (desiredLeft?.rightExtra ?? 0), viewportWidth * 0.58);
 	// Keep the last committed idle/compact dimensions across peek, alerts and tab
@@ -336,7 +336,8 @@ export function Island() {
 			})
 		: { rects: [], rightExtra: 0, overflow: 0, size: taskBubbleSize };
 	const leftTaskExtra = leftSide.rects.length ? leftSide.rightExtra : 0;
-	const leftExtra = (attachedNotch ? g.ear : 0) + ambientLeftExtra + leftTaskExtra;
+	const ambient = ambientLayout(ambientCount, g.height, leftTaskExtra || (attachedNotch ? g.ear : 0), attachedNotch);
+	const leftExtra = ambient.width;
 	const side = sideIslandLayout({
 		...layoutOptions,
 		main: g,
@@ -352,16 +353,15 @@ export function Island() {
 			x: leftExtra - rect.x - rect.width,
 		})),
 	];
-	const ambientScale = g.height / 38;
-	const ambientGap = 8 * ambientScale;
-	const ambientOffset = 10 * ambientScale;
 	for (let index = 0; index < ambientCount; index++) {
 		separatedRects.push({
-			x: leftExtra - leftTaskExtra - ambientOffset - g.height - index * (ambientGap + g.height),
+			x: leftExtra - ambient.offset - g.height - index * (ambient.gap + g.height),
 			y: 0,
 			width: g.height,
 			height: g.height,
-			shape: "circle",
+			shape: ambient.notch ? "notch" : "circle",
+			radius: g.height / 2,
+			radiusY: g.height / 2,
 			role: "task",
 		});
 	}
@@ -534,7 +534,7 @@ export function Island() {
 		!macCompact && !attachedNotch && (big || showCompactRim) ? (
 			<Rim look={look} openTop={!windows} thicknessScale={big ? 1 : 0.75} />
 		) : null;
-	const bubble = { transition: v.shellSpring, look: islandLook, showRim: showCompactRim, onOpen: ctl.expand };
+	const bubble = { transition, look: islandLook, showRim: showCompactRim, onOpen: ctl.expand };
 
 	return (
 		<IslandContext.Provider value={api}>
@@ -698,8 +698,7 @@ export function Island() {
 								mode === "compact" ? [primary?.module.id, ...sideTasks.map((st) => st.item.module.id)] : undefined
 							}
 							visible={resting}
-							height={g.height}
-							offsetExtra={leftTaskExtra}
+							layout={ambient}
 							hoverEnabled={!isTauri || ctl.pointerHoverArmed}
 							{...bubble}
 						/>

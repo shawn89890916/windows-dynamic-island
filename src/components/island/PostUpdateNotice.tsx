@@ -8,6 +8,16 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.74": {
+		zh: [
+			"系统监控侧边气泡随灵动岛实际高度等比例适配，修复圆环、读数及内存指示点溢出。",
+			"刘海模式下气泡采用贴顶刘海轮廓，并与主岛弧形、其他气泡及点击区域同步适配。",
+		],
+		en: [
+			"System monitor side bubbles now scale with the island height, keeping the CPU ring, value and memory marker within bounds.",
+			"In Notch mode, bubbles use a top-attached notch shape and align with the main notch, adjacent bubbles and hit targets.",
+		],
+	},
 	"0.9.72": {
 		zh: [
 			"灵动岛展开时，桌宠分岛只向旁边移，保持原来的高度。",

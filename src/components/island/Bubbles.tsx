@@ -1,15 +1,21 @@
 import { AnimatePresence, motion, type Transition } from "motion/react";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import type { Appearance } from "../../core/appearance";
 import { useT } from "../../core/i18n";
 import { type IslandOpenSource, pointerOpenSource } from "../../core/islandTouchDismiss";
 import type { ModuleEntry, SplitDetail } from "../../core/types";
 import { Marquee } from "../Marquee";
-import { cornerRadius, fitSideIslandIcon, SIDE_ICON_BASE_SIZE, type sideIslandLayout } from "./geometry";
+import {
+	type ambientLayout,
+	cornerRadius,
+	fitSideIslandIcon,
+	SIDE_ICON_BASE_SIZE,
+	type sideIslandLayout,
+} from "./geometry";
 import { IslandIcon } from "./IslandIcon";
 import { NotchEars } from "./NotchEars";
 import { AttachedNotchRim, Rim } from "./Rim";
-import { surfacePaint } from "./Surface";
+import { surfacePaint, surfaceTint } from "./Surface";
 
 const MAX_AMBIENT_BUBBLES = 2;
 const PILL_RING_R = 9.5;
@@ -115,24 +121,23 @@ function SidePill({
 	);
 }
 
-/** Opt-in circular system orbs (`Monitor` / `GitHub`) on the island's left (capped at 2). */
+/** Opt-in system bubbles (`Monitor` / `GitHub`) on the island's left (capped at 2). */
 export function AmbientBubbles({
 	entries,
 	excludeIds,
 	visible,
-	height,
-	offsetExtra = 0,
+	layout,
 	hoverEnabled = true,
 	...bubble
 }: BubbleProps & {
 	entries: ModuleEntry[];
 	excludeIds?: (string | undefined)[];
 	visible: boolean;
-	height: number;
-	offsetExtra?: number;
+	layout: ReturnType<typeof ambientLayout>;
 }) {
 	const t = useT();
-	const scale = height / 38;
+	const { diameter, gap, offset, notch, ear } = layout;
+	const shoulder = `${(ear / diameter) * 100}%` as const;
 	const excluded = new Set(excludeIds?.filter(Boolean));
 	const ambientEntries = entries
 		.filter((e) => e.view.ambient && !excluded.has(e.module.id))
@@ -140,56 +145,94 @@ export function AmbientBubbles({
 		.slice(0, MAX_AMBIENT_BUBBLES);
 
 	return (
-		<div
+		<motion.div
 			data-island-ambient-bubbles
 			className="pointer-events-none absolute top-0 flex flex-row-reverse"
-			style={{ gap: 8 * scale, right: `calc(100% + ${10 * scale + offsetExtra}px)` }}
+			style={{ right: "100%" }}
+			initial={false}
+			animate={{ height: visible ? diameter : 0 }}
+			transition={bubble.transition}
 		>
+			{/* Newly attached ears need their clearance on the first frame. Only remount the spacer, never the button. */}
+			<motion.span
+				key={notch ? "attached" : "floating"}
+				aria-hidden
+				className="flex-none"
+				initial={false}
+				animate={{ width: offset }}
+				transition={bubble.transition}
+			/>
 			<AnimatePresence>
 				{visible &&
-					ambientEntries.map(({ module, view }) => (
-						<motion.button
-							key={module.id}
-							type="button"
-							title={t(module.title)}
-							aria-label={t(module.title)}
-							data-no-drag
-							data-hit
-							data-island-bubble-backdrop
-							className="pointer-events-auto relative grid flex-none origin-top cursor-pointer place-items-center rounded-full"
-							style={{
-								width: height,
-								height,
-								...surfacePaint(bubble.look.blurEffect, false, false),
-							}}
-							initial={{ opacity: 0, scale: 0.72, x: 18 }}
-							animate={{
-								opacity: 1,
-								scale: 1,
-								x: 0,
-								transition: { type: "spring", stiffness: 420, damping: 32, mass: 0.8, delay: 0.12 },
-							}}
-							exit={{
-								opacity: 0,
-								scale: 0.65,
-								x: 16,
-								transition: { duration: 0.08, ease: "easeIn" },
-							}}
-							transition={bubble.transition}
-							onPointerEnter={(event) => {
-								if (hoverEnabled && event.pointerType === "mouse") bubble.onOpen(module.id);
-							}}
-							onClick={(event) => {
-								event.stopPropagation();
-								bubble.onOpen(module.id, pointerOpenSource((event.nativeEvent as PointerEvent).pointerType));
-							}}
-						>
-							{view.ambient}
-							{bubble.showRim && <Rim look={bubble.look} thicknessScale={0.75} />}
-						</motion.button>
+					ambientEntries.map(({ module, view }, index) => (
+						<Fragment key={module.id}>
+							{index > 0 && <span aria-hidden className="h-full flex-none" style={{ aspectRatio: gap / diameter }} />}
+							<motion.button
+								type="button"
+								title={t(module.title)}
+								aria-label={t(module.title)}
+								data-no-drag
+								data-hit
+								data-hit-tight
+								data-hit-module={module.id}
+								data-island-bubble-backdrop
+								className="pointer-events-auto relative grid h-full aspect-square min-w-0 flex-none cursor-pointer place-items-center"
+								style={{
+									...surfacePaint(bubble.look.blurEffect, false, false),
+
+									borderRadius: notch ? "0 0 50% 50%" : "50%",
+									transformOrigin: notch ? "top" : "center",
+								}}
+								initial={{ opacity: 0, scale: 0.72 }}
+								animate={{
+									opacity: 1,
+									scale: 1,
+									transition: { type: "spring", stiffness: 420, damping: 32, mass: 0.8, delay: 0.12 },
+								}}
+								exit={{
+									opacity: 0,
+									scale: 0.65,
+									transition: { duration: 0.08, ease: "easeIn" },
+								}}
+								transition={bubble.transition}
+								onPointerEnter={(event) => {
+									if (hoverEnabled && event.pointerType === "mouse") bubble.onOpen(module.id);
+								}}
+								onClick={(event) => {
+									event.stopPropagation();
+									bubble.onOpen(module.id, pointerOpenSource((event.nativeEvent as PointerEvent).pointerType));
+								}}
+							>
+								{notch && (
+									<NotchEars
+										ear={shoulder}
+										earHeight={shoulder}
+										tint={surfaceTint(bubble.look.blurEffect)}
+										transition={bubble.transition}
+									/>
+								)}
+								{view.ambient}
+								{bubble.showRim &&
+									(notch ? (
+										<AttachedNotchRim
+											relative
+											look={bubble.look}
+											width={diameter}
+											height={diameter}
+											ear={ear}
+											earHeight={ear}
+											radius={diameter / 2}
+											radiusY={diameter / 2}
+											thicknessScale={diameter / 38}
+										/>
+									) : (
+										<Rim look={bubble.look} thicknessScale={0.75} />
+									))}
+							</motion.button>
+						</Fragment>
 					))}
 			</AnimatePresence>
-		</div>
+		</motion.div>
 	);
 }
 
