@@ -11,6 +11,9 @@ Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes,System.Windows.Forms
 Add-Type @'
 using System.Runtime.InteropServices;
 public static class IslandPhotoQAMouse {
+  [DllImport("user32.dll")] public static extern System.IntPtr GetForegroundWindow();
+  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(System.IntPtr window);
+  [DllImport("user32.dll")] public static extern System.IntPtr GetAncestor(System.IntPtr window, uint flags);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint x, uint y, uint data, System.UIntPtr extra);
 }
@@ -83,6 +86,9 @@ function SelectPhoto([string] $Label, [string] $Path) {
     })
     if ($labels.Count -eq 1) { return $labels[0] }
   } ("visible native photo chooser: " + $Label)
+  $wardrobeHandle = [IntPtr]$wardrobe.Current.NativeWindowHandle
+  $null = [IslandPhotoQAMouse]::SetForegroundWindow($wardrobeHandle)
+  $null = Need { [IslandPhotoQAMouse]::GetForegroundWindow() -eq $wardrobeHandle } 'wardrobe foreground before photo chooser'
   if ($chooser.Current.Name -eq $Label) {
     Press $chooser
   } else {
@@ -96,7 +102,18 @@ function SelectPhoto([string] $Label, [string] $Path) {
     [IslandPhotoQAMouse]::mouse_event(2,0,0,0,[UIntPtr]::Zero)
     [IslandPhotoQAMouse]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
   }
-  $picker = Need { OwnedWindows | Where-Object { $_.Current.ClassName -eq '#32770' -and (FindUI $_ 'Open' $button) } | Select-Object -First 1 } 'owned native Open dialog'
+  $picker = Need {
+    # Modern IFileOpenDialog may not appear in Chromium's UIA subtree or as an owned process window.
+    # Start with the actual foreground HWND and prove the native dialog belongs to this wardrobe.
+    $active = [IslandPhotoQAMouse]::GetForegroundWindow()
+    if ($active -eq [IntPtr]::Zero) { return }
+    $entry = [Windows.Automation.AutomationElement]::FromHandle($active)
+    if (!$entry -or $entry.Current.ClassName -ne '#32770') { return }
+    $owner = [IslandPhotoQAMouse]::GetAncestor($active, 3)
+    if ($entry.Current.ProcessId -ne $wardrobe.Current.ProcessId -and
+        $owner -ne [IntPtr]$wardrobe.Current.NativeWindowHandle) { return }
+    if (FindUI $entry 'Open' $button) { return $entry }
+  } 'owned native Open dialog'
   $id = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, '1148')
   $edit = $picker.FindFirst($desc, $id)
   $value = $null
@@ -105,7 +122,8 @@ function SelectPhoto([string] $Label, [string] $Path) {
   }
   $value.SetValue($Path)
   Press (FindUI $picker 'Open' $button)
-  $null = Need { !(OwnedWindows | Where-Object { $_.Current.ClassName -eq '#32770' }) } 'native chooser closed'
+  $pickerHandle = [IntPtr]$picker.Current.NativeWindowHandle
+  $null = Need { [IslandPhotoQAMouse]::GetForegroundWindow() -ne $pickerHandle } 'native chooser closed'
   $null = Need { FindUI $wardrobe 'Cutout ready. Drag to adjust it' } 'local automatic cutout success' 70
 }
 $dot = ' ' + [char]0x00B7 + ' '
