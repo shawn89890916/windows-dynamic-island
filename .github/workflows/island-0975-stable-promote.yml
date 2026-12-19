@@ -1,0 +1,68 @@
+name: Promote exact Island 0.9.75 stable
+on:
+  push:
+    branches: [review/island-0975-stable-promote]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: island-stable-0975-promote
+  cancel-in-progress: false
+env:
+  VERSION: "0.9.75"
+  SOURCE_SHA: "ac36e2603513bcb3587b46f733438408b370a896"
+  ARTIFACT_ID: "17216761790"
+  ARTIFACT_SHA: "dbe2a3570ee1c4acd8f3348ad2a56e3fa3674b36237345dcdd6282b0b2ebe32a"
+  RECEIPT: "7e1e6cd633868da03f7f972331f5e0f704b5d11cec27790c1ff9745d59dceb05"
+jobs:
+  promote:
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/island-0975-stable-promote' && github.event.after == github.sha && github.event.deleted == false && github.event.forced == false
+    environment: windows-signed-candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          tag="v$VERSION"
+          [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
+          grep -F '"!v0.9.75"' .github/workflows/release.yml >/dev/null
+          gh api "repos/$repo/actions/artifacts/$ARTIFACT_ID" | jq -e --arg s "$SOURCE_SHA" --arg d "sha256:$ARTIFACT_SHA" '.expired == false and .workflow_run.head_sha == $s and .workflow_run.id == 50272680925 and .digest == $d' >/dev/null
+          gh api "repos/$repo/actions/artifacts/$ARTIFACT_ID/zip" > artifact.zip
+          printf '%s  artifact.zip\n' "$ARTIFACT_SHA" | sha256sum -c -
+          unzip -q artifact.zip -d sealed
+          node scripts/seal-release-candidate.mjs unseal sealed candidate "$VERSION" "$SOURCE_SHA" "$repo"
+          [[ "$(node scripts/release-candidate.mjs verify candidate "$VERSION" "$SOURCE_SHA" "$repo")" == "$RECEIPT" ]]
+          curl -fLsS "https://github.com/$repo/releases/latest/download/latest.json" > current.json
+          jq -e '.version == "0.9.74"' current.json >/dev/null
+          printf '%s  current.json\n' 'b5dbab91a7a9ef3d4619cfd7b3f7939fcb85148c41773b7e0e871fdfe821bde2' | sha256sum -c -
+          [[ -z "$(git ls-remote --refs "https://github.com/$repo.git" "refs/tags/$tag")" ]]
+          gh api --paginate --slurp "repos/$repo/releases?per_page=100" | jq -e --arg tag "$tag" 'all(.[][]; .tag_name != $tag)' >/dev/null
+          gh api "repos/$repo/git/refs" -X POST -f ref="refs/tags/$tag" -f sha="$SOURCE_SHA" >/dev/null
+          cp docs/changelog/island-0.9.75.md notes.md
+          printf '\n## 验证说明\n\n- 已验证签名、安装、升级和桌宠重连。照片桌宠的 Windows 原生选图窗口确认能打开，但选图和导入的完整流程尚未实测通过。\n- 从 0.9.72 升级时，如果旧桌宠还在运行，首次可能需要从托盘退出桌宠一次。\n\n## Verification notes\n\n- Signatures, installation, upgrades and pet reconnection were checked. The native Windows chooser opens, but the full photo selection and import flow has not passed end-to-end testing.\n- When upgrading from 0.9.72, if the old pet is still running, you may need to quit it from the tray once.\n' >> notes.md
+          gh release create "$tag" --repo "$repo" --verify-tag --draft --latest=false --title "Dynamic Island $VERSION" --notes-file notes.md candidate/*
+          mkdir staged
+          gh release download "$tag" --repo "$repo" --pattern '*' --dir staged
+          [[ "$(node scripts/release-candidate.mjs verify staged "$VERSION" "$SOURCE_SHA" "$repo")" == "$RECEIPT" ]]
+          gh release edit "$tag" --repo "$repo" --draft=false --prerelease=false --latest
+          gh release view "$tag" --repo "$repo" --json tagName,isPrerelease,isDraft,assets | jq -e --arg tag "$tag" '.tagName == $tag and (.isPrerelease|not) and (.isDraft|not) and (.assets | length == 9)'
+          mkdir public
+          for name in $(jq -r '.files | keys[]' candidate/candidate.json) candidate.json; do
+            curl -fLsS --retry 3 "https://github.com/$repo/releases/download/$tag/$name" -o "public/$name"
+          done
+          [[ "$(node scripts/release-candidate.mjs verify public "$VERSION" "$SOURCE_SHA" "$repo")" == "$RECEIPT" ]]
+          for n in 1 2 3 4 5; do
+            curl -fLsS "https://github.com/$repo/releases/latest/download/latest.json?verify=$GITHUB_RUN_ID-$n" > live.json
+            if cmp -s live.json public/latest.json; then echo 'Verified live stable updater matches signed 0.9.75'; exit 0; fi
+            sleep 5
+          done
+          exit 1
