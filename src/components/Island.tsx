@@ -59,6 +59,12 @@ import { Surface, surfaceTint } from "./island/Surface";
 import { useIslandFileDrop } from "./island/useIslandFileDrop";
 import { useSwipeToDismiss } from "./island/useSwipeToDismiss";
 
+// Clamp only the rendered translation. Motion keeps its spring velocity for
+// interrupted restores, and the shell, ears and side bubbles share one transform.
+function pinNotchTop({ y }: { y?: unknown }, generated: string) {
+	return Number.parseFloat(String(y)) > 0 ? generated.replace(/translateY\([^)]+\)/, "").trim() || "none" : generated;
+}
+
 export function Island() {
 	const plugins = useAvailableCommunityPlugins();
 	const installed = useInstalledPlugins();
@@ -549,6 +555,7 @@ export function Island() {
 					initial={false}
 					aria-hidden={hideMacCompact || avoidanceHidden || undefined}
 					inert={avoidanceHidden}
+					transformTemplate={attachedNotch && !swallowed && !hideMacCompact ? pinNotchTop : undefined}
 					animate={
 						swallowed || hideMacCompact
 							? {
