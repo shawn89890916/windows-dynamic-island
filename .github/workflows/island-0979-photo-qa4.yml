@@ -1,0 +1,77 @@
+name: Island 0.9.79 · verify installed photo workflow
+
+on:
+  push:
+    branches: [review/island-agents-0979-qa4]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: coopanion-native-0979-photo-qa-release-interlocked
+  cancel-in-progress: true
+
+env:
+  VERSION: "0.9.79"
+  BETA_SIDECAR_TREE_SHA256: 026095b784f2718204ee373014dd2a85f6143bc26c93fcc6c32be9209892ce39
+  ISLAND_COOPANION_STOCK_EXE_SHA256: dcacf72dd3cf8451c08f8cc4db9db69dc9cf9679de6ec688e94e3ba7726047e8
+  ISLAND_COOPANION_STOCK_WHALE_TREE_SHA256: cadedac7f7eb71a0782cc365fdc6f962df921b7b6614b98962f3365a4af9f7e2
+  SOURCE_SHA: 5344c26b2e640e0ed78dd86aba12496ebb194678
+  ARTIFACT_NAME: island-0979-signed-host-5344c26b2e640e0ed78dd86aba12496ebb194678
+
+jobs:
+  pet:
+    name: Validate Pet installation, automatic launch and ordinary reinstall
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/island-agents-0979-qa4' && github.event.after == github.sha && github.event.deleted == false && github.event.forced == false
+    environment: windows-signed-candidate
+    runs-on: windows-latest
+    timeout-minutes: 38
+    strategy:
+      fail-fast: false
+      matrix:
+        lifecycle: [fresh]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+          fetch-depth: 40
+      - uses: actions/download-artifact@v4
+        with:
+          name: ${{ env.ARTIFACT_NAME }}
+          path: sealed
+          run-id: 50694203826
+          github-token: ${{ github.token }}
+      - name: Open sealed candidate
+        shell: pwsh
+        env:
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: node scripts/seal-release-candidate.mjs unseal sealed candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+      - name: Verify hashes and exercise the Pet lifecycle
+        shell: pwsh
+        env:
+          ISLAND_QA_OFFICIAL_CREST: "true"
+          ISLAND_QA_YYQ: "true"
+          ISLAND_QA_RECONNECT: "true"
+          ISLAND_QA_PET_GEOMETRY: "true"
+          ISLAND_QA_PHOTO_WARDROBE: ${{ matrix.lifecycle == 'fresh' }}
+          ISLAND_QA_LXK_UPGRADE: ${{ matrix.lifecycle != 'fresh' }}
+          ISLAND_QA_AUTOMATIC_UPDATE: ${{ matrix.lifecycle != 'fresh' }}
+          ISLAND_QA_KEEP_PREDECESSOR_PET: ${{ matrix.lifecycle == 'legacy-hold' }}
+          ISLAND_QA_EXPECT_LEGACY_HOLD: ${{ matrix.lifecycle == 'legacy-hold' }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          node scripts/release-candidate.mjs verify candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
+          ./scripts/verify-pet-edition.ps1
+
+      - uses: actions/upload-artifact@v4
+        if: always() && matrix.lifecycle == 'fresh'
+        with:
+          name: geometry-native-fixture-public-figures
+          path: |
+            pet-geometry-host.json
+            pet-ink-*.png
+          if-no-files-found: error
+          retention-days: 7
