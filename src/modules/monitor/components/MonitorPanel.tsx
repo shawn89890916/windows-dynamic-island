@@ -36,11 +36,7 @@ export function MonitorPanel({ state }: { state: MonitorState | undefined }) {
 	}, []);
 
 	if (!state || (state.cpu == null && state.memoryUsed == null)) {
-		return (
-			<div className="grid h-full place-items-center text-[13px] text-text-faint" data-panel-fill>
-				{t("monitor.loading")}
-			</div>
-		);
+		return <div className="grid min-h-16 place-items-center text-[13px] text-text-faint">{t("monitor.loading")}</div>;
 	}
 
 	const memory = state.memoryUsed != null && state.memoryTotal ? (state.memoryUsed / state.memoryTotal) * 100 : null;

@@ -16,6 +16,7 @@ import type { IslandOverlayLayout, IslandOverlayRect } from "../core/plugins/typ
 import {
 	readIslandSize,
 	readNumberSetting,
+	readPanelWidth,
 	taskCountSetting,
 	topMarginSetting,
 	useSettings,
@@ -33,6 +34,7 @@ import { requestAskFocus } from "../modules/ask/store";
 import { requestFindFocus } from "../modules/find/store";
 import { AmbientBubbles, SideBubbles } from "./island/Bubbles";
 import { islandContent } from "./island/content";
+import { PanelMeasurement, usePanelHeight } from "./island/ExpandedPanelLayout";
 import {
 	ambientLayout,
 	anchorIslandTop,
@@ -247,11 +249,17 @@ export function Island() {
 			mutations.disconnect();
 		};
 	}, [macCompact, mode]);
-	const panelDensity = windows && !macCompact && big ? readNumberSetting(s, windowsExpandedScaleSetting) / 100 : 1;
-	const baseGeometry = scalePanelGeometry(
+	const regular = big && !updateVersion && !ctl.hidePopupToolbar && (ctl.launcher || !focused?.view.standalonePanel);
+	const panelDensity =
+		!regular && windows && !macCompact && big ? readNumberSetting(s, windowsExpandedScaleSetting) / 100 : 1;
+	const requested = scalePanelGeometry(
 		geometry(v, look, mode, primary, macCompact, macCompactWidth, panelPreset, specialPreset),
 		panelDensity,
 	);
+	const panel = usePanelHeight(regular ? panelId : null, requested.height, size.height);
+	const baseGeometry = regular
+		? { ...requested, width: readPanelWidth(s), height: panel.height + (macCompact ? MAC_CAMERA_BAND : 0) }
+		: requested;
 	const visibleAmbientEntries = resting
 		? ctl.entries.filter(
 				(entry) =>
@@ -273,8 +281,8 @@ export function Island() {
 			: visibleAmbientEntries;
 	const ambientCount = monitorPlacement === "embedded" ? 0 : Math.min(2, ambientEntries.length);
 	const fitOptions = {
-		widthPercent: size.width,
-		heightPercent: size.height,
+		widthPercent: regular ? 100 : size.width,
+		heightPercent: regular ? 100 : size.height,
 		maxHeight: viewport.height - shellTop,
 		attachedNotch,
 		extraWidth: 0,
@@ -466,7 +474,13 @@ export function Island() {
 	const clickMusic = windows && mode === "compact" && primary?.module.id === "music";
 	const intelligencePanel = mode === "expanded" && !ctl.launcher && focused?.module.id === INTELLIGENCE_MODULE_ID;
 	const contentTop = macCompact && big && !intelligencePanel ? MAC_CAMERA_BAND : 0;
-	const transition = reducedMotion ? { duration: 0.01 } : big ? v.expandTransition : v.collapseSpring;
+	const transition = reducedMotion
+		? { duration: 0.01 }
+		: regular
+			? { ...v.expandTransition, height: { type: "spring" as const, stiffness: 520, damping: 46, mass: 1 } }
+			: big
+				? v.expandTransition
+				: v.collapseSpring;
 
 	const drag = useIslandDrag({
 		floating: windows && !macCompact,
@@ -698,7 +712,9 @@ export function Island() {
 								macCompactInline={macCompact && mode === "compact"}
 								rim={intelligencePanel ? null : rim}
 							>
-								{content.node}
+								<PanelMeasurement.Provider value={regular ? panel.report : null}>
+									{content.node}
+								</PanelMeasurement.Provider>
 							</Surface>
 							{attachedNotch && !intelligencePanel && !macCompact && big && (
 								<AttachedNotchRim

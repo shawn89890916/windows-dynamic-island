@@ -1,16 +1,17 @@
 import type { NotificationPreset } from "../../core/types";
 
 /** Shell sizes before the user's per-style proportions and viewport fitting. */
+export const EXPANDED_WIDTH = 600;
 export const PANEL_PRESETS = {
-	compact: { width: 480, height: 208, radius: 28 },
-	standard: { width: 560, height: 264 },
-	spacious: { width: 640, height: 336 },
+	compact: { width: EXPANDED_WIDTH, height: 220 },
+	standard: { width: EXPANDED_WIDTH, height: 300 },
+	spacious: { width: EXPANDED_WIDTH, height: 380 },
 } as const;
 
 export type PanelPreset = keyof typeof PANEL_PRESETS;
 
 export const SPECIAL_PANEL_PRESETS = {
-	music: { width: 520, height: 256 },
+	music: { width: EXPANDED_WIDTH, height: 256 },
 	"music-preview": { width: 440, height: 166, radius: 28 },
 	brief: { width: 400, height: 112, radius: 24 },
 	message: { width: 480, height: 152, radius: 28 },
@@ -32,7 +33,7 @@ export const PANEL_PRESET_BY_MODULE = {
 	github: "standard",
 	hydration: "compact",
 	launcher: "spacious",
-	monitor: "standard",
+	monitor: "compact",
 	music: "standard",
 	notifications: "standard",
 	shelf: "spacious",

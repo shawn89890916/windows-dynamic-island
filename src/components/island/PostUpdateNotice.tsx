@@ -8,6 +8,16 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.78": {
+		zh: [
+			"切换模块时，面板宽度和顶部任务栏保持固定，内容较少时面板自动收短。",
+			"在「外观 → 进阶设置 → 展开面板宽度」中统一调整所有普通面板。",
+		],
+		en: [
+			"The panel width and top toolbar stay in place as you switch modules. Shorter content takes less space.",
+			"Set one width for all regular panels in Appearance → Advanced → Expanded panel width.",
+		],
+	},
 	"0.9.77": {
 		zh: ["灵动岛待机时不再露出刘海模式的系统监控侧边气泡。", "悬浮灵动岛待机且仅有系统监控气泡时，气泡并入主岛内部。"],
 		en: [

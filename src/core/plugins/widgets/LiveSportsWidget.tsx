@@ -392,9 +392,8 @@ export function LiveSportsWidget() {
 	}, [expandedMatchId, snap.manualUntil]);
 	return (
 		<section
-			className="flex h-full min-h-0 flex-col gap-2 text-xs"
+			className="flex min-h-0 flex-col gap-2 text-xs"
 			data-no-drag
-			data-panel-fill
 			onPointerDownCapture={() => keepOpen(true, "sports-interaction")}
 			onPointerUpCapture={(event) => {
 				const root = event.currentTarget;

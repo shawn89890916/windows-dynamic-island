@@ -1,3 +1,4 @@
+import { EXPANDED_WIDTH } from "../components/island/panelPresets";
 /**
  * Settings store shared by every window.
  *
@@ -73,6 +74,8 @@ export async function startSettings() {
 			stored = {};
 		}
 		values = migrateRetiredSettingsPreferences(stored);
+		if (!(panelWidthSetting.key in values) && readPanelWidth(values) !== EXPANDED_WIDTH)
+			values = { ...values, [panelWidthSetting.key]: readPanelWidth(values) };
 		// Match the native migration when opening an older browser fixture.
 		if (!(notchTopMarginKey in values)) {
 			const offset = values[positionSettings.topMargin.key];
@@ -99,6 +102,15 @@ export async function startSettings() {
 	});
 	const stored = (await command<Values>("get_settings")) ?? {};
 	values = migrateRetiredSettingsPreferences(stored);
+	if (!(panelWidthSetting.key in values) && readPanelWidth(values) !== EXPANDED_WIDTH) {
+		const width = readPanelWidth(values);
+		values = { ...values, [panelWidthSetting.key]: width };
+		try {
+			await command("set_setting", { key: panelWidthSetting.key, value: width });
+		} catch {
+			/* Retry on next startup. */
+		}
+	}
 	if (values !== stored) {
 		for (const key of Object.keys(retiredSettingsPreferences) as Array<keyof typeof retiredSettingsPreferences>) {
 			if (key in values && values[key] !== stored[key]) {
@@ -395,6 +407,28 @@ export const windowsExpandedScaleSetting = {
 	min: 75,
 	max: 140,
 } satisfies NumberSettingDef;
+
+export const panelWidthSetting = {
+	key: "island.size.expanded.widthPx",
+	label: "settings.expandedWidth",
+	default: EXPANDED_WIDTH,
+	min: 320,
+} satisfies NumberSettingDef;
+
+// The old standard preset was 560 logical pixels before per-style scaling.
+// Prefer the last selected style if both legacy widths exist.
+export function readPanelWidth(values: Values) {
+	if (panelWidthSetting.key in values) return readNumberSetting(values, panelWidthSetting);
+	const win = islandSizeSettings("windows", "expanded").width;
+	const dyn = islandSizeSettings("dynamic", "expanded").width;
+	const custom = (def: NumberSettingDef) => def.key in values && readNumberSetting(values, def) !== def.default;
+	const scale = readNumberSetting(values, windowsExpandedScaleSetting) / 100;
+	if (custom(dyn) && (readSetting(values, appearanceSettings.style) !== "windows" || (!custom(win) && scale === 1)))
+		return Math.max(320, Math.round((560 * readNumberSetting(values, dyn)) / 100));
+	if (custom(win) || scale !== 1)
+		return Math.max(320, Math.round((560 * readNumberSetting(values, win) * scale) / 100));
+	return EXPANDED_WIDTH;
+}
 
 export function islandSizeSettings(style: IslandStyle, mode: IslandSizeMode) {
 	const prefix = `island.size.${style}.${mode}`;

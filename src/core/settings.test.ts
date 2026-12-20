@@ -4,8 +4,10 @@ import {
 	generalSettings,
 	islandSizeSettings,
 	migrateRetiredSettingsPreferences,
+	panelWidthSetting,
 	readIslandSize,
 	readNumberSetting,
+	readPanelWidth,
 	readSetting,
 	storeIslandSizePercent,
 	topMarginSetting,
@@ -113,4 +115,19 @@ test("removed settings migration is a no-op for new installs and current prefere
 	expect(migrateRetiredSettingsPreferences(empty)).toBe(empty);
 	const current = { "appearance.settingsInterface": "modern", "appearance.settingsTheme": "dark" };
 	expect(migrateRetiredSettingsPreferences(current)).toBe(current);
+});
+
+test("one panel width wins over legacy style, density and collapsed dimensions", () => {
+	expect(readPanelWidth({})).toBe(600);
+	expect(readPanelWidth({ "island.size.windows.expanded.widthPercent": 120 })).toBe(672);
+	for (const style of ["windows", "dynamic"]) {
+		expect(
+			readPanelWidth({
+				"appearance.style": style,
+				[panelWidthSetting.key]: 510,
+				"island.size.windows.expanded.uniformPercent": 115,
+				"island.size.dynamic.collapsed.widthPercent": 180,
+			}),
+		).toBe(510);
+	}
 });
