@@ -60,7 +60,7 @@ it("keeps every Windows resting state at the empty island’s fixed height", () 
 	}
 	const notch = { ...look, style: "dynamic" } as const;
 	expect(geometry(variantOf(notch), notch, "compact", entry).height).toBe(12);
-	expect(fit("expanded", 80, 100)).toMatchObject({ width: 448, height: 264, radius: 34 });
+	expect(fit("expanded", 80, 100)).toMatchObject({ width: 480, height: 300, radius: 34 });
 });
 
 it("uses shorter notification geometry without changing full panel presets", () => {
@@ -76,7 +76,7 @@ it("uses shorter notification geometry without changing full panel presets", () 
 		height: 152,
 		radius: 28,
 	});
-	expect(geometry(variant, look, "expanded", undefined, false, undefined, "compact").height).toBe(208);
+	expect(geometry(variant, look, "expanded", undefined, false, undefined, "compact").height).toBe(220);
 });
 
 it("fits the three presets across appearances and the Windows scale setting", () => {
@@ -84,12 +84,12 @@ it("fits the three presets across appearances and the Windows scale setting", ()
 		const look = { style, tabsPosition: "bottom", idleClock: true } as const;
 		const variant = variantOf(look);
 		for (const [preset, width, height] of [
-			["compact", 480, 208],
-			["standard", 560, 264],
-			["spacious", 640, 336],
+			["compact", 600, 220],
+			["standard", 600, 300],
+			["spacious", 600, 380],
 		] as const) {
 			const shell = geometry(variant, look, "expanded", undefined, false, undefined, preset);
-			expect(shell).toMatchObject({ width, height, radius: preset === "compact" ? 28 : variant.expanded.radius });
+			expect(shell).toMatchObject({ width, height, radius: variant.expanded.radius });
 			const windowFit = (density: number) =>
 				fitGeometry(scalePanelGeometry(shell, density), {
 					widthPercent: 80,
@@ -342,4 +342,15 @@ describe("monitor ambient bubble placement", () => {
 	it("does not merge the monitor when another ambient bubble is present", () => {
 		expect(monitorAmbientPlacement("idle", false, ["monitor", "github"])).toBe("side");
 	});
+});
+
+it("restores a saved panel width after leaving a narrow display",()=>{
+ for(const style of ["windows","dynamic"] as const){
+ const look={style,tabsPosition:"top",idleClock:true} as const;
+ for(const preset of ["compact","standard","spacious"] as const){
+ const geo=geometry(variantOf(look),look,"expanded",undefined,false,undefined,preset);
+ const fit=(maxWidth:number)=>fitGeometry(geo,{widthPercent:100,heightPercent:100,maxWidth,maxHeight:800,attachedNotch:style==="dynamic"});
+ expect(fit(410).width).toBe(410);expect(fit(1600).width).toBe(600);
+ }
+ }
 });

@@ -732,7 +732,7 @@
     idleWidth: "待机宽度",
     idleHeight: "待机高度",
     expandedUniformScale: "展开等比缩放",
-    expandedWidth: "展开宽度",
+    expandedWidth: "展开面板宽度",
     expandedHeight: "展开高度",
     advanced: "进阶设置",
     restoreIslandSizes: "恢复默认尺寸",

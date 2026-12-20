@@ -15,7 +15,7 @@ import {
 	type NumberSettingDef,
 	positionSettings,
 	readIslandSize,
-	readNumberSetting,
+	readPanelWidth,panelWidthSetting,
 	readSetting,
 	saveSetting,
 	setSetting,
@@ -186,21 +186,7 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 					disabled={!windows || !rim.length || readSetting(values, appearanceSettings.rimExpandedOnly)}
 				/>
 				<ToggleRow def={appearanceSettings.idleClock} value={readSetting(values, appearanceSettings.idleClock)} />
-				<Row
-					label={t("appearance.tabsPosition.label")}
-					className="flex-wrap gap-x-4 gap-y-2 [&>span:first-child]:flex-[1_1_16rem]"
-				>
-					<Segmented
-						className="max-w-full flex-wrap"
-						options={[
-							{ value: "top", label: t("appearance.tabsPosition.top") },
-							{ value: "bottom", label: t("appearance.tabsPosition.bottom") },
-						]}
-						value={readSetting(values, appearanceSettings.tabsPosition)}
-						disabled={!windows && !macCompact}
-						onChange={(value) => setSetting(appearanceSettings.tabsPosition, value)}
-					/>
-				</Row>
+				
 			</Card>
 
 			<Card heading={t("appearance.hide.label")} collapsible>
@@ -210,7 +196,8 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 			</Card>
 
 			<Card heading={t("settings.advanced")} collapsible defaultOpen={false}>
-				{sizeStyles.map((sizeStyle) => (
+				<NumberSettingRow def={panelWidthSetting} value={readPanelWidth(values)} unit="px" />
+{sizeStyles.map((sizeStyle) => (
 					<section key={sizeStyle} aria-labelledby={`island-size-${sizeStyle}`} className="border-t border-hairline">
 						<h2 id={`island-size-${sizeStyle}`} className="pt-4 text-sm font-semibold">
 							{t(sizeStyle === "windows" ? "appearance.style.windows" : "appearance.style.dynamic")}
@@ -223,14 +210,7 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 									key={mode}
 									className="border-b border-hairline last:border-b-0 [&>[data-row]+[data-row]]:border-t [&>[data-row]+[data-row]]:border-hairline"
 								>
-									{sizeStyle === "windows" && mode === "expanded" && (
-										<NumberSettingRow
-											def={windowsExpandedScaleSetting}
-											value={readNumberSetting(values, windowsExpandedScaleSetting)}
-											unit="%"
-										/>
-									)}
-									<SizeRow def={defs.width} stored={size.width} />
+									{mode !== "expanded" && <SizeRow def={defs.width} stored={size.width} />}
 									{!usesFixedRestingHeight(sizeStyle, mode) && <SizeRow def={defs.height} stored={size.height} />}
 								</div>
 							);
@@ -252,7 +232,8 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 }
 
 async function resetIslandSizes() {
-	await saveSetting(windowsExpandedScaleSetting, windowsExpandedScaleSetting.default);
+	await saveSetting(panelWidthSetting,panelWidthSetting.default);
+await saveSetting(windowsExpandedScaleSetting, windowsExpandedScaleSetting.default);
 	for (const style of sizeStyles) {
 		for (const mode of sizeModes) {
 			const { width, height } = islandSizeSettings(style, mode);

@@ -1,4 +1,4 @@
-import { motion, useIsPresent, useReducedMotion } from "motion/react";
+import { useIsPresent } from "motion/react";
 import type { ReactNode } from "react";
 import type { Appearance } from "../../core/appearance";
 import { cn } from "../../core/cn";
@@ -10,21 +10,7 @@ import type { Variant } from "./geometry";
 import { Launcher } from "./Launcher";
 import { Tabs } from "./Tabs";
 
-/** The module scrolls within the current shell. The toolbar stays mounted on tab changes. */
-function Panel({ children, duration }: { children: ReactNode; duration: number }) {
-	const reducedMotion = useReducedMotion();
-	return (
-		<motion.div
-			className="island-panel min-h-0 flex-1 overflow-y-auto no-scrollbar select-none"
-			data-scroll
-			initial={{ opacity: reducedMotion || !duration ? 1 : 0 }}
-			animate={{ opacity: 1 }}
-			transition={{ duration: duration / 1000 }}
-		>
-			<div className="island-panel-body">{children}</div>
-		</motion.div>
-	);
-}
+import { ExpandedPanelLayout as Panel } from "./ExpandedPanelLayout";
 
 /** 展开状态共用外层 key，模块内容单独过渡，让导航栏保持连续。 */
 export function IslandExpandedShell({
@@ -44,8 +30,8 @@ export function IslandExpandedShell({
 	const isPresent = useIsPresent();
 	const windows = look.style === "windows";
 	const music = !ctl.launcher && focused?.module.id === "music";
-	const bottom = v.tabsAtBottom && !music;
-	const duration = navigation?.fadeDurationMs ?? 0;
+	
+	const duration = navigation?.fadeDurationMs ?? 120;
 	const panelKey = ctl.launcher ? "launcher" : (focused?.module.id ?? "idle");
 
 	if (!ctl.launcher && focused?.view.standalonePanel) {
@@ -55,7 +41,7 @@ export function IslandExpandedShell({
 				data-island-standalone-panel
 				inert={focused.module.id === INTELLIGENCE_MODULE_ID && !isPresent}
 			>
-				<Panel key={panelKey} duration={duration}>
+				<Panel panelKey={panelKey} duration={duration}>
 					{focused.view.expanded}
 				</Panel>
 			</div>
@@ -72,7 +58,7 @@ export function IslandExpandedShell({
 			}}
 			onReorder={ctl.reorderTabs}
 			iconsOnly={windows}
-			bottom={bottom}
+			bottom={false}
 			transition={v.shellSpring}
 			navigation={navigation}
 			extra={ctl.launcher ? undefined : focused?.view.tabBarExtra}
@@ -84,14 +70,14 @@ export function IslandExpandedShell({
 	return (
 		<div
 			className="island-panel-shell flex h-full min-h-0 flex-col overflow-hidden"
-			data-music-panel-shell={music || undefined}
+			data-music-panel-shell={(music && ctl.hidePopupToolbar) || undefined}
 		>
 			{tabs && (
-				<div className={cn("shrink-0", bottom && "order-last")} data-music-panel-nav={music || undefined}>
+				<div className="shrink-0" data-panel-nav>
 					{tabs}
 				</div>
 			)}
-			<Panel key={panelKey} duration={duration}>
+			<Panel panelKey={panelKey} duration={duration}>
 				{ctl.launcher ? <Launcher entries={ctl.entries} onSelect={ctl.setTab} /> : focused?.view.expanded}
 			</Panel>
 		</div>

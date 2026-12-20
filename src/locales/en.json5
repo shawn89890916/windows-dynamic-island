@@ -736,7 +736,7 @@
     idleWidth: "Idle width",
     idleHeight: "Idle height",
     expandedUniformScale: "Expanded scale",
-    expandedWidth: "Expanded width",
+    expandedWidth: "Expanded panel width",
     expandedHeight: "Expanded height",
     advanced: "Advanced settings",
     restoreIslandSizes: "Restore default island sizes",

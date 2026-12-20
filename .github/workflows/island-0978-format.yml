@@ -1,0 +1,22 @@
+name: Verify 0.9.78 formatting and build
+on:
+  push:
+    branches: [review/island-0978-format]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - run: bun install --frozen-lockfile
+      - run: |
+          bun run biome check --write src/components/island/ExpandedPanelLayout.tsx src/components/island/content.tsx src/components/Island.tsx src/components/island/Tabs.tsx src/modules/monitor/components/MonitorPanel.tsx src/core/plugins/widgets/LiveSportsWidget.tsx src/modules/ai-agents/common/components/AgentsPanel.tsx src/components/island/panelPresets.ts src/components/island/geometry.test.ts src/core/settings.ts src/core/settings.test.ts src/settings/pages/AppearancePage.tsx src/core/useIslandController.ts src/components/island/PostUpdateNotice.tsx
+          git diff --stat
+          git diff --name-only | while read f; do echo "FORMATTED $f $(base64 -w0 "$f")"; done
+      - run: bun run lint
+      - run: bun test src
+      - run: bun run build

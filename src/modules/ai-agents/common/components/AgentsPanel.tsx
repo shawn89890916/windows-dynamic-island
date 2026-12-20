@@ -81,7 +81,7 @@ export function AgentsPanel({
 	}
 
 	return (
-		<section className="flex h-full min-h-0 flex-col gap-2" data-panel-fill>
+		<section className="flex min-h-0 flex-col gap-2" >
 			<header className="relative z-10 flex shrink-0 items-center justify-between gap-2">
 				<AgentPicker options={options} selected={selected} preference={preference} choose={choose} />
 				<div className="flex shrink-0 items-center gap-1.5">

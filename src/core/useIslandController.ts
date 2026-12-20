@@ -322,12 +322,10 @@ function islandMode(s: {
 function tabBar(entries: ModuleEntry[], settings: Settings, focusedId: string | null) {
 	const pinned = readSetting(settings, layoutSettings.pinned);
 	const pinnedAlways = readSetting(settings, layoutSettings.pinnedAlways);
-	return entries.filter(
-		(e) =>
-			pinnedAlways.includes(e.module.id) ||
-			(!e.view.hidden && (pinned.includes(e.module.id) || e.view.active)) ||
-			e.module.id === focusedId,
-	);
+	const tabs=entries.filter(e=>pinnedAlways.includes(e.module.id)||(!e.view.hidden&&(pinned.includes(e.module.id)||e.view.active)));
+ const temporary=entries.find(e=>e.module.id===focusedId);
+ if(temporary&&!tabs.includes(temporary)) tabs.push(temporary);
+ return tabs;
 }
 
 /** Mouse wheel over the open island flips through the tabs. */
