@@ -127,6 +127,16 @@ function SelectPhoto([string] $Label, [string] $Path) {
   $null = Need { [IslandPhotoQAMouse]::GetForegroundWindow() -eq $wardrobeHandle } 'wardrobe foreground before photo chooser'
   # The real label, not Chromium's clipped hidden input, is the user's click target.
   $script:photoChooserActivation = 'visible-label-mouse'
+  Start-Sleep -Milliseconds 650
+  $null = Need {
+    $null = [IslandPhotoQAMouse]::SetForegroundWindow($wardrobeHandle)
+    $probe = $chooser.Current.BoundingRectangle
+    $pos = New-Object 'IslandPhotoQAMouse+POINT'
+    $pos.X = [int]($probe.Left + $probe.Width/2)
+    $pos.Y = [int]($probe.Top + $probe.Height/2)
+    $hwnd = [IslandPhotoQAMouse]::WindowFromPoint($pos)
+    [IslandPhotoQAMouse]::GetAncestor($hwnd,2) -eq $wardrobeHandle -and [IslandPhotoQAMouse]::GetForegroundWindow() -eq $wardrobeHandle
+  } 'stable wardrobe target'
   $rect = $chooser.Current.BoundingRectangle
   $x = [int]($rect.Left + $rect.Width / 2)
   $y = [int]($rect.Top + $rect.Height / 2)
@@ -144,6 +154,7 @@ function SelectPhoto([string] $Label, [string] $Path) {
   $id = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, '1148')
   $okId = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, '1')
   $okButton = [Windows.Automation.AndCondition]::new($okId, [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, $button))
+  $script:reportedDialog = $false
   $pickerInfo = Need {
     $active = [IslandPhotoQAMouse]::GetForegroundWindow()
     if ($active -eq [IntPtr]::Zero) { return }
@@ -156,22 +167,25 @@ function SelectPhoto([string] $Label, [string] $Path) {
       if ($currentOwner -eq [IntPtr]::Zero) { break }
       $owned = $currentOwner -eq $wardrobeHandle
     }
-    if (!$owned) { return }
-    $edit = $entry.FindFirst($desc,$id)
-    $open = $entry.FindFirst($desc,$okButton)
-    if (!$open) { $open = FindUI $entry 'Open' $button }
-    if ($edit -and $open) { return [pscustomobject]@{ Hwnd=$active; Edit=$edit; Open=$open } }
+    if (!$owned -or $entry.Current.Name -ne 'Open' -or $entry.Current.ProcessId -ne $wardrobe.Current.ProcessId) { return }
+    return [pscustomobject]@{ Hwnd=$active }
   } 'owned native Open dialog'
-  Write-Host 'Verified native foreground picker belongs to exact managed wardrobe by Win32 owner or working popup'
-  $edit = $pickerInfo.Edit
-  $value = $null
-  if (!$edit -or !$edit.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref] $value)) {
-    throw 'Native filename input inaccessible'
-  }
-  $value.SetValue($Path)
   $pickerHandle = $pickerInfo.Hwnd
-  if ([IslandPhotoQAMouse]::GetForegroundWindow() -ne $pickerHandle) { throw 'Native picker lost foreground before submission' }
-  Press $pickerInfo.Open
+  Start-Sleep -Milliseconds 1200
+  function ConfirmPicker {
+    if ([IslandPhotoQAMouse]::GetForegroundWindow() -ne $pickerHandle) { throw 'Native picker lost foreground' }
+    $dialog = [Windows.Automation.AutomationElement]::FromHandle($pickerHandle)
+    if ($dialog.Current.ProcessId -ne $wardrobe.Current.ProcessId -or $dialog.Current.Name -ne 'Open') { throw 'Native picker identity changed' }
+  }
+  ConfirmPicker
+  [Windows.Forms.SendKeys]::SendWait('%n')
+  Start-Sleep -Milliseconds 300
+  ConfirmPicker
+  [Windows.Forms.Clipboard]::SetText($Path)
+  [Windows.Forms.SendKeys]::SendWait('^v')
+  Start-Sleep -Milliseconds 350
+  ConfirmPicker
+  [Windows.Forms.SendKeys]::SendWait('{ENTER}')
   $null = Need { [IslandPhotoQAMouse]::GetForegroundWindow() -ne $pickerHandle } 'native chooser closed'
   $null = Need { FindUI $wardrobe 'Cutout ready. Drag to adjust it' } 'local automatic cutout success' 70
 }
