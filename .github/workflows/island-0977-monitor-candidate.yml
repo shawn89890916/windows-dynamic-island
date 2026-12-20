@@ -187,7 +187,7 @@ jobs:
           $target = Join-Path $env:RUNNER_TEMP 'CoopanionHostCandidate'
           $older = Join-Path $env:RUNNER_TEMP 'island-0.9.76-official.exe'
           Invoke-WebRequest 'https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.76/Dynamic.Island_0.9.76_x64-setup.exe' -OutFile $older
-          if ((Get-FileHash $older -Algorithm SHA256).Hash -ne '317DDB1EFF95FC935DB8B4E9D31CE8E8FFB15787D1D2384B32EDC8956C1490D0') { throw 'Official predecessor digest mismatch' }
+          if ((Get-FileHash $older -Algorithm SHA256).Hash -ne '317DDB1EFF95FC935DBD8B4E9D31CE8E8FFB15787D1D2384B32EDC8956C1490D') { throw 'Official predecessor digest mismatch' }
           $old = Start-Process -FilePath $older -ArgumentList @('/S', "/D=$target") -WindowStyle Hidden -Wait -PassThru
           if ($old.ExitCode -ne 0 -or !(Test-Path (Join-Path $target 'dynamic-island.exe'))) { throw 'Install predecessor failed' }
           $profile = Join-Path $env:APPDATA 'com.heyyczer.dynamicisland'
@@ -255,7 +255,7 @@ jobs:
           node scripts/release-candidate.mjs verify candidate $env:VERSION $env:SOURCE_SHA $env:GITHUB_REPOSITORY
           $old = Join-Path $env:RUNNER_TEMP 'Official-0.9.76.exe'
           Invoke-WebRequest 'https://github.com/shawn89890916/windows-dynamic-island/releases/download/v0.9.76/Dynamic.Island_0.9.76_x64-setup.exe' -OutFile $old
-          if ((Get-FileHash -LiteralPath $old -Algorithm SHA256).Hash -ne '317DDB1EFF95FC935DB8B4E9D31CE8E8FFB15787D1D2384B32EDC8956C1490D0') { throw 'Wrong predecessor' }
+          if ((Get-FileHash -LiteralPath $old -Algorithm SHA256).Hash -ne '317DDB1EFF95FC935DBD8B4E9D31CE8E8FFB15787D1D2384B32EDC8956C1490D') { throw 'Wrong predecessor' }
           $target = Join-Path $env:RUNNER_TEMP 'NativeBilingualUpgrade'
           $exe = Join-Path $target 'dynamic-island.exe'
           $launchZip = Join-Path $env:RUNNER_TEMP 'native-bilingual-medium.zip'
