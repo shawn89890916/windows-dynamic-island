@@ -1,4 +1,10 @@
-import type { AgentDefinition } from "./types";
+import type { AgentDefinition, AgentSession } from "./types";
+
+/** Activity updates during one approval must not restart the automatic peek. */
+export function peekEvent(session: AgentSession) {
+	if (session.status === "waiting") return session.permission?.id ?? session.turnStartedAt ?? "waiting";
+	return session.finishedAt ?? session.lastEventAt;
+}
 
 /** Merge saved ids with the current integrations so newly added agents appear automatically. */
 export function normalizeAgentOrder(agentIds: string[], saved: unknown): string[] {

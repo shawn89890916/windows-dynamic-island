@@ -14,11 +14,25 @@ use crate::{hub::Hub, providers::now_ms, settings::Settings};
 
 const PERIOD: u64 = 300_000;
 
+// Recover promptly from a transient app-server startup or network failure.
+// Bound repeated launches on machines without a usable signed-in CLI.
+const fn refresh_delay(failures: u8) -> u64 {
+    match failures {
+        0 => PERIOD,
+        1 => 30_000,
+        2 => 60_000,
+        3 => 120_000,
+        _ => PERIOD,
+    }
+}
+
 #[derive(Default)]
 pub(super) struct Refresh {
     pub(super) failed: Option<bool>,
     due: u64,
-    pending: Option<oneshot::Receiver<Option<Limits>>>,
+    failures: u8,
+    pub(super) failure: Option<&'static str>,
+    pending: Option<oneshot::Receiver<Result<Limits, &'static str>>>,
     snapshot: Option<Limits>,
 }
 
@@ -34,14 +48,16 @@ impl Refresh {
                 Err(oneshot::error::TryRecvError::Empty) => {}
                 result => {
                     self.pending = None;
-                    self.snapshot = result.ok().flatten();
+                    let response = result.unwrap_or(Err("unavailable"));
+                    self.failure = response.as_ref().err().copied();
+                    self.snapshot = response.ok();
                     self.failed = Some(self.snapshot.is_none());
-                    self.due = now
-                        + if self.snapshot.is_some() {
-                            PERIOD
-                        } else {
-                            3 * PERIOD
-                        };
+                    self.failures = if self.snapshot.is_some() {
+                        0
+                    } else {
+                        self.failures.saturating_add(1)
+                    };
+                    self.due = now.saturating_add(refresh_delay(self.failures));
                 }
             }
         }
@@ -57,12 +73,23 @@ impl Refresh {
                 let (tx, rx) = oneshot::channel();
                 self.pending = Some(rx);
                 tauri::async_runtime::spawn(async move {
-                    let response = tokio::time::timeout(Duration::from_secs(15), request()).await;
-                    let _ = tx.send(response.ok().flatten());
+                    let response = match executable() {
+                        None => Err("missing"),
+                        Some(path) => {
+                            match tokio::time::timeout(Duration::from_secs(25), request(path)).await
+                            {
+                                Err(_) => Err("timeout"),
+                                Ok(limits) => limits.ok_or("unavailable"),
+                            }
+                        }
+                    };
+                    let _ = tx.send(response);
                 });
             } else {
                 self.snapshot = None;
                 self.failed = None;
+                self.failure = None;
+                self.failures = 0;
             }
         }
         // Do not merge windows across buckets, sessions, or accounts.
@@ -111,8 +138,8 @@ fn executable() -> Option<PathBuf> {
         .find(|path| path.is_file())
 }
 
-async fn request() -> Option<Limits> {
-    let mut cmd = tokio::process::Command::new(executable()?);
+async fn request(path: PathBuf) -> Option<Limits> {
+    let mut cmd = tokio::process::Command::new(path);
     #[cfg(windows)]
     cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
     let mut child = cmd
@@ -128,7 +155,14 @@ async fn request() -> Option<Limits> {
     input.write_all(b"{\"id\":1,\"method\":\"initialize\",\"params\":{\"clientInfo\":{\"name\":\"island\",\"version\":\"1.0.0\"}}}\n").await.ok()?;
     let mut initialized = false;
     while let Some(line) = output.next_line().await.ok()? {
+        if line.trim().is_empty() {
+            continue;
+        }
         let msg: Value = serde_json::from_str(&line).ok()?;
+        // Server requests have their own ID space, independent of our two calls.
+        if msg.get("method").is_some() {
+            continue;
+        }
         match msg["id"].as_u64() {
             Some(1) if !initialized && msg["result"].is_object() => {
                 initialized = true;
@@ -140,8 +174,8 @@ async fn request() -> Option<Limits> {
                 let _ = tokio::time::timeout(Duration::from_secs(1), child.wait()).await;
                 return limits;
             }
-            Some(_) => return None,
-            None => {}
+            Some(1 | 2) => return None,
+            _ => {}
         }
     }
     None
@@ -205,6 +239,15 @@ fn parse(result: &Value, updated_at: u64) -> Option<Limits> {
 mod tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn transient_failures_retry_early_then_return_to_normal_cadence() {
+        assert_eq!(refresh_delay(1), 30_000);
+        assert_eq!(refresh_delay(2), 60_000);
+        assert_eq!(refresh_delay(3), 120_000);
+        assert_eq!(refresh_delay(u8::MAX), PERIOD);
+        assert_eq!(refresh_delay(0), PERIOD);
+    }
 
     #[test]
     fn empty_is_authoritative_and_zero_is_a_real_window() {

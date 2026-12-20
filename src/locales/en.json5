@@ -1700,6 +1700,11 @@
     local: "Local Codex snapshot",
     scopeNote: "Updated {time}. Limits reported by Codex. Check ChatGPT Usage for coverage. Instant text chats do not count toward shared usage.",
     // {time}: window length, e.g. "5h" or "7d"
+    refresh: {
+      missing: "Codex executable not found. Retrying automatically.",
+      timeout: "Account usage request timed out. Retrying automatically.",
+      unavailable: "Account usage unavailable. Retrying automatically. Check your Codex sign-in.",
+    },
     failedLocal: "Refresh failed · Local snapshot",
     unknownWindow: "Unknown window",
     limitWindow: "Window · {time}",

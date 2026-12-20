@@ -8,6 +8,16 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.79": {
+		zh: [
+			"修复 Codex 任务出现后悬停偶尔无法展开的问题。点击 AI 任务可直接打开对应面板。",
+			"Codex 额度刷新失败后会在 30 秒后首次重试，并提示失败原因。",
+		],
+		en: [
+			"Fixed intermittent hover expansion when Codex tasks appear. Clicking an AI task opens its panel directly.",
+			"Codex usage refresh now retries after 30 seconds on the first failure and explains what went wrong.",
+		],
+	},
 	"0.9.78": {
 		zh: [
 			"切换模块时，面板宽度和顶部任务栏保持固定，内容较少时面板自动收短。",

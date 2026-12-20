@@ -1696,6 +1696,11 @@
     local: "Codex 本地快照",
     scopeNote: "更新于 {time}。仅展示 Codex 报告的额度，是否包含 ChatGPT 以账户用量页为准。Instant 文字聊天不占共享额度。",
     // {time}: 时间窗口，例如 "5h" 或 "7d"
+    refresh: {
+      missing: "未找到 Codex 可执行文件，将自动重试。",
+      timeout: "账户额度请求超时，将自动重试。",
+      unavailable: "未能读取账户额度，将自动重试。请检查 Codex 登录状态。",
+    },
     failedLocal: "刷新失败 · 本地快照",
     unknownWindow: "周期未知",
     limitWindow: "周期 · {time}",

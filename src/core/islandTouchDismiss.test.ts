@@ -1,5 +1,13 @@
 import { expect, test } from "bun:test";
-import { canDismissTouchOpenedPanel, pointerOpenSource } from "./islandTouchDismiss";
+import { canDismissTouchOpenedPanel, compactClickTarget, pointerOpenSource } from "./islandTouchDismiss";
+
+test("a compact agent click explicitly selects its panel without overriding other modes", () => {
+	expect(compactClickTarget("compact", "ai-agents", true)).toBe("ai-agents");
+	expect(compactClickTarget("compact", "ai-agents", false)).toBe("ai-agents");
+	expect(compactClickTarget("idle", "ai-agents", true)).toBeUndefined();
+	expect(compactClickTarget("compact", "timer", true)).toBeUndefined();
+	expect(compactClickTarget("compact", "music", true)).toBe("music");
+});
 
 test("only direct pointer activation arms outside dismissal", () => {
 	expect(pointerOpenSource("touch")).toBe("touch");

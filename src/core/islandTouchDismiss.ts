@@ -1,5 +1,10 @@
 import type { IslandMode } from "./types";
 
+/** A visible agent task takes priority over the remembered tab on explicit activation. */
+export function compactClickTarget(mode: IslandMode, id: string | undefined, windows: boolean) {
+	return mode === "compact" && (id === "ai-agents" || (windows && id === "music")) ? id : undefined;
+}
+
 export type IslandOpenSource = "touch";
 
 export function pointerOpenSource(pointerType: string | undefined): IslandOpenSource | undefined {

@@ -27,7 +27,7 @@ import { StatusGlyph } from "./common/components/StatusGlyph";
 import { UsageAlertCompact } from "./common/components/UsageAlert";
 import { useNow } from "./common/format";
 import { feedbackCopyKey, PERMISSION_FEEDBACK_TTL_MS, type PermissionFeedback } from "./common/permissionFeedback";
-import { orderAgents, pickPrimary } from "./common/primary";
+import { orderAgents, peekEvent, pickPrimary } from "./common/primary";
 import type { AgentDefinition, AgentSessionRef, AgentStatus, UsageAlert } from "./common/types";
 import { geminiAgent } from "./gemini";
 import { agentDisplaySettings, agentSettings, agentUsageAlertSettings } from "./settings";
@@ -222,7 +222,7 @@ export const aiAgentsModule: IslandModule = {
 			activityKey:
 				usageAlert?.id ??
 				(hot && peekOn[hot.session.status]
-					? `${hot.agent.id}:${hot.session.id}:${hot.session.status}:${hot.session.finishedAt ?? hot.session.lastEventAt}`
+					? `${hot.agent.id}:${hot.session.id}:${hot.session.status}:${peekEvent(hot.session)}`
 					: undefined),
 		};
 	},

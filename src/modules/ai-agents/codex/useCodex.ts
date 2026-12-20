@@ -8,6 +8,7 @@ import { codexWindows, type LimitWindow } from "./windows";
 export interface CodexState {
 	available: boolean;
 	limitsFailed?: boolean | null;
+	limitsFailure?: "missing" | "timeout" | "unavailable" | null;
 	sessions: {
 		id: string;
 		project: string;
@@ -52,6 +53,8 @@ export function useCodex(): AgentSnapshot {
 
 	const { primary, secondary, source, updatedAt } = state.limits ?? {};
 	const limits = codexWindows(t, primary, secondary);
+	const failure = state.limitsFailure ? t(`codex.refresh.${state.limitsFailure}`) : undefined;
+	const detail = updatedAt ? t("codex.scopeNote", { time: new Date(updatedAt).toLocaleString() }) : undefined;
 
 	return {
 		available: true,
@@ -68,11 +71,13 @@ export function useCodex(): AgentSnapshot {
 								: "codex.local",
 				)
 			: undefined,
-		limitDetail: updatedAt ? t("codex.scopeNote", { time: new Date(updatedAt).toLocaleString() }) : undefined,
+		limitDetail: [failure, detail].filter(Boolean).join(" ") || undefined,
 		tokensToday: state.tokensToday,
 		usage: state.usage,
 		limits,
-		limitsHint: limits.length ? undefined : t(state.limitsFailed === false ? "agents.noLimits" : "codex.limitsHint"),
+		limitsHint: limits.length
+			? undefined
+			: (failure ?? t(state.limitsFailed === false ? "agents.noLimits" : "codex.limitsHint")),
 		sessions: state.sessions.map((s) => ({
 			id: s.id,
 			title: s.project,

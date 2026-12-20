@@ -5,7 +5,7 @@ import { command, isTauri, useTauriEvent } from "../core/bridge";
 import { cn } from "../core/cn";
 import { useSyncLocale, useT } from "../core/i18n";
 import { type IslandApi, IslandContext, tabNavigation } from "../core/island";
-import { canDismissTouchOpenedPanel, pointerOpenSource } from "../core/islandTouchDismiss";
+import { canDismissTouchOpenedPanel, compactClickTarget, pointerOpenSource } from "../core/islandTouchDismiss";
 import { isIslandOverlayPlugin } from "../core/plugins/appearancePlugin";
 import { useAutomaticPluginChecks } from "../core/plugins/catalog";
 import { PET_ID, petState } from "../core/plugins/coopanionHost";
@@ -471,7 +471,7 @@ export function Island() {
 	const hidden = !macCompact && mode === "hidden";
 	const swallowed = !macCompact && mode === "swallowed";
 	const anchorOnly = macCompact && (mode === "hidden" || mode === "swallowed");
-	const clickMusic = windows && mode === "compact" && primary?.module.id === "music";
+	const compactTarget = compactClickTarget(mode, primary?.module.id, windows);
 	const intelligencePanel = mode === "expanded" && !ctl.launcher && focused?.module.id === INTELLIGENCE_MODULE_ID;
 	const contentTop = macCompact && big && !intelligencePanel ? MAC_CAMERA_BAND : 0;
 	const transition = reducedMotion
@@ -651,7 +651,7 @@ export function Island() {
 							if (event.defaultPrevented) return;
 							const source = pointerOpenSource((event.nativeEvent as PointerEvent).pointerType);
 							if (resting || mode === "peek") {
-								ctl.expand(mode === "peek" ? focused?.module.id : clickMusic ? "music" : undefined, source);
+								ctl.expand(mode === "peek" ? focused?.module.id : compactTarget, source);
 								return;
 							}
 							// Do not intercept controls or let a background tap skip an automatic reminder.
@@ -671,7 +671,7 @@ export function Island() {
 								(!isTauri || ctl.pointerHoverArmed) &&
 								!ctl.swipeEnabled &&
 								macCompact &&
-								!clickMusic &&
+								compactTarget !== "music" &&
 								mode === "compact" &&
 								primary
 							) {

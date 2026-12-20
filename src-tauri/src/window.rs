@@ -298,7 +298,7 @@ pub fn spawn_hit_test(app: AppHandle) {
         let mut hovered_module: Option<String> = None;
         let mut last_cursor = None;
         let mut pointer_moved = false;
-        let mut left_without_moving = false;
+        let mut awaiting_motion = false;
         let mut fullscreen = false;
         let mut hide_in_fullscreen = true;
         let mut mac_camera_visible = false;
@@ -516,19 +516,20 @@ pub fn spawn_hit_test(app: AppHandle) {
                 HOVERING.store(false, Ordering::Relaxed);
                 continue;
             }
-            // Movement after a stationary exit ends any resize grace period.
+            // A resize can also place a compact task under a stationary cursor.
+            // Report the next movement once, even if the hit region stays the same.
             let module_changed = inside && over_module != hovered_module;
             if should_emit_hover_event(
                 inside,
                 hovering,
                 module_changed,
-                left_without_moving,
+                awaiting_motion,
                 cursor_moved,
                 first_pointer_move,
             ) {
                 hovering = inside;
                 hovered_module = if inside { over_module.clone() } else { None };
-                left_without_moving = !inside && !cursor_moved;
+                awaiting_motion = !cursor_moved;
                 HOVERING.store(inside, Ordering::Relaxed);
                 let _ = app.emit(
                     HOVER_EVENT,
@@ -551,11 +552,11 @@ fn should_emit_hover_event(
     inside: bool,
     hovering: bool,
     module_changed: bool,
-    left_without_moving: bool,
+    awaiting_motion: bool,
     cursor_moved: bool,
     first_pointer_move: bool,
 ) -> bool {
-    inside != hovering || module_changed || (left_without_moving && cursor_moved) || first_pointer_move
+    inside != hovering || module_changed || (awaiting_motion && cursor_moved) || first_pointer_move
 }
 
 /// Extra room (CSS px) around the island that accepts files dragged in.
@@ -666,6 +667,13 @@ mod hit_rect_tests {
     #[test]
     fn first_real_pointer_move_is_emitted_even_inside_the_same_hit_region() {
         assert!(should_emit_hover_event(true, true, false, false, true, true));
+    }
+
+    #[test]
+    fn resize_under_pointer_rearms_once_after_initial_movement() {
+        assert!(should_emit_hover_event(true, true, false, true, true, false));
+        assert!(!should_emit_hover_event(true, true, false, false, true, false));
+        assert!(!should_emit_hover_event(true, true, false, true, false, false));
     }
 
     #[test]

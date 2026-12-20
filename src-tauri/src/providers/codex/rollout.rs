@@ -148,6 +148,7 @@ pub fn scan_loop(hub: Arc<Hub>) {
         let state = CodexState {
             available: home.is_dir() || current.is_some(),
             limits_failed: account.failed,
+            limits_failure: account.failure,
             model: sessions
                 .iter()
                 .max_by_key(|s| s.last_event_at)

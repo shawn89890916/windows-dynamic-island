@@ -1,11 +1,18 @@
 import { describe, expect, test } from "bun:test";
-import { mergeVisibleAgentOrder, normalizeAgentOrder, orderAgents, pickPrimary } from "./primary";
+import { mergeVisibleAgentOrder, normalizeAgentOrder, orderAgents, peekEvent, pickPrimary } from "./primary";
 import type { AgentDefinition } from "./types";
 
 const agent = (id: string) => ({ id, name: id, color: "#fff" }) as AgentDefinition;
 const claude = agent("claude");
 const codex = agent("codex");
 const gemini = agent("gemini");
+
+test("waiting updates do not take over a manually opened panel again", () => {
+	const session = { id: "s", title: "Codex", status: "waiting", turnStartedAt: 10, lastEventAt: 11 } as const;
+	expect(peekEvent({ ...session, lastEventAt: 12 })).toBe(peekEvent(session));
+	expect(peekEvent({ ...session, turnStartedAt: 20 })).not.toBe(peekEvent(session));
+	expect(peekEvent({ ...session, status: "done", finishedAt: 30 })).toBe(30);
+});
 
 describe("AI agent ordering", () => {
 	test("uses the first configured available agent as idle primary", () => {
