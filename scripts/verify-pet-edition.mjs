@@ -269,7 +269,7 @@ async function runFixture() {
 							.update(await readFile(path))
 							.digest("hex");
 					const wanted = await digest("src-tauri/coopanion-runtime/host/managed-main.cjs");
-					const lockedPhotos = ["0.9.75", "0.9.76"].includes(process.env.VERSION)
+					const lockedPhotos = ["0.9.75", "0.9.76", "0.9.77"].includes(process.env.VERSION)
 						? Object.entries(
 								JSON.parse(await readFile("src-tauri/coopanion-runtime/photo-release.lock.json", "utf8")).files,
 							)
@@ -515,7 +515,10 @@ async function runFixture() {
 				} else {
 					await invoke(view, "coopanion_control", { action: "stop", data: {} });
 				}
-				if (["0.9.73", "0.9.74", "0.9.75", "0.9.76"].includes(process.env.VERSION) && mode !== "predecessor") {
+				if (
+					["0.9.73", "0.9.74", "0.9.75", "0.9.76", "0.9.77"].includes(process.env.VERSION) &&
+					mode !== "predecessor"
+				) {
 					execFileSync(
 						"powershell.exe",
 						["-NoProfile", "-NonInteractive", "-File", "scripts/verify-pet-process.ps1", "-ExpectNone"],

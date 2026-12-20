@@ -8,6 +8,13 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.77": {
+		zh: ["灵动岛待机时不再露出刘海模式的系统监控侧边气泡。", "悬浮灵动岛待机且仅有系统监控气泡时，气泡并入主岛内部。"],
+		en: [
+			"The system monitor bubble no longer sticks out from the idle attached notch.",
+			"When it is the only bubble beside a resting floating island, it now sits inside the main island.",
+		],
+	},
 	"0.9.76": {
 		zh: ["智能避让恢复时，刘海顶部和两侧弧线始终贴合屏幕上沿。", "连续触发避让时，侧边气泡和分岛随主岛同步恢复。"],
 		en: [

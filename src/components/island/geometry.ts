@@ -205,6 +205,14 @@ export function ambientLayout(count: number, diameter: number, clearance: number
 	return { diameter, gap, offset, width, ear, notch };
 }
 
+/** Keep the monitoring indicator inside the resting shell, and out of the tiny idle notch. */
+export function monitorAmbientPlacement(mode: IslandMode, notch: boolean, ambientIds: readonly string[]) {
+	if (!ambientIds.includes("monitor")) return "side" as const;
+	if (mode === "idle" && notch) return "hidden" as const;
+	if (mode === "idle" && ambientIds.length === 1) return "embedded" as const;
+	return "side" as const;
+}
+
 /** Fit side capsules and reserve a compact overflow affordance when needed. */
 export function fitSeparatedCapsuleSize(
 	attachedNotch: boolean,

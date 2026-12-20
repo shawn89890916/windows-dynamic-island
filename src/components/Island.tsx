@@ -41,6 +41,7 @@ import {
 	fitTaskBubbleSize,
 	geometry,
 	MAC_CAMERA_BAND,
+	monitorAmbientPlacement,
 	scalePanelGeometry,
 	sideIslandLayout,
 	splitIslandTasks,
@@ -261,7 +262,16 @@ export function Island() {
 					),
 			)
 		: [];
-	const ambientCount = Math.min(2, visibleAmbientEntries.length);
+	const monitorPlacement = monitorAmbientPlacement(
+		mode,
+		attachedNotch,
+		visibleAmbientEntries.map((entry) => entry.module.id),
+	);
+	const ambientEntries =
+		monitorPlacement === "hidden"
+			? visibleAmbientEntries.filter((entry) => entry.module.id !== "monitor")
+			: visibleAmbientEntries;
+	const ambientCount = monitorPlacement === "embedded" ? 0 : Math.min(2, ambientEntries.length);
 	const fitOptions = {
 		widthPercent: size.width,
 		heightPercent: size.height,
@@ -342,8 +352,13 @@ export function Island() {
 			})
 		: { rects: [], rightExtra: 0, overflow: 0, size: taskBubbleSize };
 	const leftTaskExtra = leftSide.rects.length ? leftSide.rightExtra : 0;
-	const ambient = ambientLayout(ambientCount, g.height, leftTaskExtra || (attachedNotch ? g.ear : 0), attachedNotch);
-	const leftExtra = ambient.width;
+	const ambient = ambientLayout(
+		monitorPlacement === "embedded" ? 1 : ambientCount,
+		g.height,
+		leftTaskExtra || (attachedNotch ? g.ear : 0),
+		attachedNotch,
+	);
+	const leftExtra = monitorPlacement === "embedded" || ambientCount === 0 ? 0 : ambient.width;
 	const side = sideIslandLayout({
 		...layoutOptions,
 		main: g,
@@ -701,11 +716,13 @@ export function Island() {
 
 						<AmbientBubbles
 							entries={ctl.entries}
-							excludeIds={
-								mode === "compact" ? [primary?.module.id, ...sideTasks.map((st) => st.item.module.id)] : undefined
-							}
+							excludeIds={[
+								...(mode === "compact" ? [primary?.module.id, ...sideTasks.map((st) => st.item.module.id)] : []),
+								...(monitorPlacement === "hidden" ? ["monitor"] : []),
+							]}
 							visible={resting}
 							layout={ambient}
+							embedded={monitorPlacement === "embedded"}
 							hoverEnabled={!isTauri || ctl.pointerHoverArmed}
 							{...bubble}
 						/>

@@ -1,6 +1,6 @@
 # Sealed Windows promotion
 
-Use the read-only signed candidate workflow, not the historical automatic publisher. For 0.9.76 the only candidate branch is review/island-photo-parity-0976. The historic publisher excludes the exact tag and rejects that review branch; direct publishing of source versions 0.9.74 and later is blocked even if a dispatch uses a different ref name.
+Use the read-only signed candidate workflow, not the historical automatic publisher. For 0.9.77 the only candidate branch is review/island-monitor-0977. The historic publisher excludes the exact tag and rejects that review branch; direct publishing of source versions 0.9.74 and later is blocked even if a dispatch uses a different ref name.
 
 ## Preflight
 

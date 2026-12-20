@@ -5,7 +5,7 @@ name: Release
 # by hand from the Actions tab; the release is named after the app version.
 on:
   push:
-    tags: ["v*", "!v0.9.74", "!v0.9.75", "!v0.9.76"]
+    tags: ["v*", "!v0.9.74", "!v0.9.75", "!v0.9.76", "!v0.9.77"]
     branches: ["release/island-0.9.27-intelligence", "release/island-drop-v0.9.28", "release/island-0.9.32-neon-reconciled"]
   workflow_dispatch:
     inputs:
@@ -23,7 +23,7 @@ jobs:
     # Sealed releases must never race a direct signed build or updater feed upload.
     if: >-
       github.ref_name != 'v0.9.65' && github.ref_name != 'v0.9.71' && github.ref_name != 'v0.9.72'
-      && github.ref_name != 'v0.9.74' && github.ref_name != 'v0.9.75' && github.ref_name != 'v0.9.76' && !startsWith(github.ref_name, 'review/island-photo-parity-')
+      && github.ref_name != 'v0.9.74' && github.ref_name != 'v0.9.75' && github.ref_name != 'v0.9.76' && github.ref_name != 'v0.9.77' && !startsWith(github.ref_name, 'review/island-photo-parity-')
     runs-on: windows-latest
     env:
       ISLAND_DROP_RELEASE: ${{ github.ref_name == 'v0.9.28' || github.ref_name == 'release/island-drop-v0.9.28' }}

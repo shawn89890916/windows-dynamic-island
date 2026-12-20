@@ -9,6 +9,7 @@ import {
 	fitSeparatedCapsules,
 	fitSideIslandIcon,
 	geometry,
+	monitorAmbientPlacement,
 	SEPARATED_NOTCH_WIDTH,
 	SEPARATED_OVERFLOW_WIDTH,
 	scalePanelGeometry,
@@ -321,4 +322,24 @@ it("keeps ambient bubbles outside the notch or the left task row at every scale"
 			}
 		}
 	}
+});
+
+describe("monitor ambient bubble placement", () => {
+	it("hides the monitor bubble in the idle attached notch", () => {
+		expect(monitorAmbientPlacement("idle", true, ["monitor"])).toBe("hidden");
+	});
+
+	it("embeds the only monitor bubble into a resting floating island", () => {
+		expect(monitorAmbientPlacement("idle", false, ["monitor"])).toBe("embedded");
+	});
+
+	it("keeps task-time and expanded monitor bubbles on the side", () => {
+		expect(monitorAmbientPlacement("compact", true, ["monitor"])).toBe("side");
+		expect(monitorAmbientPlacement("compact", false, ["monitor"])).toBe("side");
+		expect(monitorAmbientPlacement("expanded", false, ["monitor"])).toBe("side");
+	});
+
+	it("does not merge the monitor when another ambient bubble is present", () => {
+		expect(monitorAmbientPlacement("idle", false, ["monitor", "github"])).toBe("side");
+	});
 });

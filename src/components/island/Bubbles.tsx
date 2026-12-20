@@ -127,6 +127,7 @@ export function AmbientBubbles({
 	excludeIds,
 	visible,
 	layout,
+	embedded = false,
 	hoverEnabled = true,
 	...bubble
 }: BubbleProps & {
@@ -134,6 +135,7 @@ export function AmbientBubbles({
 	excludeIds?: (string | undefined)[];
 	visible: boolean;
 	layout: ReturnType<typeof ambientLayout>;
+	embedded?: boolean;
 }) {
 	const t = useT();
 	const { diameter, gap, offset, notch, ear } = layout;
@@ -148,7 +150,7 @@ export function AmbientBubbles({
 		<motion.div
 			data-island-ambient-bubbles
 			className="pointer-events-none absolute top-0 flex flex-row-reverse"
-			style={{ right: "100%" }}
+			style={{ right: embedded ? `calc(100% - ${offset + ear + diameter}px)` : "100%" }}
 			initial={false}
 			animate={{ height: visible ? diameter : 0 }}
 			transition={bubble.transition}

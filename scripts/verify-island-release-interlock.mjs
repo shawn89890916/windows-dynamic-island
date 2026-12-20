@@ -5,11 +5,11 @@ import { test } from "node:test";
 const workflows = new URL("../.github/workflows/", import.meta.url);
 const read = (name) => readFile(new URL(name, workflows), "utf8");
 const generic = await read("release.yml");
-const candidate = await read("island-0976-photo-parity-candidate.yml");
+const candidate = await read("island-0977-monitor-candidate.yml");
 
-test("legacy direct publisher cannot race the approved sealed 0.9.76 tag or review branch", () => {
-	assert.match(generic, /^ {4}tags: \["v\*", "!v0\.9\.74", "!v0\.9\.75", "!v0\.9\.76"\]$/m);
-	assert.match(generic, /github\.ref_name != 'v0\.9\.76'/);
+test("legacy direct publisher cannot race the approved sealed 0.9.77 tag or review branch", () => {
+	assert.match(generic, /^ {4}tags: \["v\*", "!v0\.9\.74", "!v0\.9\.75", "!v0\.9\.76", "!v0\.9\.77"\]$/m);
+	assert.match(generic, /github\.ref_name != 'v0\.9\.77'/);
 	assert.match(generic, /!startsWith\(github\.ref_name, 'review\/island-photo-parity-'\)/);
 	assert.doesNotMatch(generic.split(/^concurrency:/m)[0], /branches:.*review\//);
 });
@@ -23,8 +23,8 @@ test("all future direct releases stop before any tag or release mutation on manu
 	assert.match(generic, /throw 'Use reviewed sealed Windows artifacts and standalone parity validation/);
 });
 
-test("guarded review jobs are read-only and no other workflow publishes on the 0.9.76 tag", async () => {
-	assert.match(candidate, /branches: \[review\/island-photo-parity-0976\]/);
+test("guarded review jobs are read-only and no other workflow publishes on the 0.9.77 tag", async () => {
+	assert.match(candidate, /branches: \[review\/island-monitor-0977\]/);
 	assert.match(candidate, /^permissions:\r?\n {2}contents: read$/m);
 	assert.match(candidate, /Verify parity with current public standalone Windows release/);
 	assert.doesNotMatch(candidate, /contents: write|gh release (?:upload|create|edit)|^ {2}release:/m);
@@ -33,14 +33,14 @@ test("guarded review jobs are read-only and no other workflow publishes on the 0
 		const source = await read(file);
 		const triggers = source.match(/^on:\r?\n([\s\S]*?)(?=^\w[^\n]*:)/m)?.[1] ?? "";
 		assert.doesNotMatch(triggers, /^ {2}(release|create|workflow_run):/m, file);
-		assert.doesNotMatch(triggers, /^ {4}tags:.*(?:v\*|v0\.9\.76)/m, file);
+		assert.doesNotMatch(triggers, /^ {4}tags:.*(?:v\*|v0\.9\.77)/m, file);
 	}
 });
 
-test("0.9.76 localized release notes contain both exact native update highlights", async () => {
-	const notes = await readFile(new URL("../docs/changelog/island-0.9.76.md", import.meta.url), "utf8");
+test("0.9.77 localized release notes match the exact in-app update highlights", async () => {
+	const notes = await readFile(new URL("../docs/changelog/island-0.9.77.md", import.meta.url), "utf8");
 	const view = await readFile(new URL("../src/components/island/PostUpdateNotice.tsx", import.meta.url), "utf8");
-	const block = view.split('"0.9.76": {')[1].split('"0.9.75": {')[0];
+	const block = view.split('"0.9.77": {')[1].split('"0.9.76": {')[0];
 	for (const [language, heading] of [
 		["en", "English"],
 		["zh", "中文"],
