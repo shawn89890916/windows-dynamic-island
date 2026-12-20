@@ -144,6 +144,7 @@ function SelectPhoto([string] $Label, [string] $Path) {
   $id = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, '1148')
   $okId = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty, '1')
   $okButton = [Windows.Automation.AndCondition]::new($okId, [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, $button))
+  $script:reportedDialog = $false
   $pickerInfo = Need {
     $active = [IslandPhotoQAMouse]::GetForegroundWindow()
     if ($active -eq [IntPtr]::Zero) { return }
@@ -156,13 +157,30 @@ function SelectPhoto([string] $Label, [string] $Path) {
       if ($currentOwner -eq [IntPtr]::Zero) { break }
       $owned = $currentOwner -eq $wardrobeHandle
     }
-    if (!$owned) { return }
     $edit = $entry.FindFirst($desc,$id)
+    if (!$edit) { $edit = $entry.FindFirst($desc,[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::AutomationIdProperty,'1001')) }
     $open = $entry.FindFirst($desc,$okButton)
     if (!$open) { $open = FindUI $entry 'Open' $button }
-    if ($edit -and $open) { return [pscustomobject]@{ Hwnd=$active; Edit=$edit; Open=$open } }
+    if (!$script:reportedDialog) {
+      $script:reportedDialog = $true
+      [Console]::Error.WriteLine('Native dialog class=' + $entry.Current.ClassName + ' process=' + (Get-Process -Id $entry.Current.ProcessId).ProcessName + ' title=' + $entry.Current.Name + ' owner=' + $owned + ' hasEdit=' + [bool]$edit + ' hasOpen=' + [bool]$open)
+    }
+    if (!$owned -and $edit -and $open -and $entry.Current.Name -eq 'Open') {
+      # WebView2 can own its modal window in a child browser process.
+      $browserId = $entry.Current.ProcessId
+      for ($depth=0; $depth -lt 8; $depth++) {
+        if ($browserId -eq $wardrobe.Current.ProcessId) {
+          $owned = (Get-Process -Id $browserId).Path -eq $exePath
+          break
+        }
+        $proc = Get-CimInstance Win32_Process -Filter "ProcessId=$browserId"
+        if (!$proc -or $proc.Name -ne 'msedgewebview2.exe') { break }
+        $browserId = $proc.ParentProcessId
+      }
+    }
+    if ($owned -and $edit -and $open) { return [pscustomobject]@{ Hwnd=$active; Edit=$edit; Open=$open } }
   } 'owned native Open dialog'
-  Write-Host 'Verified native foreground picker belongs to exact managed wardrobe by Win32 owner or working popup'
+  Write-Host 'Verified native foreground picker belongs to exact managed wardrobe by popup, owner or verified WebView2 ancestry'
   $edit = $pickerInfo.Edit
   $value = $null
   if (!$edit -or !$edit.TryGetCurrentPattern([Windows.Automation.ValuePattern]::Pattern, [ref] $value)) {
