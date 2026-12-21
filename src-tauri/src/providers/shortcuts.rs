@@ -45,7 +45,7 @@ struct Action {
 	fallback: Option<&'static str>,
 }
 
-const BUILTIN_ACTIONS: [Action; 6] = [
+const BUILTIN_ACTIONS: [Action; 8] = [
 	Action {
 		id: "ask",
 		default: "Ctrl+Alt+Space",
@@ -76,6 +76,16 @@ const BUILTIN_ACTIONS: [Action; 6] = [
 		default: "Ctrl+Alt+Shift+K",
 		fallback: None,
 	},
+	Action {
+		id: "previousTask",
+		default: "Ctrl+Alt+Left",
+		fallback: None,
+	},
+	Action {
+		id: "nextTask",
+		default: "Ctrl+Alt+Right",
+		fallback: None,
+	},
 ];
 
 #[derive(Clone)]
@@ -94,6 +104,7 @@ pub enum ShortcutTarget {
 	MacCompactToggle,
 	AvoidanceHold,
 	RevealIsland,
+	TaskCycle(i8),
 }
 
 fn target_for_id(id: &str) -> Option<ShortcutTarget> {
@@ -103,6 +114,8 @@ fn target_for_id(id: &str) -> Option<ShortcutTarget> {
 		"macCompactToggle" => Some(ShortcutTarget::MacCompactToggle),
 		"avoidanceHold" => Some(ShortcutTarget::AvoidanceHold),
 		"revealIsland" => Some(ShortcutTarget::RevealIsland),
+		"previousTask" => Some(ShortcutTarget::TaskCycle(-1)),
+		"nextTask" => Some(ShortcutTarget::TaskCycle(1)),
 		_ => {
 			if let Some(plugin_action) = id.strip_prefix("plugin:") {
 				let (plugin_id, action) = plugin_action.rsplit_once(':')?;
@@ -386,5 +399,13 @@ mod tests {
 	#[test]
 	fn plugin_shortcut_targets_retain_both_plugin_and_action() {
 		assert!(matches!(target_for_id("plugin:com.example.prompter:next"), Some(ShortcutTarget::Plugin(plugin, action)) if plugin == "com.example.prompter" && action == "next"));
+	}
+
+	#[test]
+	fn task_cycle_shortcuts_map_to_the_expected_direction() {
+		assert!(matches!(target_for_id("nextTask"), Some(ShortcutTarget::TaskCycle(1))));
+		assert!(matches!(target_for_id("previousTask"), Some(ShortcutTarget::TaskCycle(-1))));
+		assert!("Ctrl+Alt+Right".parse::<tauri_plugin_global_shortcut::Shortcut>().is_ok());
+		assert!("Ctrl+Alt+Left".parse::<tauri_plugin_global_shortcut::Shortcut>().is_ok());
 	}
 }

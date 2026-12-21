@@ -109,7 +109,7 @@
     },
     taskCount: {
       label: "Quantidade de atividades visíveis",
-      desc: "Defina o número máximo de atividades ativas exibidas.",
+      desc: "Exiba 1, 2 ou 3 tarefas. As demais continuam ativas e podem ser acessadas pelos atalhos de tarefa.",
       overflow: "Mais {count} tarefas",
     },
     expandOnHover: {
@@ -1161,6 +1161,8 @@
     label: "Atalho de teclado",
     ask: "Abrir Pergunte ao Claude",
     find: "Abrir Procurar na tela",
+    previousTask: "Alternar para a tarefa ativa anterior",
+    nextTask: "Alternar para a próxima tarefa ativa",
     desc: "Funciona de qualquer lugar. Clique e pressione as novas teclas; Esc cancela.",
     press: "Pressione as teclas…",
     off: "Desligado",

@@ -26,6 +26,7 @@ interface BubbleProps {
 	look: Appearance;
 	showRim: boolean;
 	onOpen: (moduleId: string, source?: IslandOpenSource) => void;
+	onSelect?: (moduleId: string) => void;
 	hoverEnabled?: boolean;
 }
 
@@ -252,6 +253,7 @@ export function SideBubbles({
 	hoverEnabled = true,
 	transition,
 	onOpen,
+	onSelect,
 }: BubbleProps & {
 	row: ReturnType<typeof sideIslandLayout<ModuleEntry>>;
 	side?: "left" | "right";
@@ -300,6 +302,7 @@ export function SideBubbles({
 					return (
 						<motion.button
 							key={role === "task" ? id : role}
+							layout
 							type="button"
 							aria-label={label}
 							title={label}
@@ -341,7 +344,10 @@ export function SideBubbles({
 							}}
 							onClick={(event) => {
 								event.stopPropagation();
-								if (id) onOpen(id, pointerOpenSource((event.nativeEvent as PointerEvent).pointerType));
+								if (id) {
+									if (role === "task") onSelect?.(id);
+									onOpen(id, pointerOpenSource((event.nativeEvent as PointerEvent).pointerType));
+								}
 							}}
 						>
 							{notch && <NotchEars ear={ear} earHeight={earHeight} tint={tint} transition={transition} />}

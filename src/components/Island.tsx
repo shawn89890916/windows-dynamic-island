@@ -752,6 +752,7 @@ export function Island() {
 							hoverEnabled={!isTauri || ctl.pointerHoverArmed}
 							transition={v.shellSpring}
 							onOpen={ctl.expand}
+							onSelect={ctl.selectPrimaryTask}
 						/>
 						<SideBubbles
 							row={side}
@@ -766,6 +767,7 @@ export function Island() {
 							hoverEnabled={!isTauri || ctl.pointerHoverArmed}
 							transition={v.shellSpring}
 							onOpen={ctl.expand}
+							onSelect={ctl.selectPrimaryTask}
 						/>
 						<AnimatePresence initial={false}>
 							{petLayout && !avoidanceHidden && !anchorOnly && !hideMacCompact && (

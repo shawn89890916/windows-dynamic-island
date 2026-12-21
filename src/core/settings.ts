@@ -243,7 +243,7 @@ export const taskCountSetting = {
 	description: "settings.taskCount.desc",
 	default: 1,
 	min: 1,
-	max: 8,
+	max: 3,
 } satisfies NumberSettingDef;
 
 /** Whether installed builds automatically check for and install updates. */

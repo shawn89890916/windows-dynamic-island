@@ -681,7 +681,7 @@
     },
     taskCount: {
       label: "Visible activity count",
-      desc: "Set the maximum number of active tasks to show.",
+      desc: "Show 1, 2, or 3 tasks at once. Other active tasks keep running and can be reached with the task shortcuts.",
       overflow: "{count} more tasks",
     },
     expandOnHover: {
@@ -1894,6 +1894,8 @@
     visibilityToggle: "Show/hide Dynamic Island",
     avoidanceHold: "Hold to Hide",
     revealIsland: "Reveal Island",
+    previousTask: "Switch to previous active task",
+    nextTask: "Switch to next active task",
     macCompactToggle: "Quickly hide/show Mac Island",
     desc: "Works from anywhere. Click and press the new keys; Esc cancels.",
     press: "Press the keys…",

@@ -175,7 +175,7 @@ describe("shared side-island layout", () => {
 		});
 	}
 
-	it("keeps icon-only capsule height aligned while scaling gaps and uses a compact overflow", () => {
+	it("keeps icon-only capsule height aligned and omits overflow bubbles", () => {
 		const tasks = Array.from({ length: 5 }, (_, item) => ({ item, label: "An example activity" }));
 		const opts = { tasks, labeled: false, notch: false, heightPercent: 100, main, space: 999, status: false };
 		const full = sideIslandLayout({ ...opts, widthPercent: 100 });
@@ -184,7 +184,7 @@ describe("shared side-island layout", () => {
 		expect(small.rects[0].x).toBeLessThan(full.rects[0].x);
 		const tight = sideIslandLayout({ ...opts, widthPercent: 100, space: 130 });
 		expect(tight.overflow).toBeGreaterThan(0);
-		expect(tight.rects.at(-1)?.role).toBe("overflow");
+		expect(tight.rects.every((rect) => rect.role === "task")).toBe(true);
 		expect(tight.rightExtra).toBeLessThanOrEqual(130);
 	});
 
@@ -288,6 +288,15 @@ describe("single-mode uniform side pill sizing and symmetric balance", () => {
 		const split = splitIslandTasks(["music", "pomodoro", "timer"], 3, () => true);
 		expect(split.main).toEqual(["music"]);
 		expect(split.side).toEqual(["pomodoro", "timer"]);
+	});
+
+	it("limits visible tasks to the configured one-to-three slots", () => {
+		const queue = ["a", "b", "c", "d", "e"];
+		for (const limit of [1, 2, 3]) {
+			const split = splitIslandTasks(queue, limit, () => true);
+			expect(split.main.length + split.side.length).toBe(limit);
+			expect(split.side.length).toBeLessThanOrEqual(2);
+		}
 	});
 
 	it("locks side pill width proportionally to main island height", () => {

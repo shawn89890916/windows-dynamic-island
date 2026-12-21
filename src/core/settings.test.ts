@@ -10,6 +10,7 @@ import {
 	readPanelWidth,
 	readSetting,
 	storeIslandSizePercent,
+	taskCountSetting,
 	topMarginSetting,
 } from "./settings";
 
@@ -130,4 +131,10 @@ test("one panel width wins over legacy style, density and collapsed dimensions",
 			}),
 		).toBe(510);
 	}
+});
+test("visible task count is capped at three while preserving one and two task choices", () => {
+	expect([taskCountSetting.min, taskCountSetting.max]).toEqual([1, 3]);
+	expect(readNumberSetting({}, taskCountSetting)).toBe(1);
+	expect(readNumberSetting({ [taskCountSetting.key]: 2 }, taskCountSetting)).toBe(2);
+	expect(readNumberSetting({ [taskCountSetting.key]: 8 }, taskCountSetting)).toBe(3);
 });

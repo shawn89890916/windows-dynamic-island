@@ -677,7 +677,7 @@
     },
     taskCount: {
       label: "同时显示的任务数",
-      desc: "设置最多同时显示多少个活动任务。",
+      desc: "可同时显示 1、2 或 3 个任务。其余活动任务会继续运行，并可通过任务切换快捷键查看。",
       overflow: "另有 {count} 个任务",
     },
     expandOnHover: {
@@ -1890,6 +1890,8 @@
     visibilityToggle: "显示/隐藏灵动岛",
     avoidanceHold: "按住隐藏",
     revealIsland: "唤醒灵动岛",
+    previousTask: "切换到上一个活动任务",
+    nextTask: "切换到下一个活动任务",
     macCompactToggle: "Mac 灵动岛快速隐藏/显示",
     desc: "在任何界面随时生效。点击并按下新快捷键；按 Esc 取消。",
     press: "请按下快捷键组合…",
