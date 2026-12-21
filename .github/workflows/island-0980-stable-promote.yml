@@ -52,14 +52,17 @@ jobs:
             exit 1
           fi
           cp docs/changelog/island-0.9.80.md notes.md
-          printf '\n## 验证说明\n\n- 任务队列、最多显示 1–3 项及全局循环快捷键的代码检查和回归测试通过。签名 Windows 候选、0.9.79→0.9.80 实际安装升级、中英文更新提示、旧版桌宠迁移及普通重装验收通过。\n- 新装桌宠的照片选择器自动化未通过：Windows runner 未能把原生“打开”对话框识别为目标窗口。该路径未被本次任务轮换修改，此项此前已记录为既有自动化限制，未把它标记为通过。\n\n## Verification notes\n\n- Task-queue, 1–3 visible-task limit and global cycling shortcut checks passed. The signed Windows candidate, actual 0.9.79→0.9.80 upgrade, English and Chinese update notices, legacy Pet migration and ordinary reinstall passed.\n- Fresh-install Pet photo-picker automation did not pass because the Windows runner failed to identify the native Open dialog as the target window. Task cycling did not change that path. This was previously documented as an existing automation limitation and is not reported as passing.\n' >> notes.md\n          release_json="$(gh api "repos/$repo/releases/tags/$tag" 2>/dev/null || true)"
-          if [[ -z "$release_json" ]]; then
-            gh release create "$tag" --repo "$repo" --verify-tag --draft --latest=false --title "Dynamic Island $VERSION" --notes-file notes.md candidate/*
-            release_json="$(gh api "repos/$repo/releases/tags/$tag")"
+          printf '\n## 验证说明\n\n- 任务队列、最多显示 1–3 项及全局循环快捷键的代码检查和回归测试通过。签名 Windows 候选、0.9.79→0.9.80 实际安装升级、中英文更新提示、旧版桌宠迁移及普通重装验收通过。\n- 新装桌宠的照片选择器自动化未通过：Windows runner 未能把原生“打开”对话框识别为目标窗口。该路径未被本次任务轮换修改，此项此前已记录为既有自动化限制，未把它标记为通过。\n\n## Verification notes\n\n- Task-queue, 1–3 visible-task limit and global cycling shortcut checks passed. The signed Windows candidate, actual 0.9.79→0.9.80 upgrade, English and Chinese update notices, legacy Pet migration and ordinary reinstall passed.\n- Fresh-install Pet photo-picker automation did not pass because the Windows runner failed to identify the native Open dialog as the target window. Task cycling did not change that path. This was previously documented as an existing automation limitation and is not reported as passing.\n' >> notes.md\n          if gh api "repos/$repo/releases/tags/$tag" > release.json 2>/dev/null; then
+            jq -e --arg tag "$tag" '.tag_name == $tag and .draft == true and (.prerelease | not)' release.json >/dev/null
           else
-            printf '%s' "$release_json" | jq -e --arg tag "$tag" '.tag_name == $tag and .draft == true and (.prerelease | not)' >/dev/null
+            gh release create "$tag" --repo "$repo" --verify-tag --draft --latest=false --title "Dynamic Island $VERSION" --notes-file notes.md candidate/*
+            for attempt in 1 2 3 4 5; do
+              if gh api "repos/$repo/releases/tags/$tag" > release.json 2>/dev/null; then break; fi
+              sleep 2
+            done
+            jq -e --arg tag "$tag" '.tag_name == $tag and .draft == true and (.prerelease | not)' release.json >/dev/null
           fi
-          release_id="$(printf '%s' "$release_json" | jq -r '.id')"
+          release_id="$(jq -r '.id' release.json)"
           gh api "repos/$repo/releases/$release_id/assets?per_page=100" > uploaded-assets.json
           node --input-type=module -e '
             import assert from "node:assert/strict";
