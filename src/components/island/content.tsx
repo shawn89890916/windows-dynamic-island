@@ -52,7 +52,7 @@ export function IslandExpandedShell({
 			entries={ctl.tabs}
 			current={ctl.tab}
 			onSelect={(id, fromHover) => {
-				ctl.setTab(id);
+				ctl.setTab(id, fromHover);
 				if (!fromHover) ctl.expand(id);
 			}}
 			onReorder={ctl.reorderTabs}

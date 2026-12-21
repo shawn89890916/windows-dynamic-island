@@ -2,7 +2,12 @@ import { Card } from "../../components/ui/card";
 import { useT } from "../../core/i18n";
 import { macAppearanceEnabled } from "../../core/plugins/appearancePlugin";
 import { useAvailableCommunityPlugins, useInstalledPlugins } from "../../core/plugins/registry";
-import { AVOIDANCE_SHORTCUTS, INTELLIGENCE_MODULE_ID, intelligenceShortcutAvailable } from "../../core/shortcuts";
+import {
+	AVOIDANCE_SHORTCUTS,
+	INTELLIGENCE_MODULE_ID,
+	intelligenceShortcutAvailable,
+	TASK_CYCLE_SHORTCUTS,
+} from "../../core/shortcuts";
 import { useAllModules } from "../../modules";
 import { Title } from "../components/Heading";
 import { ShortcutRow } from "../components/ShortcutRow";
@@ -31,6 +36,8 @@ export function ShortcutsPage({ values }: { values: Record<string, unknown> }) {
 	);
 	actionNames.visibilityToggle = t("shortcuts.visibilityToggle");
 	if (macCompact) actionNames.macCompactToggle = t("shortcuts.macCompactToggle");
+	actionNames.nextTask = t("shortcuts.nextTask");
+	actionNames.previousTask = t("shortcuts.previousTask");
 
 	return (
 		<>
@@ -43,6 +50,9 @@ export function ShortcutsPage({ values }: { values: Record<string, unknown> }) {
 					actionNames={actionNames}
 				/>
 				{AVOIDANCE_SHORTCUTS.map((id) => (
+					<ShortcutRow key={id} id={id} values={values} actionNames={actionNames} />
+				))}
+				{TASK_CYCLE_SHORTCUTS.map((id) => (
 					<ShortcutRow key={id} id={id} values={values} actionNames={actionNames} />
 				))}
 				{modules.map((module) => (

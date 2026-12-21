@@ -20,6 +20,7 @@ import {
 	type HiddenActivity,
 	type SwipeDirection,
 } from "./swipeActivities";
+import { nextTaskSelection, reconcileActiveTaskIds, resolveTaskSelection, rotateTaskQueue } from "./taskQueue";
 import type { IslandMode, IslandModule, ModuleEntry } from "./types";
 import { useIslandHover } from "./useIslandHover";
 import { usePeek } from "./usePeek";
@@ -72,6 +73,22 @@ export function useIslandController(modules: IslandModule[]) {
 	});
 
 	const allActiveTasks = useBusiest(entries);
+	const [taskOrder, setTaskOrder] = useState<string[]>([]);
+	const activeTaskSignature = allActiveTasks.map((entry) => entry.module.id).join("\0");
+	const activeTaskIds = useMemo(
+		() => (activeTaskSignature ? activeTaskSignature.split("\0") : []),
+		[activeTaskSignature],
+	);
+	const reconciledTaskOrder = reconcileActiveTaskIds(taskOrder, activeTaskIds);
+	useEffect(() => {
+		setTaskOrder((current) => {
+			const next = reconcileActiveTaskIds(current, activeTaskIds);
+			return next.length === current.length && next.every((id, index) => id === current[index]) ? current : next;
+		});
+	}, [activeTaskIds]);
+	const orderedTasks = reconciledTaskOrder
+		.map((id) => allActiveTasks.find((entry) => entry.module.id === id))
+		.filter((entry): entry is ModuleEntry => Boolean(entry));
 	const swipeActivities = allActiveTasks.map(({ module, view }) => ({
 		id: module.id,
 		key: view.swipeActivityKey ?? view.activityKey,
@@ -81,8 +98,33 @@ export function useIslandController(modules: IslandModule[]) {
 	useEffect(() => {
 		if (hiddenTasks.length !== hiddenActivities.length) setHiddenActivities(hiddenTasks);
 	}, [hiddenActivities.length, hiddenTasks]);
-	const activeTasks = allActiveTasks.filter((entry) => !hiddenTasks.some(({ id }) => id === entry.module.id));
+	const availableTasks = orderedTasks.filter((entry) => !hiddenTasks.some(({ id }) => id === entry.module.id));
+	const availableTaskIds = availableTasks.map((entry) => entry.module.id);
+	const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+	const resolvedTaskId = resolveTaskSelection(taskOrder, availableTaskIds, selectedTaskId);
+	useEffect(() => {
+		if (resolvedTaskId !== selectedTaskId) setSelectedTaskId(resolvedTaskId);
+	}, [resolvedTaskId, selectedTaskId]);
+	const activeTasks = rotateTaskQueue(availableTasks, resolvedTaskId, (entry) => entry.module.id);
 	const [primary, secondary] = activeTasks;
+	const selectPrimaryTask = useCallback(
+		(id: string) => {
+			if (availableTaskIds.includes(id)) setSelectedTaskId(id);
+		},
+		[availableTaskIds],
+	);
+	const cycleTask = useCallback(
+		(direction: number) => {
+			// Required attention requests temporarily own the island. Keep the
+			// current task selection unchanged so the usual post-alert restore
+			// returns to the same task the user had selected before the alert.
+			if (forcedId !== null) return;
+			const next = nextTaskSelection(availableTaskIds, resolvedTaskId, direction);
+			if (next) setSelectedTaskId(next);
+		},
+		[availableTaskIds, resolvedTaskId, forcedId],
+	);
+	useTauriEvent<number>("island://cycle-task", cycleTask);
 	const swipeTask = (
 		id: string | undefined,
 		direction: SwipeDirection,
@@ -141,11 +183,12 @@ export function useIslandController(modules: IslandModule[]) {
 
 	/** A tab picked by the user: the island may shrink away from the pointer. */
 	const selectTab = useCallback(
-		(id: string | null) => {
+		(id: string | null, fromHover = false) => {
 			hover.expectResize();
 			tabMemory.setTab(id);
+			if (!fromHover && id && availableTaskIds.includes(id)) setSelectedTaskId(id);
 		},
-		[hover.expectResize, tabMemory.setTab],
+		[hover.expectResize, tabMemory.setTab, availableTaskIds],
 	);
 
 	const expand = useCallback(
@@ -178,13 +221,14 @@ export function useIslandController(modules: IslandModule[]) {
 				return false;
 			}
 			shortcutModule.current = id;
+			if (availableTaskIds.includes(id)) setSelectedTaskId(id);
 
 			tabMemory.openOn(id);
 			endPeek();
 			hover.expand();
 			return true;
 		},
-		[collapse, hover.expand, tabMemory.openOn, endPeek, enabled],
+		[collapse, hover.expand, tabMemory.openOn, endPeek, enabled, availableTaskIds],
 	);
 
 	// The pinned video went back to the island: show the player for a moment.
@@ -220,6 +264,8 @@ export function useIslandController(modules: IslandModule[]) {
 	return {
 		entries,
 		activeTasks,
+		selectPrimaryTask,
+		cycleTask,
 		swipeEnabled,
 		swipeTask,
 		hiddenTaskCount: hiddenTasks.length,

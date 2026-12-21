@@ -88,6 +88,9 @@ pub fn run() {
                                 let _ = app.emit("island://toggle-mac-compact-visibility", ());
                             }
                             providers::shortcuts::ShortcutTarget::RevealIsland => avoidance::reveal(app),
+                            providers::shortcuts::ShortcutTarget::TaskCycle(direction) => {
+                                let _ = app.emit("island://cycle-task", direction);
+                            }
                             providers::shortcuts::ShortcutTarget::Plugin(plugin_id, action) => {
                                 let _ = app.emit("plugin-shortcut", serde_json::json!({ "pluginId": plugin_id, "action": action }));
                             }

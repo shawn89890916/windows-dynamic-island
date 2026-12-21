@@ -49,6 +49,18 @@ const BUILTIN_SHORTCUTS: Record<string, SettingDef<string | null> & { fallback: 
 		default: null,
 		fallback: "Ctrl+Alt+Shift+K",
 	},
+	nextTask: {
+		key: "shortcut.nextTask",
+		label: "shortcuts.nextTask",
+		default: null,
+		fallback: "Ctrl+Alt+Right",
+	},
+	previousTask: {
+		key: "shortcut.previousTask",
+		label: "shortcuts.previousTask",
+		default: null,
+		fallback: "Ctrl+Alt+Left",
+	},
 };
 
 export const INTELLIGENCE_MODULE_ID = "com.island.island-intelligence";
@@ -70,6 +82,7 @@ export function intelligenceShortcutAvailable(values: Record<string, unknown>) {
 }
 
 export const AVOIDANCE_SHORTCUTS = ["avoidanceHold", "revealIsland"] as const;
+export const TASK_CYCLE_SHORTCUTS = ["previousTask", "nextTask"] as const;
 
 export function shortcutSetting(
 	id: ShortcutId,
@@ -103,6 +116,7 @@ export function shortcutStateIds(values: Record<string, unknown>, extraIds: stri
 		"visibilityToggle",
 		"macCompactToggle",
 		...AVOIDANCE_SHORTCUTS,
+		...TASK_CYCLE_SHORTCUTS,
 		...(intelligenceShortcutAvailable(values) ? [INTELLIGENCE_ID] : []),
 		...Object.keys(values)
 			.filter((key) => key.startsWith("shortcut.module.") && key !== INTELLIGENCE_KEY)
@@ -119,7 +133,11 @@ export function shortcutStateIds(values: Record<string, unknown>, extraIds: stri
 }
 
 /** How a combination reads: Windows calls Super "Win". */
-export const showKeys = (keys: string) => keys.replace(/Super/g, "Win");
+export const showKeys = (keys: string) =>
+	keys
+		.replace(/Super/g, "Win")
+		.replace(/\bRight\b/g, "→")
+		.replace(/\bLeft\b/g, "←");
 
 /** The combination that opens `id` right now, as it reads, if any. */
 export function useShortcutKeys(id: ShortcutId): string | null {
@@ -146,7 +164,8 @@ export function comboOf(e: KeyboardEvent): string | null {
 	const key = e.code
 		.replace(/^Key([A-Z])$/, "$1")
 		.replace(/^Digit(\d)$/, "$1")
-		.replace(/^Numpad(\d)$/, "Num$1");
+		.replace(/^Numpad(\d)$/, "Num$1")
+		.replace(/^Arrow(Right|Left)$/, "$1");
 	if (!key || key === "Unidentified" || key.startsWith("Intl")) return null;
 	const mods = modifiersOf(e);
 	if (!mods.length && !/^F\d{1,2}$/.test(key)) return null;

@@ -8,6 +8,16 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.80": {
+		zh: [
+			"可设置同时显示 1–3 个任务，其余活动任务会继续运行。",
+			"可用自定义全局快捷键循环切换全部活动任务，副岛会按新顺序平滑补位。",
+		],
+		en: [
+			"Choose to show 1–3 tasks while other active tasks keep running.",
+			"Cycle through all active tasks with customizable global shortcuts as side islands refill smoothly.",
+		],
+	},
 	"0.9.79": {
 		zh: [
 			"修复 Codex 任务出现后悬停偶尔无法展开的问题。点击 AI 任务可直接打开对应面板。",

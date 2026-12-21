@@ -1708,6 +1708,8 @@ export type MessageKey =
 	| "shortcuts.visibilityToggle"
 	| "shortcuts.avoidanceHold"
 	| "shortcuts.revealIsland"
+	| "shortcuts.previousTask"
+	| "shortcuts.nextTask"
 	| "shortcuts.macCompactToggle"
 	| "shortcuts.desc"
 	| "shortcuts.press"

@@ -68,7 +68,7 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 			<Card heading={t("settings.general")} collapsible>
 				<LanguageRow value={readSetting(values, languageSetting)} />
 				<AutostartRow />
-				<Row as="label" label={t(taskCountSetting.label)}>
+				<Row as="label" label={t(taskCountSetting.label)} desc={t(taskCountSetting.description)}>
 					<Select
 						value={readNumberSetting(values, taskCountSetting)}
 						onChange={(event) => setSetting(taskCountSetting, Number(event.target.value))}

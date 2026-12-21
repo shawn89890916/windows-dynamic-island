@@ -332,14 +332,16 @@ export function sideIslandLayout<T>({
 					: iconWidth,
 	);
 	const statusWidth = status ? main.height : 0;
-	const fit = fitSeparatedCapsules(
-		tasks.length,
-		space - offset,
-		scaledWidths.map((width) => width + 2 * ear),
-		statusWidth,
-		gap,
-		iconWidth + 2 * ear,
-	);
+	const statusGap = statusWidth > 0 && tasks.length > 0 ? gap : 0;
+	const availableForTasks = Math.max(0, space - offset - statusWidth - statusGap);
+	let visible = tasks.length;
+	while (visible > 0) {
+		const occupied =
+			scaledWidths.slice(0, visible).reduce((sum, width) => sum + width + 2 * ear, 0) + Math.max(0, visible - 1) * gap;
+		if (occupied <= availableForTasks) break;
+		visible--;
+	}
+	const fit = { visible, overflow: tasks.length - visible };
 	const rects: (IslandOverlayRect & { item?: T; label?: string; ear: number; earHeight: number })[] = [];
 	let x = offset;
 	const add = (
@@ -372,8 +374,6 @@ export function sideIslandLayout<T>({
 		x += width + 2 * e + gap;
 	};
 	for (const [index, task] of tasks.slice(0, fit.visible).entries()) add(scaledWidths[index], "task", task);
-	if (fit.overflow && x + iconWidth + 2 * ear + (statusWidth ? gap + statusWidth : 0) <= space)
-		add(iconWidth, "overflow", tasks[fit.visible]);
 	if (statusWidth && x + statusWidth <= space) add(statusWidth, "status");
 	return { rects, rightExtra: rects.length ? x - gap : notch ? main.ear : 0, overflow: fit.overflow, size };
 }
