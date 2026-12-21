@@ -1,0 +1,67 @@
+name: Promote exact Island 0.9.80 stable
+on:
+  push:
+    branches: [review/island-0980-stable-promote]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: island-stable-0980-promote
+  cancel-in-progress: false
+env:
+  VERSION: "0.9.80"
+  SOURCE_SHA: "98f948ed2901f84e29597208da6c613190402c23"
+  ARTIFACT_ID: "17411902326"
+  ARTIFACT_SHA: "18958524deafd55d1ab95acfb29924d126e26c50291d7146106e7bfccc905ca6"
+  RECEIPT: "3f670244a5818b43d2658513bb331ed0444599f04d36a8837ceca1795a50235c"
+jobs:
+  promote:
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/island-0980-stable-promote' && github.event.after == github.sha && github.event.deleted == false && github.event.forced == false
+    environment: windows-signed-candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          tag="v$VERSION"
+          [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
+          grep -F '"!v0.9.80"' .github/workflows/release.yml >/dev/null
+          gh api "repos/$repo/actions/artifacts/$ARTIFACT_ID" | jq -e --arg s "$SOURCE_SHA" --arg d "sha256:$ARTIFACT_SHA" '.expired == false and .workflow_run.head_sha == $s and .workflow_run.id == 50738379432 and .digest == $d' >/dev/null
+          gh api "repos/$repo/actions/artifacts/$ARTIFACT_ID/zip" > artifact.zip
+          printf '%s  artifact.zip\n' "$ARTIFACT_SHA" | sha256sum -c -
+          unzip -q artifact.zip -d sealed
+          node scripts/seal-release-candidate.mjs unseal sealed candidate "$VERSION" "$SOURCE_SHA" "$repo"
+          [[ "$(node scripts/release-candidate.mjs verify candidate "$VERSION" "$SOURCE_SHA" "$repo")" == "$RECEIPT" ]]
+          curl -fLsS "https://github.com/$repo/releases/latest/download/latest.json" > current.json
+          jq -e '.version == "0.9.79"' current.json >/dev/null
+          printf '%s  current.json\n' '9ec5756cd5c16b89db452174d53f668ea9cc3098af67c7586cbc39647f9a18b0' | sha256sum -c -
+          [[ -z "$(git ls-remote --refs "https://github.com/$repo.git" "refs/tags/$tag")" ]]
+          gh api --paginate --slurp "repos/$repo/releases?per_page=100" | jq -e --arg tag "$tag" 'all(.[][]; .tag_name != $tag)' >/dev/null
+          gh api "repos/$repo/git/refs" -X POST -f ref="refs/tags/$tag" -f sha="$SOURCE_SHA" >/dev/null
+          cp docs/changelog/island-0.9.80.md notes.md
+          printf '\n## 验证说明\n\n- 任务队列、最多显示 1–3 项及全局循环快捷键的代码检查和回归测试通过。签名 Windows 候选、0.9.79→0.9.80 实际安装升级、中英文更新提示、旧版桌宠迁移及普通重装验收通过。\n- 新装桌宠的照片选择器自动化未通过：Windows runner 未能把原生“打开”对话框识别为目标窗口。该路径未被本次任务轮换修改，此项此前已记录为既有自动化限制，未把它标记为通过。\n\n## Verification notes\n\n- Task-queue, 1–3 visible-task limit and global cycling shortcut checks passed. The signed Windows candidate, actual 0.9.79→0.9.80 upgrade, English and Chinese update notices, legacy Pet migration and ordinary reinstall passed.\n- Fresh-install Pet photo-picker automation did not pass because the Windows runner failed to identify the native Open dialog as the target window. Task cycling did not change that path. This was previously documented as an existing automation limitation and is not reported as passing.\n' >> notes.md\n          gh release create "$tag" --repo "$repo" --verify-tag --draft --latest=false --title "Dynamic Island $VERSION" --notes-file notes.md candidate/*
+          mkdir staged
+          gh release download "$tag" --repo "$repo" --pattern '*' --dir staged
+          [[ "$(node scripts/release-candidate.mjs verify staged "$VERSION" "$SOURCE_SHA" "$repo")" == "$RECEIPT" ]]
+          gh release edit "$tag" --repo "$repo" --draft=false --prerelease=false --latest
+          gh release view "$tag" --repo "$repo" --json tagName,isPrerelease,isDraft,assets | jq -e --arg tag "$tag" '.tagName == $tag and (.isPrerelease|not) and (.isDraft|not) and (.assets | length == 9)'
+          mkdir public
+          for name in $(jq -r '.files | keys[]' candidate/candidate.json) candidate.json; do
+            curl -fLsS --retry 3 "https://github.com/$repo/releases/download/$tag/$name" -o "public/$name"
+          done
+          [[ "$(node scripts/release-candidate.mjs verify public "$VERSION" "$SOURCE_SHA" "$repo")" == "$RECEIPT" ]]
+          for n in 1 2 3 4 5; do
+            curl -fLsS "https://github.com/$repo/releases/latest/download/latest.json?verify=$GITHUB_RUN_ID-$n" > live.json
+            if cmp -s live.json public/latest.json; then echo 'Verified live stable updater matches signed 0.9.80'; exit 0; fi
+            sleep 5
+          done
+          exit 1
