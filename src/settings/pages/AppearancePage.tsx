@@ -29,6 +29,7 @@ import {
 import { Title } from "../components/Heading";
 import { NumberSettingRow } from "../components/NumberSettingRow";
 import { Toggle, ToggleRow } from "../components/Toggle";
+import { ModuleSizeEntry } from "./ModuleSizesPage";
 
 const sizeStyles = ["windows", "dynamic"] as const;
 const sizeModes = ["idle", "collapsed", "expanded"] as const;
@@ -70,6 +71,7 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 				</Row>
 			</Card>
 
+			<ModuleSizeEntry values={values} />
 			<Card heading={t(positionSettings.horizontalOffset.label)} collapsible>
 				{floating && (
 					<Block>

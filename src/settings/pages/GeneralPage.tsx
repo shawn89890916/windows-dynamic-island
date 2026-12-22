@@ -82,7 +82,6 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 					def={generalSettings.hideInFullscreen}
 					value={readSetting(values, generalSettings.hideInFullscreen)}
 				/>
-				<ToggleRow def={generalSettings.adaptiveWidth} value={readSetting(values, generalSettings.adaptiveWidth)} />
 			</Card>
 			<Card heading={t("settings.swipeToHide.interaction")} collapsible>
 				{[

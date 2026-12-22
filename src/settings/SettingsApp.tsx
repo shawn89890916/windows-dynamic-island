@@ -30,6 +30,7 @@ import { DiagnosticsPage } from "./pages/DiagnosticsPage";
 import { GeneralPage } from "./pages/GeneralPage";
 import { MarketplacePage } from "./pages/MarketplacePage";
 import { ModulePage } from "./pages/ModulePage";
+import { ModuleSizesPage } from "./pages/ModuleSizesPage";
 import { ModulesPage, PluginOrderPage } from "./pages/ModulesPage";
 import { PluginPage } from "./pages/PluginPage";
 import { ShortcutsPage } from "./pages/ShortcutsPage";
@@ -140,6 +141,7 @@ function SettingsContent({ values }: { values: Record<string, unknown> }) {
 					<Page>
 						<Routes>
 							<Route index element={<GeneralPage values={values} />} />
+							<Route path="appearance/sizes" element={<ModuleSizesPage values={values} />} />
 							<Route path="appearance" element={<AppearancePage values={values} />} />
 							<Route path="modules" element={<ModulesPage values={values} />} />
 							<Route path="modules/:id" element={<ModulePage values={values} />} />

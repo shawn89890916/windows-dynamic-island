@@ -153,6 +153,9 @@
 	height: 100%;
 	min-height: 0;
 }
+[data-custom-height] .island-panel-body:has(> :is([data-panel-fill], .h-full)) {
+	min-height: 132px;
+}
 .island-panel-shell {
 	--island-inset: 16px;
 	--island-inset-radius: max(0px, calc(var(--island-outer-radius, 32px) - var(--island-inset)));

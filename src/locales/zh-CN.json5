@@ -734,6 +734,16 @@
     expandedUniformScale: "展开等比缩放",
     expandedWidth: "展开面板宽度",
     expandedHeight: "展开高度",
+    moduleSizes: {
+      title: "自定义展开尺寸",
+      auto: "自动",
+      custom: "自定义",
+      width: "宽度",
+      height: "高度",
+      reset: "恢复该模块默认尺寸",
+      all: "全部恢复默认",
+      search: "搜索模块",
+    },
     adaptiveWidth: {
       label: "展开宽度自适应",
       desc: "展开时根据当前面板的宽度需求调整岛体，最大不超过你设定的展开宽度。",

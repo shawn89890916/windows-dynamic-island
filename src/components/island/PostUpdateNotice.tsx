@@ -8,6 +8,10 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.84": {
+		zh: ["在外观中为每个模块单独设置展开宽高，调整时直接在桌面灵动岛查看效果。"],
+		en: ["Set width and height per module in Appearance and see changes live on your desktop island."],
+	},
 	"0.9.83": {
 		zh: ["自适应展开时，音乐和系统监控分别恢复为 520 和 560 像素宽，仍遵循用户设置的宽度上限。"],
 		en: ["Adaptive music and system monitor panels return to 520 and 560 pixels, within your width limit."],

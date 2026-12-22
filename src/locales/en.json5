@@ -738,6 +738,16 @@
     expandedUniformScale: "Expanded scale",
     expandedWidth: "Expanded panel width",
     expandedHeight: "Expanded height",
+    moduleSizes: {
+      title: "Custom expanded sizes",
+      auto: "Automatic",
+      custom: "Custom",
+      width: "Width",
+      height: "Height",
+      reset: "Reset module",
+      all: "Reset all",
+      search: "Search modules",
+    },
     adaptiveWidth: {
       label: "Adaptive expanded width",
       desc: "Fit the expanded island to the active panel's requested width, up to your configured maximum.",

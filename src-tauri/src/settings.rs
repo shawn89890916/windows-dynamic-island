@@ -553,6 +553,7 @@ fn set_island_topmost(app: &AppHandle, topmost: bool) -> tauri::Result<()> {
 
 fn restore_island(app: &AppHandle) {
     SETTINGS_OPEN.store(false, Ordering::Relaxed);
+    let _ = app.emit("island://size-preview", ());
     let _ = set_island_topmost(app, true);
     let _ = app.emit("island://refresh-overlay", ());
     crate::diagnostics::record(app, "info", "window", "Settings closed; island geometry and hit targets refreshed.");

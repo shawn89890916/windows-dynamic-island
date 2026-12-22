@@ -157,16 +157,22 @@ export function useIslandController(modules: IslandModule[]) {
 		entries,
 		hover.open && openFocusedId === "music" ? "music" : null,
 	);
+	const [previewId, setPreviewId] = useState<string | null>(null);
+	useTauriEvent<string | null>("island://size-preview", setPreviewId);
+	const preview =
+		previewId && readSetting(settings, generalSettings.adaptiveWidth) && (previewId === LAUNCHER || enabled(previewId))
+			? previewId
+			: null;
 	const mode = islandMode({
 		swallowed: settings[ISLAND_HIDDEN_KEY] === true,
 		hidden: fullscreen && readSetting(settings, generalSettings.hideInFullscreen),
-		expanded: hover.open && !timedPeek && !automaticPeek,
+		expanded: preview !== null || (hover.open && !timedPeek && !automaticPeek),
 		forceExpanded,
 		peeking: peekId !== null,
 		busy: primary !== undefined,
 	});
 
-	const focusedId = forcedId ?? (mode === "peek" ? peekId : openFocusedId);
+	const focusedId = forcedId ?? preview ?? (mode === "peek" ? peekId : openFocusedId);
 	const focused = entries.find((e) => e.module.id === focusedId);
 	const tabs = tabBar(entries, settings, focusedId);
 	const reorderTabs = (ids: string[]) => {
@@ -184,6 +190,7 @@ export function useIslandController(modules: IslandModule[]) {
 	/** A tab picked by the user: the island may shrink away from the pointer. */
 	const selectTab = useCallback(
 		(id: string | null, fromHover = false) => {
+			setPreviewId(null);
 			hover.expectResize();
 			tabMemory.setTab(id);
 			if (!fromHover && id && availableTaskIds.includes(id)) setSelectedTaskId(id);
@@ -194,6 +201,7 @@ export function useIslandController(modules: IslandModule[]) {
 	const expand = useCallback(
 		(moduleId?: string, source?: IslandOpenSource) => {
 			shortcutModule.current = null;
+			setPreviewId(null);
 			if (moduleId) tabMemory.openOn(moduleId);
 			endPeek();
 			hover.expand(source);
@@ -202,6 +210,7 @@ export function useIslandController(modules: IslandModule[]) {
 	);
 
 	const collapse = useCallback(() => {
+		setPreviewId(null);
 		shortcutModule.current = null;
 		endPeek();
 		hover.collapse();

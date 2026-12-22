@@ -6,6 +6,7 @@ import { cn } from "../core/cn";
 import { useSyncLocale, useT } from "../core/i18n";
 import { type IslandApi, IslandContext, tabNavigation } from "../core/island";
 import { canDismissTouchOpenedPanel, compactClickTarget, pointerOpenSource } from "../core/islandTouchDismiss";
+import { expandedDimensions } from "../core/moduleSizes";
 import { isIslandOverlayPlugin } from "../core/plugins/appearancePlugin";
 import { useAutomaticPluginChecks } from "../core/plugins/catalog";
 import { PET_ID, petState } from "../core/plugins/coopanionHost";
@@ -14,7 +15,6 @@ import { ExternalPluginAppearance, PluginBackgrounds } from "../core/plugins/run
 import { islandStatusRing, STATUS_RING_PLUGIN } from "../core/plugins/statusRing";
 import type { IslandOverlayLayout, IslandOverlayRect } from "../core/plugins/types";
 import {
-	readExpandedPanelWidth,
 	readIslandSize,
 	readNumberSetting,
 	taskCountSetting,
@@ -257,11 +257,14 @@ export function Island() {
 		panelDensity,
 	);
 	const panel = usePanelHeight(regular ? panelId : null, requested.height, size.height);
+	const dimensions = regular
+		? expandedDimensions(s, panelId, { width: requested.width, height: panel.height })
+		: requested;
 	const baseGeometry = regular
 		? {
 				...requested,
-				width: readExpandedPanelWidth(s, requested.width),
-				height: panel.height + (macCompact ? MAC_CAMERA_BAND : 0),
+				width: dimensions.width,
+				height: dimensions.height + (macCompact ? MAC_CAMERA_BAND : 0),
 			}
 		: requested;
 	const visibleAmbientEntries = resting
@@ -701,6 +704,7 @@ export function Island() {
 						<div
 							className="absolute inset-0"
 							data-swipe-surface
+							data-custom-height={("fixedHeight" in dimensions && dimensions.fixedHeight) || undefined}
 							data-panel-preset={big ? panelPreset : undefined}
 							data-notification-preset={big ? notificationPreset : undefined}
 							{...(hidden || swallowed || anchorOnly || hideMacCompact ? {} : { "data-hit": true })}
