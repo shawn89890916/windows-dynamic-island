@@ -56,7 +56,6 @@ test("keeps dense alerts spacious and short previews compact", () => {
 	expect(panelPresetFor("com.unknown.plugin", true)).toBe("compact");
 });
 
-
 test("preserves the 0.9.77 expanded width tiers for adaptive panels", () => {
 	expect(PANEL_PRESETS.compact.width).toBe(480);
 	expect(PANEL_PRESETS.standard.width).toBe(560);
