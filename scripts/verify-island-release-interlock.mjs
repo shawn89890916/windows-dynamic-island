@@ -40,26 +40,31 @@ test("guarded review jobs are read-only and no other workflow publishes on the 0
 	}
 });
 
-test("0.9.80 localized release notes match the exact in-app update highlights", async () => {
-	const notes = await readFile(new URL("../docs/changelog/island-0.9.80.md", import.meta.url), "utf8");
-	const view = await readFile(new URL("../src/components/island/PostUpdateNotice.tsx", import.meta.url), "utf8");
-	const block = view.split('"0.9.80": {')[1].split('"0.9.79": {')[0];
-	for (const [language, heading] of [
-		["en", "English"],
-		["zh", "中文"],
-	]) {
-		const { groups } = [...block.matchAll(/(?<key>en|zh):\s*\[(?<items>[^\]]*)\]/g)].find(
-			({ groups }) => groups.key === language,
-		);
-		const items = [...groups.items.matchAll(/"(?:[^"\\]|\\.)*"/g)].map(([item]) => JSON.parse(item));
-		const docs = notes
-			.split(`## ${heading}`)[1]
-			.split(/^## /m)[0]
-			.split(/\r?\n/)
-			.filter((line) => line.startsWith("- "))
-			.map((line) => line.slice(2));
-		assert.equal(docs.length, 2);
-		assert.deepEqual(items, docs);
-	}
-	assert.match(candidate, /assert\.equal\(expected\.length,2,/);
-});
+for (const [version, workflow] of [
+	["0.9.80", "island-0980-task-rotation-candidate.yml"],
+	["0.9.81", "island-0981-shortcuts-candidate.yml"],
+]) {
+	test(`${version} localized release notes match the exact in-app update highlights`, async () => {
+		const notes = await readFile(new URL(`../docs/changelog/island-${version}.md`, import.meta.url), "utf8");
+		const view = await readFile(new URL("../src/components/island/PostUpdateNotice.tsx", import.meta.url), "utf8");
+		const block = view.split(`"${version}": {`)[1].split("\n\t},")[0];
+		for (const [language, heading] of [
+			["en", "English"],
+			["zh", "中文"],
+		]) {
+			const { groups } = [...block.matchAll(/(?<key>en|zh):\s*\[(?<items>[^\]]*)\]/g)].find(
+				({ groups }) => groups.key === language,
+			);
+			const items = [...groups.items.matchAll(/"(?:[^"\\]|\\.)*"/g)].map(([item]) => JSON.parse(item));
+			const docs = notes
+				.split(`## ${heading}`)[1]
+				.split(/^## /m)[0]
+				.split(/\r?\n/)
+				.filter((line) => line.startsWith("- "))
+				.map((line) => line.slice(2));
+			assert.equal(docs.length, 2);
+			assert.deepEqual(items, docs);
+		}
+		assert.match(await read(workflow), /assert\.equal\(expected\.length,2,/);
+	});
+}
