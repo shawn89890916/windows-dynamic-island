@@ -5,6 +5,7 @@ import {
 	islandSizeSettings,
 	migrateRetiredSettingsPreferences,
 	panelWidthSetting,
+	readExpandedPanelWidth,
 	readIslandSize,
 	readNumberSetting,
 	readPanelWidth,
@@ -131,6 +132,16 @@ test("one panel width wins over legacy style, density and collapsed dimensions",
 			}),
 		).toBe(510);
 	}
+});
+
+test("adaptive expanded width is optional and never exceeds the configured panel width", () => {
+	const adaptive = generalSettings.adaptiveWidth;
+	expect(adaptive.key).toBe("island.adaptiveWidth");
+	expect(readSetting({}, adaptive)).toBe(false);
+	expect(readExpandedPanelWidth({}, 480)).toBe(600);
+	expect(readExpandedPanelWidth({ [adaptive.key]: true }, 480)).toBe(480);
+	expect(readExpandedPanelWidth({ [adaptive.key]: true, [panelWidthSetting.key]: 420 }, 560)).toBe(420);
+	expect(readExpandedPanelWidth({ [adaptive.key]: true }, 260)).toBe(panelWidthSetting.min);
 });
 test("visible task count is capped at three while preserving one and two task choices", () => {
 	expect([taskCountSetting.min, taskCountSetting.max]).toEqual([1, 3]);

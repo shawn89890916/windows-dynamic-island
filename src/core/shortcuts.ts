@@ -18,6 +18,7 @@ export interface ShortcutStatus {
 	keys: string | null;
 	/** The one asked for is held by another app. */
 	taken: string | null;
+	invalid?: boolean;
 }
 
 export type ShortcutsState = Partial<Record<string, ShortcutStatus>>;
@@ -25,6 +26,7 @@ export type ShortcutsState = Partial<Record<string, ShortcutStatus>>;
 const BUILTIN_SHORTCUTS: Record<string, SettingDef<string | null> & { fallback: string }> = {
 	ask: { key: "shortcut.ask", label: "shortcuts.ask", default: null, fallback: "Ctrl+Alt+Space" },
 	find: { key: "shortcut.find", label: "shortcuts.find", default: null, fallback: "Ctrl+Alt+F" },
+	panelToggle: { key: "shortcut.panelToggle", label: "shortcuts.panelToggle", default: null, fallback: "" },
 	visibilityToggle: {
 		key: "shortcut.visibilityToggle",
 		label: "shortcuts.visibilityToggle",
@@ -114,6 +116,7 @@ export function shortcutStateIds(values: Record<string, unknown>, extraIds: stri
 		"ask",
 		"find",
 		"visibilityToggle",
+		"panelToggle",
 		"macCompactToggle",
 		...AVOIDANCE_SHORTCUTS,
 		...TASK_CYCLE_SHORTCUTS,

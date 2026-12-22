@@ -14,9 +14,9 @@ import { ExternalPluginAppearance, PluginBackgrounds } from "../core/plugins/run
 import { islandStatusRing, STATUS_RING_PLUGIN } from "../core/plugins/statusRing";
 import type { IslandOverlayLayout, IslandOverlayRect } from "../core/plugins/types";
 import {
+	readExpandedPanelWidth,
 	readIslandSize,
 	readNumberSetting,
-	readPanelWidth,
 	taskCountSetting,
 	topMarginSetting,
 	useSettings,
@@ -258,7 +258,11 @@ export function Island() {
 	);
 	const panel = usePanelHeight(regular ? panelId : null, requested.height, size.height);
 	const baseGeometry = regular
-		? { ...requested, width: readPanelWidth(s), height: panel.height + (macCompact ? MAC_CAMERA_BAND : 0) }
+		? {
+				...requested,
+				width: readExpandedPanelWidth(s, requested.width, panelPreset),
+				height: panel.height + (macCompact ? MAC_CAMERA_BAND : 0),
+			}
 		: requested;
 	const visibleAmbientEntries = resting
 		? ctl.entries.filter(
@@ -544,6 +548,21 @@ export function Island() {
 	}, [intelligencePanel, ctl.keepOpen]);
 	useTauriEvent("island://toggle-mac-compact-visibility", () => {
 		if (macCompact) setMacCompactHidden((hidden) => !hidden);
+	});
+	useTauriEvent("island://toggle-panel", () => {
+		if (
+			mode === "hidden" ||
+			mode === "swallowed" ||
+			hideMacCompact ||
+			ctl.hidePopupToolbar ||
+			focused?.view.forceExpanded
+		)
+			return;
+		if (mode === "expanded") ctl.collapse();
+		else {
+			setAvoiding(false);
+			ctl.expand();
+		}
 	});
 	useTauriEvent("island://reveal", () => {
 		if (mode === "hidden" || mode === "swallowed" || hideMacCompact) return;

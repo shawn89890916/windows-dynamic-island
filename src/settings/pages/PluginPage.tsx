@@ -44,6 +44,7 @@ import { PlacementSelect } from "../components/PlacementSelect";
 import { PluginSetupAssistant } from "../components/PluginSetupAssistant";
 import { PomodoroStatistics } from "../components/PomodoroStatistics";
 import { useSettingsToast } from "../components/SettingsToast";
+import { PluginBindings } from "../components/ShortcutRow";
 import { Toggle } from "../components/Toggle";
 
 import { WeatherLocation } from "../components/WeatherLocation";
@@ -334,6 +335,7 @@ export function PluginPage({
 			) : (
 				<>
 					{!intelligenceSettings && <Card>{hostPluginControls}</Card>}
+					<PluginBindings pluginId={plugin.manifest.id} values={values} />
 
 					{!restricted && weather && <WeatherLocation values={formValues} save={handleBatchSettingChange} />}
 					{!restricted && !weather && !intelligenceSettings && !nativeCoopanion && (

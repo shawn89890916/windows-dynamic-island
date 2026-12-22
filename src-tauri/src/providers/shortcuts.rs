@@ -45,7 +45,8 @@ struct Action {
 	fallback: Option<&'static str>,
 }
 
-const BUILTIN_ACTIONS: [Action; 8] = [
+const BUILTIN_ACTIONS: [Action; 9] = [
+	Action { id: "panelToggle", default: "", fallback: None },
 	Action {
 		id: "ask",
 		default: "Ctrl+Alt+Space",
@@ -100,6 +101,7 @@ static REGISTERED: Mutex<Vec<RegisteredShortcut>> = Mutex::new(Vec::new());
 pub enum ShortcutTarget {
 	Module(String),
 	Plugin(String, String),
+	PanelToggle,
 	VisibilityToggle,
 	MacCompactToggle,
 	AvoidanceHold,
@@ -110,6 +112,7 @@ pub enum ShortcutTarget {
 fn target_for_id(id: &str) -> Option<ShortcutTarget> {
 	match id {
 		"ask" | "find" => Some(ShortcutTarget::Module(id.to_string())),
+		"panelToggle" => Some(ShortcutTarget::PanelToggle),
 		"visibilityToggle" => Some(ShortcutTarget::VisibilityToggle),
 		"macCompactToggle" => Some(ShortcutTarget::MacCompactToggle),
 		"avoidanceHold" => Some(ShortcutTarget::AvoidanceHold),
@@ -185,6 +188,7 @@ impl Provider for ShortcutsProvider {
 struct Status {
 	keys: Option<String>,
 	taken: Option<String>,
+	invalid: bool,
 }
 
 struct DesiredShortcut {
@@ -219,10 +223,25 @@ fn plugin_shortcuts(installed: &Value, settings: &Map<String, Value>) -> Vec<Des
 	actions
 }
 
+fn module_available(id: &str, installed: &Value, restricted: bool) -> bool {
+	match id {
+		"music" | "ai-agents" | "clipboard" | "notifications" | "activities" | "shelf" | "github" | "hydration" | "monitor" | "clock" => true,
+		_ => !restricted && installed.as_array().is_some_and(|plugins| plugins.iter().any(|plugin| plugin["manifest"]["id"] == id && plugin["enabled"] == true)),
+	}
+}
+
 fn desired_shortcuts(settings: &Settings) -> Vec<DesiredShortcut> {
 	let snapshot = settings.snapshot();
+	let installed = snapshot.get("plugins.installed").unwrap_or(&Value::Null);
+	let restricted = settings.community_plugins_restricted();
+	let enabled = |id: &str| snapshot.get(&format!("module.{id}.enabled")).and_then(Value::as_bool).unwrap_or(id != "hydration");
 	let mut actions = BUILTIN_ACTIONS
 		.iter()
+		.filter(|action| match action.id {
+			"ask" | "find" => enabled(action.id),
+			"macCompactToggle" => !restricted && installed.as_array().is_some_and(|plugins| plugins.iter().any(|plugin| plugin["enabled"] == true && plugin["packageSha256"].as_str().is_some_and(|hash| !hash.is_empty()) && plugin["manifest"]["appearance"] == "mac-compact")),
+			_ => true,
+		})
 		.map(|action| DesiredShortcut {
 			reserved_default: false,
 			id: action.id.to_string(),
@@ -238,7 +257,7 @@ fn desired_shortcuts(settings: &Settings) -> Vec<DesiredShortcut> {
 		let Some(module_id) = key.strip_prefix(MODULE_PREFIX).filter(|id| !id.is_empty()) else {
 			continue;
 		};
-		if module_id == INTELLIGENCE_ID {
+		if module_id == INTELLIGENCE_ID || !enabled(module_id) || !module_available(module_id, installed, restricted) {
 			continue;
 		}
 		actions.push(DesiredShortcut {
@@ -249,7 +268,9 @@ fn desired_shortcuts(settings: &Settings) -> Vec<DesiredShortcut> {
 			chosen: value.as_str().map(str::to_string),
 		});
 	}
-	actions.extend(plugin_shortcuts(snapshot.get("plugins.installed").unwrap_or(&Value::Null), &snapshot));
+	if !restricted {
+		actions.extend(plugin_shortcuts(installed, &snapshot));
+	}
 	// Register the new default after existing settings. Never take an
 	// explicitly assigned Alt+I from another action.
 	let available = can_open_module(settings, INTELLIGENCE_ID);
@@ -328,7 +349,9 @@ fn sync(hub: &Hub, paused: bool) {
 				let _ = global.unregister(entry.shortcut);
 			}
 			for keys in &candidates {
-				match keys.parse::<Shortcut>().ok().filter(|shortcut| global.register(*shortcut).is_ok()) {
+				let parsed = keys.parse::<Shortcut>().ok();
+				status.invalid = parsed.is_none();
+				match parsed.filter(|shortcut| global.register(*shortcut).is_ok()) {
 					Some(shortcut) => {
 						status.keys = Some(keys.clone());
 						registered.push(RegisteredShortcut {
@@ -358,7 +381,7 @@ fn sync(hub: &Hub, paused: bool) {
 
 #[cfg(test)]
 mod tests {
-	use super::{ShortcutTarget, plugin_shortcuts, target_for_id};
+	use super::{ShortcutTarget, module_available, plugin_shortcuts, target_for_id};
 	use serde_json::{Map, Value, json};
 
 	#[test]
@@ -398,7 +421,21 @@ mod tests {
 
 	#[test]
 	fn plugin_shortcut_targets_retain_both_plugin_and_action() {
+		assert!(matches!(target_for_id("panelToggle"), Some(ShortcutTarget::PanelToggle)));
 		assert!(matches!(target_for_id("plugin:com.example.prompter:next"), Some(ShortcutTarget::Plugin(plugin, action)) if plugin == "com.example.prompter" && action == "next"));
+	}
+
+	#[test]
+	fn module_shortcuts_require_a_available_enabled_module() {
+		let installed = json!([
+			{"enabled": true, "manifest": {"id": "com.example.enabled"}},
+			{"enabled": false, "manifest": {"id": "com.example.disabled"}}
+		]);
+		assert!(module_available("music", &Value::Null, true));
+		assert!(module_available("com.example.enabled", &installed, false));
+		assert!(!module_available("com.example.enabled", &installed, true));
+		assert!(!module_available("com.example.disabled", &installed, false));
+		assert!(!module_available("com.example.removed", &installed, false));
 	}
 
 	#[test]

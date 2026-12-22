@@ -15,7 +15,9 @@ import {
 	type NumberSettingDef,
 	panelWidthSetting,
 	positionSettings,
+	readHorizontalOffset,
 	readIslandSize,
+	readNumberSetting,
 	readPanelWidth,
 	readSetting,
 	saveSetting,
@@ -50,6 +52,8 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 	const position = floatingPosition(values);
 	const windows = style === "windows";
 	const macCompact = macAppearanceEnabled(useAvailableCommunityPlugins());
+	const floating = windows && !macCompact;
+	const horizontal = floating ? position : readHorizontalOffset(values);
 	const hidden = values[ISLAND_HIDDEN_KEY] === true;
 
 	return (
@@ -64,7 +68,10 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 						onChange={(value) => setSetting(appearanceSettings.style, value)}
 					/>
 				</Row>
-				{windows && !macCompact && (
+			</Card>
+
+			<Card heading={t(positionSettings.horizontalOffset.label)} collapsible>
+				{floating && (
 					<Block>
 						<fieldset className="grid min-w-0 grid-cols-3 gap-2">
 							<legend className="mb-2 text-sm font-medium text-text">{t("appearance.position.label")}</legend>
@@ -96,6 +103,21 @@ export function AppearancePage({ values }: { values: Record<string, unknown> }) 
 						</fieldset>
 					</Block>
 				)}
+				<NumberSettingRow
+					def={positionSettings.horizontalOffset}
+					value={typeof horizontal === "number" ? horizontal : 0}
+					unit="px"
+					onCommit={(value) =>
+						setSetting(floating ? positionSettings.floating.key : positionSettings.horizontalOffset.key, value)
+					}
+				/>
+				<ToggleRow def={positionSettings.returnToCenter} value={readSetting(values, positionSettings.returnToCenter)} />
+				<NumberSettingRow
+					def={positionSettings.returnDelay}
+					value={readNumberSetting(values, positionSettings.returnDelay)}
+					unit="s"
+					disabled={!readSetting(values, positionSettings.returnToCenter)}
+				/>
 			</Card>
 
 			<Card heading={t("appearance.border.label")} collapsible>

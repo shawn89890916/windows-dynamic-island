@@ -11,11 +11,8 @@ import { getPluginSetupStatus } from "../../core/plugins/setupStatus";
 import {
 	appearanceSettings,
 	avoidanceSettings,
-	floatingPosition,
 	generalSettings,
 	monitorSettings,
-	positionSettings,
-	readHorizontalOffset,
 	readNumberSetting,
 	readSetting,
 	setSetting,
@@ -40,8 +37,6 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 		.filter((entry) => entry.status.needsSetup);
 	const style = macAppearanceEnabled(plugins) ? "windows" : readSetting(values, appearanceSettings.style);
 	const topMargin = topMarginSetting(style);
-	const floating = style === "windows" && !macAppearanceEnabled(plugins);
-	const horizontal = floating ? floatingPosition(values) : readHorizontalOffset(values);
 	return (
 		<>
 			<Title>{t("settings.general")}</Title>
@@ -87,6 +82,7 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 					def={generalSettings.hideInFullscreen}
 					value={readSetting(values, generalSettings.hideInFullscreen)}
 				/>
+				<ToggleRow def={generalSettings.adaptiveWidth} value={readSetting(values, generalSettings.adaptiveWidth)} />
 			</Card>
 			<Card heading={t("settings.swipeToHide.interaction")} collapsible>
 				{[
@@ -113,23 +109,6 @@ export function GeneralPage({ values }: { values: Record<string, unknown> }) {
 			<Card heading={t("settings.monitor.label")} collapsible>
 				<MonitorRow value={readSetting(values, monitorSettings.monitor)} />
 				<ToggleRow def={monitorSettings.avoidMaximized} value={readSetting(values, monitorSettings.avoidMaximized)} />
-			</Card>
-			<Card heading={t(positionSettings.horizontalOffset.label)} collapsible>
-				<NumberSettingRow
-					def={positionSettings.horizontalOffset}
-					value={typeof horizontal === "number" ? horizontal : 0}
-					unit="px"
-					onCommit={(value) =>
-						setSetting(floating ? positionSettings.floating.key : positionSettings.horizontalOffset.key, value)
-					}
-				/>
-				<ToggleRow def={positionSettings.returnToCenter} value={readSetting(values, positionSettings.returnToCenter)} />
-				<NumberSettingRow
-					def={positionSettings.returnDelay}
-					value={readNumberSetting(values, positionSettings.returnDelay)}
-					unit="s"
-					disabled={!readSetting(values, positionSettings.returnToCenter)}
-				/>
 			</Card>
 			<Card heading={t("settings.advanced")} collapsible defaultOpen={false}>
 				<Row as="label" label={t(generalSettings.backgroundScanSpeed.label)} desc={t("settings.scanSpeed.desc")}>
