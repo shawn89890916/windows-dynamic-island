@@ -12,7 +12,7 @@ export const PANEL_PRESETS = {
 export type PanelPreset = keyof typeof PANEL_PRESETS;
 
 export const SPECIAL_PANEL_PRESETS = {
-	music: { width: EXPANDED_WIDTH, height: 256 },
+	music: { width: 520, height: 256 },
 	"music-preview": { width: 440, height: 166, radius: 28 },
 	brief: { width: 400, height: 112, radius: 24 },
 	message: { width: 480, height: 152, radius: 28 },
@@ -34,7 +34,7 @@ export const PANEL_PRESET_BY_MODULE = {
 	github: "standard",
 	hydration: "compact",
 	launcher: "spacious",
-	monitor: "compact",
+	monitor: "standard",
 	music: "standard",
 	notifications: "standard",
 	shelf: "spacious",

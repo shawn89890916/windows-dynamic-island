@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 import { MARKETPLACE_CATALOG } from "../../../plugins/catalog.source";
 import community from "../../../plugins/community.json";
 import { hasPluginPlacement } from "../../core/plugins/appearancePlugin";
-import { PANEL_PRESET_BY_MODULE, PANEL_PRESETS, panelPresetFor } from "./panelPresets";
+import { generalSettings, panelWidthSetting, readExpandedPanelWidth } from "../../core/settings";
+import { PANEL_PRESET_BY_MODULE, PANEL_PRESETS, panelPresetFor, SPECIAL_PANEL_PRESETS } from "./panelPresets";
 
 test("assigns a preset to every built-in module and placeable marketplace plugin", () => {
 	const plugins = MARKETPLACE_CATALOG.filter(hasPluginPlacement);
@@ -61,4 +62,15 @@ test("preserves the 0.9.77 expanded width tiers for adaptive panels", () => {
 	expect(PANEL_PRESETS.standard.width).toBe(560);
 	expect(PANEL_PRESETS.spacious.width).toBe(640);
 	expect(new Set(Object.values(PANEL_PRESETS).map(({ width }) => width)).size).toBe(3);
+});
+
+test("respects adaptive limits for 0.9.77 music and monitor panels", () => {
+	const on = { [generalSettings.adaptiveWidth.key]: true };
+	const width = SPECIAL_PANEL_PRESETS.music.width;
+	expect(readExpandedPanelWidth(on, width)).toBe(520);
+	expect(readExpandedPanelWidth({ ...on, [panelWidthSetting.key]: 480 }, width)).toBe(480);
+	expect(readExpandedPanelWidth({}, width)).toBe(600);
+	expect(SPECIAL_PANEL_PRESETS["music-preview"].width).toBe(440);
+	expect(PANEL_PRESETS[panelPresetFor("monitor")].width).toBe(560);
+	expect(panelPresetFor("monitor", true)).toBe("compact");
 });

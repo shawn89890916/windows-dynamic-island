@@ -10,7 +10,7 @@ const candidate = await read("island-0980-task-rotation-candidate.yml");
 test("legacy direct publisher cannot race the approved sealed 0.9.80 and 0.9.81 tags or review branch", () => {
 	assert.match(
 		generic,
-		/^ {4}tags: \["v\*", "!v0\.9\.74", "!v0\.9\.75", "!v0\.9\.76", "!v0\.9\.77", "!v0\.9\.78", "!v0\.9\.79", "!v0\.9\.80", "!v0\.9\.81", "!v0\.9\.82"\]$/m,
+		/^ {4}tags: \["v\*", "!v0\.9\.74", "!v0\.9\.75", "!v0\.9\.76", "!v0\.9\.77", "!v0\.9\.78", "!v0\.9\.79", "!v0\.9\.80", "!v0\.9\.81", "!v0\.9\.82", "!v0\.9\.83"\]$/m,
 	);
 	assert.match(generic, /github\.ref_name != 'v0\.9\.80'/);
 	assert.match(generic, /github\.ref_name != 'v0\.9\.81'/);
@@ -45,6 +45,7 @@ test("guarded review jobs are read-only and no other workflow publishes on the 0
 for (const [version, workflow] of [
 	["0.9.80", "island-0980-task-rotation-candidate.yml"],
 	["0.9.81", "island-0981-shortcuts-candidate.yml"],
+	["0.9.83", "island-0983-adaptive-candidate.yml"],
 	["0.9.82", "island-0982-adaptive-candidate.yml"],
 ]) {
 	test(`${version} localized release notes match the exact in-app update highlights`, async () => {
@@ -68,8 +69,9 @@ for (const [version, workflow] of [
 			assert.ok(docs.length >= 1);
 			assert.deepEqual(items, docs);
 		}
-		const highlightCountRule =
-			version === "0.9.82" ? /assert\(expected\.length >= 1,/ : /assert\.equal\(expected\.length,2,/;
+		const highlightCountRule = !["0.9.80", "0.9.81"].includes(version)
+			? /assert\(expected\.length >= 1,/
+			: /assert\.equal\(expected\.length,2,/;
 		assert.match(await read(workflow), highlightCountRule);
 	});
 }
