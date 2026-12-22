@@ -68,7 +68,8 @@ for (const [version, workflow] of [
 			assert.ok(docs.length >= 1);
 			assert.deepEqual(items, docs);
 		}
-		const highlightCountRule = version === "0.9.82" ? /assert\(expected\.length >= 1,/ : /assert\.equal\(expected\.length,2,/;
+		const highlightCountRule =
+			version === "0.9.82" ? /assert\(expected\.length >= 1,/ : /assert\.equal\(expected\.length,2,/;
 		assert.match(await read(workflow), highlightCountRule);
 	});
 }
