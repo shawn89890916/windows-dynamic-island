@@ -301,6 +301,9 @@ jobs:
             await app.run('window.__TAURI_INTERNALS__.invoke("set_setting",{key:"island.hidden",value:false})');
             await app.run('window.__TAURI_INTERNALS__.invoke("set_setting",{key:"island.hideInFullscreen",value:false})');
             await app.run('window.__TAURI_INTERNALS__.invoke("focus_island")');
+            // focus_island raises the native surface but does not open its panel.
+            // Exercise the same visible-surface click path the user uses after an upgrade.
+            await app.run('document.querySelector("[data-island-surface]")?.dispatchEvent(new MouseEvent("click",{bubbles:true,view:window})); true');
             let last=null; const zh=process.env.NOTICE_LOCALE==='zh-CN';
             const pick='(()=>{const el=document.querySelector("[data-post-update-notice]"); const shell=document.querySelector("[data-island-surface]"); return {title:el?.querySelector("h2")?.textContent??null,bullets:[...el?.querySelectorAll("li")??[]].map(x=>x.textContent),docLang:document.documentElement.lang,bodyText:document.body.innerText.slice(0,300),scene:shell?.getBoundingClientRect().toJSON()};})()';
             const notes=fs.readFileSync(path.join(process.cwd(),'docs','changelog','island-0.9.81.md'),'utf8');
@@ -386,3 +389,4 @@ jobs:
             pet-ink-*.png
           if-no-files-found: error
           retention-days: 7
+
