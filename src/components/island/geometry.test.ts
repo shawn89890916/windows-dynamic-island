@@ -60,7 +60,7 @@ it("keeps every Windows resting state at the empty island’s fixed height", () 
 	}
 	const notch = { ...look, style: "dynamic" } as const;
 	expect(geometry(variantOf(notch), notch, "compact", entry).height).toBe(12);
-	expect(fit("expanded", 80, 100)).toMatchObject({ width: 480, height: 300, radius: 34 });
+	expect(fit("expanded", 80, 100)).toMatchObject({ width: 448, height: 300, radius: 34 });
 });
 
 it("uses shorter notification geometry without changing full panel presets", () => {
@@ -84,9 +84,9 @@ it("fits the three presets across appearances and the Windows scale setting", ()
 		const look = { style, tabsPosition: "bottom", idleClock: true } as const;
 		const variant = variantOf(look);
 		for (const [preset, width, height] of [
-			["compact", 600, 220],
-			["standard", 600, 300],
-			["spacious", 600, 380],
+			["compact", 480, 220],
+			["standard", 560, 300],
+			["spacious", 640, 380],
 		] as const) {
 			const shell = geometry(variant, look, "expanded", undefined, false, undefined, preset);
 			expect(shell).toMatchObject({ width, height, radius: variant.expanded.radius });
@@ -367,7 +367,7 @@ it("restores a saved panel width after leaving a narrow display", () => {
 					attachedNotch: style === "dynamic",
 				});
 			expect(fit(410).width).toBe(410);
-			expect(fit(1600).width).toBe(600);
+			expect(fit(1600).width).toBe(geo.width);
 		}
 	}
 });

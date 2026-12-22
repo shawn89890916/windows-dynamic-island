@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { MARKETPLACE_CATALOG } from "../../../plugins/catalog.source";
 import community from "../../../plugins/community.json";
 import { hasPluginPlacement } from "../../core/plugins/appearancePlugin";
-import { PANEL_PRESET_BY_MODULE, panelPresetFor } from "./panelPresets";
+import { PANEL_PRESET_BY_MODULE, PANEL_PRESETS, panelPresetFor } from "./panelPresets";
 
 test("assigns a preset to every built-in module and placeable marketplace plugin", () => {
 	const plugins = MARKETPLACE_CATALOG.filter(hasPluginPlacement);
@@ -54,4 +54,12 @@ test("keeps dense alerts spacious and short previews compact", () => {
 	expect(panelPresetFor("com.island.pomodoro")).toBe("compact");
 	expect(panelPresetFor("com.unknown.plugin")).toBe("standard");
 	expect(panelPresetFor("com.unknown.plugin", true)).toBe("compact");
+});
+
+
+test("preserves the 0.9.77 expanded width tiers for adaptive panels", () => {
+	expect(PANEL_PRESETS.compact.width).toBe(480);
+	expect(PANEL_PRESETS.standard.width).toBe(560);
+	expect(PANEL_PRESETS.spacious.width).toBe(640);
+	expect(new Set(Object.values(PANEL_PRESETS).map(({ width }) => width)).size).toBe(3);
 });

@@ -1,4 +1,4 @@
-import { EXPANDED_WIDTH, type PanelPreset } from "../components/island/panelPresets";
+import { EXPANDED_WIDTH } from "../components/island/panelPresets";
 /**
  * Settings store shared by every window.
  *
@@ -437,13 +437,10 @@ export function readPanelWidth(values: Values) {
 }
 
 /** Fit the expanded panel to its requested width without exceeding the user's configured maximum. */
-export function readExpandedPanelWidth(values: Values, requestedWidth: number, preset: PanelPreset = "spacious") {
+export function readExpandedPanelWidth(values: Values, requestedWidth: number) {
 	const configured = readPanelWidth(values);
 	if (!readSetting(values, generalSettings.adaptiveWidth) || !Number.isFinite(requestedWidth)) return configured;
-	return Math.max(
-		panelWidthSetting.min,
-		Math.min(configured, Math.round(requestedWidth * { compact: 0.8, standard: 0.9, spacious: 1 }[preset])),
-	);
+	return Math.max(panelWidthSetting.min, Math.min(configured, Math.round(requestedWidth)));
 }
 
 export function islandSizeSettings(style: IslandStyle, mode: IslandSizeMode) {

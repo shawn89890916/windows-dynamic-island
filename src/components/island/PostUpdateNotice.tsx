@@ -8,6 +8,10 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.82": {
+		zh: ["展开面板自适应恢复 v0.9.77 的 480/560/640 宽度档位，并继续遵循用户设置的宽度上限。"],
+		en: ["Adaptive expanded panels use the v0.9.77 480/560/640 width tiers while respecting the configured maximum."],
+	},
 	"0.9.81": {
 		zh: [
 			"快捷键按灵动岛控制、内置功能和插件分类，并可搜索、筛选和检查冲突。",

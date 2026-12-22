@@ -3,9 +3,10 @@ import type { NotificationPreset } from "../../core/types";
 /** Shell sizes before the user's per-style proportions and viewport fitting. */
 export const EXPANDED_WIDTH = 600;
 export const PANEL_PRESETS = {
-	compact: { width: EXPANDED_WIDTH, height: 220 },
-	standard: { width: EXPANDED_WIDTH, height: 300 },
-	spacious: { width: EXPANDED_WIDTH, height: 380 },
+	// Preserve the v0.9.77 content tiers; adaptive width applies the configured ceiling.
+	compact: { width: 480, height: 220 },
+	standard: { width: 560, height: 300 },
+	spacious: { width: 640, height: 380 },
 } as const;
 
 export type PanelPreset = keyof typeof PANEL_PRESETS;

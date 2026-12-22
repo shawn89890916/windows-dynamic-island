@@ -140,6 +140,8 @@ test("adaptive expanded width is optional and never exceeds the configured panel
 	expect(readSetting({}, adaptive)).toBe(false);
 	expect(readExpandedPanelWidth({}, 480)).toBe(600);
 	expect(readExpandedPanelWidth({ [adaptive.key]: true }, 480)).toBe(480);
+	expect(readExpandedPanelWidth({ [adaptive.key]: true }, 560)).toBe(560);
+	expect(readExpandedPanelWidth({ [adaptive.key]: true }, 640)).toBe(600);
 	expect(readExpandedPanelWidth({ [adaptive.key]: true, [panelWidthSetting.key]: 420 }, 560)).toBe(420);
 	expect(readExpandedPanelWidth({ [adaptive.key]: true }, 260)).toBe(panelWidthSetting.min);
 });

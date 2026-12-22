@@ -260,7 +260,7 @@ export function Island() {
 	const baseGeometry = regular
 		? {
 				...requested,
-				width: readExpandedPanelWidth(s, requested.width, panelPreset),
+				width: readExpandedPanelWidth(s, requested.width),
 				height: panel.height + (macCompact ? MAC_CAMERA_BAND : 0),
 			}
 		: requested;
