@@ -297,6 +297,7 @@ jobs:
             assert.equal(mode,'new');
             const targets=async()=> (await (await fetch('http://127.0.0.1:'+port+'/json/list',{signal:AbortSignal.timeout(900)})).json()).filter(p=>p.type==='page');
             app=await wait(async()=>{for(const target of await targets()){const c=await ws(target);if(await c.run('!!document.querySelector("[data-island-surface]")').catch(()=>false))return c;c.close();}},'actual upgrade WebView');
+            await app.run('window.__TAURI_INTERNALS__.invoke("focus_island")');
             let last=null; const zh=process.env.NOTICE_LOCALE==='zh-CN';
             const pick='(()=>{const el=document.querySelector("[data-post-update-notice]"); const shell=document.querySelector("[data-island-surface]"); return {title:el?.querySelector("h2")?.textContent??null,bullets:[...el?.querySelectorAll("li")??[]].map(x=>x.textContent),docLang:document.documentElement.lang,bodyText:document.body.innerText.slice(0,300),scene:shell?.getBoundingClientRect().toJSON()};})()';
             const notes=fs.readFileSync(path.join(process.cwd(),'docs','changelog','island-0.9.81.md'),'utf8');
