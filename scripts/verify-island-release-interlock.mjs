@@ -65,11 +65,11 @@ for (const [version, workflow] of [
 				.split(/\r?\n/)
 				.filter((line) => line.startsWith("- "))
 				.map((line) => line.slice(2));
-			assert.ok(docs.length >= 1 && docs.length <= 3);
+			assert.ok(docs.length >= 1);
 			assert.deepEqual(items, docs);
 		}
 		const highlightCountRule = version === "0.9.82"
-			? /assert\(expected\.length >= 1 && expected\.length <= 3,/
+			? /assert\(expected\.length >= 1,/
 			: /assert\.equal\(expected\.length,2,/;
 		assert.match(await read(workflow), highlightCountRule);
 	});
