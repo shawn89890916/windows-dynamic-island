@@ -9,8 +9,14 @@ const NOTICE_MS = 10_000;
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
 	"0.9.82": {
-		zh: ["展开面板自适应恢复 v0.9.77 的 480/560/640 宽度档位，并继续遵循用户设置的宽度上限。"],
-		en: ["Adaptive expanded panels use the v0.9.77 480/560/640 width tiers while respecting the configured maximum."],
+		zh: [
+			"紧凑、标准和宽敞展开面板恢复 480/560/640px 内容宽度档位。",
+			"自适应宽度继续遵循用户设置的最大宽度和显示器可用空间。",
+		],
+		en: [
+			"Compact, standard and spacious panels now use 480/560/640px content widths.",
+			"Adaptive sizing respects the configured maximum and available screen space.",
+		],
 	},
 	"0.9.81": {
 		zh: [
