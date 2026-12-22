@@ -1,0 +1,89 @@
+name: Promote exact Island 0.9.84 stable
+on:
+  push:
+    branches: [review/island-0984-stable-promote]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: island-stable-0984-promote
+  cancel-in-progress: false
+env:
+  VERSION: "0.9.84"
+  SOURCE_SHA: "6379ab1e064a52ed107a3018969cd64bfb80ff7e"
+  ARTIFACT_ID: "17550103560"
+  ARTIFACT_SHA: "de9cd8ad2f390c44814a94fe19ada2820f71d3cb87e3e97b0abd4e7c22559a9f"
+  RECEIPT: "2679e4851c0e2319c85843e31dbef08e5f630f4e6769ed7c6ad3f3087d96b3a8"
+jobs:
+  promote:
+    if: github.repository == 'shawn89890916/windows-dynamic-island' && github.ref == 'refs/heads/review/island-0984-stable-promote' && github.event.after == github.sha && github.event.deleted == false && github.event.forced == false
+    environment: windows-signed-candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SOURCE_SHA }}
+          persist-credentials: false
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISLAND_CANDIDATE_ARTIFACT_KEY: ${{ secrets.ISLAND_CANDIDATE_ARTIFACT_KEY }}
+        run: |
+          set -euo pipefail
+          repo="$GITHUB_REPOSITORY"
+          tag="v$VERSION"
+          [[ "$(git rev-parse HEAD)" == "$SOURCE_SHA" ]]
+          grep -F '"!v0.9.84"' .github/workflows/release.yml >/dev/null
+          gh api "repos/$repo/actions/artifacts/$ARTIFACT_ID" | jq -e --arg s "$SOURCE_SHA" --arg d "sha256:$ARTIFACT_SHA" '.expired == false and .workflow_run.head_sha == $s and .workflow_run.id == 51065969986 and .digest == $d' >/dev/null
+          gh api "repos/$repo/actions/artifacts/$ARTIFACT_ID/zip" > artifact.zip
+          printf '%s  artifact.zip\n' "$ARTIFACT_SHA" | sha256sum -c -
+          unzip -q artifact.zip -d sealed
+          node scripts/seal-release-candidate.mjs unseal sealed candidate "$VERSION" "$SOURCE_SHA" "$repo"
+          [[ "$(node scripts/release-candidate.mjs verify candidate "$VERSION" "$SOURCE_SHA" "$repo")" == "$RECEIPT" ]]
+          curl -fLsS "https://github.com/$repo/releases/latest/download/latest.json" > current.json
+          jq -e '.version == "0.9.83"' current.json >/dev/null
+          printf '%s  current.json\n' '813e4e3d6b87e922acb4c6f982ec0be31aa8d6d2b0ebf2152c15103cd4f72da9' | sha256sum -c -
+          existing_tag_sha="$(gh api "repos/$repo/git/matching-refs/tags/$tag" | jq -r --arg ref "refs/tags/$tag" '.[] | select(.ref == $ref) | .object.sha')"
+          if [[ -z "$existing_tag_sha" ]]; then
+            gh api "repos/$repo/git/refs" -X POST -f ref="refs/tags/$tag" -f sha="$SOURCE_SHA" >/dev/null
+          elif [[ "$existing_tag_sha" != "$SOURCE_SHA" ]]; then
+            echo "Refusing to move existing $tag from $existing_tag_sha" >&2
+            exit 1
+          fi
+          cp docs/changelog/island-0.9.84.md notes.md
+          printf '\n## 验证说明\n\n- 0.9.83→0.9.84 安装升级、签名校验及中英文更新提示通过；分模块尺寸设置、桌面灵动岛实时预览、持久化及中文/英文升级提示验证通过。\n- Windows 候选构建、原生检查、自动升级及旧版桌宠迁移测试通过。\n- 桌宠全新安装的照片选择器测试先后遇到窗口焦点及原生对话框识别失败，该路径未被本次改动触及，仍未完成端到端自动化验证。\n\n## Verification notes\n\n- The 0.9.83→0.9.84 installer upgrade, signature verification, English and Chinese update notices, and per-module expanded sizing, live desktop island preview, persistence, and localized update notices passed.\n- Windows candidate build, native checks, auto-upgrade, and legacy Pet migration passed.\n- Fresh-install Pet photo-picker automation failed foreground and native dialog detection checks across two attempts. This unrelated path was not changed and remains unverified end to end.\n' >> notes.md
+          find_release() {
+            gh api --paginate --slurp "repos/$repo/releases?per_page=100" | jq --arg t "$tag" '[.[][] | select(.tag_name==$t)]' > matching.json
+          }
+          find_release
+          if jq -e 'length==0' matching.json >/dev/null; then
+            gh release create "$tag" --repo "$repo" --verify-tag --draft --latest=false --title "Dynamic Island $VERSION" --notes-file notes.md candidate/*
+            find_release
+          fi
+          release_id="$(jq -er 'select(length==1) | .[0] | select(.draft and (.prerelease|not) and .author.login=="github-actions[bot]") | .id' matching.json)"
+          gh api "repos/$repo/releases/$release_id/assets?per_page=100" > uploaded-assets.json
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import { createHash } from "node:crypto";
+            import { readFileSync } from "node:fs";
+            const manifest = JSON.parse(readFileSync("candidate/candidate.json", "utf8"));
+            const checksum = (name) => createHash("sha256").update(readFileSync("candidate/" + name)).digest("hex");
+            const expected = { ...manifest.files, "candidate.json": checksum("candidate.json") };
+            const assets = JSON.parse(readFileSync("uploaded-assets.json", "utf8"));
+            assert.deepEqual(assets.map((asset) => asset.name).sort(), Object.keys(expected).sort(), "Release asset set differs from the sealed candidate");
+            for (const asset of assets) assert.equal(asset.digest, "sha256:" + expected[asset.name], "Release asset digest mismatch: " + asset.name);
+          '
+          gh api -X PATCH "repos/$repo/releases/$release_id" -F draft=false -F prerelease=false -f make_latest=true >/dev/null
+          gh release view "$tag" --repo "$repo" --json tagName,isPrerelease,isDraft,assets | jq -e --arg tag "$tag" '.tagName == $tag and (.isPrerelease|not) and (.isDraft|not) and (.assets | length == 9)'
+          mkdir public
+          for name in $(jq -r '.files | keys[]' candidate/candidate.json) candidate.json; do
+            curl -fLsS --retry 3 "https://github.com/$repo/releases/download/$tag/$name" -o "public/$name"
+          done
+          [[ "$(node scripts/release-candidate.mjs verify public "$VERSION" "$SOURCE_SHA" "$repo")" == "$RECEIPT" ]]
+          for n in 1 2 3 4 5; do
+            curl -fLsS "https://github.com/$repo/releases/latest/download/latest.json?verify=$GITHUB_RUN_ID-$n" > live.json
+            if cmp -s live.json public/latest.json; then echo 'Verified live stable updater matches signed 0.9.84'; exit 0; fi
+            sleep 5
+          done
+          exit 1
