@@ -7,12 +7,12 @@ const read = (name) => readFile(new URL(name, workflows), "utf8");
 const generic = await read("release.yml");
 const candidate = await read("island-0980-task-rotation-candidate.yml");
 
-test("legacy direct publisher cannot race the approved sealed 0.9.80 tag or review branch", () => {
+test("legacy direct publisher cannot race the approved sealed 0.9.80 and 0.9.81 tags or review branch", () => {
 	assert.match(
 		generic,
-		/^ {4}tags: \["v\*", "!v0\.9\.74", "!v0\.9\.75", "!v0\.9\.76", "!v0\.9\.77", "!v0\.9\.78", "!v0\.9\.79", "!v0\.9\.80"\]$/m,
+		/^ {4}tags: \["v\*", "!v0\.9\.74", "!v0\.9\.75", "!v0\.9\.76", "!v0\.9\.77", "!v0\.9\.78", "!v0\.9\.79", "!v0\.9\.80", "!v0\.9\.81"\]$/m,
 	);
-	assert.match(generic, /github\.ref_name != 'v0\.9\.80'/);
+	assert.match(generic, /github\.ref_name != 'v0\.9\.80' && github\.ref_name != 'v0\.9\.81'/);
 	assert.match(generic, /!startsWith\(github\.ref_name, 'review\/island-photo-parity-'\)/);
 	assert.doesNotMatch(generic.split(/^concurrency:/m)[0], /branches:.*review\//);
 });
