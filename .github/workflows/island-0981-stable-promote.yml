@@ -44,7 +44,7 @@ jobs:
           curl -fLsS "https://github.com/$repo/releases/latest/download/latest.json" > current.json
           jq -e '.version == "0.9.80"' current.json >/dev/null
           printf '%s  current.json\n' 'e0096ac860a3a97e6786ffdc7f47918b7c34b78128ba1c4f8784b67e7aee136e' | sha256sum -c -
-          existing_tag_sha="$(gh api "repos/$repo/git/ref/tags/$tag" --jq '.object.sha' 2>/dev/null || true)"
+          existing_tag_sha="$(gh api "repos/$repo/git/matching-refs/tags/$tag" | jq -r --arg ref "refs/tags/$tag" '.[] | select(.ref == $ref) | .object.sha')"
           if [[ -z "$existing_tag_sha" ]]; then
             gh api "repos/$repo/git/refs" -X POST -f ref="refs/tags/$tag" -f sha="$SOURCE_SHA" >/dev/null
           elif [[ "$existing_tag_sha" != "$SOURCE_SHA" ]]; then
