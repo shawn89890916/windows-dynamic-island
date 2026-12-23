@@ -10,6 +10,7 @@ on:
   pull_request:
     paths-ignore:
       - website/**
+  workflow_dispatch:
 
 concurrency:
   group: check-${{ github.ref }}
