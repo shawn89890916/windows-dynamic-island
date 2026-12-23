@@ -53,6 +53,16 @@ jobs:
         working-directory: src-tauri
         run: cargo test --lib
 
+      # The native preview is intentionally a separate crate with no Tauri or
+      # WebView dependency. Compile and exercise it independently on Windows.
+      - name: Check isolated native island preview
+        working-directory: src-tauri
+        run: cargo clippy --manifest-path ../native-preview/Cargo.toml --all-targets -- -D warnings
+
+      - name: Test isolated native island preview
+        working-directory: src-tauri
+        run: cargo test --manifest-path ../native-preview/Cargo.toml
+
       # A dependency change shows up here before `Cargo.lock` is committed.
       - name: Lockfile up to date
         run: git diff --exit-code -- src-tauri/Cargo.lock

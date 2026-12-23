@@ -35,10 +35,25 @@ const DAYS: usize = 7;
 const FIVE_HOURS_MS: u64 = 5 * 3600 * 1000;
 /// Sessions shown in the island.
 const MAX_SESSIONS: usize = 8;
+/// A malformed or unusually large JSONL record must never grow memory without bound.
+/// Codex's usage and lifecycle events are small. Large user payloads are irrelevant
+/// to these counters and are skipped as a whole record once this limit is crossed.
+const MAX_ROLLOUT_LINE_BYTES: usize = 8 * 1024 * 1024;
+const ROLLOUT_READ_CHUNK_BYTES: usize = 64 * 1024;
+/// Bound startup and catch-up work so a multi-gigabyte history cannot occupy a
+/// provider scan indefinitely. The scanner catches up over subsequent passes.
+const MAX_ROLLOUT_BYTES_PER_SCAN: usize = 8 * 1024 * 1024;
+const MAX_ROLLOUT_BYTES_PER_FILE_SCAN: usize = 2 * 1024 * 1024;
 
 #[derive(Default)]
 struct FileState {
     offset: u64,
+    /// An incomplete JSONL record carried over between scans. Always bounded by
+    /// `MAX_ROLLOUT_LINE_BYTES` so a partial write cannot retain a huge payload.
+    pending_line: Vec<u8>,
+    /// True after an oversized partial record. Continue discarding until newline
+    /// without revisiting bytes already consumed from the file.
+    dropping_oversized_line: bool,
     /// A subagent's thread: its tokens count, but it isn't listed.
     hidden: bool,
     session: Session,
@@ -106,6 +121,7 @@ pub fn scan_loop(hub: Arc<Hub>) {
     let mut files: HashMap<PathBuf, FileState> = HashMap::new();
     let mut totals = Totals::new(Local::now().date_naive());
     let mut limits: Option<Limits> = None;
+    let mut scan_cursor = 0;
 
     let mut account = super::account::Refresh::default();
     loop {
@@ -114,32 +130,51 @@ pub fn scan_loop(hub: Arc<Hub>) {
             // New day: the window moves, so recount it from scratch.
             files.clear();
             totals = Totals::new(today);
+            scan_cursor = 0;
         }
         let horizon = midnight_ms(totals.first_day);
         let home = codex_home();
 
         let mut paths = Vec::new();
         collect_rollouts(&home.join("sessions"), 0, &mut paths);
-        for path in paths {
-            let Ok(meta) = std::fs::metadata(&path) else {
-                continue;
-            };
-            let mtime = meta
-                .modified()
-                .ok()
-                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                .map(|d| d.as_millis() as u64)
-                .unwrap_or(0);
-            if mtime < horizon {
-                continue;
+        paths.sort();
+        if !paths.is_empty() {
+            scan_cursor %= paths.len();
+            let start = scan_cursor;
+            let mut budget = MAX_ROLLOUT_BYTES_PER_SCAN;
+            for step in 0..paths.len() {
+                if budget == 0 {
+                    break;
+                }
+                let path = &paths[(start + step) % paths.len()];
+                let Ok(meta) = std::fs::metadata(path) else {
+                    continue;
+                };
+                let mtime = meta
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map(|d| d.as_millis() as u64)
+                    .unwrap_or(0);
+                if mtime < horizon {
+                    continue;
+                }
+                let st = files.entry(path.clone()).or_default();
+                if meta.len() < st.offset {
+                    *st = FileState::default(); // rewritten
+                }
+                if meta.len() > st.offset {
+                    let file_budget = budget.min(MAX_ROLLOUT_BYTES_PER_FILE_SCAN);
+                    budget = budget.saturating_sub(read_new_lines(
+                        path,
+                        st,
+                        &mut totals,
+                        &mut limits,
+                        file_budget,
+                    ));
+                }
             }
-            let st = files.entry(path.clone()).or_default();
-            if meta.len() < st.offset {
-                *st = FileState::default(); // rewritten
-            }
-            if meta.len() > st.offset {
-                read_new_lines(&path, st, &mut totals, &mut limits);
-            }
+            scan_cursor = (start + 1) % paths.len();
         }
 
         let now = now_ms();
@@ -198,28 +233,75 @@ fn read_new_lines(
     st: &mut FileState,
     totals: &mut Totals,
     limits: &mut Option<Limits>,
-) {
+    byte_budget: usize,
+) -> usize {
     let Ok(mut file) = File::open(path) else {
-        return;
+        return 0;
     };
     if file.seek(SeekFrom::Start(st.offset)).is_err() {
-        return;
+        return 0;
     }
-    let mut buf = Vec::new();
-    if file.read_to_end(&mut buf).is_err() {
-        return;
-    }
-    // Only consume complete lines; a partially written one is read next time.
-    let Some(last_nl) = buf.iter().rposition(|&b| b == b'\n') else {
-        return;
-    };
-    st.offset += last_nl as u64 + 1;
-
-    for line in buf[..last_nl].split(|&b| b == b'\n') {
-        let Ok(v) = serde_json::from_slice::<Value>(line) else {
-            continue;
+    let mut chunk = [0_u8; ROLLOUT_READ_CHUNK_BYTES];
+    let mut bytes_read = 0;
+    while bytes_read < byte_budget {
+        let read_capacity = (byte_budget - bytes_read).min(chunk.len());
+        let count = match file.read(&mut chunk[..read_capacity]) {
+            Ok(0) | Err(_) => break,
+            Ok(count) => count,
         };
-        process_line(&v, st, totals, limits);
+        st.offset = st.offset.saturating_add(count as u64);
+        bytes_read += count;
+        consume_rollout_bytes(&chunk[..count], st, totals, limits);
+    }
+    bytes_read
+}
+
+fn consume_rollout_bytes(
+    mut bytes: &[u8],
+    st: &mut FileState,
+    totals: &mut Totals,
+    limits: &mut Option<Limits>,
+) {
+    while !bytes.is_empty() {
+        if st.dropping_oversized_line {
+            let Some(newline) = bytes.iter().position(|&byte| byte == b'\n') else {
+                return;
+            };
+            st.dropping_oversized_line = false;
+            bytes = &bytes[newline + 1..];
+            continue;
+        }
+
+        if let Some(newline) = bytes.iter().position(|&byte| byte == b'\n') {
+            if st.pending_line.len().saturating_add(newline) <= MAX_ROLLOUT_LINE_BYTES {
+                st.pending_line.extend_from_slice(&bytes[..newline]);
+                process_complete_line(st, totals, limits);
+            } else {
+                st.pending_line = Vec::new();
+            }
+            bytes = &bytes[newline + 1..];
+            continue;
+        }
+
+        if st.pending_line.len().saturating_add(bytes.len()) > MAX_ROLLOUT_LINE_BYTES {
+            // Release a potentially multi-megabyte allocation immediately and
+            // advance the durable in-memory offset while discarding this record.
+            st.pending_line = Vec::new();
+            st.dropping_oversized_line = true;
+        } else {
+            st.pending_line.extend_from_slice(bytes);
+        }
+        return;
+    }
+}
+
+fn process_complete_line(st: &mut FileState, totals: &mut Totals, limits: &mut Option<Limits>) {
+    if let Ok(value) = serde_json::from_slice::<Value>(&st.pending_line) {
+        process_line(&value, st, totals, limits);
+    }
+    st.pending_line.clear();
+    if st.pending_line.capacity() > ROLLOUT_READ_CHUNK_BYTES {
+        st.pending_line = Vec::new();
     }
 }
 
@@ -551,6 +633,66 @@ mod tests {
             process_line(v, &mut st, &mut totals, &mut limits);
         }
         (st, totals, limits)
+    }
+
+    #[test]
+    fn streaming_reader_retains_partial_records_across_scans() {
+        let mut st = FileState::default();
+        let mut totals = Totals::new(Local::now().date_naive());
+        let mut limits = None;
+        let mut bytes = serde_json::to_vec(&line("session_meta", json!({"id":"continued"}))).unwrap();
+        bytes.push(b'\n');
+        let split = bytes.len() / 2;
+
+        consume_rollout_bytes(&bytes[..split], &mut st, &mut totals, &mut limits);
+        assert_eq!(st.session.id, "");
+        assert!(!st.pending_line.is_empty());
+        consume_rollout_bytes(&bytes[split..], &mut st, &mut totals, &mut limits);
+
+        assert_eq!(st.session.id, "continued");
+        assert!(st.pending_line.is_empty());
+    }
+
+    #[test]
+    fn streaming_reader_skips_oversized_partial_records_and_resumes() {
+        let mut st = FileState::default();
+        let mut totals = Totals::new(Local::now().date_naive());
+        let mut limits = None;
+        let over_limit = vec![b'x'; MAX_ROLLOUT_LINE_BYTES];
+        consume_rollout_bytes(&over_limit, &mut st, &mut totals, &mut limits);
+        consume_rollout_bytes(b"x", &mut st, &mut totals, &mut limits);
+        assert!(st.pending_line.is_empty());
+        assert!(st.dropping_oversized_line);
+
+        let mut next = b"still oversized\n".to_vec();
+        next.extend_from_slice(&serde_json::to_vec(&line("session_meta", json!({"id":"after-oversize"}))).unwrap());
+        next.push(b'\n');
+        consume_rollout_bytes(&next, &mut st, &mut totals, &mut limits);
+
+        assert_eq!(st.session.id, "after-oversize");
+        assert!(!st.dropping_oversized_line);
+        assert!(st.pending_line.is_empty());
+    }
+
+    #[test]
+    fn file_reader_respects_each_pass_byte_budget() {
+        let unique = format!(
+            "island-rollout-budget-{}-{}.jsonl",
+            std::process::id(),
+            now_ms()
+        );
+        let path = std::env::temp_dir().join(unique);
+        std::fs::write(&path, vec![b'x'; 512]).unwrap();
+
+        let mut st = FileState::default();
+        let mut totals = Totals::new(Local::now().date_naive());
+        let mut limits = None;
+        let bytes = read_new_lines(&path, &mut st, &mut totals, &mut limits, 128);
+        let _ = std::fs::remove_file(&path);
+
+        assert_eq!(bytes, 128);
+        assert_eq!(st.offset, 128);
+        assert_eq!(st.pending_line.len(), 128);
     }
 
     fn line(kind: &str, payload: Value) -> Value {
