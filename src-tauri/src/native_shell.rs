@@ -84,11 +84,19 @@ mod win32 {
 
     #[repr(C)]
     #[derive(Clone, Copy, Default)]
-    struct Rect { left: i32, top: i32, right: i32, bottom: i32 }
+    struct Rect {
+        left: i32,
+        top: i32,
+        right: i32,
+        bottom: i32,
+    }
 
     #[repr(C)]
     #[derive(Clone, Copy, Default)]
-    struct Point { x: i32, y: i32 }
+    struct Point {
+        x: i32,
+        y: i32,
+    }
 
     #[repr(C)]
     struct WndClassW {
@@ -105,7 +113,15 @@ mod win32 {
     }
 
     #[repr(C)]
-    struct Msg { hwnd: Hwnd, message: u32, wparam: usize, lparam: isize, time: u32, point: Point, private: u32 }
+    struct Msg {
+        hwnd: Hwnd,
+        message: u32,
+        wparam: usize,
+        lparam: isize,
+        time: u32,
+        point: Point,
+        private: u32,
+    }
 
     #[repr(C)]
     struct PaintStruct {
@@ -120,9 +136,20 @@ mod win32 {
     #[link(name = "user32")]
     unsafe extern "system" {
         fn RegisterClassW(class: *const WndClassW) -> u16;
-        fn CreateWindowExW(ex_style: u32, class_name: *const u16, title: *const u16, style: u32,
-            x: i32, y: i32, width: i32, height: i32, parent: Hwnd, menu: Hgdobj,
-            instance: Hinstance, parameter: *mut c_void) -> Hwnd;
+        fn CreateWindowExW(
+            ex_style: u32,
+            class_name: *const u16,
+            title: *const u16,
+            style: u32,
+            x: i32,
+            y: i32,
+            width: i32,
+            height: i32,
+            parent: Hwnd,
+            menu: Hgdobj,
+            instance: Hinstance,
+            parameter: *mut c_void,
+        ) -> Hwnd;
         fn DefWindowProcW(hwnd: Hwnd, message: u32, wparam: usize, lparam: isize) -> isize;
         fn GetMessageW(message: *mut Msg, hwnd: Hwnd, min: u32, max: u32) -> i32;
         fn TranslateMessage(message: *const Msg) -> i32;
@@ -146,14 +173,35 @@ mod win32 {
     unsafe extern "system" {
         fn CreateSolidBrush(color: u32) -> Hbrush;
         fn CreatePen(style: i32, width: i32, color: u32) -> Hgdobj;
-        fn CreateFontW(height: i32, width: i32, escapement: i32, orientation: i32, weight: i32,
-            italic: u32, underline: u32, strike_out: u32, charset: u32, output_precision: u32,
-            clip_precision: u32, quality: u32, pitch_and_family: u32, face: *const u16) -> Hgdobj;
+        fn CreateFontW(
+            height: i32,
+            width: i32,
+            escapement: i32,
+            orientation: i32,
+            weight: i32,
+            italic: u32,
+            underline: u32,
+            strike_out: u32,
+            charset: u32,
+            output_precision: u32,
+            clip_precision: u32,
+            quality: u32,
+            pitch_and_family: u32,
+            face: *const u16,
+        ) -> Hgdobj;
         fn SelectObject(dc: Hdc, object: Hgdobj) -> Hgdobj;
         fn DeleteObject(object: Hgdobj) -> i32;
         fn SetBkMode(dc: Hdc, mode: i32) -> i32;
         fn SetTextColor(dc: Hdc, color: u32) -> u32;
-        fn RoundRect(dc: Hdc, left: i32, top: i32, right: i32, bottom: i32, ellipse_width: i32, ellipse_height: i32) -> i32;
+        fn RoundRect(
+            dc: Hdc,
+            left: i32,
+            top: i32,
+            right: i32,
+            bottom: i32,
+            ellipse_width: i32,
+            ellipse_height: i32,
+        ) -> i32;
         fn DrawTextW(dc: Hdc, text: *const u16, count: i32, rect: *mut Rect, format: u32) -> i32;
     }
 
@@ -198,15 +246,30 @@ mod win32 {
 
     pub fn run(frame: NativeFrame) -> Result<(), String> {
         unsafe {
-            let _ = SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 as *mut c_void);
+            let _ = SetProcessDpiAwarenessContext(
+                DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 as *mut c_void,
+            );
             let instance = GetModuleHandleW(ptr::null());
-            if instance.is_null() { return Err("GetModuleHandleW failed".to_owned()); }
+            if instance.is_null() {
+                return Err("GetModuleHandleW failed".to_owned());
+            }
 
             let class_name = wide("IslandNativeCompactProof");
-            let class = WndClassW { style: 0x0002 | 0x0001, proc: Some(window_proc), class_extra: 0, window_extra: 0,
-                instance, icon: ptr::null_mut(), cursor: ptr::null_mut(), background: ptr::null_mut(),
-                menu_name: ptr::null(), class_name: class_name.as_ptr() };
-            if RegisterClassW(&class) == 0 { return Err("RegisterClassW failed".to_owned()); }
+            let class = WndClassW {
+                style: 0x0002 | 0x0001,
+                proc: Some(window_proc),
+                class_extra: 0,
+                window_extra: 0,
+                instance,
+                icon: ptr::null_mut(),
+                cursor: ptr::null_mut(),
+                background: ptr::null_mut(),
+                menu_name: ptr::null(),
+                class_name: class_name.as_ptr(),
+            };
+            if RegisterClassW(&class) == 0 {
+                return Err("RegisterClassW failed".to_owned());
+            }
 
             let dpi = GetDpiForSystem().max(96) as f64 / 96.0;
             let width = (520.0 * dpi).round() as i32;
@@ -214,9 +277,23 @@ mod win32 {
             let x = (GetSystemMetrics(0) - width) / 2;
             let y = (12.0 * dpi).round() as i32;
             let title = wide("Island native compact proof");
-            let hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
-                class_name.as_ptr(), title.as_ptr(), WS_POPUP, x, y, width, height, ptr::null_mut(), ptr::null_mut(), instance, ptr::null_mut());
-            if hwnd.is_null() { return Err("CreateWindowExW failed".to_owned()); }
+            let hwnd = CreateWindowExW(
+                WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
+                class_name.as_ptr(),
+                title.as_ptr(),
+                WS_POPUP,
+                x,
+                y,
+                width,
+                height,
+                ptr::null_mut(),
+                ptr::null_mut(),
+                instance,
+                ptr::null_mut(),
+            );
+            if hwnd.is_null() {
+                return Err("CreateWindowExW failed".to_owned());
+            }
 
             let face = wide("Segoe UI");
             let detail_face = wide("Segoe UI");
@@ -263,10 +340,20 @@ mod win32 {
             let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
             let _ = UpdateWindow(hwnd);
 
-            let mut message = Msg { hwnd: ptr::null_mut(), message: 0, wparam: 0, lparam: 0, time: 0, point: Point::default(), private: 0 };
+            let mut message = Msg {
+                hwnd: ptr::null_mut(),
+                message: 0,
+                wparam: 0,
+                lparam: 0,
+                time: 0,
+                point: Point::default(),
+                private: 0,
+            };
             loop {
                 let result = GetMessageW(&mut message, ptr::null_mut(), 0, 0);
-                if result <= 0 { break; }
+                if result <= 0 {
+                    break;
+                }
                 let _ = TranslateMessage(&message);
                 let _ = DispatchMessageW(&message);
             }
@@ -320,12 +407,30 @@ mod win32 {
                             )
                         })
                     });
-                    if let Some((black, transparent, border, title_font, detail_font, title, detail, accent_rgb)) = snapshot {
+                    if let Some((
+                        black,
+                        transparent,
+                        border,
+                        title_font,
+                        detail_font,
+                        title,
+                        detail,
+                        accent_rgb,
+                    )) = snapshot
+                    {
                         let _ = FillRect(dc, &rect, transparent);
                         let old_brush = SelectObject(dc, black);
                         let old_pen = SelectObject(dc, border);
                         let diameter = (rect.bottom - rect.top).max(1);
-                        let _ = RoundRect(dc, rect.left, rect.top, rect.right, rect.bottom, diameter, diameter);
+                        let _ = RoundRect(
+                            dc,
+                            rect.left,
+                            rect.top,
+                            rect.right,
+                            rect.bottom,
+                            diameter,
+                            diameter,
+                        );
                         let _ = SelectObject(dc, old_pen);
                         let _ = SelectObject(dc, old_brush);
                         let _ = SetBkMode(dc, TRANSPARENT);
@@ -381,5 +486,7 @@ mod win32 {
         ((rgb & 0x0000_00FF) << 16) | (rgb & 0x0000_FF00) | ((rgb & 0x00FF_0000) >> 16)
     }
 
-    fn wide(value: &str) -> Vec<u16> { value.encode_utf16().chain(Some(0)).collect() }
+    fn wide(value: &str) -> Vec<u16> {
+        value.encode_utf16().chain(Some(0)).collect()
+    }
 }

@@ -640,7 +640,8 @@ mod tests {
         let mut st = FileState::default();
         let mut totals = Totals::new(Local::now().date_naive());
         let mut limits = None;
-        let mut bytes = serde_json::to_vec(&line("session_meta", json!({"id":"continued"}))).unwrap();
+        let mut bytes =
+            serde_json::to_vec(&line("session_meta", json!({"id":"continued"}))).unwrap();
         bytes.push(b'\n');
         let split = bytes.len() / 2;
 
@@ -665,7 +666,9 @@ mod tests {
         assert!(st.dropping_oversized_line);
 
         let mut next = b"still oversized\n".to_vec();
-        next.extend_from_slice(&serde_json::to_vec(&line("session_meta", json!({"id":"after-oversize"}))).unwrap());
+        next.extend_from_slice(
+            &serde_json::to_vec(&line("session_meta", json!({"id":"after-oversize"}))).unwrap(),
+        );
         next.push(b'\n');
         consume_rollout_bytes(&next, &mut st, &mut totals, &mut limits);
 

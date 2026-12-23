@@ -3,6 +3,7 @@ dist
 plugins/dist
 plugins/.generated
 src-tauri/target
+native-preview/target
 src-tauri/gen
 *.log
 .playwright-mcp

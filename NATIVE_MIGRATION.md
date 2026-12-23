@@ -5,7 +5,7 @@
 - Development base: the `v0.9.84` release tree (`dc06f7d46a75a790c95d0d6aa8339a0a62020a0d`). Work is isolated on `feature/rust-native`.
 - The stable branch, release assets, and user profile are not changed by this work.
 - See [performance baseline](PERFORMANCE_BASELINE.md) for measured host facts and unavailable application measurements. A Codex rollout JSONL file is 1,095,864,443 bytes. Its contents were not read during this audit.
-- The initial scanner change replaces unbounded `read_to_end` with bounded 64 KiB reads, an 8 MiB per-scan cap, a 2 MiB per-file cap, and an 8 MiB per-record limit. An oversized record is discarded through its newline while later records remain readable. Three Rust regression tests cover split writes, an oversized record, and the per-pass byte budget. Rust tests have not yet run locally because this environment has no `cargo` or `rustc` executable.
+- The initial scanner change replaces unbounded `read_to_end` with bounded 64 KiB reads, an 8 MiB per-scan cap, a 2 MiB per-file cap, and an 8 MiB per-record limit. An oversized record is discarded through its newline while later records remain readable. Three Rust regression tests cover split writes, an oversized record, and the per-pass byte budget. Rust 1.98.1 was installed in a temporary folder for validation, but local linking is blocked because Microsoft C++ Build Tools and the Windows SDK are absent. Repository GitHub Actions are disabled, so remote CI cannot currently run.
 
 ## Phase 1 proof of concept
 

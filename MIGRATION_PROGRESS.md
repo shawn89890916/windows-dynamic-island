@@ -6,7 +6,7 @@
 - [x] Map the Tauri entry, WebView ownership, Provider registry, Hub coupling, React module registration, Codex scan, and native window hit-test loop.
 - [x] Record host facts and disclose missing app-specific measurements in `PERFORMANCE_BASELINE.md`.
 - [x] Replace Codex rollout `read_to_end` with bounded streaming and per-pass/per-file read budgets. Add regression tests for partial writes, oversized JSONL records, and scan byte limits.
-- [ ] Compile and run Rust tests. `cargo` and `rustc` are absent from this host execution environment; use the branch CI result before considering the scanner change validated.
+- [ ] Compile and run Rust tests. Rust 1.98.1 is installed in a temporary folder, but this host has no MSVC linker or Windows SDK. GitHub Actions are disabled at repository level, so the pushed branch cannot be validated remotely yet.
 - [ ] Add durable offset/aggregate cache and validate daily reset, file rewrite and crash recovery.
 - [ ] Capture comparable stable-app resource measurements.
 
