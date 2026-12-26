@@ -1,11 +1,19 @@
 import { emit } from "@tauri-apps/api/event";
 import { ChevronDownIcon, ChevronRightIcon, LayoutGridIcon } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, Navigate } from "react-router";
+import { Link } from "react-router";
 import { Card } from "../../components/ui/card";
 import { isTauri } from "../../core/bridge";
 import { useT } from "../../core/i18n";
-import { type Dimensions, defaults, minimum, overrides, sizeKey, updatedSizes } from "../../core/moduleSizes";
+import {
+	type Dimensions,
+	defaults,
+	minimum,
+	overrides,
+	sizeKey,
+	suggestedSize,
+	updatedSizes,
+} from "../../core/moduleSizes";
 import { hasPluginPlacement } from "../../core/plugins/appearancePlugin";
 import { pluginText, renderPluginIcon, useInstalledPlugins } from "../../core/plugins/registry";
 import { generalSettings, readExpandedPanelWidth, readSetting, setSetting, type Values } from "../../core/settings";
@@ -18,14 +26,15 @@ function useEntries() {
 	const t = useT();
 	const installed = useInstalledPlugins();
 	return [
-		...builtinModules.map((m) => ({ id: m.id, name: t(m.title), icon: m.settingsIcon })),
-		{ id: "launcher", name: t("layout.launcher"), icon: <LayoutGridIcon size={16} /> },
+		...builtinModules.map((m) => ({ id: m.id, name: t(m.title), hint: undefined, icon: m.settingsIcon })),
+		{ id: "launcher", name: t("layout.launcher"), hint: undefined, icon: <LayoutGridIcon size={16} /> },
 		...installed
 			.filter((p) => hasPluginPlacement(p.manifest))
 			.map(({ manifest: m }) => ({
 				id: m.id,
 				name: pluginText(t, m.titleKey, m.name),
 				icon: renderPluginIcon(m.icon, 16, m.accentColor),
+				hint: m.expandedSize,
 			})),
 	];
 }
@@ -48,17 +57,30 @@ export function ModuleSizeEntry({ values }: { values: Values }) {
 	return (
 		<Card>
 			<ToggleRow def={generalSettings.adaptiveWidth} value={enabled} />
-			{enabled && <Entry values={values} />}
+			<Entry values={values} />
 		</Card>
 	);
 }
-function Axis({ values, id, axis }: { values: Values; id: string; axis: keyof Dimensions }) {
+function Axis({
+	values,
+	id,
+	axis,
+	preferred,
+}: {
+	values: Values;
+	id: string;
+	axis: keyof Dimensions;
+	preferred: Dimensions;
+}) {
 	const t = useT();
 	const label = t(axis === "width" ? "settings.moduleSizes.width" : "settings.moduleSizes.height");
 	const n = overrides(values, id)[axis];
 	const min = minimum(id)[axis];
 	const max = Math.max(min, axis === "width" ? screen.availWidth : screen.availHeight);
-	const initial = axis === "width" ? readExpandedPanelWidth(values, defaults(id).width) : defaults(id).height;
+	const initial = Math.max(
+		min,
+		Math.min(max, axis === "width" ? readExpandedPanelWidth(values, preferred.width) : preferred.height),
+	);
 	const [draft, setDraft] = useState<string | null>(null);
 	const save = (v: number | undefined) => setSetting(sizeKey, updatedSizes(values, id, { [axis]: v }));
 	return (
@@ -124,7 +146,6 @@ export function ModuleSizesPage({ values }: { values: Values }) {
 			send(null);
 		};
 	}, [preview]);
-	if (!readSetting(values, generalSettings.adaptiveWidth)) return <Navigate replace to="/appearance" />;
 	return (
 		<>
 			<BackLink to="/appearance">{t("appearance.title")}</BackLink>
@@ -137,7 +158,9 @@ export function ModuleSizesPage({ values }: { values: Values }) {
 			</div>
 			<Card>
 				{rows.length === 0 && <p className="py-5 text-center text-text-dim">{t("marketplace.ui.noResults")}</p>}
-				{rows.map(({ id, name, icon }) => {
+				{rows.map((row) => {
+					const { id, name, icon } = row;
+					const preferred = suggestedSize(defaults(id), row.hint);
 					const { width, height } = overrides(values, id);
 					const auto = t("settings.moduleSizes.auto");
 					return (
@@ -158,8 +181,8 @@ export function ModuleSizesPage({ values }: { values: Values }) {
 								<ChevronDownIcon size={14} className="transition-transform group-open:rotate-180" />
 							</summary>
 							<div className="space-y-3 pb-4">
-								<Axis values={values} id={id} axis="width" />
-								<Axis values={values} id={id} axis="height" />
+								<Axis preferred={preferred} values={values} id={id} axis="width" />
+								<Axis preferred={preferred} values={values} id={id} axis="height" />
 								<button
 									type="button"
 									className="text-xs text-accent"

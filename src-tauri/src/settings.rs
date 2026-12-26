@@ -36,6 +36,7 @@ impl Settings {
             .join("settings.json");
         let (mut data, had_saved_settings, recovered) = load_or_recover_map(&path);
         let original = data.clone();
+        initialize_adaptive_width(&mut data, had_saved_settings);
         migrate_notch_margin(&mut data);
         if let Some(plugins) = data.get_mut("plugins.installed") {
             let _ = crate::providers::credentials::store_plugin_settings(plugins);
@@ -181,6 +182,13 @@ fn load_or_recover_map(path: &Path) -> (Map<String, Value>, bool, bool) {
         }
     }
     (Map::new(), false, false)
+}
+
+// Record the initial choice so the next launch can distinguish a new profile
+// from an upgrade that relied on the old implicit false.
+fn initialize_adaptive_width(data: &mut Map<String, Value>, had_saved_settings: bool) {
+    data.entry("island.adaptiveWidth")
+        .or_insert(Value::Bool(!had_saved_settings));
 }
 
 /// Keep an existing notch position when upgrading from the shared offset.
@@ -691,6 +699,19 @@ pub fn set_autostart(app: AppHandle, enabled: bool) -> Result<bool, String> {
 mod tests {
     use super::*;
     use std::sync::atomic::AtomicU64;
+
+    #[test]
+    fn adaptive_width_preserves_existing_profiles_and_explicit_choices() {
+        for existing in [false, true] {
+            let mut data = Map::new();
+            initialize_adaptive_width(&mut data, existing);
+            initialize_adaptive_width(&mut data, true);
+            assert_eq!(data["island.adaptiveWidth"], !existing);
+            data.insert("island.adaptiveWidth".into(), existing.into());
+            initialize_adaptive_width(&mut data, true);
+            assert_eq!(data["island.adaptiveWidth"], existing);
+        }
+    }
 
     static TEST_COUNTER: AtomicU64 = AtomicU64::new(0);
 

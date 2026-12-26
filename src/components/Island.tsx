@@ -6,7 +6,7 @@ import { cn } from "../core/cn";
 import { useSyncLocale, useT } from "../core/i18n";
 import { type IslandApi, IslandContext, tabNavigation } from "../core/island";
 import { canDismissTouchOpenedPanel, compactClickTarget, pointerOpenSource } from "../core/islandTouchDismiss";
-import { expandedDimensions } from "../core/moduleSizes";
+import { expandedDimensions, suggestedSize } from "../core/moduleSizes";
 import { isIslandOverlayPlugin } from "../core/plugins/appearancePlugin";
 import { useAutomaticPluginChecks } from "../core/plugins/catalog";
 import { PET_ID, petState } from "../core/plugins/coopanionHost";
@@ -256,9 +256,11 @@ export function Island() {
 		geometry(v, look, mode, primary, macCompact, macCompactWidth, panelPreset, specialPreset),
 		panelDensity,
 	);
-	const panel = usePanelHeight(regular ? panelId : null, requested.height, size.height);
+	const hint = regular ? plugins.find((p) => p.enabled && p.manifest.id === panelId)?.manifest.expandedSize : undefined;
+	const preferred = suggestedSize(requested, hint);
+	const panel = usePanelHeight(regular ? panelId : null, preferred.height, size.height);
 	const dimensions = regular
-		? expandedDimensions(s, panelId, { width: requested.width, height: panel.height })
+		? expandedDimensions(s, panelId, { width: preferred.width, height: panel.height })
 		: requested;
 	const baseGeometry = regular
 		? {

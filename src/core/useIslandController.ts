@@ -159,10 +159,7 @@ export function useIslandController(modules: IslandModule[]) {
 	);
 	const [previewId, setPreviewId] = useState<string | null>(null);
 	useTauriEvent<string | null>("island://size-preview", setPreviewId);
-	const preview =
-		previewId && readSetting(settings, generalSettings.adaptiveWidth) && (previewId === LAUNCHER || enabled(previewId))
-			? previewId
-			: null;
+	const preview = previewId && (previewId === LAUNCHER || enabled(previewId)) ? previewId : null;
 	const mode = islandMode({
 		swallowed: settings[ISLAND_HIDDEN_KEY] === true,
 		hidden: fullscreen && readSetting(settings, generalSettings.hideInFullscreen),

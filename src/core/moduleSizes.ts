@@ -1,5 +1,5 @@
 import { PANEL_PRESETS, panelPresetFor, SPECIAL_PANEL_PRESETS } from "../components/island/panelPresets";
-import { generalSettings, readExpandedPanelWidth, readSetting, type Values } from "./settings";
+import { readExpandedPanelWidth, type Values } from "./settings";
 
 export const sizeKey = "island.expanded.moduleSizes";
 export type Dimensions = { width: number; height: number };
@@ -35,8 +35,19 @@ export function updatedSizes(values: Values, id: string, patch: Overrides) {
 	else map[id] = next;
 	return map;
 }
+// Manifest dimensions are hints, never a fixed height for measured content.
+export function suggestedSize(preset: Dimensions, hint?: Overrides): Dimensions {
+	const axis = (value: number | undefined, fallback: number, min: number, max: number) =>
+		typeof value === "number" && Number.isFinite(value) && value > 0
+			? Math.max(min, Math.min(max, Math.round(value)))
+			: fallback;
+	return {
+		width: axis(hint?.width, preset.width, 320, PANEL_PRESETS.spacious.width),
+		height: axis(hint?.height, preset.height, 116, PANEL_PRESETS.spacious.height),
+	};
+}
 export function expandedDimensions(values: Values, id: string | null, requested: Dimensions) {
-	const custom = id && readSetting(values, generalSettings.adaptiveWidth) ? overrides(values, id) : {};
+	const custom = id ? overrides(values, id) : {};
 	return {
 		width: custom.width ?? readExpandedPanelWidth(values, requested.width),
 		height: custom.height ?? requested.height,
