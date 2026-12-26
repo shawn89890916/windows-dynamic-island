@@ -152,14 +152,14 @@ export function useIslandController(modules: IslandModule[]) {
 		activeTasks.find((e) => e.view.defaultTab !== false) ??
 		entries.find((e) => !e.view.hidden && e.view.defaultTab !== false);
 	const openFocusedId = openTab ?? defaultEntry?.module.id ?? LAUNCHER;
-	// A new track should update a music panel the user is already viewing.
-	const { peekId, timedPeek, automaticPeek, peek, endPeek } = usePeek(
-		entries,
-		hover.open && openFocusedId === "music" ? "music" : null,
-	);
 	const [previewId, setPreviewId] = useState<string | null>(null);
 	useTauriEvent<string | null>("island://size-preview", setPreviewId);
 	const preview = previewId && (previewId === LAUNCHER || enabled(previewId)) ? previewId : null;
+	// Starting a timer or changing tracks in an open panel must not turn it into a timed peek.
+	const { peekId, timedPeek, automaticPeek, peek, endPeek } = usePeek(
+		entries,
+		preview ?? (hover.open ? openFocusedId : null),
+	);
 	const mode = islandMode({
 		swallowed: settings[ISLAND_HIDDEN_KEY] === true,
 		hidden: fullscreen && readSetting(settings, generalSettings.hideInFullscreen),

@@ -258,17 +258,24 @@ export function Island() {
 	);
 	const hint = regular ? plugins.find((p) => p.enabled && p.manifest.id === panelId)?.manifest.expandedSize : undefined;
 	const preferred = suggestedSize(requested, hint);
-	const panel = usePanelHeight(regular ? panelId : null, preferred.height, size.height);
+	// Toolbar-free reminders need their own sample. A short alert must not inherit
+	// a full tab's preset, saved height or previous measurement.
+	const popup = big && !updateVersion && ctl.hidePopupToolbar && !!panelId && panelId !== INTELLIGENCE_MODULE_ID;
+	const sampleKey = popup ? `popup:${panelId}` : regular ? panelId : null;
+	const panel = usePanelHeight(sampleKey, preferred.height, size.height, popup);
 	const dimensions = regular
 		? expandedDimensions(s, panelId, { width: preferred.width, height: panel.height })
-		: requested;
-	const baseGeometry = regular
-		? {
-				...requested,
-				width: dimensions.width,
-				height: dimensions.height + (macCompact ? MAC_CAMERA_BAND : 0),
-			}
-		: requested;
+		: popup
+			? { ...requested, height: panel.height }
+			: requested;
+	const baseGeometry =
+		regular || popup
+			? {
+					...requested,
+					width: dimensions.width,
+					height: dimensions.height + (macCompact ? MAC_CAMERA_BAND : 0),
+				}
+			: requested;
 	const visibleAmbientEntries = resting
 		? ctl.entries.filter(
 				(entry) =>
@@ -291,7 +298,7 @@ export function Island() {
 	const ambientCount = monitorPlacement === "embedded" ? 0 : Math.min(2, ambientEntries.length);
 	const fitOptions = {
 		widthPercent: regular ? 100 : size.width,
-		heightPercent: regular ? 100 : size.height,
+		heightPercent: regular || popup ? 100 : size.height,
 		maxHeight: viewport.height - shellTop,
 		attachedNotch,
 		extraWidth: 0,
@@ -737,7 +744,7 @@ export function Island() {
 								macCompactInline={macCompact && mode === "compact"}
 								rim={intelligencePanel ? null : rim}
 							>
-								<PanelMeasurement.Provider value={regular ? panel.report : null}>
+								<PanelMeasurement.Provider value={sampleKey ? panel.report : null}>
 									{content.node}
 								</PanelMeasurement.Provider>
 							</Surface>

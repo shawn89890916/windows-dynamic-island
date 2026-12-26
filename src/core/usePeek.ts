@@ -3,6 +3,11 @@ import type { ModuleEntry } from "./types";
 
 const PEEK_DURATION = 3800;
 
+export function shouldAutoPeek(id: string, focused: string | null, seen: boolean, duration?: number) {
+	// Explicit time-bound reminders may carry different content from the open tab.
+	return (seen || !!duration) && (id !== focused || (!!duration && id !== "music"));
+}
+
 /**
  * Briefly shows a module when it reports new activity (its `activityKey`
  * changes), or on demand with `peek`.
@@ -32,30 +37,36 @@ export function usePeek(entries: ModuleEntry[], suppressAutomaticFor: string | n
 		setNotice(null);
 	}, []);
 
-	useEffect(() => () => window.clearTimeout(timer.current), []);
-
 	const lastKeys = useRef(new Map<string, string | undefined>());
-	const keySignature = entries.map((e) => `${e.module.id}=${e.view.activityKey ?? ""}`).join("|");
-	// biome-ignore lint/correctness/useExhaustiveDependencies: runs only when an activity key changes, not on every new entries array
+	useEffect(
+		() => () => {
+			window.clearTimeout(timer.current);
+			noticeRef.current = false;
+			lastKeys.current.clear();
+		},
+		[],
+	);
 	useEffect(() => {
+		// Retire the previous alert before starting its replacement, regardless of
+		// module order. Otherwise a stale endPeek can cancel the new timer.
+		if (notice) {
+			const current = entries.find((e) => e.module.id === notice.id);
+			if (!current || (notice.automatic && !current.view.activityKey)) endPeek();
+		}
+		const previous = lastKeys.current;
+		lastKeys.current = new Map();
 		for (const { module, view } of entries) {
-			const seen = lastKeys.current.has(module.id);
-			const prev = lastKeys.current.get(module.id);
+			const seen = previous.has(module.id);
+			const prev = previous.get(module.id);
 			lastKeys.current.set(module.id, view.activityKey);
 			if (
-				module.id !== suppressAutomaticFor &&
 				view.activityKey &&
 				view.activityKey !== prev &&
-				(seen || view.peekDuration)
+				shouldAutoPeek(module.id, suppressAutomaticFor, seen, view.peekDuration)
 			)
 				peek(module.id, view.peekDuration, true);
-			if (prev && !view.activityKey && notice?.id === module.id && notice.automatic) endPeek();
 		}
-	}, [keySignature]);
-
-	useEffect(() => {
-		if (notice && !entries.some((entry) => entry.module.id === notice.id)) endPeek();
-	}, [notice, entries, endPeek]);
+	}, [entries, notice, suppressAutomaticFor, peek, endPeek]);
 
 	return {
 		peekId: notice?.id ?? null,
