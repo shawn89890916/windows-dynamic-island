@@ -1,5 +1,12 @@
 name: Plugin UI preview
 on:
+  push:
+    branches: ["feat/**"]
+    paths:
+      - plugins/DESIGN.md
+      - examples/plugin-ui/**
+      - .github/qa/plugin-preview/**
+      - .github/workflows/plugin-ui-preview.yml
   pull_request:
     branches: [main]
     paths:

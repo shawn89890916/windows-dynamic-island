@@ -65,7 +65,8 @@ try {
 				const note = (zh ? "测试备注" : "Note ") + "ContinuousIdentifierWithoutSpacesForNarrowPanels";
 				if (widget === "memo") {
 					assert.equal(/\p{Script=Han}/u.test(await input.getAttribute("placeholder")), zh);
-					await check(name + "-empty", mode === "detail" ? 480 : width);
+					const emptyWidth = mode === "detail" ? 480 : width;
+					await check(`memo-${lang}-${mode}-${emptyWidth}-empty`, emptyWidth);
 					await tabTo(input);
 					await page.keyboard.insertText(note);
 					await key("Enter");
