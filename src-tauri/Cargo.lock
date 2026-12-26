@@ -1163,6 +1163,7 @@ dependencies = [
  "chrono-tz",
  "drag",
  "getrandom 0.3.4",
+ "island-native-core",
  "json5",
  "log",
  "png 0.17.16",
@@ -1188,6 +1189,14 @@ dependencies = [
  "windows-numerics",
  "windows-registry",
  "zip",
+]
+
+[[package]]
+name = "island-native-core"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

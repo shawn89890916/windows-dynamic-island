@@ -7,42 +7,28 @@
 
 use std::{fs, path::Path};
 
-use serde::Deserialize;
-
-#[derive(Debug, Clone, Deserialize)]
-pub struct NativeFrame {
-    #[serde(default = "default_title")]
-    pub title: String,
-    #[serde(default)]
-    pub detail: String,
-    #[serde(default = "default_accent")]
-    pub accent_rgb: u32,
-}
-
-fn default_title() -> String {
-    "Island for Windows".to_owned()
-}
-
-fn default_accent() -> u32 {
-    0x00D6B7FF
-}
-
-impl Default for NativeFrame {
-    fn default() -> Self {
-        Self {
-            title: default_title(),
-            detail: "Native compact preview".to_owned(),
-            accent_rgb: default_accent(),
-        }
-    }
-}
+use island_native_core::NativeFrame;
+use serde_json::Value;
 
 pub fn run_from_path(path: Option<&Path>) -> Result<(), String> {
     let frame = match path {
         Some(path) => {
+            const MAX_SNAPSHOT_BYTES: u64 = 1024 * 1024;
+            let metadata =
+                fs::metadata(path).map_err(|error| format!("inspect snapshot: {error}"))?;
+            if metadata.len() > MAX_SNAPSHOT_BYTES {
+                return Err("snapshot exceeds the 1 MiB preview limit".to_owned());
+            }
             let bytes = fs::read(path).map_err(|error| format!("read snapshot: {error}"))?;
-            serde_json::from_slice::<NativeFrame>(&bytes)
-                .map_err(|error| format!("decode snapshot: {error}"))?
+            let value: Value = serde_json::from_slice(&bytes)
+                .map_err(|error| format!("decode snapshot: {error}"))?;
+            if value.get("title").is_some() {
+                serde_json::from_value::<NativeFrame>(value)
+                    .map_err(|error| format!("decode frame: {error}"))?
+            } else {
+                let providers = value.as_object().cloned().unwrap_or_default();
+                NativeFrame::from_provider_values(&providers.into_iter().collect())
+            }
         }
         None => NativeFrame::default(),
     };
@@ -54,19 +40,6 @@ pub fn run_from_path(path: Option<&Path>) -> Result<(), String> {
     {
         let _ = frame;
         Err("the native island preview is Windows-only".to_owned())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::NativeFrame;
-
-    #[test]
-    fn projected_snapshot_defaults_keep_the_compact_preview_runnable() {
-        let frame: NativeFrame = serde_json::from_str("{\"title\":\"Music\"}").unwrap();
-        assert_eq!(frame.title, "Music");
-        assert!(frame.detail.is_empty());
-        assert_eq!(frame.accent_rgb, 0x00D6B7FF);
     }
 }
 
@@ -157,7 +130,6 @@ mod win32 {
         fn BeginPaint(hwnd: Hwnd, paint: *mut PaintStruct) -> Hdc;
         fn EndPaint(hwnd: Hwnd, paint: *const PaintStruct) -> i32;
         fn GetClientRect(hwnd: Hwnd, rect: *mut Rect) -> i32;
-        fn InvalidateRect(hwnd: Hwnd, rect: *const Rect, erase: i32) -> i32;
         fn PostQuitMessage(exit_code: i32);
         fn DestroyWindow(hwnd: Hwnd) -> i32;
         fn ShowWindow(hwnd: Hwnd, command: i32) -> i32;
@@ -193,6 +165,7 @@ mod win32 {
         fn DeleteObject(object: Hgdobj) -> i32;
         fn SetBkMode(dc: Hdc, mode: i32) -> i32;
         fn SetTextColor(dc: Hdc, color: u32) -> u32;
+        fn FillRect(dc: Hdc, rect: *const Rect, brush: Hbrush) -> i32;
         fn RoundRect(
             dc: Hdc,
             left: i32,
