@@ -1,0 +1,58 @@
+name: Plugin UI preview
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - plugins/DESIGN.md
+      - examples/plugin-ui/**
+      - .github/qa/plugin-preview/**
+      - .github/workflows/plugin-ui-preview.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+          persist-credentials: false
+      # main and the Windows release have different plugin hosts. Keep the release isolated.
+      - uses: actions/checkout@v4
+        with:
+          ref: 6379ab1e064a52ed107a3018969cd64bfb80ff7e # v0.9.84
+          path: host
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Build release widgets with their own styles
+        working-directory: host
+        run: |
+          bun install --frozen-lockfile
+          bun scripts/build-plugins.ts --only=com.island.quick-memo
+          bun scripts/build-plugins.ts --only=com.island.work-countdown
+      - name: Build candidate examples
+        run: |
+          node candidate/examples/plugin-ui/build.mjs host/plugins/dist
+          node candidate/examples/plugin-ui/lap-timer.mjs host/plugins/dist
+          cp -r candidate/.github/qa/plugin-preview host/plugin-preview-local
+      - name: Install browser and Chinese fonts
+        working-directory: host/plugin-preview-local
+        run: |
+          npm install --prefix . playwright@1.58.2 --no-audit --no-fund
+          node node_modules/playwright/cli.js install --with-deps chromium
+          sudo apt-get install -y fonts-noto-cjk
+      - name: Check geometry, languages and keyboard interaction
+        working-directory: host
+        run: node plugin-preview-local/screenshot.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: plugin-ui-previews
+          path: host/plugin-ui-previews/*.png
+          if-no-files-found: error
