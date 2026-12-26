@@ -5,8 +5,8 @@
 //! `provider://update` event only when the value actually changed.
 
 use std::collections::HashMap;
-use std::sync::Mutex;
 
+use island_native_core::ProviderStateStore;
 use serde::Serialize;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter};
@@ -15,7 +15,7 @@ pub const UPDATE_EVENT: &str = "provider://update";
 
 pub struct Hub {
     app: AppHandle,
-    state: Mutex<HashMap<String, Value>>,
+    state: ProviderStateStore,
 }
 
 #[derive(Serialize, Clone)]
@@ -28,21 +28,22 @@ impl Hub {
     pub fn new(app: AppHandle) -> Self {
         Self {
             app,
-            state: Mutex::new(HashMap::new()),
+            state: ProviderStateStore::default(),
         }
     }
 
     /// Store and broadcast a provider's state (deduplicated).
     pub fn publish(&self, id: &str, data: impl Serialize) {
-        let value = serde_json::to_value(data).unwrap_or(Value::Null);
-        {
-            let mut state = self.state.lock().unwrap();
-            if state.get(id) == Some(&value) {
-                return;
-            }
-            state.insert(id.to_string(), value.clone());
-        }
-        let _ = self.app.emit(UPDATE_EVENT, Update { id, data: &value });
+        let Some(update) = self.state.publish(id, data) else {
+            return;
+        };
+        let _ = self.app.emit(
+            UPDATE_EVENT,
+            Update {
+                id: &update.id,
+                data: &update.data,
+            },
+        );
     }
 
     /// Fire-and-forget event for high-frequency data that should not be cached
@@ -56,6 +57,6 @@ impl Hub {
     }
 
     pub fn snapshot(&self) -> HashMap<String, Value> {
-        self.state.lock().unwrap().clone()
+        self.state.snapshot().providers
     }
 }

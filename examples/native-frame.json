@@ -1,5 +1,16 @@
 {
-	"title": "Music · Northern Sky",
-	"detail": "Aurora · Playing",
-	"accent_rgb": 14008319
+  "activities": {
+    "items": [
+      {
+        "title": "Build finished",
+        "subtitle": "Projected from the activities Provider state",
+        "color": "#30D158"
+      }
+    ]
+  },
+  "music": {
+    "playing": false,
+    "title": "",
+    "artist": ""
+  }
 }

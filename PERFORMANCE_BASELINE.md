@@ -24,6 +24,13 @@ This is an actual host snapshot collected during the initial audit. The Island a
 
 These entries are missing measurements, not zeroes. A comparable before/after benchmark is still required with the stable UI and native host running side by side, under identical states.
 
+## Native proof validation
+
+- `native-core` unit tests, `native-preview` Clippy, unit tests and a Windows GNU-target debug build completed successfully with Rust 1.98.1 and the temporary portable toolchain.
+- A short preview launch reported a live top-level native window. The observed `msedgewebview2` count remained zero during that isolated launch.
+- The preview process remained alive and reported a native window handle. The desktop automation inventory did not enumerate that window, so no screenshot or visual-parity result is claimed.
+- These checks do not validate the Tauri application link, real Provider integration, Direct2D/DirectWrite, dynamic DPI behavior, GPU usage, or native-only process-tree behavior. No performance comparison was measured.
+
 ## Measured risks
 
 - The local Codex sessions directory contains a rollout JSONL file of **1,095,864,443 bytes**. The file was inspected by metadata only. The old `read_to_end` path could allocate approximately that pending range on first scan. The working-tree change limits a scan to 8 MiB total, 2 MiB per file, uses a 64 KiB buffer, and caps a partial JSONL record at 8 MiB. Backlog is processed over later scans rather than in one long synchronous pass.
