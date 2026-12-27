@@ -3,7 +3,9 @@
 
 use std::time::Duration;
 
-use windows::Win32::System::Power::{GetSystemPowerStatus, SYSTEM_POWER_STATUS};
+mod source;
+pub use source::present;
+pub(crate) use source::read;
 
 use super::{Activities, Activity, GREEN, ORANGE, RED};
 use crate::i18n;
@@ -30,24 +32,6 @@ pub fn watch(activities: Activities) {
         }
         std::thread::sleep(POLL);
     }
-}
-
-/// The machine has a system battery (laptops, tablets).
-pub fn present() -> bool {
-    let mut status = SYSTEM_POWER_STATUS::default();
-    // 128 = no system battery; if the call fails, assume there is one.
-    unsafe { GetSystemPowerStatus(&mut status).is_err() || status.BatteryFlag & 128 == 0 }
-}
-
-/// `(on AC power, battery %)`, or `None` on a desktop without a battery.
-pub(crate) fn read() -> Option<(bool, u8)> {
-    let mut status = SYSTEM_POWER_STATUS::default();
-    unsafe { GetSystemPowerStatus(&mut status).ok()? };
-    // 128 = no system battery, 255 = unknown percentage.
-    if status.BatteryFlag & 128 != 0 || status.BatteryLifePercent > 100 {
-        return None;
-    }
-    Some((status.ACLineStatus == 1, status.BatteryLifePercent))
 }
 
 /// The lowest low-battery threshold crossed going from `before` to `now`, if any.

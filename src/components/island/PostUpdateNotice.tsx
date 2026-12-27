@@ -8,6 +8,16 @@ const NOTICE_MS = 10_000;
 // Add the next version's localized highlights here before its release. Do not
 // show a different release's summary when the running version has no entry.
 const summaries: Readonly<Record<string, { en: readonly string[]; zh: readonly string[] }>> = {
+	"0.9.85": {
+		zh: [
+			"新配置默认启用展开面板自适应尺寸，并可按模块分别独立调整宽度和高度，同时保留已有自定义设置。",
+			"修复课表助手和番茄钟自动弹出时的底部黑边，并避免手动操作期间重复触发自动收起或连续提醒互相取消。",
+		],
+		en: [
+			"Adaptive expanded-panel sizing is now enabled by default for new profiles with independent per-module width and height overrides, while preserving existing custom sizes.",
+			"Fixed extra bottom space on auto-expanded Class Timetable and Pomodoro popups, and prevented premature auto-dismissals or consecutive alerts cancelling each other.",
+		],
+	},
 	"0.9.84": {
 		zh: ["在外观中为每个模块单独设置展开宽高，调整时直接在桌面灵动岛查看效果。"],
 		en: ["Set width and height per module in Appearance and see changes live on your desktop island."],

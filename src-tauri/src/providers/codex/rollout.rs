@@ -121,7 +121,6 @@ pub fn scan_loop(hub: Arc<Hub>) {
     let mut files: HashMap<PathBuf, FileState> = HashMap::new();
     let mut totals = Totals::new(Local::now().date_naive());
     let mut limits: Option<Limits> = None;
-    let mut scan_cursor = 0;
 
     let mut account = super::account::Refresh::default();
     loop {
@@ -130,53 +129,38 @@ pub fn scan_loop(hub: Arc<Hub>) {
             // New day: the window moves, so recount it from scratch.
             files.clear();
             totals = Totals::new(today);
-            scan_cursor = 0;
         }
         let horizon = midnight_ms(totals.first_day);
         let home = codex_home();
 
         let mut paths = Vec::new();
         collect_rollouts(&home.join("sessions"), 0, &mut paths);
-        paths.sort();
-        if !paths.is_empty() {
-            scan_cursor %= paths.len();
-            let start = scan_cursor;
-            let mut budget = MAX_ROLLOUT_BYTES_PER_SCAN;
-            for step in 0..paths.len() {
-                if budget == 0 {
-                    break;
-                }
-                let path = &paths[(start + step) % paths.len()];
-                let Ok(meta) = std::fs::metadata(path) else {
-                    continue;
-                };
-                let mtime = meta
-                    .modified()
-                    .ok()
-                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
-                    .map(|d| d.as_millis() as u64)
-                    .unwrap_or(0);
-                if mtime < horizon {
-                    continue;
-                }
-                let st = files.entry(path.clone()).or_default();
-                if meta.len() < st.offset {
-                    *st = FileState::default(); // rewritten
-                }
-                if meta.len() > st.offset {
-                    let file_budget = budget.min(MAX_ROLLOUT_BYTES_PER_FILE_SCAN);
-                    budget = budget.saturating_sub(read_new_lines(
-                        path,
-                        st,
-                        &mut totals,
-                        &mut limits,
-                        file_budget,
-                    ));
-                }
+        paths.sort_unstable();
+        // Freeze each pass at the observed EOF. A writer cannot starve other
+        // sessions, or keep the first complete usage snapshot from publishing.
+        let mut backlog = VecDeque::new();
+        for path in paths {
+            let Ok(meta) = std::fs::metadata(&path) else {
+                continue;
+            };
+            let mtime = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .map(|d| d.as_millis() as u64)
+                .unwrap_or(0);
+            if mtime < horizon {
+                continue;
             }
-            scan_cursor = (start + 1) % paths.len();
+            let st = files.entry(path.clone()).or_default();
+            if meta.len() < st.offset {
+                *st = FileState::default();
+            }
+            if meta.len() > st.offset {
+                backlog.push_back((path, meta.len()));
+            }
         }
-
+        drain_backlog(backlog, &mut files, &mut totals, &mut limits);
         let now = now_ms();
         let current = account.current(&hub, now, limits.as_ref());
         let sessions = sessions(&mut files, now);
@@ -195,6 +179,33 @@ pub fn scan_loop(hub: Arc<Hub>) {
         };
         super::publish_rollout(state);
         std::thread::sleep(SCAN_EVERY);
+    }
+}
+
+fn drain_backlog(
+    mut pending: VecDeque<(PathBuf, u64)>,
+    files: &mut HashMap<PathBuf, FileState>,
+    totals: &mut Totals,
+    limits: &mut Option<Limits>,
+) {
+    let mut budget = MAX_ROLLOUT_BYTES_PER_SCAN;
+    while let Some((path, end)) = pending.pop_front() {
+        let st = files.entry(path.clone()).or_default();
+        let remaining = end.saturating_sub(st.offset);
+        let cap = remaining.min(budget.min(MAX_ROLLOUT_BYTES_PER_FILE_SCAN) as u64) as usize;
+        if cap == 0 {
+            continue;
+        }
+        let count = read_new_lines(&path, st, totals, limits, cap);
+        // A truncated, locked or removed file is retried by the next normal scan.
+        if count == cap && st.offset < end {
+            pending.push_back((path, end));
+        }
+        budget -= count;
+        if budget == 0 {
+            std::thread::yield_now();
+            budget = MAX_ROLLOUT_BYTES_PER_SCAN;
+        }
     }
 }
 
@@ -675,6 +686,36 @@ mod tests {
         assert_eq!(st.session.id, "after-oversize");
         assert!(!st.dropping_oversized_line);
         assert!(st.pending_line.is_empty());
+    }
+
+    #[test]
+    fn catch_up_stops_at_snapshot_eof_and_resumes_without_double_counting() {
+        let path =
+            std::env::temp_dir().join(format!("island-backlog-{}.jsonl", std::process::id()));
+        let mut bytes = vec![b' '; MAX_ROLLOUT_BYTES_PER_SCAN + 42];
+        bytes.push(b'\n');
+        let event = format!("{}\n", line("event_msg", json!({"type":"task_complete"})));
+        bytes.extend_from_slice(event.as_bytes());
+        let boundary = bytes.len() as u64;
+        bytes.extend_from_slice(event.as_bytes());
+        std::fs::write(&path, &bytes).unwrap();
+        let mut files = HashMap::new();
+        let mut totals = Totals::new(Local::now().date_naive());
+        for (end, expected) in [
+            (boundary, 1),
+            (bytes.len() as u64, 2),
+            (bytes.len() as u64, 2),
+        ] {
+            drain_backlog(
+                VecDeque::from([(path.clone(), end)]),
+                &mut files,
+                &mut totals,
+                &mut None,
+            );
+            assert_eq!(files[&path].offset, end);
+            assert_eq!(totals.daily[DAYS - 1].1, expected);
+        }
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]

@@ -750,7 +750,7 @@
     },
     adaptiveWidth: {
       label: "Adaptive expanded width",
-      desc: "Fit the expanded island to the active panel's requested width, up to your configured maximum.",
+      desc: "Fit automatic widths to content up to your configured maximum. Custom module widths and heights still apply when off.",
     },
     advanced: "Advanced settings",
     restoreIslandSizes: "Restore default island sizes",

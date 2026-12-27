@@ -28,7 +28,7 @@ These entries are missing measurements, not zeroes. A comparable before/after be
 
 - `native-core` unit tests, `native-preview` Clippy, unit tests and a Windows GNU-target debug build completed successfully with Rust 1.98.1 and the temporary portable toolchain.
 - A short preview launch reported a live top-level native window. The observed `msedgewebview2` count remained zero during that isolated launch.
-- The preview process remained alive and reported a native window handle. The desktop automation inventory did not enumerate that window, so no screenshot or visual-parity result is claimed.
+- The initial preview process remained alive and reported a native window handle. The desktop automation inventory did not enumerate that window, so no screenshot or visual-parity result is claimed.
 - These checks do not validate the Tauri application link, real Provider integration, Direct2D/DirectWrite, dynamic DPI behavior, GPU usage, or native-only process-tree behavior. No performance comparison was measured.
 
 ## Measured risks
@@ -40,3 +40,34 @@ These entries are missing measurements, not zeroes. A comparable before/after be
 ## Next reproducible capture
 
 Before optimizing, add process-tree sampling for the stable executable and its WebView2 children, then capture idle, compact, music, AI-agent and expanded states. Record a cold launch peak and a continuous run of at least 30 minutes. GPU and VRAM need a supported counter or ETW trace. Do not claim per-plugin attribution unless the architecture adds a real process or instrumentation boundary.
+
+## Windows GUI preview with live power data
+
+The optimized GNU binary measured 1,605,096 bytes. After a one-second warm-up the process CPU counter advanced by 0 ms over 10.008 seconds (below sampling resolution). The final sample showed 9,228,288 working-set bytes, 1,658,880 private bytes, 92 handles and 4 threads. The direct child list was empty and no WebView module was observed at the sample point. This short isolated test cannot establish long-run usage, transient child creation or full-app savings.
+
+## Follow-up sample of installed v0.9.84
+
+The initial restricted process inventory missed an installed instance. A subsequent Windows process-tree query found the running v0.9.84 host and six WebView2 descendants. The session was uncontrolled, with development builds in progress. Over 10.0109 seconds, sampled CPU time and final memory counters were as follows.
+
+| Group | CPU time (ms) | Working set (bytes) | Private bytes | Threads | Handles |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Host | 1125 | 40419328 | 49868800 | 77 | 818 |
+| WebView2 descendants | 7578.125 | 317116416 | 309067776 | 173 | 3080 |
+| Sum | 8703.125 | 357535744 | 358936576 | 250 | 3898 |
+
+Summed working sets can count shared pages more than once. Two WebView2 descendants accounted for all observed child CPU time. The sample does not identify their roles or establish an idle baseline. The standalone battery window lacks most features of the running product. Comparing these figures as a percentage improvement would be misleading.
+
+## Native compact media and battery build
+
+Release executable size 1,876,657 bytes. Windows reported 192 DPI. Each process settled for two seconds before a four-second CPU sample. DWM supplied physical window bounds. Both snapshots had nine threads, no WebView modules and no direct children.
+
+| Mode and logical size | Physical bounds | Private bytes | Working set bytes | CPU time delta ms |
+| --- | --- | ---: | ---: | ---: |
+| Floating right 230 × 22, offset 14 | 2396,28 to 2856,72 | 2641920 | 17207296 | 0 |
+| Notch body 300 × 42 plus ears | 1118,0 to 1762,84 | 2646016 | 17371136 | 0 |
+
+Zero means no change at process counter resolution. These short observations do not establish long-term idle usage, GPU cost or equivalence with the stable app. No music playback workload was controlled.
+
+## Opt-in inline monitor sample
+
+With --system-monitor the test executable was 1,888,297 bytes. Both physical bounds matched the table above. Over a separate ten-second interval after two seconds of startup, both processes showed 6 GDI objects at each endpoint, 9 threads, no child processes or WebView modules at capture, and a CPU counter delta of 0 ms. Floating private bytes were 8,679,424 and working set 23,388,160. Notch private bytes were 8,314,880 and working set 23,433,216. These samples include PDH startup and do not isolate its cost from other activity.

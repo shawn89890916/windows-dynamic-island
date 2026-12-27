@@ -10,7 +10,7 @@ use std::{fs, path::Path};
 use island_native_core::NativeFrame;
 use serde_json::Value;
 
-pub fn run_from_path(path: Option<&Path>) -> Result<(), String> {
+pub fn run_from_path(path: Option<&Path>, layout: crate::layout::Layout) -> Result<(), String> {
     let frame = match path {
         Some(path) => {
             const MAX_SNAPSHOT_BYTES: u64 = 1024 * 1024;
@@ -34,11 +34,11 @@ pub fn run_from_path(path: Option<&Path>) -> Result<(), String> {
     };
 
     #[cfg(windows)]
-    return win32::run(frame);
+    return win32::run(frame, path.is_none(), layout);
 
     #[cfg(not(windows))]
     {
-        let _ = frame;
+        let _ = (frame, notch);
         Err("the native island preview is Windows-only".to_owned())
     }
 }
@@ -46,6 +46,7 @@ pub fn run_from_path(path: Option<&Path>) -> Result<(), String> {
 #[cfg(windows)]
 mod win32 {
     use super::NativeFrame;
+    use crate::layout::Layout;
     use std::{cell::RefCell, ffi::c_void, ptr};
 
     type Hwnd = *mut c_void;
@@ -130,19 +131,22 @@ mod win32 {
         fn BeginPaint(hwnd: Hwnd, paint: *mut PaintStruct) -> Hdc;
         fn EndPaint(hwnd: Hwnd, paint: *const PaintStruct) -> i32;
         fn GetClientRect(hwnd: Hwnd, rect: *mut Rect) -> i32;
+        fn InvalidateRect(hwnd: Hwnd, rect: *const Rect, erase: i32) -> i32;
         fn PostQuitMessage(exit_code: i32);
         fn DestroyWindow(hwnd: Hwnd) -> i32;
+        fn SetTimer(hwnd: Hwnd, id: usize, ms: u32, callback: *const c_void) -> usize;
         fn ShowWindow(hwnd: Hwnd, command: i32) -> i32;
         fn UpdateWindow(hwnd: Hwnd) -> i32;
         fn SetLayeredWindowAttributes(hwnd: Hwnd, color_key: u32, alpha: u8, flags: u32) -> i32;
         fn GetModuleHandleW(name: *const u16) -> Hinstance;
-        fn GetSystemMetrics(index: i32) -> i32;
-        fn GetDpiForSystem() -> u32;
+        fn SetWindowPos(hwnd: Hwnd, after: Hwnd, x: i32, y: i32, w: i32, h: i32, flags: u32)
+        -> i32;
         fn SetProcessDpiAwarenessContext(context: *mut c_void) -> i32;
     }
 
     #[link(name = "gdi32")]
     unsafe extern "system" {
+        fn AngleArc(dc: Hdc, x: i32, y: i32, r: u32, start: f32, sweep: f32) -> i32;
         fn CreateSolidBrush(color: u32) -> Hbrush;
         fn CreatePen(style: i32, width: i32, color: u32) -> Hgdobj;
         fn CreateFontW(
@@ -166,6 +170,12 @@ mod win32 {
         fn SetBkMode(dc: Hdc, mode: i32) -> i32;
         fn SetTextColor(dc: Hdc, color: u32) -> u32;
         fn FillRect(dc: Hdc, rect: *const Rect, brush: Hbrush) -> i32;
+        fn PolyBezierTo(dc: Hdc, points: *const Point, count: u32) -> i32;
+        fn BeginPath(dc: Hdc) -> i32;
+        fn EndPath(dc: Hdc) -> i32;
+        fn FillPath(dc: Hdc) -> i32;
+        fn MoveToEx(dc: Hdc, x: i32, y: i32, previous: *mut Point) -> i32;
+        fn LineTo(dc: Hdc, x: i32, y: i32) -> i32;
         fn RoundRect(
             dc: Hdc,
             left: i32,
@@ -202,22 +212,85 @@ mod win32 {
     const DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2: isize = -4;
 
     struct State {
+        layout: Layout,
+        fonts: Fonts,
+        media: Option<crate::media::Media>,
+        monitor: Option<crate::monitor::Monitor>,
         frame: NativeFrame,
         black: Hbrush,
         transparent: Hbrush,
+    }
+    struct Fonts {
         border: Hgdobj,
         title_font: Hgdobj,
         detail_font: Hgdobj,
     }
 
-    // A Win32 window procedure is called on the thread that owns the window.
-    // Keeping GDI handles in thread-local state avoids asserting that raw
-    // handles are safe to share between arbitrary threads.
-    thread_local! {
-        static STATE: RefCell<Option<State>> = const { RefCell::new(None) };
+    impl Fonts {
+        unsafe fn new(dpi: u32, height: u32, notch: bool) -> Self {
+            unsafe {
+                let face = wide("Segoe UI");
+                let dpi = dpi as f64 / 96.;
+                let scale = dpi.min(height as f64 / if notch { 32. } else { 20. });
+                let font = |size: f64, weight| {
+                    CreateFontW(
+                        (-size * scale).round() as i32,
+                        0,
+                        0,
+                        0,
+                        weight,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        0,
+                        CLEAR_TYPE_QUALITY,
+                        0,
+                        face.as_ptr(),
+                    )
+                };
+                Self {
+                    border: CreatePen(PS_SOLID, dpi.round().max(1.) as i32, 0x00292929),
+                    title_font: font(14., FW_SEMIBOLD),
+                    detail_font: font(11., 400),
+                }
+            }
+        }
     }
-
-    pub fn run(frame: NativeFrame) -> Result<(), String> {
+    impl Drop for Fonts {
+        fn drop(&mut self) {
+            unsafe {
+                DeleteObject(self.title_font);
+                DeleteObject(self.detail_font);
+                DeleteObject(self.border);
+            }
+        }
+    }
+    thread_local! {static STATE:RefCell<Option<State>>=const{RefCell::new(None)};}
+    fn power_frame() -> NativeFrame {
+        match crate::battery::read() {
+            Some((plugged, percent)) => NativeFrame {
+                title: format!("{percent}%"),
+                detail: if plugged { "AC power" } else { "Battery" }.into(),
+                accent_rgb: if plugged {
+                    0x30D158
+                } else if percent <= 10 {
+                    0xFF453A
+                } else if percent <= 20 {
+                    0xFF9F0A
+                } else {
+                    0xFFFFFF
+                },
+            },
+            None => NativeFrame {
+                title: "Island for Windows".into(),
+                detail: String::new(),
+                accent_rgb: 0xFFFFFF,
+            },
+        }
+    }
+    pub fn run(frame: NativeFrame, live: bool, layout: Layout) -> Result<(), String> {
         unsafe {
             let _ = SetProcessDpiAwarenessContext(
                 DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2 as *mut c_void,
@@ -244,70 +317,41 @@ mod win32 {
                 return Err("RegisterClassW failed".to_owned());
             }
 
-            let dpi = GetDpiForSystem().max(96) as f64 / 96.0;
-            let width = (520.0 * dpi).round() as i32;
-            let height = (64.0 * dpi).round() as i32;
-            let x = (GetSystemMetrics(0) - width) / 2;
-            let y = (12.0 * dpi).round() as i32;
+            let (p, dpi) = layout.resolve().ok_or("No valid display")?;
             let title = wide("Island native compact proof");
             let hwnd = CreateWindowExW(
                 WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
                 class_name.as_ptr(),
                 title.as_ptr(),
                 WS_POPUP,
-                x,
-                y,
-                width,
-                height,
+                p.left,
+                p.top,
+                p.width as i32,
+                p.height as i32,
                 ptr::null_mut(),
                 ptr::null_mut(),
                 instance,
                 ptr::null_mut(),
             );
             if hwnd.is_null() {
-                return Err("CreateWindowExW failed".to_owned());
+                return Err("CreateWindowExW failed".into());
             }
-
-            let face = wide("Segoe UI");
-            let detail_face = wide("Segoe UI");
             let state = State {
-                frame,
+                layout,
+                fonts: Fonts::new(dpi, p.height, layout.notch),
+                monitor: if live && layout.monitor {
+                    crate::monitor::Monitor::new()
+                } else {
+                    None
+                },
+                media: live.then(|| crate::media::Media::start(hwnd as isize)),
+                frame: if live { power_frame() } else { frame },
                 black: CreateSolidBrush(0),
-                transparent: CreateSolidBrush(0x00FF_00FF),
-                border: CreatePen(PS_SOLID, dpi.max(1.0).round() as i32, 0x0029_2929),
-                title_font: CreateFontW(
-                    (-20.0 * dpi).round() as i32,
-                    0,
-                    0,
-                    0,
-                    FW_SEMIBOLD,
-                    0,
-                    0,
-                    0,
-                    1,
-                    0,
-                    0,
-                    CLEAR_TYPE_QUALITY,
-                    0,
-                    face.as_ptr(),
-                ),
-                detail_font: CreateFontW(
-                    (-12.0 * dpi).round() as i32,
-                    0,
-                    0,
-                    0,
-                    400,
-                    0,
-                    0,
-                    0,
-                    1,
-                    0,
-                    0,
-                    CLEAR_TYPE_QUALITY,
-                    0,
-                    detail_face.as_ptr(),
-                ),
+                transparent: CreateSolidBrush(0x00FF00FF),
             };
+            if state.monitor.is_some() {
+                SetTimer(hwnd, 1, 1000, ptr::null());
+            }
             STATE.with(|cell| *cell.borrow_mut() = Some(state));
             let _ = SetLayeredWindowAttributes(hwnd, 0x00FF_00FF, 255, LWA_COLORKEY);
             let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
@@ -334,9 +378,6 @@ mod win32 {
             if let Some(state) = state {
                 let _ = DeleteObject(state.black);
                 let _ = DeleteObject(state.transparent);
-                let _ = DeleteObject(state.border);
-                let _ = DeleteObject(state.title_font);
-                let _ = DeleteObject(state.detail_font);
             }
         }
         Ok(())
@@ -352,6 +393,67 @@ mod win32 {
         // the UI thread that created the preview window.
         unsafe {
             match message {
+                0x02E0 | 0x007E => {
+                    let layout = STATE.with(|cell| cell.borrow().as_ref().map(|s| s.layout));
+                    if let Some(layout) = layout
+                        && let Some((p, dpi)) = layout.resolve()
+                    {
+                        STATE.with(|cell| {
+                            if let Some(state) = cell.borrow_mut().as_mut() {
+                                state.fonts = Fonts::new(dpi, p.height, layout.notch);
+                            }
+                        });
+                        SetWindowPos(
+                            hwnd,
+                            ptr::null_mut(),
+                            p.left,
+                            p.top,
+                            p.width as i32,
+                            p.height as i32,
+                            0x0014,
+                        );
+                        InvalidateRect(hwnd, ptr::null(), 0);
+                    }
+                    0
+                }
+                // PBT_APMPOWERSTATUSCHANGE and PBT_APMRESUMEAUTOMATIC.
+                crate::media::UPDATE | 0x0218
+                    if message == crate::media::UPDATE || matches!(wparam, 0x000A | 0x0012) =>
+                {
+                    if STATE.with(|cell| {
+                        let mut state = cell.borrow_mut();
+                        let Some(state) = state.as_mut() else {
+                            return false;
+                        };
+                        let Some(media) = &state.media else {
+                            return false;
+                        };
+                        if message == 0x0218 && wparam == 0x0012 {
+                            media.refresh();
+                        }
+                        let next = media.frame().unwrap_or_else(power_frame);
+                        if next == state.frame {
+                            return false;
+                        }
+                        state.frame = next;
+                        true
+                    }) {
+                        InvalidateRect(hwnd, ptr::null(), 0);
+                    }
+                    1
+                }
+                0x0113 if wparam == 1 => {
+                    let changed = STATE.with(|cell| {
+                        cell.borrow_mut()
+                            .as_mut()
+                            .and_then(|s| s.monitor.as_mut())
+                            .is_some_and(crate::monitor::Monitor::sample)
+                    });
+                    if changed {
+                        InvalidateRect(hwnd, ptr::null(), 0);
+                    }
+                    0
+                }
                 WM_ERASEBKGND => 1,
                 WM_NCHITTEST => HTCLIENT,
                 WM_PAINT => {
@@ -369,11 +471,13 @@ mod win32 {
                     let snapshot = STATE.with(|cell| {
                         cell.borrow().as_ref().map(|state| {
                             (
+                                state.monitor.as_ref().and_then(|m| m.value),
+                                state.layout.notch,
                                 state.black,
                                 state.transparent,
-                                state.border,
-                                state.title_font,
-                                state.detail_font,
+                                state.fonts.border,
+                                state.fonts.title_font,
+                                state.fonts.detail_font,
                                 state.frame.title.clone(),
                                 state.frame.detail.clone(),
                                 state.frame.accent_rgb,
@@ -381,6 +485,8 @@ mod win32 {
                         })
                     });
                     if let Some((
+                        monitor,
+                        notch,
                         black,
                         transparent,
                         border,
@@ -395,22 +501,130 @@ mod win32 {
                         let old_brush = SelectObject(dc, black);
                         let old_pen = SelectObject(dc, border);
                         let diameter = (rect.bottom - rect.top).max(1);
-                        let _ = RoundRect(
-                            dc,
-                            rect.left,
-                            rect.top,
-                            rect.right,
-                            rect.bottom,
-                            diameter,
-                            diameter,
-                        );
+                        if notch {
+                            let w = rect.right;
+                            let h = rect.bottom;
+                            let ear = ((h * 10 + 19) / 38).min(w / 4);
+                            let r = (h / 2).min((w / 2 - ear).max(0));
+                            let curve = |coords: [(i32, i32); 3]| {
+                                let points = coords.map(|(x, y)| Point { x, y });
+                                PolyBezierTo(dc, points.as_ptr(), 3)
+                            };
+                            // Cubic approximation of four quarter circles. The top
+                            // two are concave and meet the screen edge tangentially.
+                            let a = (ear * 5523 + 5000) / 10000;
+                            let b = (r * 5523 + 5000) / 10000;
+                            BeginPath(dc);
+                            MoveToEx(dc, 0, 0, ptr::null_mut());
+                            curve([(a, 0), (ear, ear - a), (ear, ear)]);
+                            LineTo(dc, ear, h - r);
+                            curve([(ear, h - r + b), (ear + r - b, h), (ear + r, h)]);
+                            LineTo(dc, w - ear - r, h);
+                            curve([(w - ear - r + b, h), (w - ear, h - r + b), (w - ear, h - r)]);
+                            LineTo(dc, w - ear, ear);
+                            curve([(w - ear, ear - a), (w - a, 0), (w, 0)]);
+                            LineTo(dc, 0, 0);
+                            EndPath(dc);
+                            FillPath(dc);
+                            rect.left += ear;
+                            rect.right -= ear;
+                        } else {
+                            let _ = RoundRect(
+                                dc,
+                                rect.left,
+                                rect.top,
+                                rect.right,
+                                rect.bottom,
+                                diameter,
+                                diameter,
+                            );
+                        }
                         let _ = SelectObject(dc, old_pen);
                         let _ = SelectObject(dc, old_brush);
                         let _ = SetBkMode(dc, TRANSPARENT);
 
+                        let inset = (diameter / 2).min(rect.right / 4);
+                        rect.left += inset;
+                        if let Some((cpu, memory)) = monitor {
+                            let size = diameter.min((rect.right - 2 * inset) / 2);
+                            let x = rect.left + size / 2;
+                            let y = diameter / 2;
+                            let scale = |n: i32| (n * size + 19) / 38;
+                            let radius = scale(15);
+                            let ring = |color, width, r: i32, sweep| {
+                                let pen = CreatePen(PS_SOLID, width, color);
+                                let old = SelectObject(dc, pen);
+                                MoveToEx(dc, x, y - r, ptr::null_mut());
+                                AngleArc(dc, x, y, r as u32, 90., sweep);
+                                SelectObject(dc, old);
+                                DeleteObject(pen);
+                            };
+                            ring(0x001F1F1F, scale(3).max(1), radius, -360.);
+                            if cpu > 0 {
+                                ring(
+                                    rgb_to_colorref(crate::monitor::color(cpu)),
+                                    scale(3).max(1),
+                                    radius,
+                                    -3.6 * cpu as f32,
+                                );
+                            }
+                            if let Some(mem) = memory {
+                                let dot = |r: i32, color| {
+                                    let pen = CreatePen(PS_SOLID, 2 * r, color);
+                                    let old = SelectObject(dc, pen);
+                                    let d = size / 4;
+                                    MoveToEx(dc, x + d, y + d, ptr::null_mut());
+                                    LineTo(dc, x + d + 1, y + d);
+                                    SelectObject(dc, old);
+                                    DeleteObject(pen);
+                                };
+                                dot(scale(5).max(2), 0);
+                                dot(scale(4).max(1), rgb_to_colorref(crate::monitor::color(mem)));
+                            }
+                            let font = CreateFontW(
+                                -scale(if cpu == 100 { 10 } else { 11 }),
+                                0,
+                                0,
+                                0,
+                                700,
+                                0,
+                                0,
+                                0,
+                                1,
+                                0,
+                                0,
+                                CLEAR_TYPE_QUALITY,
+                                0,
+                                wide("Segoe UI").as_ptr(),
+                            );
+                            let old = SelectObject(dc, font);
+                            SetTextColor(dc, 0xffffff);
+                            let mut box_rect = Rect {
+                                left: x - radius,
+                                top: y - radius,
+                                right: x + radius,
+                                bottom: y + radius,
+                            };
+                            DrawTextW(
+                                dc,
+                                wide(&cpu.to_string()).as_ptr(),
+                                -1,
+                                &mut box_rect,
+                                DT_SINGLELINE | DT_VCENTER | DT_CENTER,
+                            );
+                            SelectObject(dc, old);
+                            DeleteObject(font);
+                            rect.left += size;
+                        }
+                        rect.right -= inset;
+                        let title = if !notch && !detail.is_empty() {
+                            format!("{title} · {detail}")
+                        } else {
+                            title
+                        };
                         let mut title_rect = rect;
                         let mut detail_rect = rect;
-                        let has_detail = !detail.is_empty();
+                        let has_detail = notch && !detail.is_empty();
                         if has_detail {
                             title_rect.bottom = rect.top + (rect.bottom - rect.top) * 3 / 5;
                             detail_rect.top = title_rect.bottom - 2;
@@ -423,7 +637,7 @@ mod win32 {
                             title_text.as_ptr(),
                             -1,
                             &mut title_rect,
-                            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
+                            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | 0x8000,
                         );
                         if has_detail {
                             let _ = SelectObject(dc, detail_font);
@@ -434,7 +648,7 @@ mod win32 {
                                 detail_text.as_ptr(),
                                 -1,
                                 &mut detail_rect,
-                                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX,
+                                DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | 0x8000,
                             );
                         }
                         let _ = SelectObject(dc, old_font);

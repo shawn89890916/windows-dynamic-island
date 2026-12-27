@@ -69,7 +69,7 @@ test("respects adaptive limits for 0.9.77 music and monitor panels", () => {
 	const width = SPECIAL_PANEL_PRESETS.music.width;
 	expect(readExpandedPanelWidth(on, width)).toBe(520);
 	expect(readExpandedPanelWidth({ ...on, [panelWidthSetting.key]: 480 }, width)).toBe(480);
-	expect(readExpandedPanelWidth({}, width)).toBe(600);
+	expect(readExpandedPanelWidth({ [generalSettings.adaptiveWidth.key]: false }, width)).toBe(600);
 	expect(SPECIAL_PANEL_PRESETS["music-preview"].width).toBe(440);
 	expect(PANEL_PRESETS[panelPresetFor("monitor")].width).toBe(560);
 	expect(panelPresetFor("monitor", true)).toBe("compact");

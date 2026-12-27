@@ -11,6 +11,17 @@ fn main() {
             .expect("Python 3 is required to stage release-pinned standalone wardrobe assets");
         assert!(ok.success(), "Could not stage verified offline photo DIY assets");
     }
+    // Tauri embeds app.manifest only in binary targets. GNU lib tests use
+    // GCC's default manifest and otherwise fail to import TaskDialogIndirect.
+    // Only the isolated GNU test script supplies a replacement object path.
+    println!("cargo:rerun-if-env-changed=ISLAND_GNU_TEST_MANIFEST_DIR");
+    if std::env::var("TARGET").as_deref() == Ok("x86_64-pc-windows-gnu")
+        && let Some(dir) = std::env::var_os("ISLAND_GNU_TEST_MANIFEST_DIR")
+    {
+        let dir = Path::new(&dir);
+        assert!(dir.join("default-manifest.o").is_file());
+        println!("cargo:rustc-link-arg=-B{}/", dir.display());
+    }
     embed_locales();
     embed_identifier();
     println!("cargo:rerun-if-changed=app.manifest");

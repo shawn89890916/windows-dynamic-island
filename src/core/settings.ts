@@ -68,12 +68,17 @@ export async function startSettings() {
 	started = true;
 	if (!isTauri) {
 		let stored: Values = {};
+		let fresh = true;
 		try {
-			stored = JSON.parse(localStorage.getItem(LOCAL_KEY) ?? "{}") ?? {};
+			const saved = localStorage.getItem(LOCAL_KEY);
+			fresh = saved === null;
+			stored = JSON.parse(saved ?? "{}") ?? {};
 		} catch {
 			stored = {};
 		}
 		values = migrateRetiredSettingsPreferences(stored);
+		const adaptive = generalSettings.adaptiveWidth.key;
+		if (!(adaptive in values)) values = { ...values, [adaptive]: fresh };
 		if (!(panelWidthSetting.key in values) && readPanelWidth(values) !== EXPANDED_WIDTH)
 			values = { ...values, [panelWidthSetting.key]: readPanelWidth(values) };
 		// Match the native migration when opening an older browser fixture.
@@ -203,7 +208,7 @@ export const generalSettings = {
 		key: "island.adaptiveWidth",
 		label: "settings.adaptiveWidth.label",
 		description: "settings.adaptiveWidth.desc",
-		default: false,
+		default: true,
 	} satisfies SettingDef,
 	backgroundScanSpeed: {
 		key: "app.backgroundScanSpeed",

@@ -5,7 +5,14 @@ import { PANEL_PRESETS } from "./panelPresets";
 type Measure = (height: number | null) => void;
 export const PanelMeasurement = createContext<Measure | null>(null);
 
-export function usePanelHeight(key: string | null, fallback: number, capPercent: number) {
+export function measuredHeight(natural: number | null, fallback: number, capPercent: number, popup: boolean) {
+	const scaled = (fallback * capPercent) / 100;
+	if (natural === null) return popup ? scaled : Math.max(116, Math.ceil(scaled));
+	const cap = (PANEL_PRESETS.spacious.height * capPercent) / 100;
+	return Math.max(popup ? 64 : 116, Math.ceil(Math.min(natural, cap)));
+}
+
+export function usePanelHeight(key: string | null, fallback: number, capPercent: number, popup = false) {
 	const [sample, setSample] = useState<{ key: string | null; height: number | null }>();
 	const report = useCallback(
 		(height: number | null) => {
@@ -15,11 +22,7 @@ export function usePanelHeight(key: string | null, fallback: number, capPercent:
 		[key],
 	);
 	const natural = key && sample?.key === key ? sample.height : null;
-	const height =
-		natural === null
-			? (fallback * capPercent) / 100
-			: Math.min(natural, (PANEL_PRESETS.spacious.height * capPercent) / 100);
-	return { report, height: Math.max(116, Math.ceil(height)) };
+	return { report, height: measuredHeight(natural, fallback, capPercent, popup) };
 }
 
 function Body({ children }: { children: ReactNode }) {
@@ -29,7 +32,7 @@ function Body({ children }: { children: ReactNode }) {
 	useLayoutEffect(() => {
 		const el = body.current;
 		if (!el || !report || !present) return;
-		const shell = el.closest<HTMLElement>(".island-panel-shell");
+		const shell = el.closest<HTMLElement>(".island-panel-shell, [data-island-standalone-panel]");
 		if (!shell) return;
 		const nav = shell.querySelector<HTMLElement>("[data-panel-nav]");
 		let timer = 0;
@@ -38,9 +41,10 @@ function Body({ children }: { children: ReactNode }) {
 			// A fill widget sizes itself to the host. Never feed its animated height back to the shell.
 			const fill = el.matches(":has(> :is([data-panel-fill], .h-full))");
 			if (fill && previous === null) return;
+			const style = getComputedStyle(shell);
 			const next = fill
 				? null
-				: el.offsetHeight + (nav?.offsetHeight ?? 0) + parseFloat(getComputedStyle(shell).paddingTop) * 2;
+				: el.offsetHeight + (nav?.offsetHeight ?? 0) + parseFloat(style.paddingTop) + parseFloat(style.paddingBottom);
 			if (next === previous) return;
 			const first = previous === undefined;
 			previous = next;
