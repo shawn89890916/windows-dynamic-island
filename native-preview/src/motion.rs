@@ -109,6 +109,10 @@ impl Motion {
         }
     }
     fn pointer(&mut self) {
+        if crate::native_shell::panel_active() {
+            self.prev = None;
+            return;
+        }
         let mut point = POINT::default();
         if unsafe { GetCursorPos(&mut point) }.is_err() {
             return;
@@ -272,30 +276,35 @@ impl Motion {
             };
             let visible_shift = dy.max(-offset);
             crate::native_shell::translate_content(self.hwnd.0, dy - visible_shift);
-            let _ = SetWindowPos(
-                self.hwnd,
-                None,
-                p.left,
-                p.top + visible_shift,
-                0,
-                0,
-                SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
-            );
+            if !crate::native_shell::panel_active() {
+                let _ = SetWindowPos(
+                    self.hwnd,
+                    None,
+                    p.left,
+                    p.top + visible_shift,
+                    0,
+                    0,
+                    SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE,
+                );
+            }
         }
         if self.y.moving() && !self.pending {
             self.pending = true;
-            let raw = self.hwnd.0 as usize;
-            windows_threading::submit(move || unsafe {
-                let failed = DwmFlush() < 0;
-                let _ = PostMessageW(
-                    Some(HWND(raw as *mut _)),
-                    TICK,
-                    windows::Win32::Foundation::WPARAM(failed as usize),
-                    Default::default(),
-                );
-            });
+            schedule_frame(self.hwnd, TICK);
         }
     }
+}
+pub fn schedule_frame(hwnd: HWND, message: u32) {
+    let raw = hwnd.0 as usize;
+    windows_threading::submit(move || unsafe {
+        let failed = DwmFlush() < 0;
+        let _ = PostMessageW(
+            Some(HWND(raw as *mut _)),
+            message,
+            windows::Win32::Foundation::WPARAM(failed as usize),
+            Default::default(),
+        );
+    });
 }
 impl Drop for Motion {
     fn drop(&mut self) {

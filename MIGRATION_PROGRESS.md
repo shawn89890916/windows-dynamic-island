@@ -40,7 +40,14 @@
 - [x] Extract the existing avoidance controller and geometry functions into native-core. The Tauri adapter retains its event emission and protection inputs.
 - [x] Port shell, expansion, collapse and avoidance spring constants. Analytical time sampling keeps position and velocity across retargets. Tests exercise reduced motion, simulated 60/120/144 Hz and pinned Notch recovery.
 - [x] Connect standalone opt-in raw mouse events to the shared avoidance controller and draw on compositor callbacks during motion. Use transparent hit testing while hidden. Clamp upward motion at the current display boundary and translate the remaining content within the HWND.
-- [ ] Verify physical pointer interactions, actual frame timing, stacked monitors, wake and display changes. Connect shortcut, reminder, multi-island and visibility policies. Only avoidance consumes the native springs so far.
+- [ ] Verify physical pointer interactions, actual frame timing, stacked monitors, wake and display changes. Connect shortcut, reminder, multi-island and visibility policies. Expansion and avoidance now consume the native springs.
+
+## Phase 3 — native controls
+
+- [x] Connect primary click and repeated interruption to compositor-driven size changes. Both modes use monitor-fitted endpoints and stable right or center alignment.
+- [x] Retain the paused SMTC session for the expanded panel. Route previous, toggle and next to the selected session on the Windows thread pool and disable unavailable actions.
+- [ ] Exercise transport with an actual controllable player. Port artwork, progress, volume, source controls, navigation and remaining modules. The current GDI layout is provisional.
+- [x] Regenerate the Cargo lockfile with Cargo metadata. The resulting blob matches the Windows Check job's requested ordering (2bddc6c). No dependency version changed.
 
 ## Release policy
 

@@ -71,3 +71,7 @@ Zero means no change at process counter resolution. These short observations do 
 ## Opt-in inline monitor sample
 
 With --system-monitor the test executable was 1,888,297 bytes. Both physical bounds matched the table above. Over a separate ten-second interval after two seconds of startup, both processes showed 6 GDI objects at each endpoint, 9 threads, no child processes or WebView modules at capture, and a CPU counter delta of 0 ms. Floating private bytes were 8,679,424 and working set 23,388,160. Notch private bytes were 8,314,880 and working set 23,433,216. These samples include PDH startup and do not isolate its cost from other activity.
+
+## Interrupted expansion test
+
+At 192 DPI, posted button messages to the test process alone. With avoidance and the inline monitor enabled, one expansion followed by 21 rapid reversals per mode restored the exact initial rectangle. The foreground HWND was unchanged between endpoints. The right-aligned window held x-right 2856 and top 28 at the measured endpoints. The attached window's sampled top stayed at 0. Expanded bounds were 1816,28 to 2856,540 and 892,0 to 1988,512 respectively. Each process started and ended the interaction sample with eight GDI objects. CPU time during the burst was 562.5 ms and 406.25 ms respectively. This test covers geometry and message handling only, without using a real player or physical pointer.

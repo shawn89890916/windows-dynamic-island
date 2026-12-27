@@ -58,12 +58,36 @@ impl Drop for Sources {
         }
     }
 }
+#[derive(Clone, Debug, PartialEq)]
+pub struct Track {
+    pub frame: NativeFrame,
+    pub playing: bool,
+    pub enabled: [bool; 3],
+    session: Session,
+}
+impl Track {
+    pub fn command(&self, index: usize) {
+        if !self.enabled.get(index).copied().unwrap_or(false) {
+            return;
+        }
+        let session = self.session.clone();
+        windows_threading::submit(move || {
+            let _apartment = Apartment::init();
+            let operation = match index {
+                0 => session.TrySkipPreviousAsync(),
+                1 => session.TryTogglePlayPauseAsync(),
+                _ => session.TrySkipNextAsync(),
+            };
+            let _ = operation.and_then(|op| op.join());
+        });
+    }
+}
 #[derive(Default)]
 struct Inbox {
     hwnd: isize,
     busy: bool,
     dirty: bool,
-    frame: Option<NativeFrame>,
+    frame: Option<Track>,
 }
 type Mail = Arc<Mutex<Inbox>>;
 pub struct Media {
@@ -85,7 +109,7 @@ impl Media {
     pub fn refresh(&self) {
         request(&Arc::downgrade(&self.mail), &Arc::downgrade(&self.sources));
     }
-    pub fn frame(&self) -> Option<NativeFrame> {
+    pub fn track(&self) -> Option<Track> {
         self.mail.lock().ok()?.frame.clone()
     }
 }
@@ -142,7 +166,7 @@ fn request(mail: &WeakInbox, sources: &WeakSources) {
         }
     });
 }
-fn read(mail: &Mail, sources: &Arc<Mutex<Option<Sources>>>) -> Option<NativeFrame> {
+fn read(mail: &Mail, sources: &Arc<Mutex<Option<Sources>>>) -> Option<Track> {
     let mut guard = sources.lock().ok()?;
     let inbox = Arc::downgrade(mail);
     let weak = Arc::downgrade(sources);
@@ -185,11 +209,13 @@ fn read(mail: &Mail, sources: &Arc<Mutex<Option<Sources>>>) -> Option<NativeFram
             });
         }
     }
-    let (music, true) = crate::session::select_track(
+    let (music, _) = crate::session::select_track(
         current,
         || Ok::<_, ()>(sessions),
-        |s, _| {
-            if s.GetPlaybackInfo().ok()?.PlaybackStatus().ok()? != Status::Playing {
+        |s, only_playing| {
+            let info = s.GetPlaybackInfo().ok()?;
+            let playing = info.PlaybackStatus().ok()? == Status::Playing;
+            if only_playing && !playing {
                 return None;
             }
             let properties = s.TryGetMediaPropertiesAsync().ok()?.join().ok()?;
@@ -198,12 +224,23 @@ fn read(mail: &Mail, sources: &Arc<Mutex<Option<Sources>>>) -> Option<NativeFram
                 return None;
             }
             let artist = properties.Artist().unwrap_or_default().to_string();
-            Some((NativeFrame::playing(title, artist), true))
+            let controls = info.Controls().ok()?;
+            let enabled = [
+                controls.IsPreviousEnabled().unwrap_or(false),
+                controls.IsPlayPauseToggleEnabled().unwrap_or(false),
+                controls.IsNextEnabled().unwrap_or(false),
+            ];
+            Some((
+                Track {
+                    frame: NativeFrame::playing(title, artist),
+                    playing,
+                    enabled,
+                    session: s.clone(),
+                },
+                playing,
+            ))
         },
     )
-    .ok()??
-    else {
-        return None;
-    };
+    .ok()??;
     Some(music)
 }

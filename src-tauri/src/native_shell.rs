@@ -6,7 +6,7 @@
 //! provider adapters are migrated in later phases.
 
 use std::{fs, path::Path};
-pub(crate) use win32::translate_content;
+pub(crate) use win32::{panel_active, translate_content};
 
 use island_native_core::NativeFrame;
 use serde_json::Value;
@@ -214,6 +214,8 @@ mod win32 {
     const DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2: isize = -4;
 
     struct State {
+        panel: crate::panel::Panel,
+        track: Option<crate::media::Track>,
         translation: i32,
         layout: Layout,
         fonts: Fonts,
@@ -227,6 +229,8 @@ mod win32 {
         border: Hgdobj,
         title_font: Hgdobj,
         detail_font: Hgdobj,
+        icon: Hgdobj,
+        heading: Hgdobj,
     }
 
     impl Fonts {
@@ -257,6 +261,23 @@ mod win32 {
                     border: CreatePen(PS_SOLID, dpi.round().max(1.) as i32, 0x00292929),
                     title_font: font(14., FW_SEMIBOLD),
                     detail_font: font(11., 400),
+                    heading: font(22., FW_SEMIBOLD),
+                    icon: CreateFontW(
+                        (-29. * dpi).round() as i32,
+                        0,
+                        0,
+                        0,
+                        400,
+                        0,
+                        0,
+                        0,
+                        1,
+                        0,
+                        0,
+                        CLEAR_TYPE_QUALITY,
+                        0,
+                        wide("Segoe MDL2 Assets").as_ptr(),
+                    ),
                 }
             }
         }
@@ -264,6 +285,8 @@ mod win32 {
     impl Drop for Fonts {
         fn drop(&mut self) {
             unsafe {
+                DeleteObject(self.icon);
+                DeleteObject(self.heading);
                 DeleteObject(self.title_font);
                 DeleteObject(self.detail_font);
                 DeleteObject(self.border);
@@ -340,6 +363,8 @@ mod win32 {
                 return Err("CreateWindowExW failed".into());
             }
             let state = State {
+                panel: crate::panel::Panel::new(layout, p, dpi),
+                track: None,
                 translation: 0,
                 layout,
                 fonts: Fonts::new(dpi, p.height, layout.notch),
@@ -405,6 +430,42 @@ mod win32 {
         Ok(())
     }
 
+    pub(crate) fn panel_active() -> bool {
+        STATE.with(|cell| cell.borrow().as_ref().is_some_and(|s| s.panel.active()))
+    }
+    unsafe fn redraw_panel(hwnd: Hwnd, failed: bool, tick: bool) {
+        unsafe {
+            let frame = STATE.with(|cell| {
+                let mut state = cell.borrow_mut();
+                let panel = &mut state.as_mut()?.panel;
+                if tick {
+                    panel.pending = false;
+                }
+                let (p, moving) = panel.step(failed);
+                let request = moving && !panel.pending;
+                panel.pending |= request;
+                Some((p, request))
+            });
+            if let Some((p, request)) = frame {
+                SetWindowPos(
+                    hwnd,
+                    ptr::null_mut(),
+                    p.left,
+                    p.top,
+                    p.width as i32,
+                    p.height as i32,
+                    0x0014,
+                );
+                InvalidateRect(hwnd, ptr::null(), 0);
+                if request {
+                    crate::motion::schedule_frame(
+                        windows::Win32::Foundation::HWND(hwnd),
+                        crate::panel::FRAME,
+                    );
+                }
+            }
+        }
+    }
     pub(crate) fn translate_content(hwnd: Hwnd, dy: i32) {
         let changed = STATE.with(|cell| {
             cell.borrow_mut()
@@ -427,6 +488,35 @@ mod win32 {
         // the UI thread that created the preview window.
         unsafe {
             match message {
+                crate::panel::FRAME => {
+                    redraw_panel(hwnd, wparam != 0, true);
+                    0
+                }
+                0x0202 => {
+                    let mut rect = Rect::default();
+                    GetClientRect(hwnd, &mut rect);
+                    let x = lparam as i16 as i32;
+                    let y = (lparam >> 16) as i16 as i32;
+                    let toggle = STATE.with(|cell| {
+                        let mut slot = cell.borrow_mut();
+                        let Some(s) = slot.as_mut() else { return false };
+                        let g = s.panel.geometry(rect.right, rect.bottom);
+                        if s.panel.open
+                            && g.visible
+                            && let Some(track) = &s.track
+                            && let Some(button) = g.hit(rect.right, rect.bottom, x, y)
+                        {
+                            track.command(button);
+                            return false;
+                        }
+                        s.panel.toggle();
+                        true
+                    });
+                    if toggle {
+                        redraw_panel(hwnd, false, false);
+                    }
+                    0
+                }
                 0x02E0 | 0x007E => {
                     let layout = STATE.with(|cell| cell.borrow().as_ref().map(|s| s.layout));
                     if let Some(layout) = layout
@@ -435,18 +525,12 @@ mod win32 {
                         STATE.with(|cell| {
                             if let Some(state) = cell.borrow_mut().as_mut() {
                                 state.fonts = Fonts::new(dpi, p.height, layout.notch);
+                                let open = state.panel.open;
+                                state.panel = crate::panel::Panel::new(layout, p, dpi);
+                                state.panel.set(open, true);
                             }
                         });
-                        SetWindowPos(
-                            hwnd,
-                            ptr::null_mut(),
-                            p.left,
-                            p.top,
-                            p.width as i32,
-                            p.height as i32,
-                            0x0014,
-                        );
-                        InvalidateRect(hwnd, ptr::null(), 0);
+                        redraw_panel(hwnd, false, false);
                         if layout.avoidance {
                             let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
                                 Some(windows::Win32::Foundation::HWND(hwnd)),
@@ -473,8 +557,14 @@ mod win32 {
                         if message == 0x0218 && wparam == 0x0012 {
                             media.refresh();
                         }
-                        let next = media.frame().unwrap_or_else(power_frame);
-                        if next == state.frame {
+                        let track = media.track();
+                        let next = track
+                            .as_ref()
+                            .filter(|t| t.playing)
+                            .map(|t| t.frame.clone())
+                            .unwrap_or_else(power_frame);
+                        let previous = std::mem::replace(&mut state.track, track);
+                        if next == state.frame && previous == state.track {
                             return false;
                         }
                         state.frame = next;
@@ -515,6 +605,7 @@ mod win32 {
                             (
                                 state.monitor.as_ref().and_then(|m| m.value),
                                 state.layout.notch,
+                                state.panel.geometry(rect.right, rect.bottom),
                                 state.black,
                                 state.transparent,
                                 state.fonts.border,
@@ -529,6 +620,7 @@ mod win32 {
                     if let Some((
                         monitor,
                         notch,
+                        geometry,
                         black,
                         transparent,
                         border,
@@ -551,8 +643,8 @@ mod win32 {
                         if notch {
                             let w = rect.right;
                             let h = rect.bottom;
-                            let ear = ((h * 10 + 19) / 38).min(w / 4);
-                            let r = (h / 2).min((w / 2 - ear).max(0));
+                            let ear = geometry.ear;
+                            let r = geometry.radius;
                             let curve = |coords: [(i32, i32); 3]| {
                                 let points = coords.map(|(x, y)| Point { x, y });
                                 PolyBezierTo(dc, points.as_ptr(), 3)
@@ -582,123 +674,213 @@ mod win32 {
                                 rect.top,
                                 rect.right,
                                 rect.bottom,
-                                diameter,
-                                diameter,
+                                geometry.radius * 2,
+                                geometry.radius * 2,
                             );
                         }
                         let _ = SelectObject(dc, old_pen);
                         let _ = SelectObject(dc, old_brush);
                         let _ = SetBkMode(dc, TRANSPARENT);
 
-                        let inset = (diameter / 2).min(rect.right / 4);
-                        rect.left += inset;
-                        if let Some((cpu, memory)) = monitor {
-                            let size = diameter.min((rect.right - 2 * inset) / 2);
-                            let x = rect.left + size / 2;
-                            let y = diameter / 2;
-                            let scale = |n: i32| (n * size + 19) / 38;
-                            let radius = scale(15);
-                            let ring = |color, width, r: i32, sweep| {
-                                let pen = CreatePen(PS_SOLID, width, color);
-                                let old = SelectObject(dc, pen);
-                                MoveToEx(dc, x, y - r, ptr::null_mut());
-                                AngleArc(dc, x, y, r as u32, 90., sweep);
-                                SelectObject(dc, old);
-                                DeleteObject(pen);
-                            };
-                            ring(0x001F1F1F, scale(3).max(1), radius, -360.);
-                            if cpu > 0 {
-                                ring(
-                                    rgb_to_colorref(crate::monitor::color(cpu)),
-                                    scale(3).max(1),
-                                    radius,
-                                    -3.6 * cpu as f32,
+                        if geometry.visible {
+                            STATE.with(|cell| {
+                                let slot = cell.borrow();
+                                let Some(s) = slot.as_ref() else { return };
+                                let track = s.track.as_ref();
+                                let frame = track.map(|t| &t.frame).unwrap_or(&s.frame);
+                                let w = rect.left + rect.right;
+                                let h = rect.bottom;
+                                let label =
+                                    |text: &str, font: Hgdobj, color: u32, mut area: Rect| {
+                                        let old = SelectObject(dc, font);
+                                        SetTextColor(dc, rgb_to_colorref(color));
+                                        DrawTextW(
+                                            dc,
+                                            wide(text).as_ptr(),
+                                            -1,
+                                            &mut area,
+                                            DT_CENTER
+                                                | DT_VCENTER
+                                                | DT_SINGLELINE
+                                                | DT_NOPREFIX
+                                                | 0x8000,
+                                        );
+                                        SelectObject(dc, old);
+                                    };
+                                let pad = (18. * geometry.scale) as i32;
+                                let mid = if track.is_some() { h * 2 / 5 } else { h / 2 };
+                                let line = ((32. * geometry.scale) as i32).min(h / 4);
+                                let left = rect.left + pad;
+                                let right = rect.right - pad;
+                                let baseline = if frame.detail.is_empty() {
+                                    mid + line / 2
+                                } else {
+                                    mid
+                                };
+                                label(
+                                    &frame.title,
+                                    s.fonts.heading,
+                                    0xffffff,
+                                    Rect {
+                                        left,
+                                        right,
+                                        top: baseline - line,
+                                        bottom: baseline,
+                                    },
                                 );
-                            }
-                            if let Some(mem) = memory {
-                                let dot = |r: i32, color| {
-                                    let pen = CreatePen(PS_SOLID, 2 * r, color);
+                                if !frame.detail.is_empty() {
+                                    label(
+                                        &frame.detail,
+                                        title_font,
+                                        0x999999,
+                                        Rect {
+                                            left,
+                                            right,
+                                            top: baseline,
+                                            bottom: baseline + line * 3 / 4,
+                                        },
+                                    );
+                                }
+                                if let Some(track) = track {
+                                    for (i, code) in [
+                                        0xe892,
+                                        if track.playing { 0xe769 } else { 0xe768 },
+                                        0xe893,
+                                    ]
+                                    .into_iter()
+                                    .enumerate()
+                                    {
+                                        let (x, y, r) = geometry.button(w, h, i);
+                                        let glyph =
+                                            char::from_u32(code).unwrap_or_default().to_string();
+                                        label(
+                                            &glyph,
+                                            s.fonts.icon,
+                                            if track.enabled[i] { 0xffffff } else { 0x606060 },
+                                            Rect {
+                                                left: x - r,
+                                                top: y - r,
+                                                right: x + r,
+                                                bottom: y + r,
+                                            },
+                                        );
+                                    }
+                                }
+                            });
+                        } else {
+                            let inset = (diameter / 2).min(rect.right / 4);
+                            rect.left += inset;
+                            if let Some((cpu, memory)) = monitor {
+                                let size = diameter.min((rect.right - 2 * inset) / 2);
+                                let x = rect.left + size / 2;
+                                let y = diameter / 2;
+                                let scale = |n: i32| (n * size + 19) / 38;
+                                let radius = scale(15);
+                                let ring = |color, width, r: i32, sweep| {
+                                    let pen = CreatePen(PS_SOLID, width, color);
                                     let old = SelectObject(dc, pen);
-                                    let d = size / 4;
-                                    MoveToEx(dc, x + d, y + d, ptr::null_mut());
-                                    LineTo(dc, x + d + 1, y + d);
+                                    MoveToEx(dc, x, y - r, ptr::null_mut());
+                                    AngleArc(dc, x, y, r as u32, 90., sweep);
                                     SelectObject(dc, old);
                                     DeleteObject(pen);
                                 };
-                                dot(scale(5).max(2), 0);
-                                dot(scale(4).max(1), rgb_to_colorref(crate::monitor::color(mem)));
+                                ring(0x001F1F1F, scale(3).max(1), radius, -360.);
+                                if cpu > 0 {
+                                    ring(
+                                        rgb_to_colorref(crate::monitor::color(cpu)),
+                                        scale(3).max(1),
+                                        radius,
+                                        -3.6 * cpu as f32,
+                                    );
+                                }
+                                if let Some(mem) = memory {
+                                    let dot = |r: i32, color| {
+                                        let pen = CreatePen(PS_SOLID, 2 * r, color);
+                                        let old = SelectObject(dc, pen);
+                                        let d = size / 4;
+                                        MoveToEx(dc, x + d, y + d, ptr::null_mut());
+                                        LineTo(dc, x + d + 1, y + d);
+                                        SelectObject(dc, old);
+                                        DeleteObject(pen);
+                                    };
+                                    dot(scale(5).max(2), 0);
+                                    dot(
+                                        scale(4).max(1),
+                                        rgb_to_colorref(crate::monitor::color(mem)),
+                                    );
+                                }
+                                let font = CreateFontW(
+                                    -scale(if cpu == 100 { 10 } else { 11 }),
+                                    0,
+                                    0,
+                                    0,
+                                    700,
+                                    0,
+                                    0,
+                                    0,
+                                    1,
+                                    0,
+                                    0,
+                                    CLEAR_TYPE_QUALITY,
+                                    0,
+                                    wide("Segoe UI").as_ptr(),
+                                );
+                                let old = SelectObject(dc, font);
+                                SetTextColor(dc, 0xffffff);
+                                let mut box_rect = Rect {
+                                    left: x - radius,
+                                    top: y - radius,
+                                    right: x + radius,
+                                    bottom: y + radius,
+                                };
+                                DrawTextW(
+                                    dc,
+                                    wide(&cpu.to_string()).as_ptr(),
+                                    -1,
+                                    &mut box_rect,
+                                    DT_SINGLELINE | DT_VCENTER | DT_CENTER,
+                                );
+                                SelectObject(dc, old);
+                                DeleteObject(font);
+                                rect.left += size;
                             }
-                            let font = CreateFontW(
-                                -scale(if cpu == 100 { 10 } else { 11 }),
-                                0,
-                                0,
-                                0,
-                                700,
-                                0,
-                                0,
-                                0,
-                                1,
-                                0,
-                                0,
-                                CLEAR_TYPE_QUALITY,
-                                0,
-                                wide("Segoe UI").as_ptr(),
-                            );
-                            let old = SelectObject(dc, font);
-                            SetTextColor(dc, 0xffffff);
-                            let mut box_rect = Rect {
-                                left: x - radius,
-                                top: y - radius,
-                                right: x + radius,
-                                bottom: y + radius,
+                            rect.right -= inset;
+                            let title = if !notch && !detail.is_empty() {
+                                format!("{title} · {detail}")
+                            } else {
+                                title
                             };
-                            DrawTextW(
-                                dc,
-                                wide(&cpu.to_string()).as_ptr(),
-                                -1,
-                                &mut box_rect,
-                                DT_SINGLELINE | DT_VCENTER | DT_CENTER,
-                            );
-                            SelectObject(dc, old);
-                            DeleteObject(font);
-                            rect.left += size;
-                        }
-                        rect.right -= inset;
-                        let title = if !notch && !detail.is_empty() {
-                            format!("{title} · {detail}")
-                        } else {
-                            title
-                        };
-                        let mut title_rect = rect;
-                        let mut detail_rect = rect;
-                        let has_detail = notch && !detail.is_empty();
-                        if has_detail {
-                            title_rect.bottom = rect.top + (rect.bottom - rect.top) * 3 / 5;
-                            detail_rect.top = title_rect.bottom - 2;
-                        }
-                        let old_font = SelectObject(dc, title_font);
-                        let _ = SetTextColor(dc, rgb_to_colorref(accent_rgb));
-                        let title_text = wide(&title);
-                        let _ = DrawTextW(
-                            dc,
-                            title_text.as_ptr(),
-                            -1,
-                            &mut title_rect,
-                            DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | 0x8000,
-                        );
-                        if has_detail {
-                            let _ = SelectObject(dc, detail_font);
-                            let _ = SetTextColor(dc, 0x009A_9CA9);
-                            let detail_text = wide(&detail);
+                            let mut title_rect = rect;
+                            let mut detail_rect = rect;
+                            let has_detail = notch && !detail.is_empty();
+                            if has_detail {
+                                title_rect.bottom = rect.top + (rect.bottom - rect.top) * 3 / 5;
+                                detail_rect.top = title_rect.bottom - 2;
+                            }
+                            let old_font = SelectObject(dc, title_font);
+                            let _ = SetTextColor(dc, rgb_to_colorref(accent_rgb));
+                            let title_text = wide(&title);
                             let _ = DrawTextW(
                                 dc,
-                                detail_text.as_ptr(),
+                                title_text.as_ptr(),
                                 -1,
-                                &mut detail_rect,
+                                &mut title_rect,
                                 DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | 0x8000,
                             );
+                            if has_detail {
+                                let _ = SelectObject(dc, detail_font);
+                                let _ = SetTextColor(dc, 0x009A_9CA9);
+                                let detail_text = wide(&detail);
+                                let _ = DrawTextW(
+                                    dc,
+                                    detail_text.as_ptr(),
+                                    -1,
+                                    &mut detail_rect,
+                                    DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_NOPREFIX | 0x8000,
+                                );
+                            }
+                            let _ = SelectObject(dc, old_font);
                         }
-                        let _ = SelectObject(dc, old_font);
                     }
                     let _ = EndPaint(hwnd, &paint);
                     0
