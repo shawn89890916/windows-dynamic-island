@@ -4,6 +4,9 @@
 //! This crate intentionally has no Tauri or window-system dependency. It is a
 //! boundary for Provider state, not a second Provider runtime.
 
+pub mod animation;
+pub mod avoidance;
+
 use std::collections::HashMap;
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender, TryRecvError, TrySendError};
 use std::sync::{Arc, Mutex, Weak};

@@ -6,6 +6,7 @@
 //! provider adapters are migrated in later phases.
 
 use std::{fs, path::Path};
+pub(crate) use win32::translate_content;
 
 use island_native_core::NativeFrame;
 use serde_json::Value;
@@ -146,6 +147,7 @@ mod win32 {
 
     #[link(name = "gdi32")]
     unsafe extern "system" {
+        fn SetViewportOrgEx(dc: Hdc, x: i32, y: i32, old: *mut Point) -> i32;
         fn AngleArc(dc: Hdc, x: i32, y: i32, r: u32, start: f32, sweep: f32) -> i32;
         fn CreateSolidBrush(color: u32) -> Hbrush;
         fn CreatePen(style: i32, width: i32, color: u32) -> Hgdobj;
@@ -212,6 +214,7 @@ mod win32 {
     const DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2: isize = -4;
 
     struct State {
+        translation: i32,
         layout: Layout,
         fonts: Fonts,
         media: Option<crate::media::Media>,
@@ -337,6 +340,7 @@ mod win32 {
                 return Err("CreateWindowExW failed".into());
             }
             let state = State {
+                translation: 0,
                 layout,
                 fonts: Fonts::new(dpi, p.height, layout.notch),
                 monitor: if live && layout.monitor {
@@ -357,6 +361,19 @@ mod win32 {
             let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
             let _ = UpdateWindow(hwnd);
 
+            let mut motion = if layout.avoidance {
+                Some(
+                    crate::motion::Motion::register(
+                        windows::Win32::Foundation::HWND(hwnd),
+                        layout,
+                        p,
+                        dpi,
+                    )
+                    .map_err(|e| e.to_string())?,
+                )
+            } else {
+                None
+            };
             let mut message = Msg {
                 hwnd: ptr::null_mut(),
                 message: 0,
@@ -373,6 +390,11 @@ mod win32 {
                 }
                 let _ = TranslateMessage(&message);
                 let _ = DispatchMessageW(&message);
+                if message.hwnd == hwnd
+                    && let Some(motion) = &mut motion
+                {
+                    motion.message(message.message, message.wparam);
+                }
             }
             let state = STATE.with(|cell| cell.borrow_mut().take());
             if let Some(state) = state {
@@ -383,6 +405,18 @@ mod win32 {
         Ok(())
     }
 
+    pub(crate) fn translate_content(hwnd: Hwnd, dy: i32) {
+        let changed = STATE.with(|cell| {
+            cell.borrow_mut()
+                .as_mut()
+                .is_some_and(|s| std::mem::replace(&mut s.translation, dy) != dy)
+        });
+        if changed {
+            unsafe {
+                InvalidateRect(hwnd, ptr::null(), 0);
+            }
+        }
+    }
     unsafe extern "system" fn window_proc(
         hwnd: Hwnd,
         message: u32,
@@ -413,6 +447,14 @@ mod win32 {
                             0x0014,
                         );
                         InvalidateRect(hwnd, ptr::null(), 0);
+                        if layout.avoidance {
+                            let _ = windows::Win32::UI::WindowsAndMessaging::PostMessageW(
+                                Some(windows::Win32::Foundation::HWND(hwnd)),
+                                crate::motion::REFLOW,
+                                Default::default(),
+                                Default::default(),
+                            );
+                        }
                     }
                     0
                 }
@@ -498,6 +540,11 @@ mod win32 {
                     )) = snapshot
                     {
                         let _ = FillRect(dc, &rect, transparent);
+                        let dy =
+                            STATE.with(|cell| cell.borrow().as_ref().map_or(0, |s| s.translation));
+                        if dy != 0 {
+                            SetViewportOrgEx(dc, 0, dy, ptr::null_mut());
+                        }
                         let old_brush = SelectObject(dc, black);
                         let old_pen = SelectObject(dc, border);
                         let diameter = (rect.bottom - rect.top).max(1);

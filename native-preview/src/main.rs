@@ -11,6 +11,8 @@ mod media;
 #[cfg(windows)]
 mod monitor;
 #[cfg(windows)]
+mod motion;
+#[cfg(windows)]
 #[path = "../../src-tauri/src/native_shell.rs"]
 mod native_shell;
 #[cfg(windows)]

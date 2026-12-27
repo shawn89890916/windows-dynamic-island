@@ -12,6 +12,7 @@ use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 pub struct Layout {
     pub notch: bool,
     pub monitor: bool,
+    pub avoidance: bool,
     pub origin: (i32, i32),
     pub width: Option<u32>,
     pub height: Option<u32>,
@@ -22,6 +23,7 @@ impl Layout {
     pub fn apply(&mut self, arg: &str) -> Result<(), ()> {
         match arg {
             "--system-monitor" => self.monitor = true,
+            "--avoidance" => self.avoidance = true,
             "--notch" => self.notch = true,
             "--left" => self.anchor = Some(HorizontalAnchor::Left),
             "--right" => self.anchor = Some(HorizontalAnchor::Right),

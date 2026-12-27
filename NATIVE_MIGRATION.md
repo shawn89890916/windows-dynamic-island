@@ -38,3 +38,5 @@ The next release number is v0.9.86 because v0.9.85 is already occupied by the cu
 Run scripts/test-native-gnu.ps1 under PowerShell 7 with the GNU Windows toolchain and windres on PATH. The standard MSVC checks still apply before release.
 
 The standalone native-preview executable accepts --notch, --left or --right, --width=230, --height=22, --offset=14 and --monitor=-1250,100. A monitor is selected by a point in physical desktop coordinates. Width, height and top offset are logical pixels. A Notch adds two ear widths and ignores horizontal anchors and offset. Use --system-monitor for the live CPU ring and memory dot. A snapshot path disables live inputs. Right-click the test window to close it.
+
+The isolated --avoidance option subscribes to mouse input only for the lifetime of that test window. It uses the default 500 ms recovery time and has no access to the installed profile.

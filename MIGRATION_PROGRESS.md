@@ -35,6 +35,13 @@
 - [ ] Support the existing Dynamic Island and Notch geometries, per-module sizes, side islands, bubbles, DPI and monitors.
 - [ ] Prove no WebView2 process is created in a native-only compact launch and compare visuals against stable captures.
 
+## Phase 2 — animation and input
+
+- [x] Extract the existing avoidance controller and geometry functions into native-core. The Tauri adapter retains its event emission and protection inputs.
+- [x] Port shell, expansion, collapse and avoidance spring constants. Analytical time sampling keeps position and velocity across retargets. Tests exercise reduced motion, simulated 60/120/144 Hz and pinned Notch recovery.
+- [x] Connect standalone opt-in raw mouse events to the shared avoidance controller and draw on compositor callbacks during motion. Use transparent hit testing while hidden. Clamp upward motion at the current display boundary and translate the remaining content within the HWND.
+- [ ] Verify physical pointer interactions, actual frame timing, stacked monitors, wake and display changes. Connect shortcut, reminder, multi-island and visibility policies. Only avoidance consumes the native springs so far.
+
 ## Release policy
 
 This branch is experimental and now carries the official v0.9.85 source changes alongside the native work. The official v0.9.85 release predates this migration. The next available release number is v0.9.86, gated on completion and acceptance of the full native migration. No formal release or automatic upgrade is permitted until the native rendering path passes functional, visual, resource, long-running, plugin and migration acceptance. The existing stable v0.9.85 release remains unchanged.
