@@ -147,11 +147,18 @@ impl Motion {
             mouse_down: down,
             blocked: false,
             reveal: false,
-            restore_delay: 500,
+            restore_delay: self.layout.delay.unwrap_or(500) as u64,
         });
         if next && !over && !in_top && !down {
             if !self.timer {
-                self.timer = unsafe { SetTimer(Some(self.hwnd), RESTORE, 500, None) } != 0;
+                self.timer = unsafe {
+                    SetTimer(
+                        Some(self.hwnd),
+                        RESTORE,
+                        self.layout.delay.unwrap_or(500),
+                        None,
+                    )
+                } != 0;
             }
         } else {
             self.cancel_timer();

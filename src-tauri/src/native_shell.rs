@@ -135,6 +135,9 @@ mod win32 {
         fn InvalidateRect(hwnd: Hwnd, rect: *const Rect, erase: i32) -> i32;
         fn PostQuitMessage(exit_code: i32);
         fn DestroyWindow(hwnd: Hwnd) -> i32;
+        fn SetCapture(hwnd: Hwnd) -> Hwnd;
+        fn ReleaseCapture() -> i32;
+        fn KillTimer(hwnd: Hwnd, id: usize) -> i32;
         fn SetTimer(hwnd: Hwnd, id: usize, ms: u32, callback: *const c_void) -> usize;
         fn ShowWindow(hwnd: Hwnd, command: i32) -> i32;
         fn UpdateWindow(hwnd: Hwnd) -> i32;
@@ -214,6 +217,9 @@ mod win32 {
     const DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2: isize = -4;
 
     struct State {
+        seek: Option<f64>,
+        live: bool,
+        last_bounds: Option<island_native_core::NativeWindowPlacement>,
         panel: crate::panel::Panel,
         track: Option<crate::media::Track>,
         translation: i32,
@@ -363,6 +369,9 @@ mod win32 {
                 return Err("CreateWindowExW failed".into());
             }
             let state = State {
+                seek: None,
+                live,
+                last_bounds: Some(p),
                 panel: crate::panel::Panel::new(layout, p, dpi),
                 track: None,
                 translation: 0,
@@ -373,7 +382,8 @@ mod win32 {
                 } else {
                     None
                 },
-                media: live.then(|| crate::media::Media::start(hwnd as isize)),
+                media: (live && !layout.disable_music)
+                    .then(|| crate::media::Media::start(hwnd as isize)),
                 frame: if live { power_frame() } else { frame },
                 black: CreateSolidBrush(0),
                 transparent: CreateSolidBrush(0x00FF00FF),
@@ -437,26 +447,35 @@ mod win32 {
         unsafe {
             let frame = STATE.with(|cell| {
                 let mut state = cell.borrow_mut();
-                let panel = &mut state.as_mut()?.panel;
+                let s = state.as_mut()?;
+                let panel = &mut s.panel;
                 if tick {
                     panel.pending = false;
                 }
                 let (p, moving) = panel.step(failed);
                 let request = moving && !panel.pending;
                 panel.pending |= request;
-                Some((p, request))
+                Some((p, request, s.last_bounds != Some(p)))
             });
-            if let Some((p, request)) = frame {
-                SetWindowPos(
-                    hwnd,
-                    ptr::null_mut(),
-                    p.left,
-                    p.top,
-                    p.width as i32,
-                    p.height as i32,
-                    0x0014,
-                );
-                InvalidateRect(hwnd, ptr::null(), 0);
+            if let Some((p, request, changed)) = frame {
+                if changed
+                    && SetWindowPos(
+                        hwnd,
+                        ptr::null_mut(),
+                        p.left,
+                        p.top,
+                        p.width as i32,
+                        p.height as i32,
+                        0x0014,
+                    ) != 0
+                {
+                    STATE.with(|cell| {
+                        if let Some(state) = cell.borrow_mut().as_mut() {
+                            state.last_bounds = Some(p);
+                        }
+                    });
+                    InvalidateRect(hwnd, ptr::null(), 0);
+                }
                 if request {
                     crate::motion::schedule_frame(
                         windows::Win32::Foundation::HWND(hwnd),
@@ -492,15 +511,88 @@ mod win32 {
                     redraw_panel(hwnd, wparam != 0, true);
                     0
                 }
+                0x0113 if wparam == 3 => {
+                    let active = STATE.with(|cell| {
+                        cell.borrow().as_ref().is_some_and(|s| {
+                            s.panel.open
+                                && s.track.as_ref().is_some_and(|t| {
+                                    t.playing
+                                        && t.progress
+                                            .as_ref()
+                                            .is_some_and(|p| p.current(true) < p.duration)
+                                })
+                        })
+                    });
+                    if !active {
+                        KillTimer(hwnd, 3);
+                    }
+                    InvalidateRect(hwnd, ptr::null(), 0);
+                    0
+                }
+                0x0215 | 0x001F => {
+                    STATE.with(|cell| {
+                        if let Some(s) = cell.borrow_mut().as_mut() {
+                            s.seek = None;
+                        }
+                    });
+                    0
+                }
+                0x0201 | 0x0200 => {
+                    let mut r = Rect::default();
+                    GetClientRect(hwnd, &mut r);
+                    let x = lparam as i16 as i32;
+                    let y = (lparam >> 16) as i16 as i32;
+                    let changed = STATE.with(|cell| {
+                        let mut state = cell.borrow_mut();
+                        let Some(s) = state.as_mut() else {
+                            return false;
+                        };
+                        if message == 0x0200 && s.seek.is_none() {
+                            return false;
+                        }
+                        let g = s.panel.geometry(r.right, r.bottom);
+                        let (left, right, cy) = g.bar(r.right, r.bottom);
+                        if message == 0x0201
+                            && !(s.panel.open
+                                && g.visible
+                                && x >= left
+                                && x <= right
+                                && (y - cy).abs() <= (10. * g.scale) as i32
+                                && s.track
+                                    .as_ref()
+                                    .and_then(|t| t.progress.as_ref())
+                                    .is_some_and(|p| p.seek))
+                        {
+                            return false;
+                        }
+                        s.seek = Some(g.fraction(r.right, r.bottom, x));
+                        true
+                    });
+                    if changed {
+                        if message == 0x0201 {
+                            SetCapture(hwnd);
+                        }
+                        InvalidateRect(hwnd, ptr::null(), 0);
+                    }
+                    0
+                }
                 0x0202 => {
                     let mut rect = Rect::default();
                     GetClientRect(hwnd, &mut rect);
                     let x = lparam as i16 as i32;
                     let y = (lparam >> 16) as i16 as i32;
+                    let mut release = false;
                     let toggle = STATE.with(|cell| {
                         let mut slot = cell.borrow_mut();
                         let Some(s) = slot.as_mut() else { return false };
                         let g = s.panel.geometry(rect.right, rect.bottom);
+                        if s.seek.take().is_some() {
+                            release = true;
+                            if let Some(track) = &s.track {
+                                track.seek(g.fraction(rect.right, rect.bottom, x));
+                            }
+                            return false;
+                        }
                         if s.panel.open
                             && g.visible
                             && let Some(track) = &s.track
@@ -510,8 +602,17 @@ mod win32 {
                             return false;
                         }
                         s.panel.toggle();
+                        if let Some(m) = &s.media {
+                            m.expand(s.panel.open);
+                        }
+                        if !s.panel.open {
+                            KillTimer(hwnd, 3);
+                        }
                         true
                     });
+                    if release {
+                        ReleaseCapture();
+                    }
                     if toggle {
                         redraw_panel(hwnd, false, false);
                     }
@@ -526,6 +627,7 @@ mod win32 {
                             if let Some(state) = cell.borrow_mut().as_mut() {
                                 state.fonts = Fonts::new(dpi, p.height, layout.notch);
                                 let open = state.panel.open;
+                                state.last_bounds = None;
                                 state.panel = crate::panel::Panel::new(layout, p, dpi);
                                 state.panel.set(open, true);
                             }
@@ -546,23 +648,47 @@ mod win32 {
                 crate::media::UPDATE | 0x0218
                     if message == crate::media::UPDATE || matches!(wparam, 0x000A | 0x0012) =>
                 {
+                    let mut release = false;
                     if STATE.with(|cell| {
                         let mut state = cell.borrow_mut();
                         let Some(state) = state.as_mut() else {
                             return false;
                         };
-                        let Some(media) = &state.media else {
+                        let media = state.media.as_ref();
+                        if !state.live || (media.is_none() && message != 0x0218) {
                             return false;
-                        };
-                        if message == 0x0218 && wparam == 0x0012 {
+                        }
+                        if message == 0x0218
+                            && wparam == 0x0012
+                            && let Some(media) = media
+                        {
                             media.refresh();
                         }
-                        let track = media.track();
+                        let track = media.and_then(|m| m.track());
                         let next = track
                             .as_ref()
                             .filter(|t| t.playing)
                             .map(|t| t.frame.clone())
                             .unwrap_or_else(power_frame);
+                        if state.seek.is_some()
+                            && !state
+                                .track
+                                .as_ref()
+                                .zip(track.as_ref())
+                                .is_some_and(|(old, new)| old.same_item(new))
+                        {
+                            release = true;
+                            state.seek = None;
+                        }
+                        if state.panel.open
+                            && track
+                                .as_ref()
+                                .is_some_and(|t| t.playing && t.progress.is_some())
+                        {
+                            SetTimer(hwnd, 3, 1000, ptr::null());
+                        } else {
+                            KillTimer(hwnd, 3);
+                        }
                         let previous = std::mem::replace(&mut state.track, track);
                         if next == state.frame && previous == state.track {
                             return false;
@@ -571,6 +697,9 @@ mod win32 {
                         true
                     }) {
                         InvalidateRect(hwnd, ptr::null(), 0);
+                    }
+                    if release {
+                        ReleaseCapture();
                     }
                     1
                 }
@@ -708,10 +837,22 @@ mod win32 {
                                         SelectObject(dc, old);
                                     };
                                 let pad = (18. * geometry.scale) as i32;
-                                let mid = if track.is_some() { h * 2 / 5 } else { h / 2 };
+                                let mid = if track.is_some() { h * 27 / 100 } else { h / 2 };
                                 let line = ((32. * geometry.scale) as i32).min(h / 4);
-                                let left = rect.left + pad;
+                                let mut left = rect.left + pad;
                                 let right = rect.right - pad;
+                                if let Some(cover) = track.and_then(|t| t.cover.as_ref()) {
+                                    let side = (h * 36 / 100).min((right - left) / 4);
+                                    if side > 0 {
+                                        cover.draw(
+                                            windows::Win32::Graphics::Gdi::HDC(dc),
+                                            left,
+                                            mid,
+                                            side,
+                                        );
+                                        left += side + pad / 2;
+                                    }
+                                }
                                 let baseline = if frame.detail.is_empty() {
                                     mid + line / 2
                                 } else {
@@ -742,6 +883,46 @@ mod win32 {
                                     );
                                 }
                                 if let Some(track) = track {
+                                    if let Some(progress) = &track.progress {
+                                        let (l, r, y) = geometry.bar(w, h);
+                                        let fraction = s.seek.unwrap_or_else(|| {
+                                            progress.current(track.playing) as f64
+                                                / progress.duration as f64
+                                        });
+                                        let current = (progress.duration as f64 * fraction) as u64;
+                                        let line_width =
+                                            (geometry.scale * 3.).round().max(1.) as i32;
+                                        let bar = |end: i32, color| {
+                                            let pen = CreatePen(PS_SOLID, line_width, color);
+                                            let old = SelectObject(dc, pen);
+                                            MoveToEx(dc, l, y, ptr::null_mut());
+                                            LineTo(dc, end, y);
+                                            SelectObject(dc, old);
+                                            DeleteObject(pen);
+                                        };
+                                        bar(r, 0x363636);
+                                        bar(
+                                            l + ((r - l) as f64 * fraction).round() as i32,
+                                            0xeeeeee,
+                                        );
+                                        let time = |ms: u64| {
+                                            format!("{}:{:02}", ms / 60000, ms / 1000 % 60)
+                                        };
+                                        let tw = ((52. * geometry.scale) as i32).min((r - l) / 2);
+                                        let area = |x| Rect {
+                                            left: x,
+                                            right: x + tw,
+                                            top: y + line_width,
+                                            bottom: y + line_width + (15. * geometry.scale) as i32,
+                                        };
+                                        label(&time(current), detail_font, 0xaaaaaa, area(l));
+                                        label(
+                                            &time(progress.duration),
+                                            detail_font,
+                                            0xaaaaaa,
+                                            area(r - tw),
+                                        );
+                                    }
                                     for (i, code) in [
                                         0xe892,
                                         if track.playing { 0xe769 } else { 0xe768 },
@@ -845,6 +1026,25 @@ mod win32 {
                                 rect.left += size;
                             }
                             rect.right -= inset;
+                            STATE.with(|cell| {
+                                let state = cell.borrow();
+                                if let Some(cover) = state
+                                    .as_ref()
+                                    .and_then(|s| s.track.as_ref())
+                                    .and_then(|t| t.cover.as_ref())
+                                {
+                                    let side = (diameter * 3 / 4).min((rect.right - rect.left) / 3);
+                                    if side > 0 {
+                                        cover.draw(
+                                            windows::Win32::Graphics::Gdi::HDC(dc),
+                                            rect.left,
+                                            diameter / 2,
+                                            side,
+                                        );
+                                        rect.left += side + side / 4;
+                                    }
+                                }
+                            });
                             let title = if !notch && !detail.is_empty() {
                                 format!("{title} · {detail}")
                             } else {

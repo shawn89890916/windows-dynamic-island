@@ -75,3 +75,7 @@ With --system-monitor the test executable was 1,888,297 bytes. Both physical bou
 ## Interrupted expansion test
 
 At 192 DPI, posted button messages to the test process alone. With avoidance and the inline monitor enabled, one expansion followed by 21 rapid reversals per mode restored the exact initial rectangle. The foreground HWND was unchanged between endpoints. The right-aligned window held x-right 2856 and top 28 at the measured endpoints. The attached window's sampled top stayed at 0. Expanded bounds were 1816,28 to 2856,540 and 892,0 to 1988,512 respectively. Each process started and ended the interaction sample with eight GDI objects. CPU time during the burst was 562.5 ms and 406.25 ms respectively. This test covers geometry and message handling only, without using a real player or physical pointer.
+
+### Native profile window check
+
+At 192 DPI the isolated 405 × 193 DIP profile produced physical left/top/right/bottom bounds of (24,8,448,62) collapsed and (24,8,834,394) expanded for a left anchor. The attached notch changed from (1155,0,1725,76) to (1007,0,1873,386). Targeted window messages exercised 21 reversals with avoidance enabled and media disabled. Foreground stayed unchanged and GDI counts at the two endpoints were 8. These are geometry and handle checks only. They do not measure actual pointer latency, compositor quality, or long-run memory usage.

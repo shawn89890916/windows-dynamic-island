@@ -49,6 +49,13 @@
 - [ ] Exercise transport with an actual controllable player. Port artwork, progress, volume, source controls, navigation and remaining modules. The current GDI layout is provisional.
 - [x] Regenerate the Cargo lockfile with Cargo metadata. The resulting blob matches the Windows Check job's requested ordering (2bddc6c). No dependency version changed.
 
+## Native profile and music
+
+- The native test executable supports --profile for an isolated LocalAppData/IslandNativePreview/settings.json. No stable profile writes. Legacy and current sizing fields, monitor, horizontal position, music and avoidance options are read at startup. Live settings and full module parity remain open.
+- Expanded playback subscribes to the selected session timeline and projects position with the shared Rust timeline clock. Dragging the seek bar targets that session. Collapse removes the timeline subscription. SMTC metadata changes invalidate the selected track cache.
+- The preview uses the existing Windows bindings for thumbnail decoding on the pooled media worker. Input is limited to 8 MiB and 16 megapixels (maximum axis 16384), output to 256 pixels on the longest axis. Unavailable or rejected covers leave the text path intact.
+- Still pending DirectComposition, visual comparisons with real players, other providers, settings, plugin compatibility and whole-process performance acceptance. This is not the shipping host.
+
 ## Release policy
 
 This branch is experimental and now carries the official v0.9.85 source changes alongside the native work. The official v0.9.85 release predates this migration. The next available release number is v0.9.86, gated on completion and acceptance of the full native migration. No formal release or automatic upgrade is permitted until the native rendering path passes functional, visual, resource, long-running, plugin and migration acceptance. The existing stable v0.9.85 release remains unchanged.

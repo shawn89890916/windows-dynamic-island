@@ -132,7 +132,8 @@ impl Panel {
         Geometry {
             ear,
             radius,
-            visible: t > 0.55 && h as f64 >= 100. * self.scale,
+            visible: (t > 0.55 || (self.open && !self.width.moving() && !self.height.moving()))
+                && h as f64 >= 100. * self.scale,
             scale: self.scale,
         }
     }
@@ -145,11 +146,20 @@ pub struct Geometry {
     pub scale: f64,
 }
 impl Geometry {
+    pub fn bar(&self, w: i32, h: i32) -> (i32, i32, i32) {
+        let pad = self.ear + ((22. * self.scale) as i32).min(w / 6);
+        (pad, w - pad, h * 53 / 100)
+    }
+    pub fn fraction(&self, w: i32, h: i32, x: i32) -> f64 {
+        let (left, right, _) = self.bar(w, h);
+        ((x - left) as f64 / (right - left).max(1) as f64).clamp(0., 1.)
+    }
+
     pub fn button(&self, w: i32, h: i32, i: usize) -> (i32, i32, i32) {
         let step = ((w - 2 * self.ear) / 5).min((104. * self.scale) as i32);
         (
             w / 2 + (i as i32 - 1) * step,
-            h * 3 / 4,
+            h * 79 / 100,
             (step / 2).min(h / 6).min((26. * self.scale) as i32),
         )
     }
@@ -192,6 +202,8 @@ mod tests {
                 assert_eq!(panel.advance(Duration::ZERO), (b, false));
                 let (w, h) = (b.width as i32, b.height as i32);
                 let g = panel.geometry(w, h);
+                assert_eq!(g.fraction(w, h, -1), 0.);
+                assert_eq!(g.fraction(w, h, w + 1), 1.);
                 for i in 0..3 {
                     let (x, y, r) = g.button(w, h, i);
                     assert_eq!(g.hit(w, h, x, y), Some(i));

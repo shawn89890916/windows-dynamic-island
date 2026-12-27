@@ -12,6 +12,10 @@ use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
 pub struct Layout {
     pub notch: bool,
     pub expanded: bool,
+    pub shift: i32,
+    pub panel_size: Option<SizeDip>,
+    pub delay: Option<u32>,
+    pub disable_music: bool,
     pub monitor: bool,
     pub avoidance: bool,
     pub origin: (i32, i32),
@@ -76,7 +80,7 @@ impl Layout {
     }
     fn place(self, bounds: DisplayBounds, dpi: u32) -> Option<NativeWindowPlacement> {
         let height = if self.expanded {
-            256
+            self.panel_size.map_or(256, |s| s.height)
         } else {
             self.height.unwrap_or(if self.notch { 38 } else { 27 })
         };
@@ -89,14 +93,15 @@ impl Layout {
         } else {
             0
         };
-        place_island_window(
+        let mut p = place_island_window(
             bounds,
             SizeDip {
                 width: (if self.expanded {
-                    520
+                    self.panel_size.map_or(520, |s| s.width)
                 } else {
                     self.width.unwrap_or(265)
-                }) + ears,
+                })
+                .saturating_add(ears),
                 height,
             },
             dpi,
@@ -112,7 +117,13 @@ impl Layout {
                 self.offset.unwrap_or(8)
             },
             12,
-        )
+        )?;
+        let shift = (self.shift as f64 * dpi as f64 / 96.).round() as i32;
+        p.left = p.left.saturating_add(shift).clamp(
+            bounds.left,
+            bounds.left.saturating_add((bounds.width - p.width) as i32),
+        );
+        Some(p)
     }
 }
 #[cfg(test)]
